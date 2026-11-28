@@ -1,3 +1,6 @@
+/* ============================================================
+   1. المتغيرات العامة (Light Mode)
+   ============================================================ */
 :root {
   --bg-page: #f6f4fa;
   --bg-card: #ffffff;
@@ -17,6 +20,9 @@
   --shadow-md: 0 12px 28px rgba(75, 56, 115, 0.11);
 }
 
+/* ============================================================
+   2. الوضع الليلي
+   ============================================================ */
 body.dark-mode {
   --bg-page: #181524;
   --bg-card: #231f34;
@@ -36,6 +42,9 @@ body.dark-mode {
   --shadow-md: 0 14px 30px rgba(8, 6, 15, 0.45);
 }
 
+/* ============================================================
+   3. الأساسيات
+   ============================================================ */
 * {
   box-sizing: border-box;
 }
@@ -65,14 +74,19 @@ header,
 .cards-library-section {
   grid-column: 1 / -1;
 }
+
+/* ============================================================
+   4. الهيدر (Header)
+   ============================================================ */
 header {
-  background: rgba(86, 66, 130, 0.85); /* تأثير زجاجي شفاف أنيق */
+  background: rgba(86, 66, 130, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   color: #ffffff;
   padding: 20px 24px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
   display: flex;
   flex-wrap: wrap;
@@ -80,6 +94,7 @@ header {
   justify-content: space-between;
   gap: 14px;
 }
+
 header h1 {
   margin: 0;
   font-size: 26px;
@@ -91,6 +106,12 @@ header p {
   color: #f4e3b2;
   font-weight: 500;
   font-size: 14px;
+}
+
+.brand-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .header-tools {
@@ -119,12 +140,25 @@ header p {
   color: var(--yellow-text);
 }
 
+.icon-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-text {
+  display: inline;
+}
+
 .focus-toggle-btn {
   background: var(--yellow-soft);
   color: var(--yellow-text);
   border-color: var(--yellow-accent);
 }
 
+/* ============================================================
+   5. الكروت (Cards)
+   ============================================================ */
 .card {
   background: var(--bg-card);
   border: 1px solid var(--purple-border);
@@ -164,6 +198,9 @@ h2 {
   gap: 10px;
 }
 
+/* ============================================================
+   6. الأزرار العامة
+   ============================================================ */
 .secondary-btn {
   background: var(--bg-soft);
   color: var(--purple-dark);
@@ -180,6 +217,27 @@ h2 {
   align-items: center;
 }
 
+.btn {
+  background-color: var(--purple-main);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+  opacity: 0.95;
+}
+
+/* ============================================================
+   7. حقول الإدخال
+   ============================================================ */
 select,
 input,
 textarea {
@@ -206,25 +264,9 @@ textarea {
   resize: vertical;
 }
 
-.btn {
-  background-color: var(--purple-main);
-  color: #ffffff;
-  border: none;
-  border-radius: 10px;
-  padding: 10px 18px;
-  font-family: inherit;
-  font-size: 14.5px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
-}
-
-.btn:hover {
-  transform: translateY(-1px);
-  opacity: 0.95;
-}
-
-/* رفع ومعاينة الصور */
+/* ============================================================
+   8. رفع ومعاينة الصور
+   ============================================================ */
 .image-upload-box {
   display: flex;
   flex-wrap: wrap;
@@ -262,7 +304,9 @@ textarea {
   margin: 8px 0 0;
 }
 
-/* شريط تقدم جلسة المراجعة */
+/* ============================================================
+   9. شريط تقدم جلسة المراجعة
+   ============================================================ */
 .review-progress-wrap {
   display: flex;
   align-items: center;
@@ -292,7 +336,9 @@ textarea {
   color: var(--text-muted);
 }
 
-/* بوابات المواد بالعرض */
+/* ============================================================
+   10. بوابات المواد
+   ============================================================ */
 .subjects-slider {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -341,7 +387,9 @@ textarea {
   border-radius: 6px;
 }
 
-/* بطاقات الفلاش */
+/* ============================================================
+   11. بطاقات الفلاش (Flip Cards)
+   ============================================================ */
 #cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -479,6 +527,18 @@ textarea {
   text-align: center;
   white-space: pre-line;
   word-break: break-word;
+  scrollbar-width: thin;
+}
+
+.card-question::-webkit-scrollbar,
+.card-answer::-webkit-scrollbar {
+  width: 6px;
+}
+
+.card-question::-webkit-scrollbar-thumb,
+.card-answer::-webkit-scrollbar-thumb {
+  background: var(--purple-border);
+  border-radius: 999px;
 }
 
 .card-question {
@@ -523,7 +583,9 @@ textarea {
   background: var(--bg-soft);
 }
 
-/* قسم FSRS والتلميح والأخطاء */
+/* ============================================================
+   12. قسم FSRS (المراجعة) والتلميح والأخطاء
+   ============================================================ */
 .fsrs-meta {
   display: flex;
   justify-content: space-between;
@@ -648,7 +710,9 @@ textarea {
   font-size: 13.5px;
 }
 
-/* نافذة المؤقت العائمة الثابتة */
+/* ============================================================
+   13. المؤقت العائم
+   ============================================================ */
 .floating-timer {
   position: fixed !important;
   bottom: 18px !important;
@@ -720,7 +784,9 @@ textarea {
   display: none !important;
 }
 
-/* وضع التركيز */
+/* ============================================================
+   14. وضع التركيز (Focus Mode)
+   ============================================================ */
 body.focus-mode .stats-backup-card,
 body.focus-mode .subjects-section-card,
 body.focus-mode .add-card-section,
@@ -741,7 +807,9 @@ body.focus-mode .review-section-card {
   grid-column: 1 / -1;
 }
 
-/* وضع ملء الشاشة وتركيز المراجعة */
+/* ============================================================
+   15. وضع ملء الشاشة للمراجعة
+   ============================================================ */
 body.fullscreen-review-mode {
   padding: 24px;
   overflow-y: auto;
@@ -791,6 +859,9 @@ body.fullscreen-review-mode #floatingTimerModal {
   z-index: 2147483647 !important;
 }
 
+/* ============================================================
+   16. المترجم الطبي
+   ============================================================ */
 .translator-controls {
   display: flex;
   flex-wrap: wrap;
@@ -811,7 +882,9 @@ body.fullscreen-review-mode #floatingTimerModal {
   line-height: 1.7;
 }
 
-/* القائمة الجانبية المخفية */
+/* ============================================================
+   17. القائمة الجانبية (Drawer)
+   ============================================================ */
 .drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -908,7 +981,9 @@ body.fullscreen-review-mode #floatingTimerModal {
   display: block;
 }
 
-/* ملفات المحاضرات */
+/* ============================================================
+   18. ملفات المحاضرات
+   ============================================================ */
 .lecture-upload-bar {
   margin-bottom: 12px;
 }
@@ -965,7 +1040,6 @@ body.fullscreen-review-mode #floatingTimerModal {
   height: 100%;
 }
 
-/* وضع ملء الشاشة لمساحة المحاضرة */
 .lecture-workspace:fullscreen {
   background: var(--bg-card);
   padding: 24px;
@@ -994,15 +1068,29 @@ body.fullscreen-review-mode #floatingTimerModal {
   min-height: 0;
 }
 
+/* ============================================================
+   19. الاستجابة للشاشات الصغيرة
+   ============================================================ */
 @media (max-width: 900px) {
   .container {
     grid-template-columns: 1fr;
   }
 }
-header {
-  background: rgba(86, 66, 130, 0.85); /* لون بنفسجي شفاف */
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+
+@media (max-width: 600px) {
+  .btn-text {
+    display: none;
+  }
+
+  header {
+    padding: 16px 18px;
+  }
+
+  header h1 {
+    font-size: 22px;
+  }
+
+  body {
+    padding: 12px;
+  }
 }
