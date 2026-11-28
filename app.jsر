@@ -1,0 +1,97 @@
+let cards =
+JSON.parse(
+localStorage.getItem("medstep_cards")
+) || [];
+
+function saveCard() {
+
+const question =
+document.getElementById("question").value;
+
+const answer =
+document.getElementById("answer").value;
+
+const subject =
+document.getElementById("subject").value;
+
+if (!question || !answer) {
+alert("يرجى إدخال السؤال والجواب");
+return;
+}
+
+cards.push({
+id: Date.now(),
+subject,
+question,
+answer
+});
+
+localStorage.setItem(
+"medstep_cards",
+JSON.stringify(cards)
+);
+
+document.getElementById("question").value="";
+document.getElementById("answer").value="";
+
+renderCards();
+updateStats();
+}
+
+function deleteCard(id){
+
+cards =
+cards.filter(card => card.id !== id);
+
+localStorage.setItem(
+"medstep_cards",
+JSON.stringify(cards)
+);
+
+renderCards();
+updateStats();
+}
+
+function renderCards(){
+
+const cardsBox =
+document.getElementById("cards");
+
+if(!cardsBox) return;
+
+cardsBox.innerHTML="";
+
+cards.forEach(card=>{
+
+cardsBox.innerHTML += `
+<div class="card">
+<h3>${card.question}</h3>
+<p>${card.answer}</p>
+<small>${card.subject}</small>
+<br><br>
+<button onclick="deleteCard(${card.id})">
+حذف
+</button>
+</div>
+`;
+
+});
+}
+
+function updateStats(){
+
+const count =
+document.getElementById("cardCount");
+
+if(count){
+count.innerText = cards.length;
+}
+
+}
+
+window.onload = function(){
+
+renderCards();
+updateStats();
+
+};
