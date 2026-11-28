@@ -90,7 +90,7 @@ body {
   position: relative;
   background-image:
     linear-gradient(rgba(10, 10, 15, 0.88), rgba(10, 10, 15, 0.94)),
-    url('bg-doctor.jpg');
+  url('bg-doctorjpg.jpeg')
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
