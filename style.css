@@ -208,25 +208,36 @@ textarea { min-height: 85px; resize: vertical; }
 .btn-hard { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
 .btn-easy { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
 
-.drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 9998; display: none; }
-.drawer-backdrop.open { display: block; }
-.study-drawer {
+/* إخفاء نافذة الترجمة والمحاضرات تماماً خارج الشاشة حتى يتم فتحها */
+.drawer-backdrop {
+  display: none !important;
   position: fixed;
-  top: 0;
-  left: 0;
-  width: min(440px, 92vw);
-  height: 100vh;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  z-index: 9998;
+}
+.drawer-backdrop.open {
+  display: block !important;
+}
+.study-drawer {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: min(440px, 92vw) !important;
+  height: 100vh !important;
   background: #140c24;
   border-right: 1px solid var(--border-soft);
-  z-index: 9999;
-  transform: translateX(-100%);
-  transition: transform 0.3s ease;
+  z-index: 9999 !important;
+  transform: translateX(-110%) !important;
+  transition: transform 0.3s ease !important;
   display: flex;
   flex-direction: column;
   color: #ffffff;
 }
 body.light-mode .study-drawer { background: #ffffff; color: #1e293b; }
-.study-drawer.open { transform: translateX(0); }
+.study-drawer.open {
+  transform: translateX(0) !important;
+}
 .drawer-header {
   padding: 16px 18px;
   border-bottom: 1px solid var(--border-soft);
@@ -278,6 +289,7 @@ body.light-mode .study-drawer { background: #ffffff; color: #1e293b; }
   line-height: 1.7;
 }
 .upload-dropzone {
+  display: block;
   border: 2px dashed var(--border-soft);
   border-radius: 12px;
   padding: 18px;
@@ -301,17 +313,20 @@ body.light-mode .study-drawer { background: #ffffff; color: #1e293b; }
   font-size: 13px;
 }
 
+/* مستطيل المؤقت العائم على اليسار مع إمكانية التصغير والتوسيع */
 .floating-timer {
-  position: fixed;
-  bottom: 20px;
-  left: 20px;
-  z-index: 9997;
+  position: fixed !important;
+  bottom: 20px !important;
+  left: 20px !important;
+  right: auto !important;
+  top: auto !important;
+  width: 245px !important;
+  z-index: 9997 !important;
   background: #170e29;
   border: 1px solid var(--border-soft);
-  border-radius: 14px;
-  width: 245px;
-  overflow: hidden;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45);
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45) !important;
   color: #ffffff;
 }
 body.light-mode .floating-timer { background: #ffffff; color: #1e293b; }
@@ -320,6 +335,7 @@ body.light-mode .floating-timer { background: #ffffff; color: #1e293b; }
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   font-weight: 700;
   font-size: 14px;
   border-bottom: 1px solid var(--border-soft);
@@ -357,7 +373,16 @@ body.light-mode .floating-timer { background: #ffffff; color: #1e293b; }
   font-family: inherit;
 }
 .timer-btn-sec:hover { border-color: var(--primary-main); }
-.floating-timer.minimized .floating-timer-body { display: none; }
+.floating-timer.minimized {
+  width: auto !important;
+  min-width: 170px !important;
+}
+.floating-timer.minimized .floating-timer-top {
+  border-bottom: none;
+}
+.floating-timer.minimized .floating-timer-body {
+  display: none !important;
+}
 .floating-collapse-btn {
   background: var(--bg-soft);
   border: 1px solid var(--border-soft);
@@ -368,26 +393,4 @@ body.light-mode .floating-timer { background: #ffffff; color: #1e293b; }
   cursor: pointer;
   font-weight: 700;
   line-height: 1;
-}
-/* مستطيل المؤقت العائم على اليسار مع إمكانية التصغير والتوسيع */
-.floating-timer {
-  position: fixed !important;
-  bottom: 20px !important;
-  left: 20px !important;
-  right: auto !important;
-  top: auto !important;
-  width: 245px !important;
-  z-index: 9997 !important;
-  border-radius: 14px !important;
-  overflow: hidden !important;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45) !important;
-}
-
-.floating-timer.minimized {
-  width: auto !important;
-  min-width: 170px !important;
-}
-
-.floating-timer.minimized .floating-timer-body {
-  display: none !important;
 }
