@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MedStep</title>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <!-- ربط ملف التصميم -->
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -39,6 +38,20 @@
       </select>
       <input id="question" placeholder="اكتب السؤال...">
       <textarea id="answer" placeholder="اكتب الجواب..."></textarea>
+      
+      <!-- إضافة خيار الصورة -->
+      <div class="image-upload-box" style="display: flex; gap: 10px; align-items: center; margin-bottom: 10px;">
+        <label class="btn" style="cursor: pointer; font-size: 13px; padding: 8px 15px; background: var(--bg-soft); color: var(--text-main); border: 1px solid var(--border-soft);">
+          🖼️ إرفاق صورة
+          <input type="file" id="cardImageInput" accept="image/*" style="display: none;" onchange="handleCardImageSelect(event)">
+        </label>
+        <button type="button" class="delete-btn" id="clearImageBtn" onclick="clearCardImage()" style="display: none;">✕ إزالة الصورة</button>
+        <span id="imageStatusText" style="font-size: 12px; color: var(--text-muted);">لم يتم اختيار صورة</span>
+      </div>
+      <div id="imagePreviewWrap" style="display: none; margin-bottom: 10px;">
+        <img id="cardImagePreview" style="max-width: 100%; max-height: 150px; border-radius: 10px; border: 1px solid var(--border-soft);">
+      </div>
+
       <button class="btn" style="width: 100%;" onclick="saveCard()">حفظ البطاقة</button>
     </section>
 
@@ -56,7 +69,6 @@
     </section>
   </div>
 
-  <!-- النافذة الجانبية -->
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
   <aside id="studyDrawer" class="study-drawer">
     <div class="drawer-header">
@@ -86,7 +98,6 @@
     </div>
   </aside>
 
-  <!-- المؤقت العائم -->
   <div id="floatingTimerModal" class="floating-timer">
     <div class="floating-timer-top">
       <span>⏱️ المؤقت (تركيز)</span>
@@ -102,7 +113,6 @@
     </div>
   </div>
 
-  <!-- ربط ملف الجافاسكريبت -->
   <script src="app.js"></script>
 </body>
 </html>
