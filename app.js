@@ -3,6 +3,7 @@ JSON.parse(
 localStorage.getItem("medstep_cards")
 ) || [];
 
+let selectedSubject = "";
 function saveCard() {
 
 const question =
