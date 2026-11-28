@@ -114,3 +114,112 @@ renderCards();
 updateStats();
 
 };
+let currentReviewIndex = 0;
+
+function startReview(){
+
+if(cards.length === 0){
+
+alert("لا توجد بطاقات للمراجعة");
+
+return;
+}
+
+currentReviewIndex = 0;
+
+showReviewCard();
+
+}
+
+function showReviewCard(){
+
+const box =
+document.getElementById("reviewBox");
+
+const card =
+cards[currentReviewIndex];
+
+if(!card){
+
+box.innerHTML = `
+<h3>
+🎉 انتهت المراجعة
+</h3>
+`;
+
+return;
+}
+
+box.innerHTML = `
+
+<div class="card">
+
+<h3>
+${card.question}
+</h3>
+
+<br>
+
+<button
+class="btn"
+onclick="showAnswer()">
+
+إظهار الجواب
+
+</button>
+
+<div id="answerBox"></div>
+
+</div>
+
+`;
+
+}
+
+function showAnswer(){
+
+const card =
+cards[currentReviewIndex];
+
+document.getElementById("answerBox")
+.innerHTML = `
+
+<hr>
+
+<h3>
+${card.answer}
+</h3>
+
+<br>
+
+<button
+onclick="rateCard('again')">
+🔴 نسيتها
+</button>
+
+<button
+onclick="rateCard('hard')">
+🟠 صعبة
+</button>
+
+<button
+onclick="rateCard('good')">
+🟢 جيدة
+</button>
+
+<button
+onclick="rateCard('easy')">
+🔵 سهلة
+</button>
+
+`;
+
+}
+
+function rateCard(rating){
+
+currentReviewIndex++;
+
+showReviewCard();
+
+}
