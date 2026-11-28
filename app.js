@@ -2,6 +2,12 @@ let cards = JSON.parse(localStorage.getItem("medstep_cards")) || [];
 let lectures = JSON.parse(localStorage.getItem("medstep_lectures")) || [];
 let currentFilter = "الكل";
 
+// صورة البطاقة المؤقتة قبل الحفظ
+let pendingCardImageData = "";
+
+// وضع ملء الشاشة للمراجعة
+let isFullScreenReview = false;
+
 // متغيرات المراجعة
 let reviewQueue = [];
 let reviewTotal = 0;
@@ -13,7 +19,7 @@ let timerRunning = false;
 let isBreakMode = false;
 let seconds = 25 * 60;
 
-// قاموس طبي سريع للمصطلحات الشائعة والبادئات
+// قاموس طبي سريع للمصطلحات الشائعة والبادئات (إنجليزي -> عربي)
 const medicalDictionary = {
   "dyspnea": { ar: "زلة تنفسية / ضيق في التنفس", root: "Dys- (صعب/مضطرب) + -pnea (تنفس)" },
   "tachycardia": { ar: "تسرّع القلب (زيادة معدل نبض القلب عن 100/دقيقة)", root: "Tachy- (سريع) + cardi- (قلب) + -ia (حالة)" },
@@ -29,14 +35,122 @@ const medicalDictionary = {
   "infarction": { ar: "احتشاء (تموّت نسيجي بسبب نقص التروية)", root: "Infarctus (محشو/مسدود)" }
 };
 
+// قاموس محلي عربي -> إنجليزي لتفادي أخطاء الترجمة الآلية
+const arToEnMedicalDictionary = {
+  "زله تنفسيه": "Dyspnea",
+  "ضيق نفس": "Dyspnea",
+  "تسرع القلب": "Tachycardia",
+  "بطء القلب": "Bradycardia",
+  "ارتفاع ضغط الدم": "Hypertension",
+  "فرط ضغط الدم": "Hypertension",
+  "انخفاض ضغط الدم": "Hypotension",
+  "وذمه": "Edema",
+  "فقر الدم": "Anemia",
+  "التهاب الكليه": "Nephritis",
+  "التهاب الكبد": "Hepatitis",
+  "ذات الرئه": "Pneumonia",
+  "التهاب رئوي": "Pneumonia",
+  "نقص الترويه": "Ischemia",
+  "نقص الترويه الدمويه": "Ischemia",
+  "احتشاء": "Infarction",
+  "احتشاء عضله القلب": "Myocardial Infarction (MI)",
+  "قصور القلب": "Heart Failure (HF)",
+  "فشل كلوي": "Renal Failure",
+  "سكته دماغيه": "Stroke / CVA",
+  "جلطه دماغيه": "Stroke / CVA",
+  "التهاب السحايا": "Meningitis",
+  "انتان": "Sepsis",
+  "تعفن الدم": "Sepsis"
+};
+
+function normalizeArabic(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[\u064B-\u065F]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/\bال/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function escapeHTML(str) {
   const div = document.createElement('div');
-  div.textContent = str;
+  div.textContent = str || "";
   return div.innerHTML;
 }
 
 function saveToStorage() {
   localStorage.setItem("medstep_cards", JSON.stringify(cards));
+}
+
+// --- صور البطاقات (اختيار، ضغط، معاينة، إزالة) ---
+function handleCardImageSelect(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    alert("يرجى اختيار ملف صورة صالح.");
+    event.target.value = "";
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const img = new Image();
+    img.onload = function () {
+      const maxDim = 700;
+      let { width, height } = img;
+
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+
+      pendingCardImageData = canvas.toDataURL("image/jpeg", 0.78);
+      updateImagePreviewUI();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearCardImage() {
+  pendingCardImageData = "";
+  const input = document.getElementById("cardImageInput");
+  if (input) input.value = "";
+  updateImagePreviewUI();
+}
+
+function updateImagePreviewUI() {
+  const wrap = document.getElementById("imagePreviewWrap");
+  const img = document.getElementById("cardImagePreview");
+  const statusText = document.getElementById("imageStatusText");
+  const clearBtn = document.getElementById("clearImageBtn");
+
+  if (pendingCardImageData) {
+    if (wrap) wrap.style.display = "block";
+    if (img) img.src = pendingCardImageData;
+    if (statusText) statusText.textContent = "تم تجهيز الصورة وجاهزة للحفظ";
+    if (clearBtn) clearBtn.style.display = "inline-flex";
+  } else {
+    if (wrap) wrap.style.display = "none";
+    if (img) img.src = "";
+    if (statusText) statusText.textContent = "لم يتم اختيار صورة";
+    if (clearBtn) clearBtn.style.display = "none";
+  }
 }
 
 function renderCards() {
@@ -56,6 +170,10 @@ function renderCards() {
   }
 
   filteredCards.forEach(card => {
+    const cardImgHtml = card.image
+      ? `<img src="${card.image}" alt="صورة البطاقة" class="card-media-img">`
+      : "";
+
     box.innerHTML += `
       <div class="flip-card" onclick="this.classList.toggle('flipped')">
         <div class="flip-card-inner">
@@ -64,9 +182,12 @@ function renderCards() {
               <span class="card-subject">📚 ${escapeHTML(card.subject)}</span>
               <span>👆 اضغط للقلب</span>
             </div>
-            <div class="card-question">${escapeHTML(card.question)}</div>
+            <div class="card-question">
+              ${cardImgHtml}
+              <span>${escapeHTML(card.question)}</span>
+            </div>
             <div class="card-top" style="justify-content: flex-end;">
-              <button class="delete-btn" onclick="event.stopPropagation(); deleteCard(${card.id})">حذف</button>
+              <button type="button" class="delete-btn" onclick="event.stopPropagation(); deleteCard(${card.id})">حذف</button>
             </div>
           </div>
           <div class="flip-card-back">
@@ -112,13 +233,29 @@ function saveCard() {
 
   if (!q || !a) return alert("يرجى كتابة السؤال والجواب أولاً!");
 
-  cards.unshift({ id: Date.now(), subject: s, question: q, answer: a });
-  saveToStorage();
+  const newCard = {
+    id: Date.now(),
+    subject: s,
+    question: q,
+    answer: a,
+    image: pendingCardImageData || ""
+  };
+
+  try {
+    cards.unshift(newCard);
+    saveToStorage();
+  } catch (_) {
+    cards.shift();
+    alert("مساحة التخزين المحلية ممتلئة. يُنصح بحذف بعض الصور أو البطاقات الكبيرة.");
+    return;
+  }
+
   renderSubjects();
   renderCards();
 
   document.getElementById('question').value = "";
   document.getElementById('answer').value = "";
+  clearCardImage();
 }
 
 function deleteCard(id) {
@@ -129,7 +266,50 @@ function deleteCard(id) {
   renderCards();
 }
 
-// --- نظام جلسة المراجعة ---
+// --- نظام جلسة المراجعة وملء الشاشة ---
+function syncFullScreenReviewUI() {
+  const active = isFullScreenReview || Boolean(document.fullscreenElement);
+  document.body.classList.toggle("fullscreen-review-mode", active);
+  const btn = document.getElementById("fullscreenReviewBtn");
+  if (btn) {
+    btn.textContent = active ? "🗗 خروج من ملء الشاشة" : "⛶ ملء الشاشة";
+  }
+}
+
+async function toggleFullScreenReview() {
+  const currentlyActive = isFullScreenReview || Boolean(document.fullscreenElement);
+
+  if (!currentlyActive) {
+    isFullScreenReview = true;
+    const section = document.getElementById('reviewSection');
+    if (section && section.style.display === "none") {
+      startReview();
+    }
+    syncFullScreenReviewUI();
+
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (_) {}
+  } else {
+    isFullScreenReview = false;
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    } catch (_) {}
+    syncFullScreenReviewUI();
+  }
+}
+
+document.addEventListener("fullscreenchange", function () {
+  if (!document.fullscreenElement) {
+    isFullScreenReview = false;
+  }
+  syncFullScreenReviewUI();
+});
+
 function startReview() {
   const pool = currentFilter === "الكل"
     ? [...cards]
@@ -156,25 +336,32 @@ function renderReviewCard() {
       <div class="review-card-box">
         <h3 style="color: #4ade80; margin-bottom: 10px;">🎉 أحسنت! أنهيت جلسة المراجعة</h3>
         <p style="color: var(--text-muted); margin-bottom: 15px;">لقد راجعت جميع البطاقات بنجاح.</p>
-        <button class="btn" onclick="endReview()">إغلاق الجلسة</button>
+        <button type="button" class="btn" onclick="endReview()">إغلاق الجلسة</button>
       </div>`;
     return;
   }
 
   const current = reviewQueue[0];
+  const reviewImgHtml = current.image
+    ? `<img src="${current.image}" alt="صورة الحالة" class="fsrs-media-img">`
+    : "";
+
   box.innerHTML = `
     <div class="review-card-box">
       <div class="review-progress">
         المادة: ${escapeHTML(current.subject)} | المتبقي: ${reviewQueue.length} من ${reviewTotal}
       </div>
-      <div class="review-content">${escapeHTML(current.question)}</div>
+      <div class="review-content">
+        ${reviewImgHtml}
+        <span>${escapeHTML(current.question)}</span>
+      </div>
       ${showReviewAnswer
         ? `<div class="review-answer-box"><strong>💡 الإجابة:</strong><br>${escapeHTML(current.answer)}</div>
            <div class="review-actions">
-             <button class="tool-btn btn-hard" onclick="rateCard(false)">🔁 صعب (أعدها لاحقاً)</button>
-             <button class="tool-btn btn-easy" onclick="rateCard(true)">✅ تذكرتها</button>
+             <button type="button" class="tool-btn btn-hard" onclick="rateCard(false)">🔁 صعب (أعدها لاحقاً)</button>
+             <button type="button" class="tool-btn btn-easy" onclick="rateCard(true)">✅ تذكرتها</button>
            </div>`
-        : `<button class="btn" onclick="revealReviewAnswer()">إظهار الإجابة</button>`
+        : `<button type="button" class="btn" onclick="revealReviewAnswer()">إظهار الإجابة</button>`
       }
     </div>`;
 }
@@ -194,6 +381,15 @@ function rateCard(remembered) {
 }
 
 function endReview() {
+  if (isFullScreenReview || document.fullscreenElement) {
+    isFullScreenReview = false;
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    } catch (_) {}
+    syncFullScreenReviewUI();
+  }
   document.getElementById('reviewSection').style.display = "none";
   reviewQueue = [];
 }
@@ -228,12 +424,23 @@ async function translateMedicalTerm() {
   }
 
   const lower = term.toLowerCase();
+  const normAr = normalizeArabic(term);
+
   if (dir === 'en|ar' && medicalDictionary[lower]) {
     const item = medicalDictionary[lower];
     resultEl.innerHTML = `
       <div><strong>المصطلح:</strong> ${escapeHTML(term)}</div>
       <div style="margin-top:6px;"><strong>الترجمة الطبية:</strong> <span style="color:#c084fc; font-weight:700;">${escapeHTML(item.ar)}</span></div>
       <div style="margin-top:6px; font-size:12.5px; color:var(--text-muted);"><strong>التحليل اللفظي:</strong> ${escapeHTML(item.root)}</div>
+    `;
+    return;
+  }
+
+  if (dir === 'ar|en' && arToEnMedicalDictionary[normAr]) {
+    resultEl.innerHTML = `
+      <div><strong>المصطلح:</strong> ${escapeHTML(term)}</div>
+      <div style="margin-top:6px;"><strong>المقابل الطبي:</strong> <span style="color:#c084fc; font-weight:700;">${escapeHTML(arToEnMedicalDictionary[normAr])}</span></div>
+      <div style="margin-top:6px; font-size:12px; color:var(--text-muted);">المصدر: قاموس طبي محلي</div>
     `;
     return;
   }
@@ -246,15 +453,19 @@ async function translateMedicalTerm() {
     const translated = data?.responseData?.translatedText;
 
     if (translated) {
+      const note = dir === 'ar|en'
+        ? `<div style="margin-top:6px; font-size:12px; color:var(--text-muted);">تنبيه: ترجمة آلية من العربية للإنجليزية، يُفضّل مراجعة المصطلح الطبي الدقيق.</div>`
+        : "";
       resultEl.innerHTML = `
         <div><strong>النص الأصلي:</strong> ${escapeHTML(term)}</div>
         <div style="margin-top:6px;"><strong>الترجمة:</strong> <span style="color:#c084fc; font-weight:700;">${escapeHTML(translated)}</span></div>
+        ${note}
       `;
     } else {
       resultEl.innerHTML = `<span style="color:#f87171;">تعذّر إتمام الترجمة حالياً.</span>`;
     }
   } catch (e) {
-    resultEl.innerHTML = `<span style="color:#f87171;">لا يوجد اتصال بالإنترنت للترجمة الفورية، جرّب مصطلحاً من القاموس المحلي (مثل Dyspnea أو Tachycardia).</span>`;
+    resultEl.innerHTML = `<span style="color:#f87171;">لا يوجد اتصال بالإنترنت للترجمة الفورية، جرّب مصطلحاً من القاموس المحلي (مثل Dyspnea أو زلة تنفسية).</span>`;
   }
 }
 
@@ -271,7 +482,11 @@ function handleLectureUpload(event) {
     });
   });
 
-  localStorage.setItem("medstep_lectures", JSON.stringify(lectures));
+  try {
+    localStorage.setItem("medstep_lectures", JSON.stringify(lectures));
+  } catch (_) {
+    alert("مساحة التخزين المحلية ممتلئة.");
+  }
   renderLectures();
   event.target.value = "";
 }
@@ -292,7 +507,7 @@ function renderLectures() {
         <div style="font-weight:700;">📄 ${escapeHTML(lec.name)}</div>
         <div style="font-size:11px; color:var(--text-muted);">${lec.sizeKB} KB</div>
       </div>
-      <button class="delete-btn" onclick="deleteLecture('${String(lec.id)}')">حذف</button>
+      <button type="button" class="delete-btn" onclick="deleteLecture('${String(lec.id)}')">حذف</button>
     </div>
   `).join('');
 }
@@ -325,10 +540,18 @@ function toggleMinimizeTimer() {
   if (btn) btn.textContent = isMinimized ? "+" : "_";
 }
 
+function updateTimerLabel() {
+  const titleSpan = document.querySelector('#floatingTimerModal .floating-timer-top span');
+  if (titleSpan) {
+    titleSpan.textContent = isBreakMode ? "⏱️ المؤقت (استراحة)" : "⏱️ المؤقت (تركيز)";
+  }
+}
+
 function updateTimerDisplay() {
   const m = Math.floor(seconds / 60).toString().padStart(2, '0');
   const s = (seconds % 60).toString().padStart(2, '0');
   document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+  updateTimerLabel();
 }
 
 function toggleTimer() {
@@ -373,3 +596,5 @@ function resetTimer() {
 renderSubjects();
 renderCards();
 renderLectures();
+updateTimerDisplay();
+updateImagePreviewUI();
