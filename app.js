@@ -15,7 +15,7 @@ let sessionStruggles = [];
 
 // وضع التركيز والوضع الليلي وملء الشاشة
 let isFocusMode = false;
-let isDarkMode = localStorage.getItem("medstep_dark_mode") === "1";
+let isDarkMode = localStorage.getItem("medstep_dark_mode") !== "0";
 let isFullScreenReview = false;
 
 // صورة البطاقة المؤقتة قبل الحفظ
