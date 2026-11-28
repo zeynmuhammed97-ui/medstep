@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MedStep - خطوة يومية نحو طبيب أفضل</title>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <!-- تم تصحيح اسم الملف هنا: style.css بدلاً من styles.css -->
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="container">
@@ -55,7 +56,7 @@
     </section>
   </div>
 
-  <!-- النافذة الجانبية: مترجم وملفات المحاضرات -->
+  <!-- النافذة الجانبية -->
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
   <aside id="studyDrawer" class="study-drawer">
     <div class="drawer-header">
@@ -73,41 +74,35 @@
         <option value="en|ar">إنجليزي ← عربي</option>
         <option value="ar|en">عربي ← إنجليزي</option>
       </select>
-      <input id="medicalTermInput" placeholder="اكتب مصطلحاً طبياً أو عرضاً أو دواءً (مثال: Dyspnea أو زلة تنفسية)" onkeydown="if(event.key==='Enter') translateMedicalTerm()">
+      <input id="medicalTermInput" placeholder="اكتب مصطلحاً طبياً..." onkeydown="if(event.key==='Enter') translateMedicalTerm()">
       <button class="btn" style="width: 100%;" onclick="translateMedicalTerm()">ترجمة</button>
-
       <div id="translationResult" class="translation-result-box">
-        اكتب مصطلحاً طبياً واضغط «ترجمة» لعرض المعنى والبادئات/الجذور إن توفرت.
+        اكتب مصطلحاً طبياً واضغط «ترجمة».
       </div>
     </div>
 
     <div id="tabLect" class="drawer-tab-panel">
       <label class="upload-dropzone" for="lectureFileInput">
         <div style="font-weight: 700; margin-bottom: 4px;">+ تحميل ملف محاضرة</div>
-        <div style="font-size: 12px; color: var(--text-muted);">PDF أو صور (JPG, PNG)</div>
+        <div style="font-size: 12px; color: var(--text-muted);">PDF أو صور</div>
       </label>
       <input type="file" id="lectureFileInput" accept=".pdf,image/*" multiple style="display: none;" onchange="handleLectureUpload(event)">
-
-      <div id="lecturesList">
-        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">
-          لم تقم بإرفاق أي ملفات محاضرة بعد. اضغط فوق لإضافة ملف PDF أو صور.
-        </p>
-      </div>
+      <div id="lecturesList"></div>
     </div>
   </aside>
 
-  <!-- المؤقت العائم على اليسار -->
+  <!-- المؤقت العائم -->
   <div id="floatingTimerModal" class="floating-timer">
     <div class="floating-timer-top">
       <span>⏱️ المؤقت (تركيز)</span>
-      <button class="floating-collapse-btn" id="timerCollapseBtn" onclick="toggleMinimizeTimer()" title="تصغير/توسيع">_</button>
+      <button class="floating-collapse-btn" id="timerCollapseBtn" onclick="toggleMinimizeTimer()">_</button>
     </div>
     <div class="floating-timer-body">
       <div class="floating-timer-clock" id="timerDisplay">25:00</div>
       <div class="floating-timer-actions">
         <button class="timer-btn-primary" onclick="toggleTimer()" id="timerToggleBtn">ابدأ</button>
-        <button class="timer-btn-sec" onclick="switchPomodoroMode()" id="timerModeBtn" title="تبديل بين 25 دقيقة تركيز و 5 دقائق راحة">25/5</button>
-        <button class="timer-btn-sec" onclick="resetTimer()" title="تصفير">تصفير</button>
+        <button class="timer-btn-sec" onclick="switchPomodoroMode()" id="timerModeBtn">25/5</button>
+        <button class="timer-btn-sec" onclick="resetTimer()">تصفير</button>
       </div>
     </div>
   </div>
