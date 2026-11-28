@@ -88,37 +88,39 @@ function renderCards() {
     return;
   }
 
-  filteredCards.forEach(card => {
+  filteredCards.forEach(filteredCards.forEach(card => {
     cardsBox.innerHTML += `
       <div class="flip-card" onclick="this.classList.toggle('flipped')">
         <div class="flip-card-inner">
           <div class="flip-card-front">
-            <div class="card-subject">
-              📚 ${card.subject || "بدون مادة"}
+            <div class="card-top">
+              <span class="card-subject">📚 ${card.subject || "بدون مادة"}</span>
+              <span class="card-side-tag">سؤال</span>
             </div>
-            <div class="card-question">
-              ${card.question}
-            </div>
-            <div class="card-hint">
-              اضغط على البطاقة لإظهار الجواب
+            <div class="card-question">${card.question}</div>
+            <div class="card-bottom">
+              <span class="card-hint">اضغط لقلب البطاقة</span>
             </div>
           </div>
           <div class="flip-card-back">
-            <div class="card-answer">
-              ${card.answer}
+            <div class="card-top">
+              <span class="card-back-label">💡 الجواب</span>
+              <span class="card-side-tag">إجابة</span>
             </div>
-            <button
-              class="delete-btn"
-              onclick="event.stopPropagation(); deleteCard(${card.id})">
-              🗑 حذف
-            </button>
+            <div class="card-answer">${card.answer}</div>
+            <div class="card-bottom">
+              <button
+                type="button"
+                class="delete-btn"
+                onclick="event.stopPropagation(); deleteCard(${card.id})">
+                🗑 حذف
+              </button>
+            </div>
           </div>
         </div>
       </div>
     `;
   });
-}
-
 function updateStats(){
 
 const count =
