@@ -1,3 +1,4 @@
+// --- المتغيرات العامة والحالة الأولية ---
 let cards = JSON.parse(localStorage.getItem("medstep_cards")) || [];
 let selectedSubject = "";
 let openSubjects = {};
@@ -87,7 +88,7 @@ function formatDueText(dueTimestamp) {
   return `بعد ${diffDays} أيام`;
 }
 
-// --- إدارة صور البطاقات (اختيار، ضغط، معاينة، إزالة) ---
+// --- إدارة صور البطاقات ---
 function handleCardImageSelect(event) {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -155,7 +156,7 @@ function updateImagePreviewUI() {
   }
 }
 
-// خوارزمية FSRS: rating 1 = Again, 2 = Hard, 3 = Good, 4 = Easy
+// --- خوارزمية FSRS ---
 function computeFSRSUpdate(fsrs, rating, now = Date.now()) {
   let s = Math.max(0.1, fsrs.stability);
   let d = Math.min(10, Math.max(1, fsrs.difficulty));
@@ -167,7 +168,6 @@ function computeFSRSUpdate(fsrs, rating, now = Date.now()) {
     : 0;
 
   const retrievability = Math.exp(Math.log(0.9) * (elapsedDays / s));
-
   const deltaD = -(rating - 3) * 0.65;
   d = Math.min(10, Math.max(1, +(d + deltaD).toFixed(2)));
 
@@ -223,14 +223,7 @@ function computeFSRSUpdate(fsrs, rating, now = Date.now()) {
   const nextDue = now + Math.round(intervalDays * DAY_MS);
 
   return {
-    updatedFsrs: {
-      stability: s,
-      difficulty: d,
-      reps,
-      lapses,
-      lastReview: now,
-      due: nextDue
-    },
+    updatedFsrs: { stability: s, difficulty: d, reps, lapses, lastReview: now, due: nextDue },
     intervalDays,
     nextDue
   };
@@ -266,7 +259,7 @@ function saveCard() {
     saveToStorage();
   } catch (_) {
     cards.pop();
-    alert("مساحة التخزين المحلية ممتلئة. يُنصح بتصدير نسخة JSON أو تقليل الصور.");
+    alert("مساحة التخزين المحلية ممتلئة.");
     return;
   }
 
@@ -306,9 +299,7 @@ function renderCards() {
 
   const filteredCards = cards.filter(card => {
     const cardSubject = (card.subject || "").trim();
-    const matchesSubject =
-      !selectedSubject || cardSubject.toLowerCase() === selectedSubject.toLowerCase();
-
+    const matchesSubject = !selectedSubject || cardSubject.toLowerCase() === selectedSubject.toLowerCase();
     const matchesSearch =
       !searchText ||
       (card.question || "").toLowerCase().includes(searchText) ||
@@ -330,9 +321,7 @@ function renderCards() {
     const statusClass = getCardStatusClass(card);
     const hintBadge = card.hint ? `<span class="hint-badge">💡 تلميح</span>` : "";
     const imgBadge = card.image ? `<span class="hint-badge">🖼️ صورة</span>` : "";
-    const cardImgHtml = card.image
-      ? `<img src="${card.image}" alt="صورة البطاقة" class="card-media-img">`
-      : "";
+    const cardImgHtml = card.image ? `<img src="${card.image}" alt="صورة البطاقة" class="card-media-img">` : "";
 
     cardsBox.innerHTML += `
       <div class="flip-card ${statusClass}" onclick="this.classList.toggle('flipped')">
@@ -361,10 +350,7 @@ function renderCards() {
             </div>
             <div class="card-answer">${escapeHtml(card.answer)}</div>
             <div class="card-bottom">
-              <button
-                type="button"
-                class="delete-btn"
-                onclick="event.stopPropagation(); deleteCard(${card.id})">
+              <button type="button" class="delete-btn" onclick="event.stopPropagation(); deleteCard(${card.id})">
                 🗑 حذف
               </button>
             </div>
@@ -403,17 +389,14 @@ function updateReviewProgress() {
   text.textContent = `${completed} / ${totalSessionCards}`;
 }
 
-// --- جلسة المراجعة بنظام FSRS ---
-
+// --- جلسة المراجعة ---
 function startReview() {
   const box = document.getElementById("reviewBox");
   if (!box) return;
 
   const now = Date.now();
   const basePool = selectedSubject
-    ? cards.filter(
-        c => (c.subject || "").trim().toLowerCase() === selectedSubject.trim().toLowerCase()
-      )
+    ? cards.filter(c => (c.subject || "").trim().toLowerCase() === selectedSubject.trim().toLowerCase())
     : cards;
 
   if (basePool.length === 0) {
@@ -421,14 +404,9 @@ function startReview() {
     return;
   }
 
-  const dueCards = basePool
-    .filter(c => isCardDue(c, now))
-    .sort((a, b) => ensureFSRSData(a).fsrs.due - ensureFSRSData(b).fsrs.due);
+  const dueCards = basePool.filter(c => isCardDue(c, now)).sort((a, b) => ensureFSRSData(a).fsrs.due - ensureFSRSData(b).fsrs.due);
 
-  reviewQueue =
-    dueCards.length > 0
-      ? [...dueCards]
-      : [...basePool].sort((a, b) => ensureFSRSData(a).fsrs.due - ensureFSRSData(b).fsrs.due);
+  reviewQueue = dueCards.length > 0 ? [...dueCards] : [...basePool].sort((a, b) => ensureFSRSData(a).fsrs.due - ensureFSRSData(b).fsrs.due);
 
   totalSessionCards = reviewQueue.length;
   sessionStruggles = [];
@@ -486,13 +464,8 @@ function nextReviewCard() {
   currentReviewCard = ensureFSRSData(reviewQueue.shift());
   updateReviewProgress();
 
-  const hintButtonHtml = currentReviewCard.hint
-    ? `<button type="button" class="tool-btn hint-btn" onclick="revealHint()">💡 تلميح</button>`
-    : "";
-
-  const reviewImgHtml = currentReviewCard.image
-    ? `<div class="fsrs-image-wrap"><img src="${currentReviewCard.image}" alt="صورة الحالة" class="fsrs-media-img"></div>`
-    : "";
+  const hintButtonHtml = currentReviewCard.hint ? `<button type="button" class="tool-btn hint-btn" onclick="revealHint()">💡 تلميح</button>` : "";
+  const reviewImgHtml = currentReviewCard.image ? `<div class="fsrs-image-wrap"><img src="${currentReviewCard.image}" alt="صورة الحالة" class="fsrs-media-img"></div>` : "";
 
   box.innerHTML = `
     <div class="card fsrs-review-card">
@@ -536,18 +509,10 @@ function showAnswer() {
     <p class="fsrs-answer-text">${escapeHtml(currentReviewCard.answer)}</p>
     <p class="fsrs-prompt">قيّم مدى تذكرك للإجابة (FSRS):</p>
     <div class="fsrs-ratings">
-      <button type="button" class="fsrs-btn again" onclick="rateCard(1)">
-        ❌ نسيت [1]<br><small>${preview1}</small>
-      </button>
-      <button type="button" class="fsrs-btn hard" onclick="rateCard(2)">
-        😓 صعب [2]<br><small>${preview2}</small>
-      </button>
-      <button type="button" class="fsrs-btn good" onclick="rateCard(3)">
-        ✅ جيد [3]<br><small>${preview3}</small>
-      </button>
-      <button type="button" class="fsrs-btn easy" onclick="rateCard(4)">
-        ⚡ سهل [4]<br><small>${preview4}</small>
-      </button>
+      <button type="button" class="fsrs-btn again" onclick="rateCard(1)">❌ نسيت [1]<br><small>${preview1}</small></button>
+      <button type="button" class="fsrs-btn hard" onclick="rateCard(2)">😓 صعب [2]<br><small>${preview2}</small></button>
+      <button type="button" class="fsrs-btn good" onclick="rateCard(3)">✅ جيد [3]<br><small>${preview3}</small></button>
+      <button type="button" class="fsrs-btn easy" onclick="rateCard(4)">⚡ سهل [4]<br><small>${preview4}</small></button>
     </div>
   `;
 }
@@ -562,26 +527,14 @@ function rateCard(rating) {
   const currentData = ensureFSRSData(cards[cardIndex]);
   const { updatedFsrs, intervalDays } = computeFSRSUpdate(currentData.fsrs, rating, now);
 
-  cards[cardIndex] = {
-    ...currentData,
-    fsrs: updatedFsrs
-  };
-
+  cards[cardIndex] = { ...currentData, fsrs: updatedFsrs };
   saveToStorage();
 
   if (rating === 1 || rating === 2) {
     const existingIdx = sessionStruggles.findIndex(s => s.id === currentData.id);
-    const struggleEntry = {
-      id: currentData.id,
-      question: currentData.question,
-      subject: currentData.subject,
-      rating
-    };
-    if (existingIdx === -1) {
-      sessionStruggles.push(struggleEntry);
-    } else {
-      sessionStruggles[existingIdx] = struggleEntry;
-    }
+    const struggleEntry = { id: currentData.id, question: currentData.question, subject: currentData.subject, rating };
+    if (existingIdx === -1) sessionStruggles.push(struggleEntry);
+    else sessionStruggles[existingIdx] = struggleEntry;
   } else {
     sessionStruggles = sessionStruggles.filter(s => s.id !== currentData.id);
   }
@@ -607,12 +560,10 @@ function renderSessionStruggles() {
     return;
   }
 
-  const itemsHtml = sessionStruggles
-    .map(item => {
-      const tag = item.rating === 1 ? "نسيت" : "صعب";
-      return `<li><span>[${tag}]</span> ${escapeHtml(item.question)}</li>`;
-    })
-    .join("");
+  const itemsHtml = sessionStruggles.map(item => {
+    const tag = item.rating === 1 ? "نسيت" : "صعب";
+    return `<li><span>[${tag}]</span> ${escapeHtml(item.question)}</li>`;
+  }).join("");
 
   box.innerHTML = `
     <div class="struggles-box">
@@ -628,9 +579,7 @@ function renderSessionStruggles() {
 // --- اختصارات الكيبورد ---
 document.addEventListener("keydown", function (e) {
   const activeTag = document.activeElement?.tagName;
-  if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
-    return;
-  }
+  if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") return;
 
   if (e.key === "Escape") {
     const drawer = document.getElementById("studyDrawer");
@@ -656,26 +605,20 @@ document.addEventListener("keydown", function (e) {
   }
 });
 
-// --- وضع التركيز والوضع الليلي وملء الشاشة ---
+// --- وضع التركيز والثيم ---
 function toggleFocusMode() {
   isFocusMode = !isFocusMode;
   document.body.classList.toggle("focus-mode", isFocusMode);
-
   document.querySelectorAll(".focus-toggle-btn").forEach(btn => {
     btn.textContent = isFocusMode ? "🔓 خروج من التركيز" : "🎯 وضع التركيز";
   });
-
-  if (isFocusMode && !currentReviewCard && cards.length > 0) {
-    startReview();
-  }
+  if (isFocusMode && !currentReviewCard && cards.length > 0) startReview();
 }
 
 function applyDarkModeUI() {
   document.body.classList.toggle("dark-mode", isDarkMode);
   const btn = document.getElementById("themeToggleBtn");
-  if (btn) {
-    btn.textContent = isDarkMode ? "☀️ وضع نهاري" : "🌙 وضع ليلي";
-  }
+  if (btn) btn.textContent = isDarkMode ? "☀️ وضع نهاري" : "🌙 وضع ليلي";
 }
 
 function toggleDarkMode() {
@@ -687,7 +630,6 @@ function toggleDarkMode() {
 function syncFullScreenReviewUI() {
   const active = isFullScreenReview || Boolean(document.fullscreenElement);
   document.body.classList.toggle("fullscreen-review-mode", active);
-
   document.querySelectorAll(".fullscreen-review-btn").forEach(btn => {
     btn.textContent = active ? "🗗 خروج من ملء الشاشة" : "⛶ ملء الشاشة وتركيز";
   });
@@ -695,45 +637,27 @@ function syncFullScreenReviewUI() {
 
 async function toggleFullScreenReview() {
   const currentlyActive = isFullScreenReview || Boolean(document.fullscreenElement);
-
   if (!currentlyActive) {
     isFullScreenReview = true;
     isFocusMode = true;
     document.body.classList.add("focus-mode");
-    document.querySelectorAll(".focus-toggle-btn").forEach(btn => {
-      btn.textContent = "🔓 خروج من التركيز";
-    });
-
-    if (!currentReviewCard && cards.length > 0) {
-      startReview();
-    }
-
+    document.querySelectorAll(".focus-toggle-btn").forEach(btn => { btn.textContent = "🔓 خروج من التركيز"; });
+    if (!currentReviewCard && cards.length > 0) startReview();
     syncFullScreenReviewUI();
-
-    try {
-      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      }
-    } catch (_) {}
+    try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) await document.documentElement.requestFullscreen(); } catch (_) {}
   } else {
     isFullScreenReview = false;
-    try {
-      if (document.fullscreenElement && document.exitFullscreen) {
-        await document.exitFullscreen();
-      }
-    } catch (_) {}
+    try { if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen(); } catch (_) {}
     syncFullScreenReviewUI();
   }
 }
 
 document.addEventListener("fullscreenchange", function () {
-  if (!document.fullscreenElement) {
-    isFullScreenReview = false;
-  }
+  if (!document.fullscreenElement) isFullScreenReview = false;
   syncFullScreenReviewUI();
 });
 
-// --- مؤقت الدراسة العائم ---
+// --- مؤقت الدراسة ---
 function formatClock(totalSeconds) {
   const mins = Math.floor(totalSeconds / 60);
   const secs = totalSeconds % 60;
@@ -768,7 +692,6 @@ function updateTimerUI() {
   if (label) label.textContent = timerMode === "work" ? "تركيز" : "راحة";
   if (toggleBtn) toggleBtn.textContent = timerRunning ? "إيقاف" : "ابدأ";
   if (sessionEl) sessionEl.textContent = formatClock(sessionSeconds);
-
   if (modal) {
     modal.classList.toggle("mode-work", timerMode === "work");
     modal.classList.toggle("mode-break", timerMode === "break");
@@ -777,8 +700,7 @@ function updateTimerUI() {
 
 function toggleFloatingTimerMinimize() {
   const modal = document.getElementById("floatingTimerModal");
-  if (!modal) return;
-  modal.classList.toggle("minimized");
+  if (modal) modal.classList.toggle("minimized");
 }
 
 function toggleTimer() {
@@ -813,12 +735,11 @@ setInterval(() => {
   updateTimerUI();
 }, 1000);
 
-// --- تصدير واستيراد نسخة احتياطية JSON ---
+// --- تصدير واستيراد JSON ---
 function exportCardsJSON() {
   const dataStr = JSON.stringify(cards, null, 2);
   const blob = new Blob([dataStr], { type: "application/json" });
   const url = URL.createObjectURL(blob);
-
   const a = document.createElement("a");
   const dateTag = new Date().toISOString().slice(0, 10);
   a.href = url;
@@ -838,13 +759,11 @@ function importCardsJSON(event) {
     try {
       const parsed = JSON.parse(e.target.result);
       if (!Array.isArray(parsed)) {
-        alert("ملف JSON غير صالح: يجب أن يحتوي على مصفوفة بطاقات.");
+        alert("ملف JSON غير صالح.");
         return;
       }
-
       const existingIds = new Set(cards.map(c => c.id));
       let addedCount = 0;
-
       parsed.forEach(raw => {
         if (!raw || !raw.question || !raw.answer) return;
         const normalized = ensureFSRSData({
@@ -855,7 +774,6 @@ function importCardsJSON(event) {
         existingIds.add(normalized.id);
         addedCount++;
       });
-
       saveToStorage();
       renderCards();
       updateStats();
@@ -870,15 +788,13 @@ function importCardsJSON(event) {
   reader.readAsText(file);
 }
 
-// --- تصدير البطاقات كصورة PNG عالية الدقة ---
+// --- تصدير البطاقات كصورة PNG ---
 function wrapCanvasText(ctx, text, maxWidth) {
   const paragraphs = String(text || "").split("\n");
   const lines = [];
-
   paragraphs.forEach(paragraph => {
     const words = paragraph.split(" ");
     let currentLine = "";
-
     words.forEach(word => {
       const testLine = currentLine ? `${currentLine} ${word}` : word;
       if (ctx.measureText(testLine).width <= maxWidth) {
@@ -888,10 +804,8 @@ function wrapCanvasText(ctx, text, maxWidth) {
         currentLine = word;
       }
     });
-
     if (currentLine) lines.push(currentLine);
   });
-
   return lines.length > 0 ? lines : [""];
 }
 
@@ -911,9 +825,7 @@ function drawRoundedRect(ctx, x, y, width, height, radius) {
 
 function exportCardsAsImage() {
   const targetCards = selectedSubject
-    ? cards.filter(
-        c => (c.subject || "").trim().toLowerCase() === selectedSubject.trim().toLowerCase()
-      )
+    ? cards.filter(c => (c.subject || "").trim().toLowerCase() === selectedSubject.trim().toLowerCase())
     : cards;
 
   if (targetCards.length === 0) {
@@ -936,20 +848,13 @@ function exportCardsAsImage() {
     const card = ensureFSRSData(raw);
     mCtx.font = "700 21px Tajawal, sans-serif";
     const qLines = wrapCanvasText(mCtx, `س: ${card.question}`, textMaxWidth);
-
     mCtx.font = "500 19px Tajawal, sans-serif";
     const aLines = wrapCanvasText(mCtx, `ج: ${card.answer}`, textMaxWidth);
-
-    const cardHeight =
-      52 + qLines.length * 30 + 18 + aLines.length * 28 + cardInnerPad;
-
+    const cardHeight = 52 + qLines.length * 30 + 18 + aLines.length * 28 + cardInnerPad;
     return { card, qLines, aLines, cardHeight };
   });
 
-  const totalCardsHeight = preparedCards.reduce(
-    (sum, item) => sum + item.cardHeight + cardGap,
-    0
-  );
+  const totalCardsHeight = preparedCards.reduce((sum, item) => sum + item.cardHeight + cardGap, 0);
   const totalHeight = padding + headerHeight + totalCardsHeight + padding;
 
   const canvas = document.createElement("canvas");
@@ -973,19 +878,13 @@ function exportCardsAsImage() {
 
   ctx.fillStyle = "#ffffff";
   ctx.font = "800 28px Tajawal, sans-serif";
-  const titleText = selectedSubject
-    ? `🩺 MedStep — ${selectedSubject}`
-    : "🩺 MedStep — ملخص البطاقات الدراسية";
+  const titleText = selectedSubject ? `🩺 MedStep — ${selectedSubject}` : "🩺 MedStep — ملخص البطاقات الدراسية";
   ctx.fillText(titleText, width - padding - 24, padding + 42);
 
   ctx.fillStyle = "#f4e3b2";
   ctx.font = "500 16px Tajawal, sans-serif";
   const dateLabel = new Date().toLocaleDateString("ar-EG");
-  ctx.fillText(
-    `عدد البطاقات: ${targetCards.length} • التاريخ: ${dateLabel}`,
-    width - padding - 24,
-    padding + 70
-  );
+  ctx.fillText(`عدد البطاقات: ${targetCards.length} • التاريخ: ${dateLabel}`, width - padding - 24, padding + 70);
 
   let currentY = padding + headerHeight;
 
@@ -1004,11 +903,7 @@ function exportCardsAsImage() {
 
     ctx.fillStyle = "#6d599a";
     ctx.font = "700 15px Tajawal, sans-serif";
-    ctx.fillText(
-      `📚 ${card.subject || "بدون مادة"}`,
-      width - padding - cardInnerPad,
-      currentY + 30
-    );
+    ctx.fillText(`📚 ${card.subject || "بدون مادة"}`, width - padding - cardInnerPad, currentY + 30);
 
     let textY = currentY + 62;
     ctx.fillStyle = "#241f33";
@@ -1051,7 +946,7 @@ function exportCardsAsImage() {
   }, "image/png");
 }
 
-// --- بوابات المواد والفلترة ---
+// --- المواد والفلترة ---
 function toggleSubjectGate(subjectKey, event) {
   if (event) event.stopPropagation();
   openSubjects[subjectKey] = !openSubjects[subjectKey];
@@ -1070,90 +965,39 @@ function renderSubjects() {
   if (!slider) return;
 
   const groupedCards = {};
-
   const selectEl = document.getElementById("subject");
   if (selectEl) {
     Array.from(selectEl.options).forEach(opt => {
       const name = opt.textContent.trim();
-      if (name && !groupedCards[name]) {
-        groupedCards[name] = [];
-      }
+      if (name && !groupedCards[name]) groupedCards[name] = [];
     });
   }
 
   cards.forEach(card => {
     const subjectName = (card.subject || "بدون مادة").trim();
-    if (!groupedCards[subjectName]) {
-      groupedCards[subjectName] = [];
-    }
+    if (!groupedCards[subjectName]) groupedCards[subjectName] = [];
     groupedCards[subjectName].push(card);
   });
 
   const isAllSelected = !selectedSubject;
-  const totalDue = cards.filter(c => isCardDue(c)).length;
-  const allReadyPct =
-    cards.length > 0 ? Math.round(((cards.length - totalDue) / cards.length) * 100) : 0;
-
   let html = `
-    <div class="subject-gate ${isAllSelected ? "selected-filter" : ""}">
-      <div class="subject-gate-header" onclick="selectSubjectFilter('', event)">
-        <span class="subject-gate-title">📚 الكل (${cards.length} • ${totalDue} مستحقة)</span>
-        <span class="subject-gate-arrow">${isAllSelected ? "✓" : "عرض"}</span>
-      </div>
-      <div class="gate-mini-progress">
-        <div class="gate-mini-progress-fill" style="width: ${allReadyPct}%;"></div>
-      </div>
+    <div class="subject-chip ${isAllSelected ? "active" : ""}" onclick="selectSubjectFilter('', event)">
+      <span>🌐 الكل</span>
+      <span class="subject-count">${cards.length}</span>
     </div>
   `;
 
-  Object.keys(groupedCards).forEach((subject, index) => {
-    const subjectCards = groupedCards[subject];
-    const dueInSubject = subjectCards.filter(c => isCardDue(c)).length;
-    const readyPct =
-      subjectCards.length > 0
-        ? Math.round(((subjectCards.length - dueInSubject) / subjectCards.length) * 100)
-        : 0;
-
-    const gateKey = `gate_${index}`;
-    const isOpen = !!openSubjects[gateKey];
-    const isFiltered =
-      (selectedSubject || "").trim().toLowerCase() === subject.toLowerCase();
-    const safeSubject = subject.replace(/'/g, "\\'");
-
-    const titlesListHtml =
-      subjectCards.length > 0
-        ? `<ul class="subject-card-titles">
-            ${subjectCards
-              .map(
-                c => `
-              <li class="subject-card-title-item" onclick="selectSubjectFilter('${safeSubject}', event)">
-                - ${escapeHtml(c.question || "بطاقة بدون عنوان")} <small>(${formatDueText(ensureFSRSData(c).fsrs.due)})</small>
-              </li>
-            `
-              )
-              .join("")}
-          </ul>`
-        : `<p class="empty-state">لا توجد بطاقات بعد في هذه المادة.</p>`;
+  Object.keys(groupedCards).forEach(subjName => {
+    const list = groupedCards[subjName];
+    const dueCount = list.filter(c => isCardDue(c)).length;
+    const isSelected = selectedSubject === subjName;
+    const dueBadge = dueCount > 0 ? `<span class="subject-due-badge">⚡ ${dueCount}</span>` : "";
 
     html += `
-      <div class="subject-gate ${isOpen ? "is-open" : ""} ${isFiltered ? "selected-filter" : ""}">
-        <div class="subject-gate-header" onclick="toggleSubjectGate('${gateKey}', event)">
-          <span class="subject-gate-title">${escapeHtml(subject)} ${dueInSubject > 0 ? `(${dueInSubject})` : ""}</span>
-          <span class="subject-gate-arrow">${isOpen ? "▲" : "▼"}</span>
-        </div>
-        <div class="gate-mini-progress">
-          <div class="gate-mini-progress-fill" style="width: ${readyPct}%;"></div>
-        </div>
-        <div class="subject-gate-body" style="display: ${isOpen ? "block" : "none"};">
-          <div class="subject-gate-count">عدد البطاقات: <strong>${subjectCards.length}</strong> (مستحقة: <strong>${dueInSubject}</strong>)</div>
-          ${titlesListHtml}
-          <button
-            type="button"
-            class="subject-filter-btn"
-            onclick="selectSubjectFilter('${safeSubject}', event)">
-            ${isFiltered ? "إلغاء الفلترة بهذه المادة" : "عرض بطاقات هذه المادة فقط"}
-          </button>
-        </div>
+      <div class="subject-chip ${isSelected ? "active" : ""}" onclick="selectSubjectFilter('${escapeHtml(subjName)}', event)">
+        <span>📚 ${escapeHtml(subjName)}</span>
+        ${dueBadge}
+        <span class="subject-count">${list.length}</span>
       </div>
     `;
   });
@@ -1161,661 +1005,362 @@ function renderSubjects() {
   slider.innerHTML = html;
 }
 
-function filterSubject(subject) {
-  selectedSubject = subject || "";
-  renderSubjects();
-  renderCards();
-}
-
-// --- المترجم الطبي وقاموس المصطلحات ---
-function normalizeArabic(text) {
-  return String(text || "")
-    .toLowerCase()
-    .replace(/[\u064B-\u065F]/g, "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/\bال/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-const LOCAL_MEDICAL_DICT = {
-  "dyspnea": "زلة تنفسية / ضيق نفس (dys- صعب + -pnea تنفس)",
-  "tachypnea": "تسرّع التنفس (tachy- سريع + -pnea تنفس)",
-  "bradycardia": "بطء القلب (brady- بطيء + cardi- قلب + -ia حالة)",
-  "tachycardia": "تسرّع القلب (tachy- سريع + cardi- قلب + -ia حالة)",
-  "hypertension": "ارتفاع ضغط الدم الشرياني",
-  "hypotension": "انخفاض ضغط الدم الشرياني",
-  "edema": "وذمة / تورم ناتج عن تجمع السوائل",
-  "hematuria": "بيلة دموية / وجود دم في البول",
-  "anemia": "فقر الدم",
-  "ischemia": "نقص التروية الدموية",
-  "infarction": "احتشاء / تموت نسيجي بسبب نقص التروية",
-  "inflammation": "التهاب",
-  "nephritis": "التهاب الكلية",
-  "hepatomegaly": "ضخامة الكبد",
-  "splenomegaly": "ضخامة الطحال",
-  "osteoporosis": "هشاشة العظام",
-  "arthritis": "التهاب المفاصل",
-  "meningitis": "التهاب السحايا",
-  "pneumonia": "ذات الرئة / التهاب رئوي",
-  "sepsis": "إنتان / تعفن الدم"
+// --- المترجم الطبي المطور ---
+const medicalDictionary = {
+  "dyspnea": { ar: "زلة تنفسية / ضيق في التنفس", cat: "أعراض تنفسية", prefix: "Dys- (صعوبة/خلل)", root: "pnea (تنفس)" },
+  "tachycardia": { ar: "تسرع القلب", cat: "أعراض قلبية", prefix: "Tachy- (سريع)", root: "cardia (قلب)" },
+  "bradycardia": { ar: "بطء القلب", cat: "أعراض قلبية", prefix: "Brady- (بطيء)", root: "cardia (قلب)" },
+  "hypertension": { ar: "ارتفاع توتر شرياني / ضغط مرتفع", cat: "أمراض قلبية وعائية", prefix: "Hyper- (فوق/مرتفع)", root: "tension (ضغط)" },
+  "hypotension": { ar: "انخفاض ضغط الدم", cat: "أمراض قلبية وعائية", prefix: "Hypo- (تحت/منخفض)", root: "tension (ضغط)" },
+  "edema": { ar: "وذمة / تجمع سوائل", cat: "علامات سريرية", prefix: "-", root: "Edema (تورم)" },
+  "cyanosis": { ar: "زراق / لون أزرق للجلد والأغشية", cat: "علامات سريرية", prefix: "Cyan- (أزرق)", root: "-osis (حالة مرضية)" },
+  "analgesic": { ar: "مسكن ألم", cat: "أدوية", prefix: "An- (بدون)", root: "algesia (ألم)" },
+  "antibiotic": { ar: "صادات حيوية / مضاد حيوي", cat: "أدوية", prefix: "Anti- (ضد)", root: "bio (حيوي)" },
+  "pneumonia": { ar: "ذات الرئة / التهاب رئوي", cat: "أمراض تنفسية", prefix: "-", root: "Pneumo- (رئة) + -ia (التهاب/حالة)" },
+  "myocardial infarction": { ar: "احتشاء عضلة القلب (جلطة قلبية)", cat: "أمراض قلبية", prefix: "Myo- (عضلة) + cardial (قلبي)", root: "Infarction (نخر انسدادي)" },
+  "meningitis": { ar: "التهاب السحايا", cat: "أمراض عصبيّة", prefix: "Mening- (سحايا)", root: "-itis (التهاب)" }
 };
 
-const AR_TO_EN_MEDICAL_DICT = {
-  "زله تنفسيه": "Dyspnea",
-  "ضيق نفس": "Dyspnea",
-  "تسرع التنفس": "Tachypnea",
-  "بطء القلب": "Bradycardia",
-  "تسرع القلب": "Tachycardia",
-  "ارتفاع ضغط الدم": "Hypertension",
-  "انخفاض ضغط الدم": "Hypotension",
-  "فقر الدم": "Anemia",
-  "نقص الترويه": "Ischemia",
-  "نقص الترويه الدمويه": "Myocardial / Tissue Ischemia",
-  "احتشاء": "Infarction",
-  "احتشاء عضله القلب": "Myocardial Infarction (MI)",
-  "وذمه": "Edema",
-  "بيله دمويه": "Hematuria",
-  "التهاب السحايا": "Meningitis",
-  "ذات الرئه": "Pneumonia",
-  "التهاب رئوي": "Pneumonia",
-  "انتان": "Sepsis",
-  "تعفن الدم": "Sepsis",
-  "فشل كلوي": "Renal Failure / Nephropathy",
-  "قصور كلوي": "Renal Insufficiency",
-  "قصور القلب": "Heart Failure (HF)",
-  "جلطه دماغيه": "Cerebrovascular Accident / Stroke",
-  "سكته دماغيه": "Stroke / CVA",
-  "نزيف دماغي": "Intracranial / Cerebral Hemorrhage",
-  "تشنج": "Seizure / Convulsion",
-  "نوبه صرعيه": "Epileptic Seizure",
-  "يرقان": "Jaundice / Icterus",
-  "تليف الكبد": "Liver Cirrhosis",
-  "التهاب الكبد": "Hepatitis",
-  "قرحه معديه": "Gastric Ulcer",
-  "ارتجاع مريئي": "Gastroesophageal Reflux (GERD)",
-  "سكري": "Diabetes Mellitus (DM)",
-  "داء السكري": "Diabetes Mellitus",
-  "هبوط السكر": "Hypoglycemia",
-  "ارتفاع السكر": "Hyperglycemia",
-  "هشاشه العظام": "Osteoporosis",
-  "التهاب المفاصل": "Arthritis",
-  "التهاب الزائده الدوديه": "Appendicitis",
-  "حصوه كلوه": "Nephrolithiasis / Renal Stone",
-  "حصاه كلوه": "Nephrolithiasis / Kidney Stone",
-  "التهاب المسالك البوليه": "Urinary Tract Infection (UTI)",
-  "ضيق التنفس الليلي": "Paroxysmal Nocturnal Dyspnea (PND)",
-  "الم صدري": "Chest Pain / Angina",
-  "ذبحه صدريه": "Angina Pectoris",
-  "غثيان": "Nausea",
-  "اقياء": "Vomiting",
-  "اسهال": "Diarrhea",
-  "امساك": "Constipation",
-  "حمي": "Fever / Pyrexia",
-  "صداع": "Cephalalgia / Headache",
-  "دوار": "Vertigo / Dizziness",
-  "اغماء": "Syncope"
-};
+function translateMedicalTerm() {
+  const inputEl = document.getElementById("medTransInput");
+  const resultEl = document.getElementById("medTransResult");
+  const dirEl = document.getElementById("medTransDir");
+  if (!inputEl || !resultEl) return;
 
-let lastTranslatedText = "";
-
-function applyTranslationToField(fieldId) {
-  const target = document.getElementById(fieldId);
-  if (!target || !lastTranslatedText) return;
-  target.value = target.value.trim()
-    ? `${target.value.trim()}\n${lastTranslatedText}`
-    : lastTranslatedText;
-  toggleStudyDrawer(false);
-  target.focus();
-}
-
-function renderTranslatorOutput(sourceTerm, translatedText, sourceBadge) {
-  const box = document.getElementById("medTransResult");
-  if (!box) return;
-
-  lastTranslatedText = translatedText;
-
-  box.classList.remove("empty-state");
-  box.innerHTML = `
-    <div class="translator-result-header">
-      <strong>${escapeHtml(sourceTerm)}</strong>
-      <span class="hint-badge">${escapeHtml(sourceBadge)}</span>
-    </div>
-    <div>${escapeHtml(translatedText)}</div>
-    <div class="translator-insert-actions">
-      <button type="button" class="tool-btn" onclick="applyTranslationToField('question')">+ إضافة للسؤال</button>
-      <button type="button" class="tool-btn" onclick="applyTranslationToField('answer')">+ إضافة للجواب</button>
-      <button type="button" class="tool-btn" onclick="applyTranslationToField('hint')">+ إضافة للتلميح</button>
-    </div>
-  `;
-}
-
-async function translateMedicalTerm() {
-  const input = document.getElementById("medTransInput");
-  const dirSelect = document.getElementById("medTransDir");
-  const box = document.getElementById("medTransResult");
-  if (!input || !box) return;
-
-  const rawTerm = input.value.trim();
-  if (!rawTerm) {
-    alert("يرجى كتابة مصطلح طبي لترجمته.");
+  const query = inputEl.value.trim().toLowerCase();
+  if (!query) {
+    resultEl.innerHTML = `<span class="empty-state">يرجى كتابة مصطلح للبحث عنه.</span>`;
     return;
   }
 
-  const langpair = dirSelect ? dirSelect.value : "en|ar";
-  const lowerTerm = rawTerm.toLowerCase();
-  const normArTerm = normalizeArabic(rawTerm);
+  let foundKey = null;
+  let foundData = null;
 
-  if (langpair === "en|ar" && LOCAL_MEDICAL_DICT[lowerTerm]) {
-    renderTranslatorOutput(rawTerm, LOCAL_MEDICAL_DICT[lowerTerm], "قاموس طبي محلي");
-    return;
-  }
-
-  if (langpair === "ar|en") {
-    if (AR_TO_EN_MEDICAL_DICT[normArTerm]) {
-      renderTranslatorOutput(rawTerm, AR_TO_EN_MEDICAL_DICT[normArTerm], "قاموس طبي محلي");
-      return;
-    }
-    if (LOCAL_MEDICAL_DICT[lowerTerm]) {
-      renderTranslatorOutput(rawTerm, LOCAL_MEDICAL_DICT[lowerTerm], "قاموس طبي محلي");
-      return;
+  for (const [key, data] of Object.entries(medicalDictionary)) {
+    if (key.includes(query) || data.ar.toLowerCase().includes(query)) {
+      foundKey = key;
+      foundData = data;
+      break;
     }
   }
 
-  box.classList.remove("empty-state");
-  box.innerHTML = `<span class="shortcuts-note">جاري الترجمة...</span>`;
-
-  try {
-    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(rawTerm)}&langpair=${encodeURIComponent(langpair)}`;
-    const res = await fetch(url);
-    const data = await res.json();
-    const apiText = data?.responseData?.translatedText?.trim();
-
-    if (apiText) {
-      const badge =
-        langpair === "ar|en"
-          ? "ترجمة آلية (راجع المصطلح الطبي)"
-          : "ترجمة فورية";
-      renderTranslatorOutput(rawTerm, apiText, badge);
-    } else {
-      box.innerHTML = `<span class="shortcuts-note">لم يتم العثور على ترجمة مباشرة لهذا المصطلح.</span>`;
-    }
-  } catch (_) {
-    box.innerHTML = `<span class="shortcuts-note">تعذر الاتصال بخدمة الترجمة. جرّب مصطلحاً من القاموس المحلي أو تحقق من الإنترنت.</span>`;
+  if (foundData) {
+    resultEl.innerHTML = `
+      <div class="trans-result-card">
+        <h4>🔍 المصطلح: <code>${escapeHtml(foundKey)}</code></h4>
+        <p><strong>الترجمة / المعنى:</strong> ${escapeHtml(foundData.ar)}</p>
+        <p><strong>التصنيف:</strong> ${escapeHtml(foundData.cat)}</p>
+        <p><strong>البادئة والتشريح:</strong> ${escapeHtml(foundData.prefix)} | ${escapeHtml(foundData.root)}</p>
+      </div>
+    `;
+  } else {
+    resultEl.innerHTML = `
+      <div class="trans-result-card">
+        <p>لم يتم العثور على مطابقة دقيقة داخل القاموس المحلي للمصطلح: <strong>${escapeHtml(query)}</strong>.</p>
+        <p class="shortcuts-note">جرب البحث عن مصطلحات شائعة مثل: Dyspnea, Tachycardia, Hypertension, Pneumonia</p>
+      </div>
+    `;
   }
 }
 
-// --- القائمة الجانبية وملفات المحاضرات وأدوات الرسم ---
-let lectureItems = [];
-let activeLectureId = null;
-let lectureAnnotations = JSON.parse(localStorage.getItem("medstep_lecture_annotations")) || {};
-let lectureCustomNames = JSON.parse(localStorage.getItem("medstep_lecture_names")) || {};
-
-let annotationTool = "pen";
-let annotationColor = "#ffe066";
-let isDrawingAnnotation = false;
-let lastDrawPoint = null;
-
-// --- تخزين دائم لملفات المحاضرات عبر IndexedDB ---
-const LECTURE_DB_NAME = "MedStepLecturesDB";
-const LECTURE_STORE_NAME = "lectures";
-let lectureDbInstance = null;
-
-function openLectureDB() {
-  return new Promise((resolve, reject) => {
-    if (lectureDbInstance) {
-      resolve(lectureDbInstance);
-      return;
-    }
-
-    const request = indexedDB.open(LECTURE_DB_NAME, 1);
-
-    request.onupgradeneeded = function (event) {
-      const db = event.target.result;
-      if (!db.objectStoreNames.contains(LECTURE_STORE_NAME)) {
-        db.createObjectStore(LECTURE_STORE_NAME, { keyPath: "id" });
-      }
-    };
-
-    request.onsuccess = function (event) {
-      lectureDbInstance = event.target.result;
-      resolve(lectureDbInstance);
-    };
-
-    request.onerror = function (event) {
-      reject(event.target.error);
-    };
-  });
-}
-
-async function putLectureRecordToDB(record) {
-  const db = await openLectureDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(LECTURE_STORE_NAME, "readwrite");
-    const store = tx.objectStore(LECTURE_STORE_NAME);
-    const req = store.put(record);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function deleteLectureRecordFromDB(id) {
-  const db = await openLectureDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(LECTURE_STORE_NAME, "readwrite");
-    const store = tx.objectStore(LECTURE_STORE_NAME);
-    const req = store.delete(id);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function getAllLectureRecordsFromDB() {
-  const db = await openLectureDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(LECTURE_STORE_NAME, "readonly");
-    const store = tx.objectStore(LECTURE_STORE_NAME);
-    const req = store.getAll();
-    req.onsuccess = () => resolve(req.result || []);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function loadSavedLecturesFromDB() {
-  try {
-    lectureItems.forEach(item => {
-      if (item.objectUrl) {
-        try {
-          URL.revokeObjectURL(item.objectUrl);
-        } catch (_) {}
-      }
-    });
-
-    const records = await getAllLectureRecordsFromDB();
-    lectureItems = records.map(rec => ({
-      id: rec.id,
-      name: lectureCustomNames[rec.id] || rec.name,
-      mime: rec.mime || "",
-      objectUrl: rec.blob ? URL.createObjectURL(rec.blob) : ""
-    }));
-
-    renderLectureFilesList();
-
-    if (lectureItems.length > 0 && !activeLectureId) {
-      openLectureById(lectureItems[0].id);
-    }
-  } catch (_) {
-    renderLectureFilesList();
-  }
-}
+// --- القائمة الجانبية (المترجم والمحاضرات) ---
+let isDrawerOpen = false;
 
 function toggleStudyDrawer(forceState) {
+  isDrawerOpen = typeof forceState === "boolean" ? forceState : !isDrawerOpen;
   const drawer = document.getElementById("studyDrawer");
   const backdrop = document.getElementById("studyDrawerBackdrop");
-  if (!drawer || !backdrop) return;
+  if (drawer) drawer.classList.toggle("open", isDrawerOpen);
+  if (backdrop) backdrop.classList.toggle("open", isDrawerOpen);
+}
 
-  const shouldOpen =
-    typeof forceState === "boolean" ? forceState : !drawer.classList.contains("open");
+function switchDrawerTab(tabId) {
+  const btnTrans = document.getElementById("tabBtnTranslator");
+  const btnLect = document.getElementById("tabBtnLectures");
+  const panelTrans = document.getElementById("drawerTabTranslator");
+  const panelLect = document.getElementById("drawerTabLectures");
 
-  drawer.classList.toggle("open", shouldOpen);
-  backdrop.classList.toggle("open", shouldOpen);
-
-  if (shouldOpen && activeLectureId) {
-    setTimeout(resizeAndRestoreLectureCanvas, 80);
+  if (tabId === "translator") {
+    if (btnTrans) btnTrans.classList.add("active");
+    if (btnLect) btnLect.classList.remove("active");
+    if (panelTrans) panelTrans.classList.add("active");
+    if (panelLect) panelLect.classList.remove("active");
+  } else {
+    if (btnTrans) btnTrans.classList.remove("active");
+    if (btnLect) btnLect.classList.add("active");
+    if (panelTrans) panelTrans.classList.remove("active");
+    if (panelLect) panelLect.classList.add("active");
   }
 }
 
-function switchDrawerTab(tabName) {
-  const isTranslator = tabName === "translator";
-  document.getElementById("tabBtnTranslator")?.classList.toggle("active", isTranslator);
-  document.getElementById("tabBtnLectures")?.classList.toggle("active", !isTranslator);
-  document.getElementById("drawerTabTranslator")?.classList.toggle("active", isTranslator);
-  document.getElementById("drawerTabLectures")?.classList.toggle("active", !isTranslator);
+// --- عارض ملفات المحاضرات وأدوات التخطيط (Canvas Annotations) ---
+let lectureFiles = JSON.parse(localStorage.getItem("medstep_lectures") || "[]");
+let activeLectureId = null;
+let currentAnnotationTool = "pen"; // "pointer" | "pen" | "highlighter" | "eraser"
+let currentPenColor = "#ffe066";
 
-  if (!isTranslator && activeLectureId) {
-    setTimeout(resizeAndRestoreLectureCanvas, 80);
-  }
+let isDrawing = false;
+let lastX = 0;
+let lastY = 0;
+
+function saveLecturesToStorage() {
+  localStorage.setItem("medstep_lectures", JSON.stringify(lectureFiles));
 }
 
-function saveLectureMetadata() {
-  localStorage.setItem("medstep_lecture_names", JSON.stringify(lectureCustomNames));
-  localStorage.setItem("medstep_lecture_annotations", JSON.stringify(lectureAnnotations));
-}
+function handleLectureFilesUpload(event) {
+  const files = event.target.files;
+  if (!files || files.length === 0) return;
 
-async function handleLectureFilesUpload(event) {
-  const files = Array.from(event.target.files || []);
-  if (files.length === 0) return;
-
-  for (const file of files) {
-    const id = `lec_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
-    const defaultName = file.name.replace(/\.[^/.]+$/, "") || file.name;
-    const customName = lectureCustomNames[id] || defaultName;
-    const objectUrl = URL.createObjectURL(file);
-
-    const record = {
-      id,
-      name: customName,
-      mime: file.type || "",
-      blob: file,
-      createdAt: Date.now()
+  Array.from(files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      const newLecture = {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        name: file.name,
+        type: file.type,
+        data: e.target.result,
+        annotations: []
+      };
+      lectureFiles.push(newLecture);
+      saveLecturesToStorage();
+      renderLectureFilesList();
+      if (!activeLectureId) selectLectureFile(newLecture.id);
     };
-
-    try {
-      await putLectureRecordToDB(record);
-    } catch (_) {}
-
-    lectureItems.push({
-      id,
-      name: customName,
-      mime: file.type || "",
-      objectUrl
-    });
-
-    if (!activeLectureId) {
-      activeLectureId = id;
-    }
-  }
-
+    reader.readAsDataURL(file);
+  });
   event.target.value = "";
-  renderLectureFilesList();
-  if (activeLectureId) {
-    openLectureById(activeLectureId);
-  }
 }
 
 function renderLectureFilesList() {
   const listEl = document.getElementById("lectureFilesList");
   if (!listEl) return;
 
-  if (lectureItems.length === 0) {
-    listEl.innerHTML = `<p class="empty-state">لم يتم تحميل ملفات محاضرات بعد.</p>`;
+  if (lectureFiles.length === 0) {
+    listEl.innerHTML = `<p class="shortcuts-note">لم تقم بإرفاق أي ملفات محاضرة بعد. اضغط فوق لإضافة ملف PDF أو صور.</p>`;
     return;
   }
 
-  listEl.innerHTML = lectureItems
-    .map(item => {
-      const isActive = item.id === activeLectureId;
-      return `
-        <div class="lecture-file-item ${isActive ? "active" : ""}">
-          <span class="lecture-file-name" onclick="openLectureById('${item.id}')">
-            📄 ${escapeHtml(item.name)}
-          </span>
-          <div class="lecture-file-actions">
-            <button type="button" class="tool-btn" onclick="renameLectureById('${item.id}')" title="تغيير الاسم">✏️</button>
-            <button type="button" class="delete-btn" onclick="removeLectureById('${item.id}')" title="حذف">✕</button>
-          </div>
-        </div>
-      `;
-    })
-    .join("");
+  listEl.innerHTML = lectureFiles.map(lec => `
+    <div class="lecture-item ${lec.id === activeLectureId ? "active" : ""}" onclick="selectLectureFile(${lec.id})">
+      <span class="lecture-item-name">📄 ${escapeHtml(lec.name)}</span>
+      <button type="button" class="delete-btn" onclick="event.stopPropagation(); deleteLectureFile(${lec.id})">حذف</button>
+    </div>
+  `).join("");
 }
 
-function openLectureById(id) {
-  const item = lectureItems.find(x => x.id === id);
-  const workspace = document.getElementById("lectureWorkspace");
-  const titleEl = document.getElementById("activeLectureTitle");
-  const hostEl = document.getElementById("lectureContentHost");
-
-  if (!item || !workspace || !titleEl || !hostEl) return;
-
-  saveCurrentLectureAnnotationSnapshot();
-  activeLectureId = item.id;
-  titleEl.textContent = item.name;
-  workspace.style.display = "block";
-
-  if (item.mime.startsWith("image/")) {
-    hostEl.innerHTML = `<img src="${item.objectUrl}" alt="${escapeHtml(item.name)}">`;
-  } else {
-    hostEl.innerHTML = `<iframe src="${item.objectUrl}" title="${escapeHtml(item.name)}"></iframe>`;
-  }
-
+function selectLectureFile(id) {
+  activeLectureId = id;
   renderLectureFilesList();
-  setTimeout(resizeAndRestoreLectureCanvas, 80);
+
+  const host = document.getElementById("lectureContentHost");
+  const titleEl = document.getElementById("activeLectureTitle");
+  if (!host) return;
+
+  const lec = lectureFiles.find(l => l.id === id);
+  if (!lec) return;
+
+  if (titleEl) titleEl.textContent = lec.name;
+
+  if (lec.type.startsWith("image/")) {
+    host.innerHTML = `<img src="${lec.data}" alt="محاضرة" class="lecture-media-view" id="activeLectureMediaImg" onload="initLectureCanvas()">`;
+  } else if (lec.type === "application/pdf") {
+    host.innerHTML = `<iframe src="${lec.data}" class="lecture-pdf-view" id="activeLectureMediaPdf"></iframe><div class="pdf-fallback-note">إذا لم يظهر الـ PDF مباشرة، تأكد من دعم المتصفح لعرض ملفات الـ PDF داخل الإطار.</div>`;
+    setTimeout(initLectureCanvas, 300);
+  } else {
+    host.innerHTML = `<div class="lecture-text-view">${escapeHtml(lec.data)}</div>`;
+    setTimeout(initLectureCanvas, 300);
+  }
 }
 
-async function renameLectureById(id) {
-  const item = lectureItems.find(x => x.id === id);
-  if (!item) return;
-
-  const nextName = prompt("اكتب الاسم الجديد للمحاضرة:", item.name);
-  if (nextName && nextName.trim()) {
-    const trimmed = nextName.trim();
-    item.name = trimmed;
-    lectureCustomNames[id] = trimmed;
-    saveLectureMetadata();
-
-    try {
-      const records = await getAllLectureRecordsFromDB();
-      const target = records.find(r => r.id === id);
-      if (target) {
-        target.name = trimmed;
-        await putLectureRecordToDB(target);
-      }
-    } catch (_) {}
-
-    if (activeLectureId === id) {
-      const titleEl = document.getElementById("activeLectureTitle");
-      if (titleEl) titleEl.textContent = item.name;
-    }
-    renderLectureFilesList();
+function deleteLectureFile(id) {
+  lectureFiles = lectureFiles.filter(l => l.id !== id);
+  if (activeLectureId === id) {
+    activeLectureId = lectureFiles.length > 0 ? lectureFiles[0].id : null;
+  }
+  saveLecturesToStorage();
+  renderLectureFilesList();
+  if (activeLectureId) {
+    selectLectureFile(activeLectureId);
+  } else {
+    const host = document.getElementById("lectureContentHost");
+    if (host) host.innerHTML = "";
+    const titleEl = document.getElementById("activeLectureTitle");
+    if (titleEl) titleEl.textContent = "اختر محاضرة";
   }
 }
 
 function renameActiveLecture() {
-  if (activeLectureId) {
-    renameLectureById(activeLectureId);
+  const lec = lectureFiles.find(l => l.id === activeLectureId);
+  if (!lec) return;
+  const newName = prompt("أدخل الاسم الجديد للمحاضرة:", lec.name);
+  if (newName && newName.trim()) {
+    lec.name = newName.trim();
+    saveLecturesToStorage();
+    renderLectureFilesList();
+    const titleEl = document.getElementById("activeLectureTitle");
+    if (titleEl) titleEl.textContent = lec.name;
   }
 }
 
-async function removeLectureById(id) {
-  const idx = lectureItems.findIndex(x => x.id === id);
-  if (idx === -1) return;
-
-  const [removed] = lectureItems.splice(idx, 1);
-  if (removed?.objectUrl) {
-    try {
-      URL.revokeObjectURL(removed.objectUrl);
-    } catch (_) {}
-  }
-
-  delete lectureAnnotations[id];
-  delete lectureCustomNames[id];
-  saveLectureMetadata();
-
-  try {
-    await deleteLectureRecordFromDB(id);
-  } catch (_) {}
-
-  if (activeLectureId === id) {
-    activeLectureId = lectureItems[0]?.id || null;
-    const workspace = document.getElementById("lectureWorkspace");
-    if (activeLectureId) {
-      openLectureById(activeLectureId);
-    } else if (workspace) {
-      workspace.style.display = "none";
-    }
-  }
-  renderLectureFilesList();
-}
-
-function setAnnotationTool(toolName) {
-  annotationTool = toolName;
-  const canvas = document.getElementById("lectureAnnotationCanvas");
-
-  document.getElementById("toolPointerBtn")?.classList.toggle("active-tool", toolName === "pointer");
-  document.getElementById("toolPenBtn")?.classList.toggle("active-tool", toolName === "pen");
-  document.getElementById("toolHighlighterBtn")?.classList.toggle("active-tool", toolName === "highlighter");
-  document.getElementById("toolEraserBtn")?.classList.toggle("active-tool", toolName === "eraser");
-
-  if (canvas) {
-    canvas.classList.toggle("pointer-mode", toolName === "pointer");
-    if (toolName === "eraser") {
-      canvas.style.cursor = "cell";
-    } else if (toolName === "pointer") {
-      canvas.style.cursor = "default";
-    } else {
-      canvas.style.cursor = "crosshair";
-    }
-  }
-}
-
-function selectAnnotationColor(colorHex, btnEl) {
-  annotationColor = colorHex;
-  document.querySelectorAll(".color-swatch").forEach(btn => btn.classList.remove("active"));
-  if (btnEl) btnEl.classList.add("active");
-  if (annotationTool === "eraser") {
-    setAnnotationTool("highlighter");
-  }
-}
-
-function getCanvasRelativePoint(canvas, clientX, clientY) {
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: ((clientX - rect.left) / rect.width) * canvas.width,
-    y: ((clientY - rect.top) / rect.height) * canvas.height
-  };
-}
-
-function saveCurrentLectureAnnotationSnapshot() {
-  const canvas = document.getElementById("lectureAnnotationCanvas");
-  if (!canvas || !activeLectureId) return;
-  try {
-    lectureAnnotations[activeLectureId] = canvas.toDataURL("image/png");
-    saveLectureMetadata();
-  } catch (_) {}
-}
-
-function resizeAndRestoreLectureCanvas() {
+function toggleLectureFullScreen() {
   const stage = document.getElementById("lectureStage");
-  const canvas = document.getElementById("lectureAnnotationCanvas");
-  if (!stage || !canvas) return;
-
-  const prevDataUrl = activeLectureId ? lectureAnnotations[activeLectureId] : null;
-  const width = Math.max(300, stage.clientWidth);
-  const height = Math.max(360, stage.clientHeight);
-
-  canvas.width = width;
-  canvas.height = height;
-
-  const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, width, height);
-
-  if (prevDataUrl) {
-    const img = new Image();
-    img.onload = function () {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    };
-    img.src = prevDataUrl;
+  if (!stage) return;
+  if (!document.fullscreenElement) {
+    stage.requestFullscreen?.();
+  } else {
+    document.exitFullscreen?.();
   }
+}
+
+function setAnnotationTool(tool) {
+  currentAnnotationTool = tool;
+  document.getElementById("toolPointerBtn")?.classList.toggle("active-tool", tool === "pointer");
+  document.getElementById("toolPenBtn")?.classList.toggle("active-tool", tool === "pen");
+  document.getElementById("toolHighlighterBtn")?.classList.toggle("active-tool", tool === "highlighter");
+  document.getElementById("toolEraserBtn")?.classList.toggle("active-tool", tool === "eraser");
+
+  const canvas = document.getElementById("lectureAnnotationCanvas");
+  if (canvas) canvas.style.pointerEvents = tool === "pointer" ? "none" : "auto";
+}
+
+function selectAnnotationColor(color, btnEl) {
+  currentPenColor = color;
+  document.querySelectorAll(".color-swatch").forEach(s => s.classList.remove("active"));
+  if (btnEl) btnEl.classList.add("active");
 }
 
 function clearCurrentLectureAnnotations() {
+  const lec = lectureFiles.find(l => l.id === activeLectureId);
+  if (!lec) return;
+  lec.annotations = [];
+  saveLecturesToStorage();
+  redrawCanvasAnnotations();
+}
+
+function initLectureCanvas() {
   const canvas = document.getElementById("lectureAnnotationCanvas");
-  if (!canvas || !activeLectureId) return;
-  const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  delete lectureAnnotations[activeLectureId];
-  saveLectureMetadata();
+  const stage = document.getElementById("lectureStage");
+  if (!canvas || !stage) return;
+
+  canvas.width = stage.clientWidth;
+  canvas.height = Math.max(stage.clientHeight, 600);
+  redrawCanvasAnnotations();
+
+  canvas.onmousedown = startDrawing;
+  canvas.onmousemove = drawOnCanvas;
+  canvas.onmouseup = stopDrawing;
+  canvas.onmouseleave = stopDrawing;
+
+  canvas.ontouchstart = (e) => {
+    const touch = e.touches[0];
+    const mouseEvent = new MouseEvent("mousedown", { clientX: touch.clientX, clientY: touch.clientY });
+    canvas.dispatchEvent(mouseEvent);
+    e.preventDefault();
+  };
+  canvas.ontouchmove = (e) => {
+    const touch = e.touches[0];
+    const mouseEvent = new MouseEvent("mousemove", { clientX: touch.clientX, clientY: touch.clientY });
+    canvas.dispatchEvent(mouseEvent);
+    e.preventDefault();
+  };
+  canvas.ontouchend = () => {
+    const mouseEvent = new MouseEvent("mouseup", {});
+    canvas.dispatchEvent(mouseEvent);
+  };
 }
 
-async function toggleLectureFullScreen() {
-  const workspace = document.getElementById("lectureWorkspace");
-  const btn = document.getElementById("lectureFullscreenBtn");
-  if (!workspace) return;
-
-  const willExpand = !workspace.classList.contains("is-fullscreen");
-  workspace.classList.toggle("is-fullscreen", willExpand);
-
-  if (btn) {
-    btn.textContent = willExpand ? "🗗 خروج من ملء الشاشة" : "⛶ ملء الشاشة";
-  }
-
-  try {
-    if (willExpand && workspace.requestFullscreen && !document.fullscreenElement) {
-      await workspace.requestFullscreen();
-    } else if (!willExpand && document.fullscreenElement && document.exitFullscreen) {
-      await document.exitFullscreen();
-    }
-  } catch (_) {}
-
-  setTimeout(resizeAndRestoreLectureCanvas, 100);
-}
-
-document.addEventListener("fullscreenchange", function () {
-  const workspace = document.getElementById("lectureWorkspace");
-  const btn = document.getElementById("lectureFullscreenBtn");
-  if (workspace && !document.fullscreenElement) {
-    workspace.classList.remove("is-fullscreen");
-    if (btn) btn.textContent = "⛶ ملء الشاشة";
-    setTimeout(resizeAndRestoreLectureCanvas, 80);
-  }
-});
-
-function initLectureCanvasEvents() {
+function startDrawing(e) {
+  if (currentAnnotationTool === "pointer") return;
+  isDrawing = true;
   const canvas = document.getElementById("lectureAnnotationCanvas");
   if (!canvas) return;
-
-  canvas.addEventListener("pointerdown", function (e) {
-    if (!activeLectureId || annotationTool === "pointer") return;
-    isDrawingAnnotation = true;
-    lastDrawPoint = getCanvasRelativePoint(canvas, e.clientX, e.clientY);
-  });
-
-  canvas.addEventListener("pointermove", function (e) {
-    if (!isDrawingAnnotation || !lastDrawPoint || annotationTool === "pointer") return;
-    const pt = getCanvasRelativePoint(canvas, e.clientX, e.clientY);
-    const ctx = canvas.getContext("2d");
-
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    if (annotationTool === "eraser") {
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.lineWidth = 22;
-      ctx.strokeStyle = "rgba(0,0,0,1)";
-    } else if (annotationTool === "highlighter") {
-      ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = 0.38;
-      ctx.lineWidth = 18;
-      ctx.strokeStyle = annotationColor;
-    } else {
-      ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = 2.6;
-      ctx.strokeStyle = annotationColor === "#ffe066" ? "#4b3873" : annotationColor;
-    }
-
-    ctx.beginPath();
-    ctx.moveTo(lastDrawPoint.x, lastDrawPoint.y);
-    ctx.lineTo(pt.x, pt.y);
-    ctx.stroke();
-    ctx.restore();
-
-    lastDrawPoint = pt;
-  });
-
-  function stopDrawing() {
-    if (!isDrawingAnnotation) return;
-    isDrawingAnnotation = false;
-    lastDrawPoint = null;
-    saveCurrentLectureAnnotationSnapshot();
-  }
-
-  canvas.addEventListener("pointerup", stopDrawing);
-  canvas.addEventListener("pointerleave", stopDrawing);
+  const rect = canvas.getBoundingClientRect();
+  lastX = e.clientX - rect.left;
+  lastY = e.clientY - rect.top;
 }
 
-window.onload = function () {
+function drawOnCanvas(e) {
+  if (!isDrawing || currentAnnotationTool === "pointer") return;
+  const canvas = document.getElementById("lectureAnnotationCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const rect = canvas.getBoundingClientRect();
+  const currentX = e.clientX - rect.left;
+  const currentY = e.clientY - rect.top;
+
+  const strokeData = {
+    x1: lastX,
+    y1: lastY,
+    x2: currentX,
+    y2: currentY,
+    tool: currentAnnotationTool,
+    color: currentPenColor
+  };
+
+  const lec = lectureFiles.find(l => l.id === activeLectureId);
+  if (lec) {
+    if (!lec.annotations) lec.annotations = [];
+    lec.annotations.push(strokeData);
+    saveLecturesToStorage();
+  }
+
+  drawStroke(ctx, strokeData);
+  lastX = currentX;
+  lastY = currentY;
+}
+
+function stopDrawing() {
+  isDrawing = false;
+}
+
+function drawStroke(ctx, s) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(s.x1, s.y1);
+  ctx.lineTo(s.x2, s.y2);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  if (s.tool === "pen") {
+    ctx.strokeStyle = "#241f33";
+    ctx.lineWidth = 2.5;
+    ctx.globalAlpha = 1.0;
+  } else if (s.tool === "highlighter") {
+    ctx.strokeStyle = s.color || "#ffe066";
+    ctx.lineWidth = 18;
+    ctx.globalAlpha = 0.38;
+  } else if (s.tool === "eraser") {
+    ctx.strokeStyle = "rgba(0,0,0,1)";
+    ctx.lineWidth = 24;
+    ctx.globalCompositeOperation = "destination-out";
+  }
+
+  ctx.stroke();
+  ctx.restore();
+}
+
+function redrawCanvasAnnotations() {
+  const canvas = document.getElementById("lectureAnnotationCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const lec = lectureFiles.find(l => l.id === activeLectureId);
+  if (!lec || !lec.annotations) return;
+
+  lec.annotations.forEach(s => {
+    drawStroke(ctx, s);
+  });
+}
+
+// --- التهيئة الأولية عند التحميل ---
+document.addEventListener("DOMContentLoaded", () => {
   applyDarkModeUI();
   renderCards();
   updateStats();
   renderSubjects();
-  updateTimerUI();
-  updateImagePreviewUI();
-  initLectureCanvasEvents();
-  loadSavedLecturesFromDB();
-};
+  renderLectureFilesList();
+  if (lectureFiles.length > 0) {
+    selectLectureFile(lectureFiles[0].id);
+  }
+});
