@@ -573,3 +573,74 @@ body.focus-mode .review-section-card {
   font-size: 16px;
   color: var(--purple-dark);
 }
+.floating-timer {
+  position: fixed;
+  bottom: 18px;
+  left: 18px;
+  z-index: 9999;
+  min-width: 210px;
+  background: #ffffff;
+  border: 2px solid var(--purple-main);
+  border-radius: 14px;
+  box-shadow: 0 12px 28px rgba(75, 56, 115, 0.22);
+  overflow: hidden;
+  font-family: inherit;
+}
+
+.floating-timer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: linear-gradient(120deg, var(--purple-dark), var(--purple-main));
+  color: #ffffff;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.floating-collapse-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border-radius: 6px;
+  width: 24px;
+  height: 22px;
+  line-height: 1;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.floating-collapse-btn:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.floating-timer-body {
+  padding: 10px 12px;
+  text-align: center;
+  background: #fcfbfe;
+}
+
+.floating-timer-clock {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--purple-dark);
+  margin-bottom: 8px;
+  direction: ltr;
+}
+
+.floating-timer-actions {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.floating-timer.minimized .floating-timer-body {
+  display: none;
+}
+
+/* ضمان بقاء نافذة المؤقت ظاهرة حتى في وضع التركيز */
+body.focus-mode #floatingTimerModal {
+  display: block !important;
+}
