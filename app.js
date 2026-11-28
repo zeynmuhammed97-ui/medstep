@@ -1117,3 +1117,58 @@ window.onload = function () {
   updateTimerUI();
   updateImagePreviewUI();
 };
+let isFullScreenReview = false;
+
+function syncFullScreenReviewUI() {
+  const active =
+    isFullScreenReview || Boolean(document.fullscreenElement);
+
+  document.body.classList.toggle("fullscreen-review-mode", active);
+
+  document.querySelectorAll(".fullscreen-review-btn").forEach(btn => {
+    btn.textContent = active ? "🗗 خروج من ملء الشاشة" : "⛶ ملء الشاشة وتركيز";
+  });
+}
+
+async function toggleFullScreenReview() {
+  const currentlyActive =
+    isFullScreenReview || Boolean(document.fullscreenElement);
+
+  if (!currentlyActive) {
+    isFullScreenReview = true;
+    isFocusMode = true;
+    document.body.classList.add("focus-mode");
+    document.querySelectorAll(".focus-toggle-btn").forEach(btn => {
+      btn.textContent = "🔓 خروج من التركيز";
+    });
+
+    if (!currentReviewCard && cards.length > 0) {
+      startReview();
+    }
+
+    syncFullScreenReviewUI();
+
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (_) {
+      // في حال حظر المتصفح ملء الشاشة التلقائي، يظل وضع ملء المساحة والتركيز شغالاً بسلاسة
+    }
+  } else {
+    isFullScreenReview = false;
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    } catch (_) {}
+    syncFullScreenReviewUI();
+  }
+}
+
+document.addEventListener("fullscreenchange", function () {
+  if (!document.fullscreenElement) {
+    isFullScreenReview = false;
+  }
+  syncFullScreenReviewUI();
+});
