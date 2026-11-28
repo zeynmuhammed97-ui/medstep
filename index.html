@@ -193,7 +193,7 @@
       </div>
     </div>
 
-    <!-- تبويب ملفات المحاضرات وأدوات التحديد -->
+    <!-- تبويب ملفات المحاضرات (تصفح فقط) -->
     <div id="drawerTabLectures" class="drawer-tab-panel">
       <div class="lecture-upload-bar">
         <label class="btn secondary-btn import-label">
@@ -204,7 +204,8 @@
 
       <div id="lectureFilesList" class="lecture-files-list"></div>
 
-     <div class="lecture-active-bar">
+      <div id="lectureWorkspace" class="lecture-workspace" style="display: none;">
+        <div class="lecture-active-bar">
           <strong id="activeLectureTitle">اختر محاضرة</strong>
           <div class="header-tools">
             <button type="button" class="tool-btn" id="lectureFullscreenBtn" onclick="toggleLectureFullScreen()">
@@ -214,37 +215,8 @@
           </div>
         </div>
 
-        <!-- شريط أدوات السهم والقلم والهايلايتر والممحاة -->
-        <div class="annotation-toolbar">
-          <button type="button" class="tool-btn" id="toolPointerBtn" onclick="setAnnotationTool('pointer')">
-            ➤ سهم
-          </button>
-          <button type="button" class="tool-btn active-tool" id="toolPenBtn" onclick="setAnnotationTool('pen')">
-            ✏️ قلم
-          </button>
-          <button type="button" class="tool-btn" id="toolHighlighterBtn" onclick="setAnnotationTool('highlighter')">
-            🖍️ هايلايتر
-          </button>
-          <button type="button" class="tool-btn" id="toolEraserBtn" onclick="setAnnotationTool('eraser')">
-            🧽 ممحاة
-          </button>
-
-          <div class="highlighter-colors" id="highlighterColorsGroup" title="ألوان الهايلايتر والقلم">
-            <button type="button" class="color-swatch active" data-color="#ffe066" style="background:#ffe066;" onclick="selectAnnotationColor('#ffe066', this)"></button>
-            <button type="button" class="color-swatch" data-color="#8ce99a" style="background:#8ce99a;" onclick="selectAnnotationColor('#8ce99a', this)"></button>
-            <button type="button" class="color-swatch" data-color="#74c0fc" style="background:#74c0fc;" onclick="selectAnnotationColor('#74c0fc', this)"></button>
-            <button type="button" class="color-swatch" data-color="#faa2c1" style="background:#faa2c1;" onclick="selectAnnotationColor('#faa2c1', this)"></button>
-          </div>
-
-          <button type="button" class="delete-btn" onclick="clearCurrentLectureAnnotations()">
-            🗑 مسح التخطيط
-          </button>
-        </div>
-
-        <!-- مساحة عرض الملف مع طبقة الرسم التفاعلية -->
-        <div id="lectureStage" class="lecture-stage">
+        <div id="lectureStage" class="lecture-stage" style="background: var(--bg-card); min-height: 480px; overflow: auto; border-radius: 10px; border: 1.5px solid var(--purple-border);">
           <div id="lectureContentHost" class="lecture-content-host"></div>
-          <canvas id="lectureAnnotationCanvas" class="lecture-annotation-canvas"></canvas>
         </div>
       </div>
     </div>
