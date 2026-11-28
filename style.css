@@ -998,3 +998,10 @@ body.fullscreen-review-mode #floatingTimerModal {
     grid-template-columns: 1fr;
   }
 }
+header {
+  background: rgba(86, 66, 130, 0.85); /* لون بنفسجي شفاف */
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
