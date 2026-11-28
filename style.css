@@ -556,3 +556,20 @@ body.focus-mode .review-section-card {
     height: 220px;
   }
 }
+.review-timer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-soft);
+  border: 1px solid var(--purple-border);
+  padding: 8px 12px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+  font-size: 13.5px;
+}
+
+.review-timer-bar strong {
+  font-size: 16px;
+  color: var(--purple-dark);
+}
