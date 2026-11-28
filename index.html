@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="MedStep — تطبيق بطاقات دراسية طبية مع نظام FSRS للمراجعة المتباعدة، مؤقت بومودورو، مترجم طبي، وعارض محاضرات.">
   <title>MedStep</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,23 +15,31 @@
 
 <body>
 
+  <noscript>
+    <div style="padding:20px; text-align:center; background:#f9e6e6; color:#9e2f2f; font-family:sans-serif;">
+      ⚠️ هذا التطبيق يحتاج JavaScript ليعمل. يرجى تفعيله في المتصفح.
+    </div>
+  </noscript>
+
   <div class="container">
 
     <header>
-      <div>
+      <div class="brand-box">
         <h1>🩺 MedStep</h1>
         <p>خطوة يومية نحو طبيب أفضل</p>
       </div>
 
       <div class="header-tools">
-        <button type="button" class="tool-btn" onclick="toggleStudyDrawer()">
-          ☰ مترجم ومحاضرات
+        <button type="button" class="tool-btn icon-tool" onclick="toggleStudyDrawer()" title="مترجم ومحاضرات">
+          <span>🧰</span> <span class="btn-text">المكتبة والمترجم</span>
         </button>
-        <button type="button" class="tool-btn" id="themeToggleBtn" onclick="toggleDarkMode()">
-          🌙 وضع ليلي
+
+        <button type="button" class="tool-btn icon-tool" id="themeToggleBtn" onclick="toggleDarkMode()" title="تغيير الثيم">
+          <span>🌙</span>
         </button>
-        <button type="button" class="tool-btn focus-toggle-btn" id="focusModeBtn" onclick="toggleFocusMode()">
-          🎯 وضع التركيز
+
+        <button type="button" class="tool-btn focus-toggle-btn icon-tool" id="focusModeBtn" onclick="toggleFocusMode()" title="وضع التركيز">
+          <span>🎯</span> <span class="btn-text">تركيز</span>
         </button>
       </div>
     </header>
@@ -64,12 +73,12 @@
       <h2>📝 إضافة بطاقة جديدة</h2>
 
       <select id="subject">
-        <option>🦴تشريح 1</option>
-        <option>🩸فيزيولوجيا مرضية</option>
-        <option>🔍اعراض وتشخيص</option>
-        <option>🔬تشريح مرضي 1</option>
-        <option>💊1 أدوية</option>
-        <option>🧫1 أحياء دقيقة</option>
+        <option value="تشريح 1">🦴 تشريح 1</option>
+        <option value="فيزيولوجيا مرضية">🩸 فيزيولوجيا مرضية</option>
+        <option value="اعراض وتشخيص">🔍 اعراض وتشخيص</option>
+        <option value="تشريح مرضي 1">🔬 تشريح مرضي 1</option>
+        <option value="أدوية 1">💊 أدوية 1</option>
+        <option value="أحياء دقيقة 1">🧫 أحياء دقيقة 1</option>
       </select>
 
       <br><br>
@@ -145,7 +154,7 @@
     <section class="card cards-library-section">
       <h2>📚 بطاقاتي</h2>
 
-      <input id="searchInput" placeholder="ابحث عن بطاقة..." onkeyup="renderCards()">
+      <input id="searchInput" placeholder="ابحث عن بطاقة..." oninput="renderCards()">
 
       <br><br>
 
@@ -242,23 +251,3 @@
 
 </body>
 </html>
-<header>
-  <div class="brand-box">
-    <h1>🩺 MedStep</h1>
-    <p>خطوة يومية نحو طبيب أفضل</p>
-  </div>
-
-  <div class="header-tools">
-    <button type="button" class="tool-btn icon-tool" onclick="toggleStudyDrawer()" title="مترجم ومحاضرات">
-      <span>🧰</span> <span class="btn-text">المكتبة والمترجم</span>
-    </button>
-    
-    <button type="button" class="tool-btn icon-tool" id="themeToggleBtn" onclick="toggleDarkMode()" title="تغيير الثيم">
-      <span>🌙</span>
-    </button>
-    
-    <button type="button" class="tool-btn focus-toggle-btn icon-tool" id="focusModeBtn" onclick="toggleFocusMode()" title="وضع التركيز">
-      <span>🎯</span> <span class="btn-text">تركيز</span>
-    </button>
-  </div>
-</header>
