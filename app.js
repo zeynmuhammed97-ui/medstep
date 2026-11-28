@@ -1148,7 +1148,7 @@ function renderLectureFilesList() {
   `).join("");
 }
 
-function selectLectureFile(id) {
+ffunction selectLectureFile(id) {
   activeLectureId = id;
   renderLectureFilesList();
 
@@ -1164,7 +1164,16 @@ function selectLectureFile(id) {
   if (lec.type.startsWith("image/")) {
     host.innerHTML = `<img src="${lec.data}" alt="محاضرة" class="lecture-media-view" id="activeLectureMediaImg" onload="initLectureCanvas()">`;
   } else if (lec.type === "application/pdf") {
-    host.innerHTML = `<iframe src="${lec.data}" class="lecture-pdf-view" id="activeLectureMediaPdf"></iframe><div class="pdf-fallback-note">إذا لم يظهر الـ PDF مباشرة، تأكد من دعم المتصفح لعرض ملفات الـ PDF داخل الإطار.</div>`;
+    // حل مشكلة عدم ظهور الـ PDF عبر إضافة زر وممكّن عرض مباشر
+    host.innerHTML = `
+      <div style="padding: 30px; text-align: center;">
+        <p style="margin-bottom: 15px; font-weight: 700; color: var(--text-main);">📄 ملف PDF جاهز: ${escapeHtml(lec.name)}</p>
+        <a href="${lec.data}" target="_blank" class="btn" style="display: inline-block; text-decoration: none; margin-bottom: 15px;">
+          📂 فتح وقراءة الملف في نافذة مستقلة
+        </a>
+        <p class="shortcuts-note" style="margin-top: 10px;">ملاحظة: يمكنك التخطيط والكتابة فوق هذه المساحة بعد فتح الملف أو اعتماده كمرجع، أو رفع المحاضرة كصور لتظهر مباشرة داخل التطبيق.</p>
+      </div>
+    `;
     setTimeout(initLectureCanvas, 300);
   } else {
     host.innerHTML = `<div class="lecture-text-view">${escapeHtml(lec.data)}</div>`;
