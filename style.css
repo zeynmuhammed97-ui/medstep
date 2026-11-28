@@ -1109,3 +1109,31 @@ body.fullscreen-review-mode #floatingTimerModal {
   cursor: crosshair;
   z-index: 5;
 }
+/* تمرير طبقة الرسم عند اختيار أداة السهم */
+.lecture-annotation-canvas.pointer-mode {
+  pointer-events: none;
+  cursor: default;
+}
+
+/* وضع ملء الشاشة لمساحة المحاضرة */
+.lecture-workspace.is-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483646 !important;
+  background: var(--bg-card);
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.lecture-workspace.is-fullscreen .lecture-stage {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.lecture-workspace.is-fullscreen .lecture-content-host {
+  height: calc(100vh - 155px);
+  min-height: 420px;
+}
