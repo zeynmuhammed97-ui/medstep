@@ -34,6 +34,27 @@ JSON.stringify(cards)
 document.getElementById("question").value="";
 document.getElementById("answer").value="";
 
+renderCards();
+updateStats();
+
+}
+
+function deleteCard(id){
+
+cards = cards.filter(
+card => card.id !== id
+);
+
+localStorage.setItem(
+"medstep_cards",
+JSON.stringify(cards)
+);
+
+renderCards();
+updateStats();
+
+}
+
 function renderCards(){
 
 const cardsBox =
@@ -41,10 +62,15 @@ document.getElementById("cards");
 
 if(!cardsBox) return;
 
-const searchText =
-document.getElementById("searchInput")
-?.value
-?.toLowerCase() || "";
+const searchInput =
+document.getElementById("searchInput");
+
+let searchText = "";
+
+if(searchInput){
+searchText =
+searchInput.value.toLowerCase();
+}
 
 cardsBox.innerHTML="";
 
@@ -69,32 +95,7 @@ cardsBox.innerHTML += `
 `;
 
 });
-}
 
-function renderCards(){
-
-const cardsBox =
-document.getElementById("cards");
-
-if(!cardsBox) return;
-
-cardsBox.innerHTML="";
-
-cards.forEach(card=>{
-
-cardsBox.innerHTML += `
-<div class="card">
-<h3>${card.question}</h3>
-<p>${card.answer}</p>
-<small>${card.subject}</small>
-<br><br>
-<button onclick="deleteCard(${card.id})">
-حذف
-</button>
-</div>
-`;
-
-});
 }
 
 function updateStats(){
@@ -114,6 +115,7 @@ renderCards();
 updateStats();
 
 };
+
 let currentReviewIndex = 0;
 
 function startReview(){
@@ -151,7 +153,6 @@ return;
 }
 
 box.innerHTML = `
-
 <div class="card">
 
 <h3>
@@ -171,7 +172,6 @@ onclick="showAnswer()">
 <div id="answerBox"></div>
 
 </div>
-
 `;
 
 }
@@ -192,26 +192,21 @@ ${card.answer}
 
 <br>
 
-<button
-onclick="rateCard('again')">
+<button onclick="rateCard('again')">
 🔴 نسيتها
 </button>
 
-<button
-onclick="rateCard('hard')">
+<button onclick="rateCard('hard')">
 🟠 صعبة
 </button>
 
-<button
-onclick="rateCard('good')">
+<button onclick="rateCard('good')">
 🟢 جيدة
 </button>
 
-<button
-onclick="rateCard('easy')">
+<button onclick="rateCard('easy')">
 🔵 سهلة
 </button>
-
 `;
 
 }
