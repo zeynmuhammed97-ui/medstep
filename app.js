@@ -1,4 +1,6 @@
-// --- المتغيرات العامة والحالة الأولية ---
+// ============================================================
+// 1. المتغيرات العامة والحالة الأولية
+// ============================================================
 let cards = JSON.parse(localStorage.getItem("medstep_cards")) || [];
 let selectedSubject = "";
 let openSubjects = {};
@@ -29,6 +31,18 @@ let sessionSeconds = 0;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// ============================================================
+// 2. أدوات مساعدة
+// ============================================================
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function ensureFSRSData(card) {
   const now = Date.now();
   return {
@@ -46,19 +60,8 @@ function ensureFSRSData(card) {
   };
 }
 
-cards = cards.map(ensureFSRSData);
-saveToStorage();
-
 function saveToStorage() {
   localStorage.setItem("medstep_cards", JSON.stringify(cards));
-}
-
-function escapeHtml(str) {
-  return String(str || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 function isCardDue(card, now = Date.now()) {
@@ -88,7 +91,15 @@ function formatDueText(dueTimestamp) {
   return `بعد ${diffDays} أيام`;
 }
 
-// --- إدارة صور البطاقات ---
+// ============================================================
+// 3. التهيئة الأولية للبطاقات
+// ============================================================
+cards = cards.map(ensureFSRSData);
+saveToStorage();
+
+// ============================================================
+// 4. إدارة صور البطاقات
+// ============================================================
 function handleCardImageSelect(event) {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -156,7 +167,9 @@ function updateImagePreviewUI() {
   }
 }
 
-// --- خوارزمية FSRS ---
+// ============================================================
+// 5. خوارزمية FSRS
+// ============================================================
 function computeFSRSUpdate(fsrs, rating, now = Date.now()) {
   let s = Math.max(0.1, fsrs.stability);
   let d = Math.min(10, Math.max(1, fsrs.difficulty));
@@ -229,6 +242,9 @@ function computeFSRSUpdate(fsrs, rating, now = Date.now()) {
   };
 }
 
+// ============================================================
+// 6. إضافة وحذف البطاقات
+// ============================================================
 function saveCard() {
   const questionEl = document.getElementById("question");
   const answerEl = document.getElementById("answer");
@@ -254,12 +270,14 @@ function saveCard() {
     image: pendingCardImageData
   });
 
+  const previousCards = cards.slice();
+  cards.push(newCard);
+
   try {
-    cards.push(newCard);
     saveToStorage();
   } catch (_) {
-    cards.pop();
-    alert("مساحة التخزين المحلية ممتلئة.");
+    cards = previousCards;
+    alert("مساحة التخزين المحلية ممتلئة. لم يتم حفظ البطاقة.");
     return;
   }
 
@@ -285,6 +303,9 @@ function deleteCard(id) {
   renderSessionStruggles();
 }
 
+// ============================================================
+// 7. عرض البطاقات
+// ============================================================
 function renderCards() {
   const cardsBox = document.getElementById("cards");
   if (!cardsBox) return;
@@ -324,7 +345,7 @@ function renderCards() {
     const cardImgHtml = card.image ? `<img src="${card.image}" alt="صورة البطاقة" class="card-media-img">` : "";
 
     cardsBox.innerHTML += `
-      <div class="flip-card ${statusClass}" onclick="this.classList.toggle('flipped')">
+      <div class="flip-card ${statusClass}" data-card-id="${card.id}" onclick="this.classList.toggle('flipped')">
         <div class="flip-card-inner">
           <div class="flip-card-front">
             <div class="card-top">
@@ -389,7 +410,9 @@ function updateReviewProgress() {
   text.textContent = `${completed} / ${totalSessionCards}`;
 }
 
-// --- جلسة المراجعة ---
+// ============================================================
+// 8. جلسة المراجعة
+// ============================================================
 function startReview() {
   const box = document.getElementById("reviewBox");
   if (!box) return;
@@ -404,9 +427,13 @@ function startReview() {
     return;
   }
 
-  const dueCards = basePool.filter(c => isCardDue(c, now)).sort((a, b) => ensureFSRSData(a).fsrs.due - ensureFSRSData(b).fsrs.due);
+  const dueCards = basePool
+    .filter(c => isCardDue(c, now))
+    .sort((a, b) => ensureFSRSData(a).fsrs.due - ensureFSRSData(b).fsrs.due);
 
-  reviewQueue = dueCards.length > 0 ? [...dueCards] : [...basePool].sort((a, b) => ensureFSRSData(a).fsrs.due - ensureFSRSData(b).fsrs.due);
+  reviewQueue = dueCards.length > 0
+    ? [...dueCards]
+    : [...basePool].sort((a, b) => ensureFSRSData(a).fsrs.due - ensureFSRSData(b).fsrs.due);
 
   totalSessionCards = reviewQueue.length;
   sessionStruggles = [];
@@ -464,8 +491,12 @@ function nextReviewCard() {
   currentReviewCard = ensureFSRSData(reviewQueue.shift());
   updateReviewProgress();
 
-  const hintButtonHtml = currentReviewCard.hint ? `<button type="button" class="tool-btn hint-btn" onclick="revealHint()">💡 تلميح</button>` : "";
-  const reviewImgHtml = currentReviewCard.image ? `<div class="fsrs-image-wrap"><img src="${currentReviewCard.image}" alt="صورة الحالة" class="fsrs-media-img"></div>` : "";
+  const hintButtonHtml = currentReviewCard.hint
+    ? `<button type="button" class="tool-btn hint-btn" onclick="revealHint()">💡 تلميح</button>`
+    : "";
+  const reviewImgHtml = currentReviewCard.image
+    ? `<div class="fsrs-image-wrap"><img src="${currentReviewCard.image}" alt="صورة الحالة" class="fsrs-media-img"></div>`
+    : "";
 
   box.innerHTML = `
     <div class="card fsrs-review-card">
@@ -539,8 +570,9 @@ function rateCard(rating) {
     sessionStruggles = sessionStruggles.filter(s => s.id !== currentData.id);
   }
 
+  // إعادة البطاقة المنسية إلى بداية القائمة (مبدأ Anki)
   if (rating === 1 && intervalDays < 1) {
-    reviewQueue.push(cards[cardIndex]);
+    reviewQueue.unshift(cards[cardIndex]);
     totalSessionCards++;
   }
 
@@ -576,7 +608,9 @@ function renderSessionStruggles() {
   `;
 }
 
-// --- اختصارات الكيبورد ---
+// ============================================================
+// 9. اختصارات الكيبورد
+// ============================================================
 document.addEventListener("keydown", function (e) {
   const activeTag = document.activeElement?.tagName;
   if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") return;
@@ -605,7 +639,9 @@ document.addEventListener("keydown", function (e) {
   }
 });
 
-// --- وضع التركيز والثيم ---
+// ============================================================
+// 10. وضع التركيز والثيم
+// ============================================================
 function toggleFocusMode() {
   isFocusMode = !isFocusMode;
   document.body.classList.toggle("focus-mode", isFocusMode);
@@ -641,13 +677,23 @@ async function toggleFullScreenReview() {
     isFullScreenReview = true;
     isFocusMode = true;
     document.body.classList.add("focus-mode");
-    document.querySelectorAll(".focus-toggle-btn").forEach(btn => { btn.textContent = "🔓 خروج من التركيز"; });
+    document.querySelectorAll(".focus-toggle-btn").forEach(btn => {
+      btn.textContent = "🔓 خروج من التركيز";
+    });
     if (!currentReviewCard && cards.length > 0) startReview();
     syncFullScreenReviewUI();
-    try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) await document.documentElement.requestFullscreen(); } catch (_) {}
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (_) {}
   } else {
     isFullScreenReview = false;
-    try { if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen(); } catch (_) {}
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    } catch (_) {}
     syncFullScreenReviewUI();
   }
 }
@@ -657,27 +703,33 @@ document.addEventListener("fullscreenchange", function () {
   syncFullScreenReviewUI();
 });
 
-// --- مؤقت الدراسة ---
+// ============================================================
+// 11. مؤقت الدراسة
+// ============================================================
 function formatClock(totalSeconds) {
   const mins = Math.floor(totalSeconds / 60);
   const secs = totalSeconds % 60;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+let sharedAudioCtx = null;
+
 function playGentleBeep() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+    if (sharedAudioCtx.state === "suspended") sharedAudioCtx.resume();
+
+    const osc = sharedAudioCtx.createOscillator();
+    const gain = sharedAudioCtx.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(660, ctx.currentTime);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    osc.frequency.setValueAtTime(660, sharedAudioCtx.currentTime);
+    gain.gain.setValueAtTime(0.08, sharedAudioCtx.currentTime);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(sharedAudioCtx.destination);
     osc.start();
-    osc.stop(ctx.currentTime + 0.35);
+    osc.stop(sharedAudioCtx.currentTime + 0.35);
   } catch (_) {}
 }
 
@@ -735,7 +787,9 @@ setInterval(() => {
   updateTimerUI();
 }, 1000);
 
-// --- تصدير واستيراد JSON ---
+// ============================================================
+// 12. تصدير واستيراد JSON
+// ============================================================
 function exportCardsJSON() {
   const dataStr = JSON.stringify(cards, null, 2);
   const blob = new Blob([dataStr], { type: "application/json" });
@@ -788,7 +842,9 @@ function importCardsJSON(event) {
   reader.readAsText(file);
 }
 
-// --- تصدير البطاقات كصورة PNG ---
+// ============================================================
+// 13. تصدير البطاقات كصورة PNG
+// ============================================================
 function wrapCanvasText(ctx, text, maxWidth) {
   const paragraphs = String(text || "").split("\n");
   const lines = [];
@@ -946,7 +1002,9 @@ function exportCardsAsImage() {
   }, "image/png");
 }
 
-// --- المواد والفلترة ---
+// ============================================================
+// 14. المواد والفلترة
+// ============================================================
 function toggleSubjectGate(subjectKey, event) {
   if (event) event.stopPropagation();
   openSubjects[subjectKey] = !openSubjects[subjectKey];
@@ -968,7 +1026,7 @@ function renderSubjects() {
   const selectEl = document.getElementById("subject");
   if (selectEl) {
     Array.from(selectEl.options).forEach(opt => {
-      const name = opt.textContent.trim();
+      const name = (opt.value || opt.textContent).trim();
       if (name && !groupedCards[name]) groupedCards[name] = [];
     });
   }
@@ -981,7 +1039,7 @@ function renderSubjects() {
 
   const isAllSelected = !selectedSubject;
   let html = `
-    <div class="subject-chip ${isAllSelected ? "active" : ""}" onclick="selectSubjectFilter('', event)">
+    <div class="subject-chip ${isAllSelected ? "active" : ""}" data-subject="" onclick="selectSubjectFilter('', event)">
       <span>🌐 الكل</span>
       <span class="subject-count">${cards.length}</span>
     </div>
@@ -994,7 +1052,7 @@ function renderSubjects() {
     const dueBadge = dueCount > 0 ? `<span class="subject-due-badge">⚡ ${dueCount}</span>` : "";
 
     html += `
-      <div class="subject-chip ${isSelected ? "active" : ""}" onclick="selectSubjectFilter('${escapeHtml(subjName)}', event)">
+      <div class="subject-chip ${isSelected ? "active" : ""}" data-subject="${escapeHtml(subjName)}" onclick="selectSubjectFilter(this.dataset.subject, event)">
         <span>📚 ${escapeHtml(subjName)}</span>
         ${dueBadge}
         <span class="subject-count">${list.length}</span>
@@ -1005,7 +1063,9 @@ function renderSubjects() {
   slider.innerHTML = html;
 }
 
-// --- المترجم الطبي المطور ---
+// ============================================================
+// 15. المترجم الطبي
+// ============================================================
 const medicalDictionary = {
   "dyspnea": { ar: "زلة تنفسية / ضيق في التنفس", cat: "أعراض تنفسية", prefix: "Dys- (صعوبة/خلل)", root: "pnea (تنفس)" },
   "tachycardia": { ar: "تسرع القلب", cat: "أعراض قلبية", prefix: "Tachy- (سريع)", root: "cardia (قلب)" },
@@ -1062,7 +1122,9 @@ function translateMedicalTerm() {
   }
 }
 
-// --- القائمة الجانبية (المترجم والمحاضرات) ---
+// ============================================================
+// 16. القائمة الجانبية (المترجم والمحاضرات)
+// ============================================================
 let isDrawerOpen = false;
 
 function toggleStudyDrawer(forceState) {
@@ -1092,12 +1154,20 @@ function switchDrawerTab(tabId) {
   }
 }
 
-// --- عارض ملفات المحاضرات (تصفح فقط مع دعم Blob لفتح PDF بدون تعليق) ---
+// ============================================================
+// 17. عارض ملفات المحاضرات
+// ============================================================
 let lectureFiles = JSON.parse(localStorage.getItem("medstep_lectures") || "[]");
 let activeLectureId = null;
 
 function saveLecturesToStorage() {
-  localStorage.setItem("medstep_lectures", JSON.stringify(lectureFiles));
+  try {
+    localStorage.setItem("medstep_lectures", JSON.stringify(lectureFiles));
+    return true;
+  } catch (err) {
+    alert("مساحة التخزين المحلية ممتلئة. تعذر حفظ ملفات المحاضرات. جرّب حذف ملفات قديمة أو استخدام ملفات أصغر.");
+    return false;
+  }
 }
 
 function handleLectureFilesUpload(event) {
@@ -1114,9 +1184,12 @@ function handleLectureFilesUpload(event) {
         data: e.target.result
       };
       lectureFiles.push(newLecture);
-      saveLecturesToStorage();
-      renderLectureFilesList();
-      if (!activeLectureId) selectLectureFile(newLecture.id);
+      if (saveLecturesToStorage()) {
+        renderLectureFilesList();
+        if (!activeLectureId) selectLectureFile(newLecture.id);
+      } else {
+        lectureFiles.pop();
+      }
     };
     reader.readAsDataURL(file);
   });
@@ -1133,14 +1206,14 @@ function renderLectureFilesList() {
   }
 
   listEl.innerHTML = lectureFiles.map(lec => `
-    <div class="lecture-item ${lec.id === activeLectureId ? "active" : ""}" onclick="selectLectureFile(${lec.id})">
+    <div class="lecture-item ${lec.id === activeLectureId ? "active" : ""}" data-lecture-id="${lec.id}">
       <span class="lecture-item-name">📄 ${escapeHtml(lec.name)}</span>
-      <button type="button" class="delete-btn" onclick="event.stopPropagation(); deleteLectureFile(${lec.id})">حذف</button>
+      <button type="button" class="delete-btn" data-delete-id="${lec.id}">حذف</button>
     </div>
   `).join("");
 }
 
-// دالة لفتح ملفات PDF بشكل آمن وسريع بدون تعليق المتصفح
+// فتح PDF كـ Blob لتجنب تعليق المتصفح مع dataURL الكبيرة
 function openPdfBlob(dataUrl) {
   try {
     const arr = dataUrl.split(',');
@@ -1177,15 +1250,20 @@ function selectLectureFile(id) {
   if (lec.type.startsWith("image/")) {
     host.innerHTML = `<img src="${lec.data}" alt="محاضرة" class="lecture-media-view" style="max-width:100%; height:auto; display:block; margin:0 auto;">`;
   } else if (lec.type === "application/pdf") {
+    // بدل تمرير dataURL داخل onclick، نخزّنها في متغير ونستخدم زر بـ addEventListener
     host.innerHTML = `
       <div style="padding: 40px; text-align: center;">
         <p style="margin-bottom: 20px; font-weight: 700; font-size: 16px; color: var(--text-main);">📄 ملف PDF جاهز: ${escapeHtml(lec.name)}</p>
-        <button type="button" class="btn" onclick="openPdfBlob('${lec.data}')" style="display: inline-block; padding: 12px 24px; font-size: 15px; cursor: pointer;">
+        <button type="button" class="btn" id="openPdfBtn" style="display: inline-block; padding: 12px 24px; font-size: 15px; cursor: pointer;">
           📂 فتح وقراءة الملف في نافذة مستقلة
         </button>
         <p class="shortcuts-note" style="margin-top: 15px;">ملاحظة: تم تحسين طريقة التحميل لتفتح الصفحة فوراً وبدون أي تعليق في المتصفح.</p>
       </div>
     `;
+    const openBtn = document.getElementById("openPdfBtn");
+    if (openBtn) {
+      openBtn.addEventListener("click", () => openPdfBlob(lec.data));
+    }
   } else {
     host.innerHTML = `<div class="lecture-text-view" style="padding: 20px; white-space: pre-wrap; text-align: right;">${escapeHtml(lec.data)}</div>`;
   }
@@ -1235,7 +1313,27 @@ function toggleLectureFullScreen() {
   }
 }
 
-// --- التهيئة الأولية عند التحميل ---
+// ============================================================
+// 18. Event Delegation لملفات المحاضرات
+// ============================================================
+document.addEventListener("click", function (e) {
+  const lectureItem = e.target.closest(".lecture-item");
+  if (lectureItem) {
+    const id = Number(lectureItem.dataset.lectureId);
+    if (id) selectLectureFile(id);
+  }
+
+  const deleteBtn = e.target.closest("[data-delete-id]");
+  if (deleteBtn) {
+    e.stopPropagation();
+    const id = Number(deleteBtn.dataset.deleteId);
+    if (id) deleteLectureFile(id);
+  }
+});
+
+// ============================================================
+// 19. التهيئة الأولية عند التحميل
+// ============================================================
 document.addEventListener("DOMContentLoaded", () => {
   applyDarkModeUI();
   renderCards();
