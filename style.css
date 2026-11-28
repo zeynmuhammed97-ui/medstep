@@ -90,7 +90,7 @@ body {
   position: relative;
   background-image:
     linear-gradient(rgba(10, 10, 15, 0.88), rgba(10, 10, 15, 0.94)),
-  url('bg-doctorjpg.jpeg')
+    url('bg-doctorjpg.jpeg');
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
@@ -100,7 +100,7 @@ body {
 body.light-mode {
   background-image:
     linear-gradient(rgba(248, 250, 252, 0.93), rgba(248, 250, 252, 0.97)),
-    url('bg-doctor.jpg');
+    url('bg-doctorjpg.jpeg');
 }
 
 body::before {
