@@ -1,60 +1,42 @@
-let cards =
-JSON.parse(
-localStorage.getItem("medstep_cards")
-) || [];
-
+let cards = JSON.parse(localStorage.getItem("medstep_cards")) || [];
 let selectedSubject = "";
+let openSubjects = {}; // لتتبع أي بوابة مفتوحة حالياً
+let currentReviewIndex = 0;
+
 function saveCard() {
+  const question = document.getElementById("question").value;
+  const answer = document.getElementById("answer").value;
+  const subject = document.getElementById("subject").value;
 
-const question =
-document.getElementById("question").value;
+  if (!question || !answer) {
+    alert("يرجى إدخال السؤال والجواب");
+    return;
+  }
 
-const answer =
-document.getElementById("answer").value;
+  cards.push({
+    id: Date.now(),
+    subject,
+    question,
+    answer
+  });
 
-const subject =
-document.getElementById("subject").value;
+  localStorage.setItem("medstep_cards", JSON.stringify(cards));
 
-if(!question || !answer){
-alert("يرجى إدخال السؤال والجواب");
-return;
+  document.getElementById("question").value = "";
+  document.getElementById("answer").value = "";
+
+  renderCards();
+  updateStats();
+  renderSubjects();
 }
 
-cards.push({
-id: Date.now(),
-subject,
-question,
-answer
-});
+function deleteCard(id) {
+  cards = cards.filter(card => card.id !== id);
+  localStorage.setItem("medstep_cards", JSON.stringify(cards));
 
-localStorage.setItem(
-"medstep_cards",
-JSON.stringify(cards)
-);
-
-document.getElementById("question").value="";
-document.getElementById("answer").value="";
-
-renderCards();
-updateStats();
-renderSubjects();
-
-}
-
-function deleteCard(id){
-
-cards = cards.filter(
-card => card.id !== id
-);
-
-localStorage.setItem(
-"medstep_cards",
-JSON.stringify(cards)
-);
-
-renderCards();
-updateStats();
-renderSubjects();
+  renderCards();
+  updateStats();
+  renderSubjects();
 }
 
 function renderCards() {
@@ -88,7 +70,7 @@ function renderCards() {
     return;
   }
 
-  filteredCards.forEach(filteredCards.forEach(card => {
+  filteredCards.forEach(card => {
     cardsBox.innerHTML += `
       <div class="flip-card" onclick="this.classList.toggle('flipped')">
         <div class="flip-card-inner">
@@ -121,106 +103,65 @@ function renderCards() {
       </div>
     `;
   });
-function updateStats(){
-
-const count =
-document.getElementById("cardCount");
-
-if(count){
-count.innerText = cards.length;
 }
 
+function updateStats() {
+  const count = document.getElementById("cardCount");
+  if (count) {
+    count.innerText = cards.length;
+  }
 }
 
-window.onload = function(){
-
-renderCards();
-updateStats();
-renderSubjects();
-
+window.onload = function () {
+  renderCards();
+  updateStats();
+  renderSubjects();
 };
-let currentReviewIndex = 0;
 
-function startReview(){
+function startReview() {
+  if (cards.length === 0) {
+    alert("لا توجد بطاقات للمراجعة");
+    return;
+  }
 
-if(cards.length === 0){
-
-alert("لا توجد بطاقات للمراجعة");
-
-return;
+  currentReviewIndex = 0;
+  showReviewCard();
 }
 
-currentReviewIndex = 0;
+function showReviewCard() {
+  const box = document.getElementById("reviewBox");
+  const card = cards[currentReviewIndex];
 
-showReviewCard();
+  if (!card) {
+    box.innerHTML = "<h3>🎉 انتهت المراجعة</h3>";
+    return;
+  }
 
+  box.innerHTML = `
+    <div class="card">
+      <h3>${card.question}</h3>
+      <br>
+      <button class="btn" onclick="showAnswer()">إظهار الجواب</button>
+      <div id="answerBox"></div>
+    </div>
+  `;
 }
 
-function showReviewCard(){
+function showAnswer() {
+  const card = cards[currentReviewIndex];
 
-const box =
-document.getElementById("reviewBox");
-
-const card =
-cards[currentReviewIndex];
-
-if(!card){
-
-box.innerHTML =
-"<h3>🎉 انتهت المراجعة</h3>";
-
-return;
+  document.getElementById("answerBox").innerHTML = `
+    <hr>
+    <h3>${card.answer}</h3>
+    <br>
+    <button onclick="rateCard()">التالي</button>
+  `;
 }
 
-box.innerHTML = `
-<div class="card">
-<h3>${card.question}</h3>
-
-<br>
-
-<button
-class="btn"
-onclick="showAnswer()">
-
-إظهار الجواب
-
-</button>
-
-<div id="answerBox"></div>
-
-</div>
-`;
-
+function rateCard() {
+  currentReviewIndex++;
+  showReviewCard();
 }
-
-function showAnswer(){
-
-const card =
-cards[currentReviewIndex];
-
-document.getElementById("answerBox")
-.innerHTML = `
-<hr>
-
-<h3>${card.answer}</h3>
-
-<br>
-
-<button onclick="rateCard()">
-التالي
-</button>
-`;
-
-}
-
-function rateCard(){
-
-currentReviewIndex++;
-
-showReviewCard();
-
-}
-let openSubjects = {}; // لتتبع أي بوابة مفتوحة حالياً
 
 function toggleSubjectGate(subjectKey, event) {
   if (event) event.stopPropagation();
@@ -288,7 +229,7 @@ function renderSubjects() {
               .map(
                 c => `
               <li class="subject-card-title-item" onclick="selectSubjectFilter('${safeSubject}', event)">
-                • ${c.question || "بطاقة بدون عنوان"}
+                - ${c.question || "بطاقة بدون عنوان"}
               </li>
             `
               )
@@ -318,6 +259,7 @@ function renderSubjects() {
 
   slider.innerHTML = html;
 }
+
 function filterSubject(subject) {
   selectedSubject = subject || "";
   renderSubjects();
