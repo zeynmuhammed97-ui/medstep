@@ -218,66 +218,45 @@ currentReviewIndex++;
 showReviewCard();
 
 }
-function renderSubjects(){
+function renderSubjects() {
+  const slider = document.getElementById("subjectsSlider");
+  if (!slider) return;
 
-const slider =
-document.getElementById("subjectsSlider");
+  const normalizedSelected = (selectedSubject || "").trim().toLowerCase();
+  const isAllActive = normalizedSelected === "";
 
-if(!slider) return;
+  slider.innerHTML = `
+    <div
+      class="subject-chip ${isAllActive ? "active" : ""}"
+      onclick="filterSubject('')">
+      📚 الكل
+    </div>
+  `;
 
-slider.innerHTML = "";
-  
-slider.innerHTML += `
+  const stats = {};
+  cards.forEach(card => {
+    const subjectName = (card.subject || "").trim();
+    if (!subjectName) return;
+    stats[subjectName] = (stats[subjectName] || 0) + 1;
+  });
 
-<div
-class="subject-chip"
-onclick="filterSubject('')">
+  Object.keys(stats).forEach(subject => {
+    const isActive = subject.toLowerCase() === normalizedSelected;
+    const safeSubject = subject.replace(/'/g, "\\'");
 
-📚 الكل
-
-</div>
-
-`;
-const stats = {};
-
-cards.forEach(card => {
-
-if(!stats[card.subject]){
-
-stats[card.subject] = 0;
-
+    slider.innerHTML += `
+      <div
+        class="subject-chip ${isActive ? "active" : ""}"
+        onclick="filterSubject('${safeSubject}')">
+        <div>${subject}</div>
+        <small>${stats[subject]} بطاقة</small>
+      </div>
+    `;
+  });
 }
 
-stats[card.subject]++;
-
-});
-
-Object.keys(stats).forEach(subject => {
-
-slider.innerHTML += `
-
-<div
-class="subject-chip"
-onclick="filterSubject('${subject}')">
-<div>
-${subject}
-</div>
-
-<small>
-${stats[subject]} بطاقة
-</small>
-
-</div>
-
-`;
-
-});
-
-}
-function filterSubject(subject){
-
-selectedSubject = subject;
-
-renderCards();
-
+function filterSubject(subject) {
+  selectedSubject = subject || "";
+  renderSubjects();
+  renderCards();
 }
