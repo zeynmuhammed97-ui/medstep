@@ -657,4 +657,906 @@ textarea {
 
 /* ============================================================
    11. بطاقات الفلاش
-   =================================
+   ============================================================ */
+#cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 18px;
+}
+
+.flip-card {
+  width: 100%;
+  height: 255px;
+  perspective: 1100px;
+  cursor: pointer;
+  transition: transform 0.25s ease;
+  animation: cardAppear 0.4s ease both;
+}
+
+@keyframes cardAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.flip-card:nth-child(1) { animation-delay: 0.05s; }
+.flip-card:nth-child(2) { animation-delay: 0.1s; }
+.flip-card:nth-child(3) { animation-delay: 0.15s; }
+.flip-card:nth-child(4) { animation-delay: 0.2s; }
+.flip-card:nth-child(5) { animation-delay: 0.25s; }
+.flip-card:nth-child(6) { animation-delay: 0.3s; }
+
+.flip-card:hover {
+  transform: translateY(-6px);
+}
+
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+.flip-card.flipped .flip-card-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-card-front,
+.flip-card-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1.5px solid var(--border-soft);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.flip-card-front {
+  background: var(--bg-card);
+  backdrop-filter: blur(15px);
+  transform: rotateY(0deg) translateZ(1px);
+  z-index: 2;
+}
+
+.flip-card-back {
+  background: var(--bg-elevated);
+  backdrop-filter: blur(15px);
+  border-color: var(--accent-main);
+  transform: rotateY(180deg) translateZ(1px);
+  z-index: 1;
+}
+
+.flip-card:hover .flip-card-front,
+.flip-card:hover .flip-card-back {
+  box-shadow: var(--shadow-md), var(--shadow-glow);
+}
+
+.flip-card.status-due .flip-card-front {
+  border-right: 5px solid var(--accent-main);
+}
+
+.flip-card.status-mastered .flip-card-front {
+  border-right: 5px solid var(--success-main);
+}
+
+.flip-card.status-new .flip-card-front {
+  border-right: 5px solid var(--primary-main);
+}
+
+.card-top,
+.card-bottom {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-badges-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.card-subject {
+  background: var(--primary-light);
+  color: var(--primary-main);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--primary-border);
+}
+
+.hint-badge {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.card-back-label {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+.card-side-tag,
+.card-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.card-question,
+.card-answer {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: block;
+  overflow-y: auto;
+  margin: 8px 0;
+  padding: 4px 2px;
+  font-size: 15px;
+  line-height: 1.65;
+  text-align: center;
+  white-space: pre-line;
+  word-break: break-word;
+  scrollbar-width: thin;
+}
+
+.card-question::-webkit-scrollbar,
+.card-answer::-webkit-scrollbar {
+  width: 6px;
+}
+
+.card-question::-webkit-scrollbar-thumb,
+.card-answer::-webkit-scrollbar-thumb {
+  background: var(--primary-border);
+  border-radius: 999px;
+}
+
+.card-question {
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.card-answer {
+  color: var(--text-main);
+}
+
+.card-media-img {
+  display: block;
+  margin: 0 auto 8px;
+  max-width: 100%;
+  max-height: 95px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--border-soft);
+  background: var(--bg-page);
+}
+
+.delete-btn {
+  margin-right: auto;
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 8px;
+  padding: 5px 11px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.delete-btn:hover {
+  background: #ef4444;
+  color: #ffffff;
+  border-color: #ef4444;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.6);
+}
+
+.empty-state {
+  text-align: center;
+  padding: 28px;
+  border: 1.5px dashed var(--border-soft);
+  border-radius: 14px;
+  color: var(--text-muted);
+  background: var(--bg-soft);
+}
+
+/* ============================================================
+   12. قسم FSRS
+   ============================================================ */
+.fsrs-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  font-weight: 700;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.fsrs-question-text {
+  margin: 14px 0 18px;
+  font-size: 22px;
+  text-align: center;
+  white-space: pre-line;
+  color: var(--text-main);
+  line-height: 1.5;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  text-shadow: 0 0 30px rgba(168, 85, 247, 0.3);
+}
+
+.fsrs-image-wrap {
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.fsrs-media-img {
+  max-width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-soft);
+  background: var(--bg-soft);
+  padding: 6px;
+}
+
+.fsrs-hint-box {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 13.5px;
+  margin-bottom: 14px;
+  font-weight: 600;
+  border-right: 4px solid var(--accent-main);
+  backdrop-filter: blur(10px);
+}
+
+.fsrs-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+.fsrs-answer-text {
+  font-size: 15.5px;
+  line-height: 1.7;
+  margin: 16px 0;
+  white-space: pre-line;
+  padding: 14px 18px;
+  background: var(--bg-soft);
+  border-radius: 12px;
+  border-right: 4px solid var(--primary-main);
+  color: var(--text-main);
+}
+
+.fsrs-prompt {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: var(--text-main);
+  text-align: center;
+}
+
+.fsrs-ratings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.fsrs-btn {
+  border: 1.5px solid transparent;
+  border-radius: 11px;
+  padding: 12px 10px;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.4;
+  transition: all 0.25s ease;
+}
+
+.fsrs-btn:hover {
+  transform: translateY(-3px);
+}
+
+.fsrs-btn small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.85;
+  font-weight: 600;
+}
+
+.fsrs-btn.again {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.fsrs-btn.again:hover {
+  background: rgba(239, 68, 68, 0.3);
+  border-color: #ef4444;
+  box-shadow: 0 0 25px rgba(239, 68, 68, 0.5);
+}
+
+.fsrs-btn.hard {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+.fsrs-btn.hard:hover {
+  background: rgba(245, 158, 11, 0.3);
+  border-color: #f59e0b;
+  box-shadow: 0 0 25px rgba(245, 158, 11, 0.5);
+}
+
+.fsrs-btn.good {
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.3);
+}
+
+.fsrs-btn.good:hover {
+  background: rgba(34, 197, 94, 0.3);
+  border-color: #22c55e;
+  box-shadow: 0 0 25px rgba(34, 197, 94, 0.5);
+}
+
+.fsrs-btn.easy {
+  background: rgba(56, 189, 248, 0.15);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.fsrs-btn.easy:hover {
+  background: rgba(56, 189, 248, 0.3);
+  border-color: #38bdf8;
+  box-shadow: 0 0 25px rgba(56, 189, 248, 0.5);
+}
+
+.struggles-box {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-right: 4px solid #f59e0b;
+  color: var(--text-main);
+  backdrop-filter: blur(10px);
+}
+
+.struggles-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.struggles-header strong {
+  font-size: 13.5px;
+  color: #fbbf24;
+}
+
+.struggles-list {
+  margin: 0;
+  padding-right: 20px;
+  font-size: 13.5px;
+  color: var(--text-main);
+}
+
+.struggles-list li {
+  margin-bottom: 6px;
+}
+
+/* ============================================================
+   13. المؤقت العائم
+   ============================================================ */
+.floating-timer {
+  position: fixed !important;
+  bottom: 20px !important;
+  left: 20px !important;
+  z-index: 99999 !important;
+  display: block !important;
+  min-width: 220px;
+  background: var(--bg-card-solid);
+  border: 1.5px solid var(--primary-border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-md), 0 0 30px rgba(168, 85, 247, 0.35);
+  overflow: hidden;
+  backdrop-filter: blur(20px);
+  animation: timerPulse 3s ease-in-out infinite;
+}
+
+@keyframes timerPulse {
+  0%, 100% {
+    box-shadow: var(--shadow-md), 0 0 30px rgba(168, 85, 247, 0.35);
+  }
+  50% {
+    box-shadow: var(--shadow-md), 0 0 45px rgba(236, 72, 153, 0.5);
+  }
+}
+
+.floating-timer.mode-break {
+  border-color: var(--cyan-main);
+}
+
+.floating-timer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--gradient-primary);
+  color: #ffffff;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.floating-timer.mode-break .floating-timer-top {
+  background: linear-gradient(135deg, #38bdf8, #3b82f6);
+}
+
+.floating-collapse-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border-radius: 6px;
+  width: 24px;
+  height: 22px;
+  line-height: 1;
+  cursor: pointer;
+  font-weight: 700;
+  transition: background 0.15s ease;
+}
+
+.floating-collapse-btn:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.floating-timer-body {
+  padding: 12px 14px;
+  text-align: center;
+}
+
+.floating-timer-clock {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--primary-main);
+  margin-bottom: 10px;
+  direction: ltr;
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 20px rgba(168, 85, 247, 0.7);
+}
+
+.floating-timer-actions {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.floating-timer.minimized .floating-timer-body {
+  display: none !important;
+}
+
+/* ============================================================
+   14. وضع التركيز
+   ============================================================ */
+body.focus-mode .stats-backup-card,
+body.focus-mode .subjects-section-card,
+body.focus-mode .add-card-section,
+body.focus-mode .cards-library-section {
+  display: none;
+}
+
+body.focus-mode #floatingTimerModal {
+  display: block !important;
+}
+
+body.focus-mode .container {
+  grid-template-columns: 1fr;
+  max-width: 780px;
+}
+
+body.focus-mode .review-section-card {
+  grid-column: 1 / -1;
+}
+
+/* ============================================================
+   15. وضع ملء الشاشة
+   ============================================================ */
+body.fullscreen-review-mode {
+  padding: 24px;
+  overflow-y: auto;
+}
+
+body.fullscreen-review-mode .stats-backup-card,
+body.fullscreen-review-mode .subjects-section-card,
+body.fullscreen-review-mode .add-card-section,
+body.fullscreen-review-mode .cards-library-section,
+body.fullscreen-review-mode header {
+  display: none !important;
+}
+
+body.fullscreen-review-mode .container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 48px);
+  max-width: 100%;
+}
+
+body.fullscreen-review-mode .review-section-card {
+  width: 100%;
+  max-width: 920px;
+  min-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 32px 40px;
+  border-radius: 22px;
+  box-shadow: var(--shadow-md), 0 0 50px rgba(168, 85, 247, 0.25);
+}
+
+body.fullscreen-review-mode .fsrs-question-text {
+  font-size: 28px;
+}
+
+body.fullscreen-review-mode .fsrs-media-img {
+  max-height: 340px;
+}
+
+body.fullscreen-review-mode #floatingTimerModal {
+  display: block !important;
+  position: fixed !important;
+  bottom: 22px !important;
+  left: 22px !important;
+  z-index: 2147483647 !important;
+}
+
+/* ============================================================
+   16. المترجم
+   ============================================================ */
+.translator-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.translator-controls select {
+  flex: 0 0 175px;
+}
+
+.translator-controls input {
+  flex: 1 1 220px;
+}
+
+.translator-result {
+  text-align: right;
+  line-height: 1.7;
+}
+
+.trans-result-card {
+  background: var(--bg-soft);
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+  padding: 16px 18px;
+  border-right: 4px solid var(--primary-main);
+}
+
+.trans-result-card h4 {
+  margin: 0 0 8px;
+  color: var(--text-main);
+  font-size: 15px;
+}
+
+.trans-result-card p {
+  margin: 6px 0;
+  font-size: 13.5px;
+  color: var(--text-main);
+}
+
+.trans-result-card code {
+  background: var(--bg-card-solid);
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--primary-main);
+  font-weight: 700;
+  border: 1px solid var(--primary-border);
+}
+
+/* ============================================================
+   17. القائمة الجانبية
+   ============================================================ */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  z-index: 100000;
+  display: none;
+  backdrop-filter: blur(6px);
+}
+
+.drawer-backdrop.open {
+  display: block;
+}
+
+.study-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: min(560px, 95vw);
+  height: 100vh;
+  background: var(--bg-card-solid);
+  border-right: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-md), 0 0 60px rgba(168, 85, 247, 0.2);
+  z-index: 100001;
+  transform: translateX(-105%);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.study-drawer.open {
+  transform: translateX(0);
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: var(--gradient-primary);
+  color: #ffffff;
+}
+
+.drawer-header h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.drawer-close-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  font-weight: 700;
+  transition: background 0.15s ease;
+}
+
+.drawer-close-btn:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.drawer-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.drawer-tab-btn {
+  border: 1px solid var(--border-soft);
+  background: var(--bg-card-solid);
+  color: var(--text-main);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.drawer-tab-btn.active {
+  background: var(--gradient-primary);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 0 15px rgba(168, 85, 247, 0.4);
+}
+
+.drawer-tab-panel {
+  display: none;
+  padding: 16px 18px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.drawer-tab-panel.active {
+  display: block;
+}
+
+/* ============================================================
+   18. ملفات المحاضرات
+   ============================================================ */
+.lecture-upload-bar {
+  margin-bottom: 14px;
+}
+
+.lecture-files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+  max-height: 180px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.lecture-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 13px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.lecture-item:hover {
+  border-color: var(--primary-border);
+  background: var(--bg-elevated);
+}
+
+.lecture-item.active {
+  border-color: var(--primary-main);
+  background: var(--gradient-primary);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 0 20px rgba(168, 85, 247, 0.4);
+}
+
+.lecture-item.active .delete-btn {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.lecture-active-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.lecture-stage {
+  position: relative;
+  width: 100%;
+  min-height: 420px;
+  border: 1.5px solid var(--border-soft);
+  border-radius: 12px;
+  overflow: auto;
+  background: var(--bg-card-solid);
+}
+
+.lecture-content-host {
+  width: 100%;
+  height: 100%;
+}
+
+.lecture-workspace:fullscreen,
+.lecture-workspace:-webkit-full-screen {
+  background: var(--bg-card-solid);
+  padding: 24px;
+  overflow-y: auto;
+  width: 100vw;
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.lecture-workspace:fullscreen #lectureStage,
+.lecture-workspace:-webkit-full-screen #lectureStage {
+  flex: 1;
+  min-height: 0;
+}
+
+/* ============================================================
+   19. الاستجابة
+   ============================================================ */
+@media (max-width: 900px) {
+  .container {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  body {
+    padding: 12px;
+    background-attachment: scroll;
+  }
+
+  .btn-text {
+    display: none;
+  }
+
+  header {
+    padding: 18px 20px;
+    gap: 12px;
+  }
+
+  header h1 {
+    font-size: 26px;
+  }
+
+  .card {
+    padding: 18px;
+  }
+
+  #cards {
+    grid-template-columns: 1fr;
+  }
+
+  .fsrs-ratings {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .floating-timer {
+    bottom: 12px !important;
+    left: 12px !important;
+    min-width: 180px;
+  }
+}
+
+/* ============================================================
+   20. Reduced Motion
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
