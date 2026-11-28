@@ -848,3 +848,44 @@ body.fullscreen-review-mode #floatingTimerModal {
   left: 22px !important;
   z-index: 2147483647 !important;
 }
+.translator-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.translator-controls select {
+  flex: 0 0 175px;
+}
+
+.translator-controls input {
+  flex: 1 1 220px;
+}
+
+.translator-result {
+  text-align: right;
+  line-height: 1.7;
+}
+
+.translator-result-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.translator-insert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@media (max-width: 900px) {
+  .translator-controls select {
+    flex: 1 1 100%;
+  }
+}
