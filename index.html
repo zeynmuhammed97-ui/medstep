@@ -1,77 +1,53 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
-
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="MedStep — تطبيق بطاقات دراسية طبية مع نظام FSRS للمراجعة المتباعدة، مؤقت بومودورو، مترجم طبي، وعارض محاضرات.">
   <title>MedStep</title>
-
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
 
-  <noscript>
-    <div style="padding:20px; text-align:center; background:#f9e6e6; color:#9e2f2f; font-family:sans-serif;">
-      ⚠️ هذا التطبيق يحتاج JavaScript ليعمل. يرجى تفعيله في المتصفح.
-    </div>
-  </noscript>
-
   <div class="container">
-
+    <!-- الهيدر -->
     <header>
       <div class="brand-box">
         <h1>🩺 MedStep</h1>
         <p>خطوة يومية نحو طبيب أفضل</p>
       </div>
-
       <div class="header-tools">
-        <button type="button" class="tool-btn icon-tool" onclick="toggleStudyDrawer()" title="مترجم ومحاضرات">
-          <span>🧰</span> <span class="btn-text">المكتبة والمترجم</span>
-        </button>
-
-        <button type="button" class="tool-btn icon-tool" id="themeToggleBtn" onclick="toggleDarkMode()" title="تغيير الثيم">
-          <span>🌙</span>
-        </button>
-
-        <button type="button" class="tool-btn focus-toggle-btn icon-tool" id="focusModeBtn" onclick="toggleFocusMode()" title="وضع التركيز">
-          <span>🎯</span> <span class="btn-text">تركيز</span>
-        </button>
+        <button type="button" class="tool-btn" onclick="toggleStudyDrawer()">🧰 المكتبة والمترجم</button>
+        <button type="button" class="tool-btn" id="themeToggleBtn" onclick="toggleDarkMode()">🌙</button>
+        <button type="button" class="tool-btn focus-toggle-btn" onclick="toggleFocusMode()">🎯 تركيز</button>
       </div>
     </header>
 
+    <!-- الإحصائيات -->
     <section class="card stats-backup-card">
       <div>
         <h2>📊 الإحصائيات</h2>
-        <h3>
-          عدد البطاقات:
-          <span id="cardCount">0</span>
-        </h3>
-        <p class="session-clock">وقت الجلسة الحالية: <strong id="sessionElapsed">00:00</strong></p>
+        <h3>عدد البطاقات: <span id="cardCount">0</span></h3>
+        <p class="session-clock">وقت الجلسة: <strong id="sessionElapsed">00:00</strong></p>
       </div>
-
       <div class="backup-actions">
-        <button type="button" class="btn" onclick="exportCardsAsImage()">🖼️ تصدير كصورة (PNG)</button>
-        <button type="button" class="btn secondary-btn" onclick="exportCardsJSON()">⬇️ تصدير JSON</button>
-        <label class="btn secondary-btn import-label">
-          ⬆️ استيراد JSON
-          <input type="file" id="importFileInput" accept=".json,application/json" onchange="importCardsJSON(event)" hidden>
-        </label>
+        <button type="button" class="btn" onclick="exportCardsAsImage()">🖼️ صورة PNG</button>
+        <button type="button" class="btn secondary-btn" onclick="exportCardsJSON()">⬇️ JSON</button>
+        <label class="btn secondary-btn">⬆️ استيراد <input type="file" id="importFileInput" accept=".json" onchange="importCardsJSON(event)" hidden></label>
       </div>
     </section>
 
+    <!-- المواد -->
     <section class="card subjects-section-card">
       <h2>📚 المواد</h2>
       <div id="subjectsSlider" class="subjects-slider"></div>
     </section>
 
+    <!-- إضافة بطاقة -->
     <section class="card add-card-section">
-      <h2>📝 إضافة بطاقة جديدة</h2>
-
+      <h2>📝 إضافة بطاقة</h2>
       <select id="subject">
         <option value="تشريح 1">تشريح 1</option>
         <option value="فيزيولوجيا مرضية">فيزيولوجيا مرضية</option>
@@ -80,164 +56,97 @@
         <option value="أدوية 1">أدوية 1</option>
         <option value="أحياء دقيقة 1">أحياء دقيقة 1</option>
       </select>
-
       <br><br>
-
       <input id="question" placeholder="اكتب السؤال">
-
       <br><br>
-
-      <textarea id="answer" placeholder="اكتب الجواب (يمكنك استخدام أسطر جديدة أو نقاط)"></textarea>
-
+      <textarea id="answer" placeholder="اكتب الجواب"></textarea>
       <br><br>
-
-      <input id="hint" placeholder="تلميح اختياري قبل الجواب (مثال: تذكر الآلية أو المجموعة الدوائية)">
-
+      <input id="hint" placeholder="تلميح اختياري">
       <br><br>
-
       <div class="image-upload-box">
-        <label class="btn secondary-btn import-label">
-          🖼️ إرفاق صورة (اختياري)
-          <input type="file" id="cardImageInput" accept="image/*" onchange="handleCardImageSelect(event)" hidden>
-        </label>
-        <button type="button" class="tool-btn" id="clearImageBtn" onclick="clearCardImage()" style="display: none;">
-          ✕ إزالة الصورة
-        </button>
+        <label class="btn secondary-btn">🖼️ إرفاق صورة <input type="file" id="cardImageInput" accept="image/*" onchange="handleCardImageSelect(event)" hidden></label>
+        <button type="button" class="tool-btn" id="clearImageBtn" onclick="clearCardImage()" style="display:none;">✕ إزالة</button>
         <span id="imageStatusText" class="shortcuts-note">لم يتم اختيار صورة</span>
       </div>
-
-      <div id="imagePreviewWrap" class="image-preview-wrap" style="display: none;">
-        <img id="cardImagePreview" alt="معاينة الصورة">
-      </div>
-
+      <div id="imagePreviewWrap" class="image-preview-wrap" style="display:none;"><img id="cardImagePreview" alt="معاينة"></div>
       <br>
-
-      <button type="button" class="btn" onclick="saveCard()">
-        حفظ البطاقة
-      </button>
+      <button type="button" class="btn" onclick="saveCard()">حفظ البطاقة</button>
     </section>
 
+    <!-- جلسة المراجعة (المرتبة) -->
     <section class="card review-section-card">
       <h2>🧠 جلسة المراجعة</h2>
-
-      <!-- شريط الأدوات (ملء الشاشة + وضع التركيز) -->
       <div class="review-toolbar">
-        <button type="button" class="tool-btn fullscreen-review-btn" id="fullscreenReviewBtn" onclick="toggleFullScreenReview()">
-          ⛶ ملء الشاشة
-        </button>
-        <button type="button" class="tool-btn focus-toggle-btn" onclick="toggleFocusMode()">
-          🎯 وضع التركيز
-        </button>
+        <button type="button" class="tool-btn fullscreen-review-btn" id="fullscreenReviewBtn" onclick="toggleFullScreenReview()">⛶ ملء الشاشة</button>
+        <button type="button" class="tool-btn focus-toggle-btn" onclick="toggleFocusMode()">🎯 تركيز</button>
       </div>
-
-      <!-- زر بدء المراجعة (كبير وواضح) -->
-      <button type="button" class="btn btn-start-review" onclick="startReview()">
-        ▶️ ابدأ المراجعة
-      </button>
-
-      <!-- اختصارات الكيبورد (تحت الزر ومرتبة) -->
-      <p class="shortcuts-note">
-        اختصارات: <code>Space</code> لإظهار الجواب • <code>1-4</code> للتقييم • <code>Esc</code> للإنهاء
-      </p>
-
-      <div id="reviewProgressWrap" class="review-progress-wrap" style="display: none;">
-        <div class="review-progress-bar">
-          <div id="reviewProgressFill" class="review-progress-fill"></div>
-        </div>
+      <button type="button" class="btn btn-start-review" onclick="startReview()">▶️ ابدأ المراجعة</button>
+      <p class="shortcuts-note">اختصارات: <code>Space</code> للجواب • <code>1-4</code> للتقييم • <code>Esc</code> للإنهاء</p>
+      <div id="reviewProgressWrap" class="review-progress-wrap" style="display:none;">
+        <div class="review-progress-bar"><div id="reviewProgressFill" class="review-progress-fill"></div></div>
         <span id="reviewProgressText" class="review-progress-text">0 / 0</span>
       </div>
-
       <div id="reviewBox"></div>
       <div id="sessionStrugglesBox"></div>
     </section>
 
+    <!-- بطاقاتي -->
     <section class="card cards-library-section">
       <h2>📚 بطاقاتي</h2>
-
-      <input id="searchInput" placeholder="ابحث عن بطاقة..." oninput="renderCards()">
-
+      <input id="searchInput" placeholder="ابحث..." oninput="renderCards()">
       <br><br>
-
       <div id="cards"></div>
     </section>
-
   </div>
 
-  <!-- خلفية معتمة عند فتح القائمة الجانبية -->
+  <!-- القائمة الجانبية (خارج الـ container) -->
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleStudyDrawer(false)"></div>
-
-  <!-- قائمة جانبية مخفية للمترجم وملفات المحاضرات -->
-  <aside id="studyDrawer" class="study-drawer" aria-label="القائمة الجانبية للمترجم والمحاضرات">
+  
+  <aside id="studyDrawer" class="study-drawer">
     <div class="drawer-header">
-      <h3>🧰 مترجم وملفات المحاضرات</h3>
-      <button type="button" class="drawer-close-btn" onclick="toggleStudyDrawer(false)" title="إغلاق">✕</button>
+      <h3>🧰 مترجم ومحاضرات</h3>
+      <button type="button" class="drawer-close-btn" onclick="toggleStudyDrawer(false)">✕</button>
     </div>
-
     <div class="drawer-tabs">
-      <button type="button" class="drawer-tab-btn active" id="tabBtnTranslator" onclick="switchDrawerTab('translator')">
-        🌐 المترجم الطبي
-      </button>
-      <button type="button" class="drawer-tab-btn" id="tabBtnLectures" onclick="switchDrawerTab('lectures')">
-        📄 ملفات المحاضرات
-      </button>
+      <button type="button" class="drawer-tab-btn active" id="tabBtnTranslator" onclick="switchDrawerTab('translator')">🌐 المترجم</button>
+      <button type="button" class="drawer-tab-btn" id="tabBtnLectures" onclick="switchDrawerTab('lectures')">📄 المحاضرات</button>
     </div>
-
-    <!-- تبويب المترجم الطبي -->
     <div id="drawerTabTranslator" class="drawer-tab-panel active">
       <div class="translator-controls">
         <select id="medTransDir">
           <option value="en|ar">إنجليزي ← عربي</option>
           <option value="ar|en">عربي ← إنجليزي</option>
         </select>
-
-        <input id="medTransInput" placeholder="اكتب مصطلحاً طبياً أو عرضاً أو دواءً (مثال: Dyspnea أو زلة تنفسية)" onkeydown="if(event.key==='Enter'){translateMedicalTerm();}">
-
-        <button type="button" class="btn" onclick="translateMedicalTerm()">
-          ترجمة
-        </button>
+        <input id="medTransInput" placeholder="اكتب مصطلح..." onkeydown="if(event.key==='Enter'){translateMedicalTerm();}">
+        <button type="button" class="btn" onclick="translateMedicalTerm()">ترجمة</button>
       </div>
-
-      <div id="medTransResult" class="translator-result empty-state">
-        اكتب مصطلحاً طبياً واضغط «ترجمة» لعرض المعنى والبادئات/الجذور إن توفرت.
-      </div>
+      <div id="medTransResult" class="translator-result empty-state">اكتب مصطلحاً واضغط ترجمة.</div>
     </div>
-
-    <!-- تبويب ملفات المحاضرات (تصفح فقط) -->
     <div id="drawerTabLectures" class="drawer-tab-panel">
       <div class="lecture-upload-bar">
-        <label class="btn secondary-btn import-label">
-          ➕ تحميل ملف محاضرة
-          <input type="file" id="lectureFileInput" accept=".pdf,image/*,.txt,.html" multiple onchange="handleLectureFilesUpload(event)" hidden>
-        </label>
+        <label class="btn secondary-btn">➕ تحميل ملف <input type="file" id="lectureFileInput" accept=".pdf,image/*,.txt" multiple onchange="handleLectureFilesUpload(event)" hidden></label>
       </div>
-
       <div id="lectureFilesList" class="lecture-files-list"></div>
-
-      <div id="lectureWorkspace" class="lecture-workspace" style="display: none;">
+      <div id="lectureWorkspace" class="lecture-workspace" style="display:none;">
         <div class="lecture-active-bar">
           <strong id="activeLectureTitle">اختر محاضرة</strong>
           <div class="header-tools">
-            <button type="button" class="tool-btn" id="lectureFullscreenBtn" onclick="toggleLectureFullScreen()">
-              ⛶ ملء الشاشة
-            </button>
+            <button type="button" class="tool-btn" onclick="toggleLectureFullScreen()">⛶ ملء الشاشة</button>
             <button type="button" class="tool-btn" onclick="renameActiveLecture()">✏️ تغيير الاسم</button>
           </div>
         </div>
-
-        <div id="lectureStage" class="lecture-stage" style="background: var(--bg-card); min-height: 480px; overflow: auto; border-radius: 10px; border: 1.5px solid var(--purple-border);">
-          <div id="lectureContentHost" class="lecture-content-host"></div>
-        </div>
+        <div id="lectureStage" class="lecture-stage"><div id="lectureContentHost"></div></div>
       </div>
     </div>
   </aside>
 
-  <!-- نافذة المؤقت العائمة الثابتة -->
-  <div id="floatingTimerModal" class="floating-timer mode-work" role="region" aria-label="نافذة المؤقت">
+  <!-- المؤقت العائم (خارج الـ container) -->
+  <div id="floatingTimerModal" class="floating-timer mode-work">
     <div class="floating-timer-top">
-      <span class="floating-timer-title">⏱ المؤقت (<span id="timerLabel">تركيز</span>)</span>
-      <button type="button" class="floating-collapse-btn" onclick="toggleFloatingTimerMinimize()" title="تصغير/توسيع">_</button>
+      <span>⏱ المؤقت (<span id="timerLabel">تركيز</span>)</span>
+      <button type="button" class="floating-collapse-btn" onclick="toggleFloatingTimerMinimize()">_</button>
     </div>
-    <div id="floatingTimerBody" class="floating-timer-body">
+    <div class="floating-timer-body">
       <div id="timerDisplay" class="floating-timer-clock">25:00</div>
       <div class="floating-timer-actions">
         <button type="button" class="tool-btn" id="timerToggleBtn" onclick="toggleTimer()">ابدأ</button>
@@ -248,6 +157,5 @@
   </div>
 
   <script src="app.js"></script>
-
 </body>
 </html>
