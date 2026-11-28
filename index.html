@@ -80,7 +80,31 @@
       <br><br>
 
       <input id="hint" placeholder="تلميح اختياري قبل الجواب (مثال: تذكر الآلية أو المجموعة الدوائية)">
+      
+<input id="hint" placeholder="تلميح اختياري قبل الجواب (مثال: تذكر الآلية أو المجموعة الدوائية)">
 
+      <br><br>
+
+      <div class="image-upload-box">
+        <label class="btn secondary-btn import-label">
+          🖼️ إرفاق صورة (اختياري)
+          <input type="file" id="cardImageInput" accept="image/*" onchange="handleCardImageSelect(event)" hidden>
+        </label>
+        <button type="button" class="tool-btn" id="clearImageBtn" onclick="clearCardImage()" style="display: none;">
+          ✕ إزالة الصورة
+        </button>
+        <span id="imageStatusText" class="shortcuts-note">لم يتم اختيار صورة</span>
+      </div>
+
+      <div id="imagePreviewWrap" class="image-preview-wrap" style="display: none;">
+        <img id="cardImagePreview" alt="معاينة الصورة">
+      </div>
+
+      <br>
+
+      <button type="button" class="btn" onclick="saveCard()">
+        حفظ البطاقة
+      </button>
       <br><br>
 
       <button type="button" class="btn" onclick="saveCard()">
