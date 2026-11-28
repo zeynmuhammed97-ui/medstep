@@ -292,7 +292,7 @@ function renderLectures() {
         <div style="font-weight:700;">📄 ${escapeHTML(lec.name)}</div>
         <div style="font-size:11px; color:var(--text-muted);">${lec.sizeKB} KB</div>
       </div>
-      <button class="delete-btn" onclick="deleteLecture('${lec.id}')">حذف</button>
+      <button class="delete-btn" onclick="deleteLecture('${String(lec.id)}')">حذف</button>
     </div>
   `).join('');
 }
