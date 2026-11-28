@@ -435,3 +435,105 @@ textarea {
 }
 
 .flip-card.status-due .flip-card-front {
+.flip-card {
+  width: 100%;
+  height: 255px;
+  perspective: 1100px;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.flip-card:hover {
+  transform: translateY(-3px);
+}
+
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+.flip-card.flipped .flip-card-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-card-front,
+.flip-card-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1.5px solid var(--purple-border);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.flip-card-front {
+  background: var(--bg-card);
+  transform: rotateY(0deg) translateZ(1px);
+  z-index: 2;
+}
+
+.flip-card-back {
+  background: var(--bg-soft);
+  border-color: var(--yellow-accent);
+  transform: rotateY(180deg) translateZ(1px);
+  z-index: 1;
+}
+
+.flip-card.flipped .flip-card-front {
+  z-index: 1;
+}
+
+.flip-card.flipped .flip-card-back {
+  z-index: 2;
+}
+
+.card-top,
+.card-bottom {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-question,
+.card-answer {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: block;
+  overflow-y: auto;
+  margin: 8px 0;
+  padding: 4px 2px;
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: center;
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+.card-question {
+  font-weight: 700;
+}
+
+.card-media-img {
+  display: block;
+  margin: 0 auto 8px;
+  max-width: 100%;
+  max-height: 95px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--purple-border);
+  background: var(--bg-page);
+}
