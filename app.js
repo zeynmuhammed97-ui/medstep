@@ -1377,3 +1377,294 @@ const AR_TO_EN_MEDICAL_DICT = {
   "دوار": "Vertigo / Dizziness",
   "اغماء": "Syncope"
 };
+// --- القائمة الجانبية للمترجم وملفات المحاضرات ---
+let lectureItems = []; // { id, name, type, objectUrl, dataUrl }
+let activeLectureId = null;
+let lectureAnnotations = JSON.parse(localStorage.getItem("medstep_lecture_annotations")) || {};
+let lectureCustomNames = JSON.parse(localStorage.getItem("medstep_lecture_names")) || {};
+
+// أدوات التخطيط (قلم، هايلايتر، ممحاة)
+let annotationTool = "pen"; // "pen" | "highlighter" | "eraser"
+let annotationColor = "#ffe066";
+let isDrawingAnnotation = false;
+let lastDrawPoint = null;
+
+function toggleStudyDrawer(forceState) {
+  const drawer = document.getElementById("studyDrawer");
+  const backdrop = document.getElementById("studyDrawerBackdrop");
+  if (!drawer || !backdrop) return;
+
+  const shouldOpen =
+    typeof forceState === "boolean" ? forceState : !drawer.classList.contains("open");
+
+  drawer.classList.toggle("open", shouldOpen);
+  backdrop.classList.toggle("open", shouldOpen);
+
+  if (shouldOpen && activeLectureId) {
+    setTimeout(resizeAndRestoreLectureCanvas, 80);
+  }
+}
+
+function switchDrawerTab(tabName) {
+  const isTranslator = tabName === "translator";
+  document.getElementById("tabBtnTranslator")?.classList.toggle("active", isTranslator);
+  document.getElementById("tabBtnLectures")?.classList.toggle("active", !isTranslator);
+  document.getElementById("drawerTabTranslator")?.classList.toggle("active", isTranslator);
+  document.getElementById("drawerTabLectures")?.classList.toggle("active", !isTranslator);
+
+  if (!isTranslator && activeLectureId) {
+    setTimeout(resizeAndRestoreLectureCanvas, 80);
+  }
+}
+
+function saveLectureMetadata() {
+  localStorage.setItem("medstep_lecture_names", JSON.stringify(lectureCustomNames));
+  localStorage.setItem("medstep_lecture_annotations", JSON.stringify(lectureAnnotations));
+}
+
+function handleLectureFilesUpload(event) {
+  const files = Array.from(event.target.files || []);
+  if (files.length === 0) return;
+
+  files.forEach(file => {
+    const id = `lec_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+    const defaultName = file.name.replace(/\.[^/.]+$/, "") || file.name;
+    const customName = lectureCustomNames[id] || defaultName;
+    const objectUrl = URL.createObjectURL(file);
+
+    lectureItems.push({
+      id,
+      name: customName,
+      mime: file.type || "",
+      objectUrl
+    });
+
+    if (!activeLectureId) {
+      activeLectureId = id;
+    }
+  });
+
+  event.target.value = "";
+  renderLectureFilesList();
+  openLectureById(activeLectureId);
+}
+
+function renderLectureFilesList() {
+  const listEl = document.getElementById("lectureFilesList");
+  if (!listEl) return;
+
+  if (lectureItems.length === 0) {
+    listEl.innerHTML = `<p class="empty-state">لم يتم تحميل ملفات محاضرات بعد.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = lectureItems
+    .map(item => {
+      const isActive = item.id === activeLectureId;
+      return `
+        <div class="lecture-file-item ${isActive ? "active" : ""}">
+          <span class="lecture-file-name" onclick="openLectureById('${item.id}')">
+            📄 ${escapeHtml(item.name)}
+          </span>
+          <div class="lecture-file-actions">
+            <button type="button" class="tool-btn" onclick="renameLectureById('${item.id}')" title="تغيير الاسم">✏️</button>
+            <button type="button" class="delete-btn" onclick="removeLectureById('${item.id}')" title="حذف">✕</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function openLectureById(id) {
+  const item = lectureItems.find(x => x.id === id);
+  const workspace = document.getElementById("lectureWorkspace");
+  const titleEl = document.getElementById("activeLectureTitle");
+  const hostEl = document.getElementById("lectureContentHost");
+
+  if (!item || !workspace || !titleEl || !hostEl) return;
+
+  saveCurrentLectureAnnotationSnapshot();
+  activeLectureId = item.id;
+  titleEl.textContent = item.name;
+  workspace.style.display = "block";
+
+  if (item.mime.startsWith("image/")) {
+    hostEl.innerHTML = `<img src="${item.objectUrl}" alt="${escapeHtml(item.name)}">`;
+  } else {
+    hostEl.innerHTML = `<iframe src="${item.objectUrl}" title="${escapeHtml(item.name)}"></iframe>`;
+  }
+
+  renderLectureFilesList();
+  setTimeout(resizeAndRestoreLectureCanvas, 80);
+}
+
+function renameLectureById(id) {
+  const item = lectureItems.find(x => x.id === id);
+  if (!item) return;
+
+  const nextName = prompt("اكتب الاسم الجديد للمحاضرة:", item.name);
+  if (nextName && nextName.trim()) {
+    item.name = nextName.trim();
+    lectureCustomNames[id] = item.name;
+    saveLectureMetadata();
+    if (activeLectureId === id) {
+      const titleEl = document.getElementById("activeLectureTitle");
+      if (titleEl) titleEl.textContent = item.name;
+    }
+    renderLectureFilesList();
+  }
+}
+
+function renameActiveLecture() {
+  if (activeLectureId) {
+    renameLectureById(activeLectureId);
+  }
+}
+
+function removeLectureById(id) {
+  const idx = lectureItems.findIndex(x => x.id === id);
+  if (idx === -1) return;
+
+  const [removed] = lectureItems.splice(idx, 1);
+  if (removed?.objectUrl) {
+    URL.revokeObjectURL(removed.objectUrl);
+  }
+  delete lectureAnnotations[id];
+  saveLectureMetadata();
+
+  if (activeLectureId === id) {
+    activeLectureId = lectureItems[0]?.id || null;
+    const workspace = document.getElementById("lectureWorkspace");
+    if (activeLectureId) {
+      openLectureById(activeLectureId);
+    } else if (workspace) {
+      workspace.style.display = "none";
+    }
+  }
+  renderLectureFilesList();
+}
+
+// --- أدوات القلم والهايلايتر والممحاة على لوحة المحاضرة ---
+function setAnnotationTool(toolName) {
+  annotationTool = toolName;
+  document.getElementById("toolPenBtn")?.classList.toggle("active-tool", toolName === "pen");
+  document.getElementById("toolHighlighterBtn")?.classList.toggle("active-tool", toolName === "highlighter");
+  document.getElementById("toolEraserBtn")?.classList.toggle("active-tool", toolName === "eraser");
+}
+
+function selectAnnotationColor(colorHex, btnEl) {
+  annotationColor = colorHex;
+  document.querySelectorAll(".color-swatch").forEach(btn => btn.classList.remove("active"));
+  if (btnEl) btnEl.classList.add("active");
+  if (annotationTool === "eraser") {
+    setAnnotationTool("highlighter");
+  }
+}
+
+function getCanvasRelativePoint(canvas, clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((clientX - rect.left) / rect.width) * canvas.width,
+    y: ((clientY - rect.top) / rect.height) * canvas.height
+  };
+}
+
+function saveCurrentLectureAnnotationSnapshot() {
+  const canvas = document.getElementById("lectureAnnotationCanvas");
+  if (!canvas || !activeLectureId) return;
+  try {
+    lectureAnnotations[activeLectureId] = canvas.toDataURL("image/png");
+    saveLectureMetadata();
+  } catch (_) {}
+}
+
+function resizeAndRestoreLectureCanvas() {
+  const stage = document.getElementById("lectureStage");
+  const canvas = document.getElementById("lectureAnnotationCanvas");
+  if (!stage || !canvas) return;
+
+  const prevDataUrl = activeLectureId ? lectureAnnotations[activeLectureId] : null;
+  const width = Math.max(300, stage.clientWidth);
+  const height = Math.max(360, stage.clientHeight);
+
+  canvas.width = width;
+  canvas.height = height;
+
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, width, height);
+
+  if (prevDataUrl) {
+    const img = new Image();
+    img.onload = function () {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.src = prevDataUrl;
+  }
+}
+
+function clearCurrentLectureAnnotations() {
+  const canvas = document.getElementById("lectureAnnotationCanvas");
+  if (!canvas || !activeLectureId) return;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  delete lectureAnnotations[activeLectureId];
+  saveLectureMetadata();
+}
+
+function initLectureCanvasEvents() {
+  const canvas = document.getElementById("lectureAnnotationCanvas");
+  if (!canvas) return;
+
+  canvas.addEventListener("pointerdown", function (e) {
+    if (!activeLectureId) return;
+    isDrawingAnnotation = true;
+    lastDrawPoint = getCanvasRelativePoint(canvas, e.clientX, e.clientY);
+  });
+
+  canvas.addEventListener("pointermove", function (e) {
+    if (!isDrawingAnnotation || !lastDrawPoint) return;
+    const pt = getCanvasRelativePoint(canvas, e.clientX, e.clientY);
+    const ctx = canvas.getContext("2d");
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    if (annotationTool === "eraser") {
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.lineWidth = 22;
+      ctx.strokeStyle = "rgba(0,0,0,1)";
+    } else if (annotationTool === "highlighter") {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 0.38;
+      ctx.lineWidth = 18;
+      ctx.strokeStyle = annotationColor;
+    } else {
+      // قلم
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = annotationColor === "#ffe066" ? "#4b3873" : annotationColor;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(lastDrawPoint.x, lastDrawPoint.y);
+    ctx.lineTo(pt.x, pt.y);
+    ctx.stroke();
+    ctx.restore();
+
+    lastDrawPoint = pt;
+  });
+
+  function stopDrawing() {
+    if (!isDrawingAnnotation) return;
+    isDrawingAnnotation = false;
+    lastDrawPoint = null;
+    saveCurrentLectureAnnotationSnapshot();
+  }
+
+  canvas.addEventListener("pointerup", stopDrawing);
+  canvas.addEventListener("pointerleave", stopDrawing);
+}
