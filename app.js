@@ -10,9 +10,10 @@ let answerRevealed = false;
 let hintRevealed = false;
 let sessionStruggles = [];
 
-// وضع التركيز والوضع الليلي
+// وضع التركيز والوضع الليلي وملء الشاشة
 let isFocusMode = false;
 let isDarkMode = localStorage.getItem("medstep_dark_mode") === "1";
+let isFullScreenReview = false;
 
 // صورة البطاقة المؤقتة قبل الحفظ
 let pendingCardImageData = "";
@@ -631,6 +632,14 @@ document.addEventListener("keydown", function (e) {
     return;
   }
 
+  if (e.key === "Escape") {
+    const drawer = document.getElementById("studyDrawer");
+    if (drawer?.classList.contains("open")) {
+      toggleStudyDrawer(false);
+      return;
+    }
+  }
+
   if (!currentReviewCard) return;
 
   if (e.code === "Space" || e.key === "Enter") {
@@ -647,7 +656,7 @@ document.addEventListener("keydown", function (e) {
   }
 });
 
-// --- وضع التركيز والوضع الليلي ---
+// --- وضع التركيز والوضع الليلي وملء الشاشة ---
 function toggleFocusMode() {
   isFocusMode = !isFocusMode;
   document.body.classList.toggle("focus-mode", isFocusMode);
@@ -674,6 +683,55 @@ function toggleDarkMode() {
   localStorage.setItem("medstep_dark_mode", isDarkMode ? "1" : "0");
   applyDarkModeUI();
 }
+
+function syncFullScreenReviewUI() {
+  const active = isFullScreenReview || Boolean(document.fullscreenElement);
+  document.body.classList.toggle("fullscreen-review-mode", active);
+
+  document.querySelectorAll(".fullscreen-review-btn").forEach(btn => {
+    btn.textContent = active ? "🗗 خروج من ملء الشاشة" : "⛶ ملء الشاشة وتركيز";
+  });
+}
+
+async function toggleFullScreenReview() {
+  const currentlyActive = isFullScreenReview || Boolean(document.fullscreenElement);
+
+  if (!currentlyActive) {
+    isFullScreenReview = true;
+    isFocusMode = true;
+    document.body.classList.add("focus-mode");
+    document.querySelectorAll(".focus-toggle-btn").forEach(btn => {
+      btn.textContent = "🔓 خروج من التركيز";
+    });
+
+    if (!currentReviewCard && cards.length > 0) {
+      startReview();
+    }
+
+    syncFullScreenReviewUI();
+
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (_) {}
+  } else {
+    isFullScreenReview = false;
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    } catch (_) {}
+    syncFullScreenReviewUI();
+  }
+}
+
+document.addEventListener("fullscreenchange", function () {
+  if (!document.fullscreenElement) {
+    isFullScreenReview = false;
+  }
+  syncFullScreenReviewUI();
+});
 
 // --- مؤقت الدراسة العائم ---
 function formatClock(totalSeconds) {
@@ -1109,70 +1167,19 @@ function filterSubject(subject) {
   renderCards();
 }
 
-window.onload = function () {
-  applyDarkModeUI();
-  renderCards();
-  updateStats();
-  renderSubjects();
-  updateTimerUI();
-  updateImagePreviewUI();
-};
-let isFullScreenReview = false;
-
-function syncFullScreenReviewUI() {
-  const active =
-    isFullScreenReview || Boolean(document.fullscreenElement);
-
-  document.body.classList.toggle("fullscreen-review-mode", active);
-
-  document.querySelectorAll(".fullscreen-review-btn").forEach(btn => {
-    btn.textContent = active ? "🗗 خروج من ملء الشاشة" : "⛶ ملء الشاشة وتركيز";
-  });
+// --- المترجم الطبي وقاموس المصطلحات ---
+function normalizeArabic(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[\u064B-\u065F]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/\bال/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-async function toggleFullScreenReview() {
-  const currentlyActive =
-    isFullScreenReview || Boolean(document.fullscreenElement);
-
-  if (!currentlyActive) {
-    isFullScreenReview = true;
-    isFocusMode = true;
-    document.body.classList.add("focus-mode");
-    document.querySelectorAll(".focus-toggle-btn").forEach(btn => {
-      btn.textContent = "🔓 خروج من التركيز";
-    });
-
-    if (!currentReviewCard && cards.length > 0) {
-      startReview();
-    }
-
-    syncFullScreenReviewUI();
-
-    try {
-      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      }
-    } catch (_) {
-      // في حال حظر المتصفح ملء الشاشة التلقائي، يظل وضع ملء المساحة والتركيز شغالاً بسلاسة
-    }
-  } else {
-    isFullScreenReview = false;
-    try {
-      if (document.fullscreenElement && document.exitFullscreen) {
-        await document.exitFullscreen();
-      }
-    } catch (_) {}
-    syncFullScreenReviewUI();
-  }
-}
-
-document.addEventListener("fullscreenchange", function () {
-  if (!document.fullscreenElement) {
-    isFullScreenReview = false;
-  }
-  syncFullScreenReviewUI();
-});
-// --- قاموس طبي سريع (يعمل بدون إنترنت) ---
 const LOCAL_MEDICAL_DICT = {
   "dyspnea": "زلة تنفسية / ضيق نفس (dys- صعب + -pnea تنفس)",
   "tachypnea": "تسرّع التنفس (tachy- سريع + -pnea تنفس)",
@@ -1193,135 +1200,9 @@ const LOCAL_MEDICAL_DICT = {
   "arthritis": "التهاب المفاصل",
   "meningitis": "التهاب السحايا",
   "pneumonia": "ذات الرئة / التهاب رئوي",
-  "sepsis": "إنتان / تعفن الدم",
-  "زلة تنفسية": "Dyspnea (صعوبة أو ضيق في التنفس)",
-  "ضيق نفس": "Dyspnea",
-  "ارتفاع ضغط الدم": "Hypertension",
-  "انخفاض ضغط الدم": "Hypotension",
-  "فقر الدم": "Anemia",
-  "نقص التروية": "Ischemia",
-  "احتشاء": "Infarction",
-  "وذمة": "Edema",
-  "بيلة دموية": "Hematuria",
-  "التهاب السحايا": "Meningitis",
-  "ذات الرئة": "Pneumonia"
+  "sepsis": "إنتان / تعفن الدم"
 };
 
-let lastTranslatedText = "";
-
-function applyTranslationToField(fieldId) {
-  const target = document.getElementById(fieldId);
-  if (!target || !lastTranslatedText) return;
-  target.value = target.value.trim()
-    ? `${target.value.trim()}\n${lastTranslatedText}`
-    : lastTranslatedText;
-  target.focus();
-}
-
-function renderTranslatorOutput(sourceTerm, translatedText, sourceBadge) {
-  const box = document.getElementById("medTransResult");
-  if (!box) return;
-
-  lastTranslatedText = translatedText;
-
-  box.classList.remove("empty-state");
-  box.innerHTML = `
-    <div class="translator-result-header">
-      <strong>${escapeHtml(sourceTerm)}</strong>
-      <span class="hint-badge">${escapeHtml(sourceBadge)}</span>
-    </div>
-    <div>${escapeHtml(translatedText)}</div>
-    <div class="translator-insert-actions">
-      <button type="button" class="tool-btn" onclick="applyTranslationToField('question')">+ إضافة للسؤال</button>
-      <button type="button" class="tool-btn" onclick="applyTranslationToField('answer')">+ إضافة للجواب</button>
-      <button type="button" class="tool-btn" onclick="applyTranslationToField('hint')">+ إضافة للتلميح</button>
-    </div>
-  `;
-}
-
-async function translateMedicalTerm() {
-  const input = document.getElementById("medTransInput");
-  const dirSelect = document.getElementById("medTransDir");
-  const box = document.getElementById("medTransResult");
-  if (!input || !box) return;
-
-  const rawTerm = input.value.trim();
-  if (!rawTerm) {
-    alert("يرجى كتابة مصطلح طبي لترجمته.");
-    return;
-  }
-
-  const langpair = dirSelect ? dirSelect.value : "en|ar";
-  const lowerTerm = rawTerm.toLowerCase();
-  const normArTerm = normalizeArabic(rawTerm);
-
-  // 1. بحث إنجليزي -> عربي في القاموس المحلي
-  if (langpair === "en|ar" && LOCAL_MEDICAL_DICT[lowerTerm]) {
-    renderTranslatorOutput(rawTerm, LOCAL_MEDICAL_DICT[lowerTerm], "قاموس طبي محلي");
-    return;
-  }
-
-  // 2. بحث عربي -> إنجليزي في القاموس المحلي الموحد
-  if (langpair === "ar|en") {
-    if (AR_TO_EN_MEDICAL_DICT[normArTerm]) {
-      renderTranslatorOutput(rawTerm, AR_TO_EN_MEDICAL_DICT[normArTerm], "قاموس طبي محلي");
-      return;
-    }
-    if (LOCAL_MEDICAL_DICT[lowerTerm]) {
-      renderTranslatorOutput(rawTerm, LOCAL_MEDICAL_DICT[lowerTerm], "قاموس طبي محلي");
-      return;
-    }
-  }
-
-  // 3. في حال لم يُوجد في القاموس، تجربة الترجمة الآلية مع تنبيه بدقة المصطلحات الطبية
-  box.classList.remove("empty-state");
-  box.innerHTML = `<span class="shortcuts-note">جاري الترجمة...</span>`;
-
-  try {
-    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(rawTerm)}&langpair=${encodeURIComponent(langpair)}`;
-    const res = await fetch(url);
-    const data = await res.json();
-    const apiText = data?.responseData?.translatedText?.trim();
-
-    if (apiText) {
-      const badge =
-        langpair === "ar|en"
-          ? "ترجمة آلية (راجع المصطلح الطبي)"
-          : "ترجمة فورية";
-      renderTranslatorOutput(rawTerm, apiText, badge);
-    } else {
-      box.innerHTML = `<span class="shortcuts-note">لم يتم العثور على ترجمة مباشرة لهذا المصطلح.</span>`;
-    }
-  } catch (_) {
-    box.innerHTML = `<span class="shortcuts-note">تعذر الاتصال بخدمة الترجمة. جرّب مصطلحاً من القاموس المحلي أو تحقق من الإنترنت.</span>`;
-  }
-}
-
-  const normalized = rawTerm.toLowerCase();
-  if (LOCAL_MEDICAL_DICT[normalized]) {
-    renderTranslatorOutput(rawTerm, LOCAL_MEDICAL_DICT[normalized], "قاموس طبي محلي");
-    return;
-  }
-
-  const langpair = dirSelect ? dirSelect.value : "en|ar";
-  box.classList.remove("empty-state");
-  box.innerHTML = `<span class="shortcuts-note">جاري الترجمة...</span>`;
-
-  try {
-    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(rawTerm)}&langpair=${encodeURIComponent(langpair)}`;
-    const res = await fetch(url);
-    const data = await res.json();
-    const apiText = data?.responseData?.translatedText?.trim();
-
-    if (apiText) {
-      renderTranslatorOutput(rawTerm, apiText, "ترجمة فورية");
-    } else {
-      box.innerHTML = `<span class="shortcuts-note">لم يتم العثور على ترجمة مباشرة لهذا المصطلح.</span>`;
-    }
-  } catch (_) {
-    box.innerHTML = `<span class="shortcuts-note">تعذر الاتصال بخدمة الترجمة. جرّب مصطلحاً من القاموس المحلي أو تحقق من الإنترنت.</span>`;
-  }
-}
 const AR_TO_EN_MEDICAL_DICT = {
   "زله تنفسيه": "Dyspnea",
   "ضيق نفس": "Dyspnea",
@@ -1362,29 +1243,117 @@ const AR_TO_EN_MEDICAL_DICT = {
   "هشاشه العظام": "Osteoporosis",
   "التهاب المفاصل": "Arthritis",
   "التهاب الزائده الدوديه": "Appendicitis",
-  "حصوه كلوNamespace": "Nephrolithiasis / Renal Stone",
+  "حصوه كلوه": "Nephrolithiasis / Renal Stone",
   "حصاه كلوه": "Nephrolithiasis / Kidney Stone",
   "التهاب المسالك البوليه": "Urinary Tract Infection (UTI)",
   "ضيق التنفس الليلي": "Paroxysmal Nocturnal Dyspnea (PND)",
   "الم صدري": "Chest Pain / Angina",
-  "ذبحة صدريه": "Angina Pectoris",
+  "ذبحه صدريه": "Angina Pectoris",
   "غثيان": "Nausea",
   "اقياء": "Vomiting",
   "اسهال": "Diarrhea",
   "امساك": "Constipation",
-  "حمى": "Fever / Pyrexia",
+  "حمي": "Fever / Pyrexia",
   "صداع": "Cephalalgia / Headache",
   "دوار": "Vertigo / Dizziness",
   "اغماء": "Syncope"
 };
-// --- القائمة الجانبية للمترجم وملفات المحاضرات ---
-let lectureItems = []; // { id, name, type, objectUrl, dataUrl }
+
+let lastTranslatedText = "";
+
+function applyTranslationToField(fieldId) {
+  const target = document.getElementById(fieldId);
+  if (!target || !lastTranslatedText) return;
+  target.value = target.value.trim()
+    ? `${target.value.trim()}\n${lastTranslatedText}`
+    : lastTranslatedText;
+  toggleStudyDrawer(false);
+  target.focus();
+}
+
+function renderTranslatorOutput(sourceTerm, translatedText, sourceBadge) {
+  const box = document.getElementById("medTransResult");
+  if (!box) return;
+
+  lastTranslatedText = translatedText;
+
+  box.classList.remove("empty-state");
+  box.innerHTML = `
+    <div class="translator-result-header">
+      <strong>${escapeHtml(sourceTerm)}</strong>
+      <span class="hint-badge">${escapeHtml(sourceBadge)}</span>
+    </div>
+    <div>${escapeHtml(translatedText)}</div>
+    <div class="translator-insert-actions">
+      <button type="button" class="tool-btn" onclick="applyTranslationToField('question')">+ إضافة للسؤال</button>
+      <button type="button" class="tool-btn" onclick="applyTranslationToField('answer')">+ إضافة للجواب</button>
+      <button type="button" class="tool-btn" onclick="applyTranslationToField('hint')">+ إضافة للتلميح</button>
+    </div>
+  `;
+}
+
+async function translateMedicalTerm() {
+  const input = document.getElementById("medTransInput");
+  const dirSelect = document.getElementById("medTransDir");
+  const box = document.getElementById("medTransResult");
+  if (!input || !box) return;
+
+  const rawTerm = input.value.trim();
+  if (!rawTerm) {
+    alert("يرجى كتابة مصطلح طبي لترجمته.");
+    return;
+  }
+
+  const langpair = dirSelect ? dirSelect.value : "en|ar";
+  const lowerTerm = rawTerm.toLowerCase();
+  const normArTerm = normalizeArabic(rawTerm);
+
+  if (langpair === "en|ar" && LOCAL_MEDICAL_DICT[lowerTerm]) {
+    renderTranslatorOutput(rawTerm, LOCAL_MEDICAL_DICT[lowerTerm], "قاموس طبي محلي");
+    return;
+  }
+
+  if (langpair === "ar|en") {
+    if (AR_TO_EN_MEDICAL_DICT[normArTerm]) {
+      renderTranslatorOutput(rawTerm, AR_TO_EN_MEDICAL_DICT[normArTerm], "قاموس طبي محلي");
+      return;
+    }
+    if (LOCAL_MEDICAL_DICT[lowerTerm]) {
+      renderTranslatorOutput(rawTerm, LOCAL_MEDICAL_DICT[lowerTerm], "قاموس طبي محلي");
+      return;
+    }
+  }
+
+  box.classList.remove("empty-state");
+  box.innerHTML = `<span class="shortcuts-note">جاري الترجمة...</span>`;
+
+  try {
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(rawTerm)}&langpair=${encodeURIComponent(langpair)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const apiText = data?.responseData?.translatedText?.trim();
+
+    if (apiText) {
+      const badge =
+        langpair === "ar|en"
+          ? "ترجمة آلية (راجع المصطلح الطبي)"
+          : "ترجمة فورية";
+      renderTranslatorOutput(rawTerm, apiText, badge);
+    } else {
+      box.innerHTML = `<span class="shortcuts-note">لم يتم العثور على ترجمة مباشرة لهذا المصطلح.</span>`;
+    }
+  } catch (_) {
+    box.innerHTML = `<span class="shortcuts-note">تعذر الاتصال بخدمة الترجمة. جرّب مصطلحاً من القاموس المحلي أو تحقق من الإنترنت.</span>`;
+  }
+}
+
+// --- القائمة الجانبية وملفات المحاضرات وأدوات الرسم ---
+let lectureItems = [];
 let activeLectureId = null;
 let lectureAnnotations = JSON.parse(localStorage.getItem("medstep_lecture_annotations")) || {};
 let lectureCustomNames = JSON.parse(localStorage.getItem("medstep_lecture_names")) || {};
 
-// أدوات التخطيط (قلم، هايلايتر، ممحاة)
-let annotationTool = "pen"; // "pen" | "highlighter" | "eraser"
+let annotationTool = "pen";
 let annotationColor = "#ffe066";
 let isDrawingAnnotation = false;
 let lastDrawPoint = null;
@@ -1545,7 +1514,6 @@ function removeLectureById(id) {
   renderLectureFilesList();
 }
 
-// --- أدوات القلم والهايلايتر والممحاة على لوحة المحاضرة ---
 function setAnnotationTool(toolName) {
   annotationTool = toolName;
   document.getElementById("toolPenBtn")?.classList.toggle("active-tool", toolName === "pen");
@@ -1642,7 +1610,6 @@ function initLectureCanvasEvents() {
       ctx.lineWidth = 18;
       ctx.strokeStyle = annotationColor;
     } else {
-      // قلم
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1;
       ctx.lineWidth = 2.6;
@@ -1668,3 +1635,14 @@ function initLectureCanvasEvents() {
   canvas.addEventListener("pointerup", stopDrawing);
   canvas.addEventListener("pointerleave", stopDrawing);
 }
+
+window.onload = function () {
+  applyDarkModeUI();
+  renderCards();
+  updateStats();
+  renderSubjects();
+  updateTimerUI();
+  updateImagePreviewUI();
+  renderLectureFilesList();
+  initLectureCanvasEvents();
+};
