@@ -37,6 +37,7 @@ document.getElementById("answer").value="";
 
 renderCards();
 updateStats();
+renderSubjects();
 
 }
 
