@@ -1219,3 +1219,95 @@ body.fullscreen-review-mode #floatingTimerModal {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.lecture-stage {
+  position: relative;
+  width: 100%;
+  min-height: 420px;
+  border: 1.5px solid var(--border-soft);
+  border-radius: 12px;
+  overflow: auto;
+  background: var(--bg-card);
+}
+
+.lecture-content-host {
+  width: 100%;
+  height: 100%;
+}
+
+.lecture-workspace:fullscreen {
+  background: var(--bg-card);
+  padding: 24px;
+  overflow-y: auto;
+  width: 100vw;
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.lecture-workspace:-webkit-full-screen {
+  background: var(--bg-card);
+  padding: 24px;
+  overflow-y: auto;
+  width: 100vw;
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.lecture-workspace:fullscreen #lectureStage,
+.lecture-workspace:-webkit-full-screen #lectureStage {
+  flex: 1;
+  min-height: 0;
+}
+
+/* ============================================================
+   19. الاستجابة للشاشات الصغيرة
+   ============================================================ */
+@media (max-width: 900px) {
+  .container {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  body {
+    padding: 12px;
+  }
+
+  .btn-text {
+    display: none;
+  }
+
+  header {
+    padding: 16px 18px;
+    gap: 12px;
+  }
+
+  header h1 {
+    font-size: 23px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  #cards {
+    grid-template-columns: 1fr;
+  }
+
+  .fsrs-ratings {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .floating-timer {
+    bottom: 12px !important;
+    left: 12px !important;
+    min-width: 180px;
+  }
+}
