@@ -83,15 +83,48 @@ card.subject.toLowerCase().includes(searchText)
 .forEach(card=>{
 
 cardsBox.innerHTML += `
-<div class="card">
-<h3>${card.question}</h3>
-<p>${card.answer}</p>
-<small>${card.subject}</small>
-<br><br>
-<button onclick="deleteCard(${card.id})">
-🗑 حذف
-</button>
+
+<div class="flip-card"
+onclick="this.classList.toggle('flipped')">
+
+<div class="flip-card-inner">
+
+<div class="flip-card-front">
+
+<div class="card-subject">
+📚 ${card.subject}
 </div>
+
+<div class="card-question">
+${card.question}
+</div>
+
+<div class="card-hint">
+اضغط على البطاقة لإظهار الجواب
+</div>
+
+</div>
+
+<div class="flip-card-back">
+
+<div class="card-answer">
+${card.answer}
+</div>
+
+<button
+class="delete-btn"
+onclick="event.stopPropagation(); deleteCard(${card.id})">
+
+🗑 حذف
+
+</button>
+
+</div>
+
+</div>
+
+</div>
+
 `;
 
 });
