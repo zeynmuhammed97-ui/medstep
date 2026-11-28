@@ -5,98 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MedStep</title>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --bg-page: #0a0a12;
-      --bg-card: rgba(20, 15, 30, 0.88);
-      --bg-soft: rgba(40, 25, 60, 0.82);
-      --primary-main: #a855f7;
-      --accent-main: #ec4899;
-      --text-main: #ffffff;
-      --text-muted: #d1d5db;
-      --border-soft: rgba(168, 85, 247, 0.3);
-      --gradient-primary: linear-gradient(135deg, #a855f7, #ec4899);
-    }
-    body.light-mode {
-      --bg-page: #f8fafc; --bg-card: #ffffff; --bg-soft: #f1f5f9;
-      --primary-main: #7c3aed; --accent-main: #db2777;
-      --text-main: #1e293b; --text-muted: #64748b; --border-soft: #e2e8f0;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Tajawal', sans-serif; background-color: var(--bg-page); color: var(--text-main);
-      padding: 20px; min-height: 100vh; line-height: 1.6;
-      background-image: radial-gradient(circle at 15% 20%, rgba(168,85,247,0.3) 0%, transparent 45%), radial-gradient(circle at 85% 80%, rgba(236,72,153,0.25) 0%, transparent 45%), linear-gradient(135deg, #0a0a15 0%, #1a0a2e 100%);
-      background-attachment: fixed; transition: background-color 0.3s, color 0.3s;
-    }
-    .container { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; padding-bottom: 120px; }
-    header { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 16px; padding: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; backdrop-filter: blur(10px); }
-    header h1 { color: var(--primary-main); font-size: 26px; }
-    header p { color: var(--text-muted); font-size: 13px; }
-    .header-tools { display: flex; gap: 8px; flex-wrap: wrap; }
-    .card { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 16px; padding: 20px; backdrop-filter: blur(10px); }
-    h2 { font-size: 20px; margin-bottom: 15px; background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: inline-block; }
-    .btn { background: var(--gradient-primary); color: #fff; border: none; border-radius: 10px; padding: 10px 20px; font-weight: 700; cursor: pointer; font-family: inherit; font-size: 14px; transition: 0.2s; }
-    .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(236,72,153,0.4); }
-    .tool-btn { background: var(--bg-soft); color: var(--text-main); border: 1px solid var(--border-soft); border-radius: 10px; padding: 8px 14px; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 13px; transition: 0.2s; }
-    .tool-btn:hover { background: var(--primary-main); color: #fff; }
-    input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--border-soft); color: var(--text-main); font-family: inherit; font-size: 14px; margin-bottom: 10px; }
-    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary-main); }
-    textarea { min-height: 85px; resize: vertical; }
-    .subjects-slider { display: flex; flex-wrap: wrap; gap: 10px; }
-    .subject-chip { background: var(--bg-soft); border: 1px solid var(--border-soft); padding: 8px 15px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; transition: 0.2s; }
-    .subject-chip:hover { border-color: var(--primary-main); }
-    .subject-chip.active { background: var(--gradient-primary); color: #fff; border-color: transparent; }
-    #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px; }
-    .flip-card { height: 230px; perspective: 1000px; cursor: pointer; }
-    .flip-card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
-    .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
-    .flip-card-front, .flip-card-back { position: absolute; inset: 0; backface-visibility: hidden; background: var(--bg-soft); border: 1px solid var(--border-soft); border-radius: 12px; padding: 15px; display: flex; flex-direction: column; justify-content: space-between; }
-    .flip-card-back { transform: rotateY(180deg); background: var(--bg-card); border-color: var(--primary-main); }
-    .card-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted); }
-    .card-subject { background: var(--primary-main); color: #fff; padding: 3px 8px; border-radius: 6px; font-weight: 700; }
-    .card-question, .card-answer { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 700; white-space: pre-line; font-size: 14px; overflow-y: auto; padding: 8px 4px; }
-    .card-answer { font-weight: 500; }
-    .delete-btn { background: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3); border-radius: 6px; padding: 3px 10px; font-size: 11px; cursor: pointer; font-family: inherit; font-weight: 700; }
-    .delete-btn:hover { background: #ef4444; color: #fff; }
-    .review-card-box { background: var(--bg-soft); border: 1px solid var(--primary-main); border-radius: 14px; padding: 25px; text-align: center; max-width: 600px; margin: 0 auto; }
-    .review-progress { font-size: 13px; color: var(--text-muted); margin-bottom: 12px; font-weight: 700; }
-    .review-content { font-size: 18px; font-weight: 700; min-height: 110px; display: flex; align-items: center; justify-content: center; white-space: pre-line; margin: 15px 0; }
-    .review-answer-box { background: var(--bg-card); padding: 15px; border-radius: 10px; border: 1px dashed var(--border-soft); margin-top: 15px; font-size: 15px; white-space: pre-line; }
-    .review-actions { display: flex; gap: 10px; justify-content: center; margin-top: 20px; flex-wrap: wrap; }
-    .btn-hard { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; padding: 10px 20px; border-radius: 10px; cursor: pointer; font-weight: 700; font-family: inherit; }
-    .btn-easy { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; padding: 10px 20px; border-radius: 10px; cursor: pointer; font-weight: 700; font-family: inherit; }
-    .drawer-backdrop { display: none !important; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); z-index: 9998; }
-    .drawer-backdrop.open { display: block !important; }
-    .study-drawer { position: fixed !important; top: 0 !important; left: 0 !important; width: min(440px, 92vw) !important; height: 100vh !important; background: #140c24; border-right: 1px solid var(--border-soft); z-index: 9999 !important; transform: translateX(-110%) !important; transition: transform 0.3s ease !important; display: flex; flex-direction: column; color: #ffffff; }
-    body.light-mode .study-drawer { background: #ffffff; color: #1e293b; }
-    .study-drawer.open { transform: translateX(0) !important; }
-    .drawer-header { padding: 16px 18px; border-bottom: 1px solid var(--border-soft); display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 17px; }
-    .drawer-close-btn { background: rgba(255,255,255,0.08); border: 1px solid var(--border-soft); color: inherit; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 14px; display: flex; align-items: center; justify-content: center; }
-    .drawer-close-btn:hover { background: var(--primary-main); color: #fff; }
-    .drawer-tabs { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-soft); }
-    .drawer-tab-btn { flex: 1; padding: 8px 10px; background: var(--bg-soft); border: 1px solid var(--border-soft); color: inherit; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; transition: 0.2s; }
-    .drawer-tab-btn.active { background: var(--gradient-primary); color: #fff; border-color: transparent; }
-    .drawer-tab-panel { display: none; padding: 16px; overflow-y: auto; flex: 1; }
-    .drawer-tab-panel.active { display: block; }
-    .translation-result-box { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--bg-soft); border: 1px solid var(--border-soft); font-size: 14px; line-height: 1.7; }
-    .upload-dropzone { display: block; border: 2px dashed var(--border-soft); border-radius: 12px; padding: 18px; text-align: center; background: var(--bg-soft); cursor: pointer; transition: 0.2s; margin-bottom: 14px; }
-    .upload-dropzone:hover { border-color: var(--primary-main); }
-    .lecture-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--border-soft); margin-bottom: 8px; font-size: 13px; }
-    .floating-timer { position: fixed !important; bottom: 20px !important; left: 20px !important; right: auto !important; top: auto !important; width: 245px !important; z-index: 9997 !important; background: #170e29; border: 1px solid var(--border-soft); border-radius: 14px !important; overflow: hidden !important; box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45) !important; color: #ffffff; }
-    body.light-mode .floating-timer { background: #ffffff; color: #1e293b; }
-    .floating-timer-top { padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; border-bottom: 1px solid var(--border-soft); }
-    .floating-timer-body { padding: 14px; text-align: center; }
-    .floating-timer-clock { font-size: 28px; font-weight: 800; color: var(--text-main); margin-bottom: 12px; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
-    .floating-timer-actions { display: flex; gap: 8px; justify-content: center; align-items: center; }
-    .timer-btn-primary { background: var(--gradient-primary); color: #fff; border: none; border-radius: 8px; padding: 7px 16px; font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; }
-    .timer-btn-sec { background: var(--bg-soft); color: var(--text-main); border: 1px solid var(--border-soft); border-radius: 8px; padding: 7px 11px; font-weight: 700; font-size: 12px; cursor: pointer; font-family: inherit; }
-    .timer-btn-sec:hover { border-color: var(--primary-main); }
-    .floating-timer.minimized { width: auto !important; min-width: 170px !important; }
-    .floating-timer.minimized .floating-timer-top { border-bottom: none; }
-    .floating-timer.minimized .floating-timer-body { display: none !important; }
-    .floating-collapse-btn { background: var(--bg-soft); border: 1px solid var(--border-soft); color: var(--text-main); padding: 0 8px; height: 24px; border-radius: 5px; cursor: pointer; font-weight: 700; line-height: 1; }
-  </style>
+  <!-- ربط ملف التصميم -->
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="container">
@@ -111,10 +21,12 @@
         <button class="tool-btn" onclick="startReview()">▶️ مراجعة</button>
       </div>
     </header>
+
     <section class="card">
       <h2>📚 المواد</h2>
       <div id="subjectsSlider" class="subjects-slider"></div>
     </section>
+
     <section class="card">
       <h2>📝 إضافة بطاقة جديدة</h2>
       <select id="subject">
@@ -129,6 +41,7 @@
       <textarea id="answer" placeholder="اكتب الجواب..."></textarea>
       <button class="btn" style="width: 100%;" onclick="saveCard()">حفظ البطاقة</button>
     </section>
+
     <section class="card" id="reviewSection" style="display: none;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
         <h2 style="margin: 0;">🧠 جلسة المراجعة</h2>
@@ -136,11 +49,14 @@
       </div>
       <div id="reviewBox"></div>
     </section>
+
     <section class="card">
       <h2>🗂️ بطاقاتي (<span id="cardsCount">0</span>)</h2>
       <div id="cards"></div>
     </section>
   </div>
+
+  <!-- النافذة الجانبية -->
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
   <aside id="studyDrawer" class="study-drawer">
     <div class="drawer-header">
@@ -169,6 +85,8 @@
       <div id="lecturesList"></div>
     </div>
   </aside>
+
+  <!-- المؤقت العائم -->
   <div id="floatingTimerModal" class="floating-timer">
     <div class="floating-timer-top">
       <span>⏱️ المؤقت (تركيز)</span>
@@ -183,109 +101,8 @@
       </div>
     </div>
   </div>
-  <script>
-    let cards = JSON.parse(localStorage.getItem("medstep_cards")) || [];
-    let lectures = JSON.parse(localStorage.getItem("medstep_lectures")) || [];
-    let currentFilter = "الكل";
-    let reviewQueue = [], reviewTotal = 0, showReviewAnswer = false;
-    let timerInterval = null, timerRunning = false, isBreakMode = false, seconds = 25 * 60;
-    const medicalDictionary = {
-      "dyspnea": { ar: "زلة تنفسية / ضيق في التنفس", root: "Dys- (صعب/مضطرب) + -pnea (تنفس)" },
-      "tachycardia": { ar: "تسرّع القلب", root: "Tachy- (سريع) + cardi- (قلب) + -ia (حالة)" },
-      "bradycardia": { ar: "بطء القلب", root: "Brady- (بطيء) + cardi- (قلب) + -ia (حالة)" },
-      "hypertension": { ar: "فرط ضغط الدم", root: "Hyper- (مفرط) + tension (ضغط)" },
-      "hypotension": { ar: "انخفاض ضغط الدم", root: "Hypo- (منخفض) + tension (ضغط)" }
-    };
-    function escapeHTML(str) { const div = document.createElement('div'); div.textContent = str; return div.innerHTML; }
-    function saveToStorage() { localStorage.setItem("medstep_cards", JSON.stringify(cards)); }
-    function renderCards() {
-      const box = document.getElementById('cards');
-      const filteredCards = currentFilter === "الكل" ? cards : cards.filter(c => c.subject === currentFilter);
-      document.getElementById('cardsCount').textContent = filteredCards.length;
-      box.innerHTML = "";
-      if (filteredCards.length === 0) { box.innerHTML = `<p style="text-align:center; color:var(--text-muted); grid-column: 1/-1; padding: 20px;">لا توجد بطاقات.</p>`; return; }
-      filteredCards.forEach(card => {
-        box.innerHTML += `<div class="flip-card" onclick="this.classList.toggle('flipped')"><div class="flip-card-inner"><div class="flip-card-front"><div class="card-top"><span class="card-subject">📚 ${escapeHTML(card.subject)}</span><span>👆 اضغط للقلب</span></div><div class="card-question">${escapeHTML(card.question)}</div><div class="card-top" style="justify-content: flex-end;"><button class="delete-btn" onclick="event.stopPropagation(); deleteCard(${card.id})">حذف</button></div></div><div class="flip-card-back"><div class="card-top"><span>💡 الجواب</span><span>👆 اضغط للعودة</span></div><div class="card-answer">${escapeHTML(card.answer)}</div></div></div></div>`;
-      });
-    }
-    function renderSubjects() {
-      const slider = document.getElementById('subjectsSlider');
-      const uniqueSubjects = [...new Set(cards.map(c => c.subject))];
-      if (currentFilter !== "الكل" && !uniqueSubjects.includes(currentFilter)) currentFilter = "الكل";
-      const subjects = ["الكل", ...uniqueSubjects];
-      slider.innerHTML = subjects.map(sub => {
-        const count = sub === "الكل" ? cards.length : cards.filter(c => c.subject === sub).length;
-        return `<div class="subject-chip ${currentFilter === sub ? 'active' : ''}" onclick="filterSubject('${sub.replace(/'/g, "\\'")}')">${escapeHTML(sub)} (${count})</div>`;
-      }).join('');
-    }
-    function filterSubject(sub) { currentFilter = sub; renderSubjects(); renderCards(); }
-    function saveCard() {
-      const q = document.getElementById('question').value.trim(); const a = document.getElementById('answer').value.trim(); const s = document.getElementById('subject').value;
-      if (!q || !a) return alert("املأ السؤال والجواب!");
-      cards.unshift({ id: Date.now(), subject: s, question: q, answer: a }); saveToStorage(); renderSubjects(); renderCards();
-      document.getElementById('question').value = ""; document.getElementById('answer').value = "";
-    }
-    function deleteCard(id) { if (!confirm("تأكيد الحذف؟")) return; cards = cards.filter(c => c.id !== id); saveToStorage(); renderSubjects(); renderCards(); }
-    function startReview() {
-      const pool = currentFilter === "الكل" ? [...cards] : cards.filter(c => c.subject === currentFilter);
-      if (pool.length === 0) return alert("لا توجد بطاقات للمراجعة!");
-      reviewQueue = pool.sort(() => Math.random() - 0.5); reviewTotal = reviewQueue.length; showReviewAnswer = false;
-      document.getElementById('reviewSection').style.display = "block"; document.getElementById('reviewSection').scrollIntoView({ behavior: "smooth" }); renderReviewCard();
-    }
-    function renderReviewCard() {
-      const box = document.getElementById('reviewBox');
-      if (reviewQueue.length === 0) { box.innerHTML = `<div class="review-card-box"><h3 style="color:#4ade80;">🎉 أنهيت الجلسة!</h3><button class="btn" onclick="endReview()">إغلاق</button></div>`; return; }
-      const current = reviewQueue[0];
-      box.innerHTML = `<div class="review-card-box"><div class="review-progress">${escapeHTML(current.subject)} | المتبقي: ${reviewQueue.length}/${reviewTotal}</div><div class="review-content">${escapeHTML(current.question)}</div>${showReviewAnswer ? `<div class="review-answer-box"><strong>💡 الإجابة:</strong><br>${escapeHTML(current.answer)}</div><div class="review-actions"><button class="btn-hard" onclick="rateCard(false)">🔁 صعب</button><button class="btn-easy" onclick="rateCard(true)">✅ تذكرتها</button></div>` : `<button class="btn" onclick="revealReviewAnswer()">إظهار الإجابة</button>`}</div>`;
-    }
-    function revealReviewAnswer() { showReviewAnswer = true; renderReviewCard(); }
-    function rateCard(remembered) { const card = reviewQueue.shift(); if (!remembered) reviewQueue.push(card); showReviewAnswer = false; renderReviewCard(); }
-    function endReview() { document.getElementById('reviewSection').style.display = "none"; reviewQueue = []; }
-    function toggleDrawer() { document.getElementById('studyDrawer').classList.toggle('open'); document.getElementById('studyDrawerBackdrop').classList.toggle('open'); }
-    function switchTab(tab) {
-      document.querySelectorAll('.drawer-tab-panel').forEach(p => p.classList.remove('active'));
-      document.querySelectorAll('.drawer-tab-btn').forEach(b => b.classList.remove('active'));
-      if (tab === 'trans') { document.getElementById('tabTrans').classList.add('active'); document.querySelectorAll('.drawer-tab-btn')[0].classList.add('active'); }
-      else { document.getElementById('tabLect').classList.add('active'); document.querySelectorAll('.drawer-tab-btn')[1].classList.add('active'); }
-    }
-    async function translateMedicalTerm() {
-      const inputEl = document.getElementById('medicalTermInput'); const resultEl = document.getElementById('translationResult');
-      const term = inputEl.value.trim(); const dir = document.getElementById('translateDirection').value;
-      if (!term) return resultEl.innerHTML = `<span style="color:#f87171;">أدخل مصطلحاً.</span>`;
-      const lower = term.toLowerCase();
-      if (dir === 'en|ar' && medicalDictionary[lower]) { const item = medicalDictionary[lower]; resultEl.innerHTML = `<div><strong>المصطلح:</strong> ${escapeHTML(term)}</div><div><strong>الترجمة:</strong> <span style="color:#c084fc;">${escapeHTML(item.ar)}</span></div><div style="font-size:12px; color:var(--text-muted);"><strong>التحليل:</strong> ${escapeHTML(item.root)}</div>`; return; }
-      resultEl.innerHTML = `<span style="color:var(--text-muted);">جاري الترجمة...</span>`;
-      try {
-        const [fromLang, toLang] = dir.split('|');
-        const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(term)}&langpair=${fromLang}|${toLang}`);
-        const data = await res.json(); const translated = data?.responseData?.translatedText;
-        if (translated) { resultEl.innerHTML = `<div><strong>الأصلي:</strong> ${escapeHTML(term)}</div><div><strong>الترجمة:</strong> <span style="color:#c084fc;">${escapeHTML(translated)}</span></div>`; }
-        else { resultEl.innerHTML = `<span style="color:#f87171;">تعذرت الترجمة.</span>`; }
-      } catch (e) { resultEl.innerHTML = `<span style="color:#f87171;">لا يوجد اتصال بالإنترنت.</span>`; }
-    }
-    function handleLectureUpload(event) {
-      const files = Array.from(event.target.files || []); if (!files.length) return;
-      files.forEach(file => { lectures.unshift({ id: Date.now() + Math.random(), name: file.name, sizeKB: Math.max(1, Math.round(file.size / 1024)), type: file.type || 'ملف' }); });
-      localStorage.setItem("medstep_lectures", JSON.stringify(lectures)); renderLectures(); event.target.value = "";
-    }
-    function renderLectures() {
-      const listEl = document.getElementById('lecturesList');
-      if (!lectures.length) { listEl.innerHTML = `<p style="color: var(--text-muted); font-size: 13px; text-align: center;">لا توجد ملفات.</p>`; return; }
-      listEl.innerHTML = lectures.map(lec => `<div class="lecture-item"><div style="overflow:hidden;"><div style="font-weight:700;">📄 ${escapeHTML(lec.name)}</div><div style="font-size:11px; color:var(--text-muted);">${lec.sizeKB} KB</div></div><button class="delete-btn" onclick="deleteLecture('${String(lec.id)}')">حذف</button></div>`).join('');
-    }
-    function deleteLecture(id) { lectures = lectures.filter(l => String(l.id) !== String(id)); localStorage.setItem("medstep_lectures", JSON.stringify(lectures)); renderLectures(); }
-    function toggleDarkMode() { const isLight = document.body.classList.toggle('light-mode'); document.getElementById('themeToggleBtn').textContent = isLight ? "☀️" : "🌙"; localStorage.setItem("medstep_theme", isLight ? "light" : "dark"); }
-    if (localStorage.getItem("medstep_theme") === "light") { document.body.classList.add('light-mode'); document.getElementById('themeToggleBtn').textContent = "☀️"; }
-    function toggleMinimizeTimer() { const timerBox = document.getElementById('floatingTimerModal'); const btn = document.getElementById('timerCollapseBtn'); if (!timerBox) return; const isMinimized = timerBox.classList.toggle('minimized'); if (btn) btn.textContent = isMinimized ? "+" : "_"; }
-    function updateTimerDisplay() { const m = Math.floor(seconds / 60).toString().padStart(2, '0'); const s = (seconds % 60).toString().padStart(2, '0'); document.getElementById('timerDisplay').textContent = `${m}:${s}`; }
-    function toggleTimer() {
-      timerRunning = !timerRunning; document.getElementById('timerToggleBtn').textContent = timerRunning ? "إيقاف" : "ابدأ";
-      if (timerRunning) { timerInterval = setInterval(() => { seconds--; updateTimerDisplay(); if (seconds <= 0) { clearInterval(timerInterval); timerRunning = false; document.getElementById('timerToggleBtn').textContent = "ابدأ"; alert(isBreakMode ? "☕ انتهت الراحة!" : "⏰ انتهت جلسة التركيز!"); resetTimer(); } }, 1000); }
-      else { clearInterval(timerInterval); }
-    }
-    function switchPomodoroMode() { clearInterval(timerInterval); timerRunning = false; isBreakMode = !isBreakMode; seconds = (isBreakMode ? 5 : 25) * 60; document.getElementById('timerToggleBtn').textContent = "ابدأ"; document.getElementById('timerModeBtn').style.borderColor = isBreakMode ? "#22c55e" : ""; updateTimerDisplay(); }
-    function resetTimer() { clearInterval(timerInterval); timerRunning = false; seconds = (isBreakMode ? 5 : 25) * 60; document.getElementById('timerToggleBtn').textContent = "ابدأ"; updateTimerDisplay(); }
-    renderSubjects(); renderCards(); renderLectures();
-  </script>
+
+  <!-- ربط ملف الجافاسكريبت -->
+  <script src="app.js"></script>
 </body>
 </html>
