@@ -316,6 +316,15 @@ if (localStorage.getItem("medstep_theme") === "light") {
 }
 
 // --- المؤقت العائم ---
+function toggleMinimizeTimer() {
+  const timerBox = document.getElementById('floatingTimerModal');
+  const btn = document.getElementById('timerCollapseBtn');
+  if (!timerBox) return;
+
+  const isMinimized = timerBox.classList.toggle('minimized');
+  if (btn) btn.textContent = isMinimized ? "+" : "_";
+}
+
 function updateTimerDisplay() {
   const m = Math.floor(seconds / 60).toString().padStart(2, '0');
   const s = (seconds % 60).toString().padStart(2, '0');
