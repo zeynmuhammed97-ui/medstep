@@ -1092,7 +1092,7 @@ function switchDrawerTab(tabId) {
   }
 }
 
-// --- عارض ملفات المحاضرات (تصفح فقط) ---
+// --- عارض ملفات المحاضرات (تصفح فقط مع دعم Blob لفتح PDF بدون تعليق) ---
 let lectureFiles = JSON.parse(localStorage.getItem("medstep_lectures") || "[]");
 let activeLectureId = null;
 
@@ -1140,6 +1140,25 @@ function renderLectureFilesList() {
   `).join("");
 }
 
+// دالة لفتح ملفات PDF بشكل آمن وسريع بدون تعليق المتصفح
+function openPdfBlob(dataUrl) {
+  try {
+    const arr = dataUrl.split(',');
+    const mime = arr[0].match(/:(.*?);/)[1];
+    const bstr = atob(arr[1]);
+    let n = bstr.length;
+    const u8arr = new Uint8Array(n);
+    while (n--) {
+      u8arr[n] = bstr.charCodeAt(n);
+    }
+    const blob = new Blob([u8arr], { type: mime });
+    const blobUrl = URL.createObjectURL(blob);
+    window.open(blobUrl, '_blank');
+  } catch (e) {
+    window.open(dataUrl, '_blank');
+  }
+}
+
 function selectLectureFile(id) {
   activeLectureId = id;
   renderLectureFilesList();
@@ -1161,35 +1180,15 @@ function selectLectureFile(id) {
     host.innerHTML = `
       <div style="padding: 40px; text-align: center;">
         <p style="margin-bottom: 20px; font-weight: 700; font-size: 16px; color: var(--text-main);">📄 ملف PDF جاهز: ${escapeHtml(lec.name)}</p>
-        <a href="${lec.data}" target="_blank" class="btn" style="display: inline-block; text-decoration: none; padding: 12px 24px; font-size: 15px;">
+        <button type="button" class="btn" onclick="openPdfBlob('${lec.data}')" style="display: inline-block; padding: 12px 24px; font-size: 15px; cursor: pointer;">
           📂 فتح وقراءة الملف في نافذة مستقلة
-        </a>
-        <p class="shortcuts-note" style="margin-top: 15px;">ملاحظة: يمكنك تصفح الملف وقراءته بحرية من خلال النافذة المستقلة أو تكبير مساحة العرض.</p>
+        </button>
+        <p class="shortcuts-note" style="margin-top: 15px;">ملاحظة: تم تحسين طريقة التحميل لتفتح الصفحة فوراً وبدون أي تعليق في المتصفح.</p>
       </div>
     `;
   } else {
-    
-  host.innerHTML = `<div class="lecture-text-view" style="padding: 20px; white-space: pre-wrap; text-align: right;">${escapeHtml(lec.data)}</div>`;
+    host.innerHTML = `<div class="lecture-text-view" style="padding: 20px; white-space: pre-wrap; text-align: right;">${escapeHtml(lec.data)}</div>`;
   }
-  // --- دالة آمنة لفتح ملفات الـ PDF والملفات الكبيرة بدون تعليق المتصفح ---
-function openPdfBlob(dataUrl) {
-  try {
-    const arr = dataUrl.split(',');
-    const mime = arr[0].match(/:(.*?);/)[1];
-    const bstr = atob(arr[1]);
-    let n = bstr.length;
-    const u8arr = new Uint8Array(n);
-    while (n--) {
-      u8arr[n] = bstr.charCodeAt(n);
-    }
-    const blob = new Blob([u8arr], { type: mime });
-    const blobUrl = URL.createObjectURL(blob);
-    window.open(blobUrl, '_blank');
-  } catch (e) {
-    // في حال حدث أي استثناء، يتم فتح الرابط بالطريقة العادية كخيار بديل
-    window.open(dataUrl, '_blank');
-  }
-}
 }
 
 function deleteLectureFile(id) {
