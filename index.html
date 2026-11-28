@@ -2,152 +2,6 @@
 <html lang="ar" dir="rtl">
 
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>MedStep</title>
-  
-<link rel="preconnect" href="https://fonts.googleapis.com">
-
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
-</head>
-
-<body>
-
-<div class="container">
-
-<header>
-<h1>🩺 MedStep</h1>
-<p>خطوة يومية نحو طبيب أفضل</p>
-</header>
-
-<div class="card">
-<h2>📊 الإحصائيات</h2>
-
-<h3>
-عدد البطاقات:
-<span id="cardCount">0</span>
-</h3>
-</div>
-
-<div class="card">
-
-  <div class="card">
-
-<h2>📚 المواد</h2>
-
-<div
-id="subjectsSlider"
-class="subjects-slider">
-
-</div>
-
-</div>
-  
-<h2>📝 إضافة بطاقة جديدة</h2>
-
-<select id="subject">
-
-<option>🦴تشريح 1</option>
-<option> 🩸فيزيولوجيا مرضية</option>
-<option>🔍اعراض وتشخيص</option>
-<option>🔬تشريح مرضي 1</option>
-<option>💊1 أدوية</option>
-<option>🧫1 أحياء دقيقة</option>
-
-</select>
-
-<br><br>
-
-<input
-id="question"
-placeholder="اكتب السؤال">
-
-<br><br>
-
-<textarea
-id="answer"
-placeholder="اكتب الجواب"></textarea>
-
-<br><br>
-
-<button
-class="btn"
-onclick="saveCard()">
-
-حفظ البطاقة
-
-</button>
-
-</div>
-
-<div class="card">
-
-<h2>🧠 جلسة المراجعة</h2>
-
-<button
-class="btn"
-onclick="startReview()">
-
-ابدأ المراجعة
-
-</button>
-
-<br><br>
-
-<div id="reviewBox"></div>
-
-</div>
-
-<div class="card">
-
-<h2>📚 بطاقاتي</h2>
-
-<input
-id="searchInput"
-placeholder="ابحث عن بطاقة..."
-onkeyup="renderCards()">
-
-<br><br>
-
-<div id="cards"></div>
-
-</div>
-
-</div>
-
-<script src="app.js"></script>
-
-</body>
-  <div id="floatingTimerModal" class="floating-timer" role="region" aria-label="نافذة المؤقت">
-  <div class="floating-timer-top">
-    <span class="floating-timer-title">⏱ المؤقت (<span id="timerLabel">تركيز</span>)</span>
-    <button type="button" class="floating-collapse-btn" onclick="toggleFloatingTimerMinimize()" title="تصغير/توسيع">_</button>
-  </div>
-  <div id="floatingTimerBody" class="floating-timer-body">
-    <div id="timerDisplay" class="floating-timer-clock">25:00</div>
-    <div class="floating-timer-actions">
-      <button type="button" class="tool-btn" id="timerToggleBtn" onclick="toggleTimer()">ابدأ</button>
-      <button type="button" class="tool-btn" onclick="switchTimerMode()">25/5</button>
-      <button type="button" class="tool-btn" onclick="resetTimer()">تصفير</button>
-    </div>
-  </div>
-</div>
-</html>
-<div class="review-timer-bar">
-  <span>⏱ مؤقت الدراسة (<span id="timerLabel">تركيز</span>):</span>
-  <strong id="timerDisplay">25:00</strong>
-  <button type="button" class="tool-btn" id="timerToggleBtn" onclick="toggleTimer()">ابدأ</button>
-  <button type="button" class="tool-btn" onclick="switchTimerMode()">تبديل (25/5)</button>
-  <button type="button" class="tool-btn" onclick="resetTimer()">تصفير</button>
-</div>
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-
-<head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MedStep</title>
@@ -178,7 +32,7 @@ onkeyup="renderCards()">
       </div>
     </header>
 
-    <div class="card stats-backup-card">
+    <section class="card stats-backup-card">
       <div>
         <h2>📊 الإحصائيات</h2>
         <h3>
@@ -195,19 +49,19 @@ onkeyup="renderCards()">
           <input type="file" id="importFileInput" accept=".json,application/json" onchange="importCardsJSON(event)" hidden>
         </label>
       </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <div class="card">
-        <h2>📚 المواد</h2>
-        <div id="subjectsSlider" class="subjects-slider"></div>
-      </div>
+    <section class="card subjects-section-card">
+      <h2>📚 المواد</h2>
+      <div id="subjectsSlider" class="subjects-slider"></div>
+    </section>
 
+    <section class="card add-card-section">
       <h2>📝 إضافة بطاقة جديدة</h2>
 
       <select id="subject">
         <option>🦴تشريح 1</option>
-        <option> 🩸فيزيولوجيا مرضية</option>
+        <option>🩸فيزيولوجيا مرضية</option>
         <option>🔍اعراض وتشخيص</option>
         <option>🔬تشريح مرضي 1</option>
         <option>💊1 أدوية</option>
@@ -231,9 +85,9 @@ onkeyup="renderCards()">
       <button type="button" class="btn" onclick="saveCard()">
         حفظ البطاقة
       </button>
-    </div>
+    </section>
 
-    <div class="card review-section-card">
+    <section class="card review-section-card">
       <div class="review-header-row">
         <h2>🧠 جلسة المراجعة</h2>
         <button type="button" class="tool-btn focus-toggle-btn" onclick="toggleFocusMode()">
@@ -260,9 +114,9 @@ onkeyup="renderCards()">
 
       <div id="reviewBox"></div>
       <div id="sessionStrugglesBox"></div>
-    </div>
+    </section>
 
-    <div class="card">
+    <section class="card cards-library-section">
       <h2>📚 بطاقاتي</h2>
 
       <input id="searchInput" placeholder="ابحث عن بطاقة..." onkeyup="renderCards()">
@@ -270,7 +124,7 @@ onkeyup="renderCards()">
       <br><br>
 
       <div id="cards"></div>
-    </div>
+    </section>
 
   </div>
 
