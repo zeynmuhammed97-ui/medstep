@@ -799,3 +799,52 @@ body.focus-mode .review-section-card {
     height: 230px;
   }
 }
+/* وضع ملء الشاشة وتركيز المراجعة */
+body.fullscreen-review-mode {
+  padding: 24px;
+  overflow-y: auto;
+}
+
+body.fullscreen-review-mode .stats-backup-card,
+body.fullscreen-review-mode .subjects-section-card,
+body.fullscreen-review-mode .add-card-section,
+body.fullscreen-review-mode .cards-library-section,
+body.fullscreen-review-mode header {
+  display: none !important;
+}
+
+body.fullscreen-review-mode .container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 48px);
+  max-width: 100%;
+}
+
+body.fullscreen-review-mode .review-section-card {
+  width: 100%;
+  max-width: 920px;
+  min-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 28px 32px;
+  border-radius: 22px;
+  box-shadow: var(--shadow-md);
+}
+
+body.fullscreen-review-mode .fsrs-question-text {
+  font-size: 24px;
+}
+
+body.fullscreen-review-mode .fsrs-media-img {
+  max-height: 340px;
+}
+
+body.fullscreen-review-mode #floatingTimerModal {
+  display: block !important;
+  position: fixed !important;
+  bottom: 22px !important;
+  left: 22px !important;
+  z-index: 2147483647 !important;
+}
