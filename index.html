@@ -1,126 +1,168 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MedStep</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-    
-    <style>
-        /* --- CSS كامل ومستقل --- */
-        :root {
-            --bg: #0a0a12;
-            --card: #14101e;
-            --primary: #a855f7;
-            --accent: #ec4899;
-            --text: #ffffff;
-            --border: rgba(168, 85, 247, 0.3);
-        }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Tajawal', sans-serif; }
-        body { background-color: var(--bg); color: var(--text); padding: 20px; min-height: 100vh; background-image: radial-gradient(circle at 0% 0%, rgba(168,85,247,0.15) 0%, transparent 50%), radial-gradient(circle at 100% 100%, rgba(236,72,153,0.15) 0%, transparent 50%); background-attachment: fixed; }
-        
-        .container { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
-        header { display: flex; justify-content: space-between; align-items: center; padding: 20px; background: var(--card); border-radius: 15px; border: 1px solid var(--border); }
-        .logo h1 { color: var(--primary); font-size: 24px; }
-        .tools { display: flex; gap: 10px; }
-        
-        .card { background: var(--card); padding: 20px; border-radius: 15px; border: 1px solid var(--border); }
-        h2 { color: var(--text); margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-        
-        .btn { background: linear-gradient(135deg, var(--primary), var(--accent)); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 700; transition: 0.2s; }
-        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(236, 72, 153, 0.4); }
-        .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
-        .btn-secondary:hover { background: rgba(168, 85, 247, 0.2); }
-        
-        input, select, textarea { width: 100%; padding: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: white; margin-bottom: 10px; }
-        
-        .subjects-grid { display: flex; flex-wrap: wrap; gap: 10px; }
-        .subject-tag { background: var(--bg); border: 1px solid var(--border); padding: 8px 15px; border-radius: 20px; cursor: pointer; transition: 0.2s; }
-        .subject-tag:hover { background: var(--primary); }
-        
-        /* --- إصلاح أزرار المراجعة --- */
-        .review-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; }
-        .review-top-btns { display: flex; gap: 10px; }
-        .review-top-btns .btn { flex: 1; background: var(--bg); border: 1px solid var(--border); }
-        
-        /* --- الإصلاح النهائي للقائمة الجانبية (خارج أي Grid) --- */
-        .drawer-backdrop { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 9998; }
-        .drawer-backdrop.active { display: block; }
-        
-        .drawer { position: fixed; top: 0; left: 0; width: 350px; height: 100vh; background: var(--card); z-index: 9999; transform: translateX(-100%); transition: transform 0.3s ease; display: flex; flex-direction: column; border-left: 1px solid var(--border); }
-        .drawer.active { transform: translateX(0); }
-        .drawer-header { padding: 15px; background: var(--primary); display: flex; justify-content: space-between; align-items: center; }
-        .drawer-body { padding: 15px; overflow-y: auto; flex: 1; }
-        
-        /* --- الإصلاح النهائي للمؤقت العائم --- */
-        .timer-widget { position: fixed; bottom: 20px; left: 20px; z-index: 9997; background: var(--card); border: 1px solid var(--primary); border-radius: 15px; padding: 15px; width: 200px; text-align: center; }
-        .timer-display { font-size: 28px; font-weight: 800; color: var(--primary); margin-bottom: 10px; }
-        
-        .hide { display: none !important; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="MedStep — تطبيق بطاقات دراسية طبية">
+  <title>MedStep</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="container">
+    <header>
+      <div class="brand-box">
+        <h1>🩺 MedStep</h1>
+        <p>خطوة يومية نحو طبيب أفضل</p>
+      </div>
+      <div class="header-tools">
+        <button type="button" class="tool-btn icon-tool" onclick="toggleStudyDrawer()">
+          <span>🧰</span> <span class="btn-text">المكتبة والمترجم</span>
+        </button>
+        <button type="button" class="tool-btn icon-tool" id="themeToggleBtn" onclick="toggleDarkMode()">
+          <span>🌙</span>
+        </button>
+        <button type="button" class="tool-btn focus-toggle-btn icon-tool" onclick="toggleFocusMode()">
+          <span>🎯</span> <span class="btn-text">تركيز</span>
+        </button>
+      </div>
+    </header>
 
-    <!-- القائمة الجانبية (خارج الحاوية) -->
-    <div id="drawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
-    <div id="drawer" class="drawer">
-        <div class="drawer-header">
-            <span>⚙️ الإعدادات</span>
-            <button class="btn btn-secondary" onclick="toggleDrawer()" style="padding: 2px 10px;">✕</button>
+    <section class="card stats-backup-card">
+      <div>
+        <h2>📊 الإحصائيات</h2>
+        <h3>عدد البطاقات: <span id="cardCount">0</span></h3>
+        <p class="session-clock">وقت الجلسة: <strong id="sessionElapsed">00:00</strong></p>
+      </div>
+      <div class="backup-actions">
+        <button type="button" class="btn" onclick="exportCardsAsImage()">🖼️ صورة PNG</button>
+        <button type="button" class="btn secondary-btn" onclick="exportCardsJSON()">⬇️ JSON</button>
+        <label class="btn secondary-btn import-label">⬆️ استيراد
+          <input type="file" id="importFileInput" accept=".json" onchange="importCardsJSON(event)" hidden>
+        </label>
+      </div>
+    </section>
+
+    <section class="card subjects-section-card">
+      <h2>📚 المواد</h2>
+      <div id="subjectsSlider" class="subjects-slider"></div>
+    </section>
+
+    <section class="card add-card-section">
+      <h2>📝 إضافة بطاقة جديدة</h2>
+      <select id="subject">
+        <option value="تشريح 1">تشريح 1</option>
+        <option value="فيزيولوجيا مرضية">فيزيولوجيا مرضية</option>
+        <option value="اعراض وتشخيص">اعراض وتشخيص</option>
+        <option value="تشريح مرضي 1">تشريح مرضي 1</option>
+        <option value="أدوية 1">أدوية 1</option>
+        <option value="أحياء دقيقة 1">أحياء دقيقة 1</option>
+      </select>
+      <br><br>
+      <input id="question" placeholder="اكتب السؤال">
+      <br><br>
+      <textarea id="answer" placeholder="اكتب الجواب"></textarea>
+      <br><br>
+      <input id="hint" placeholder="تلميح اختياري">
+      <br><br>
+      <div class="image-upload-box">
+        <label class="btn secondary-btn import-label">🖼️ إرفاق صورة
+          <input type="file" id="cardImageInput" accept="image/*" onchange="handleCardImageSelect(event)" hidden>
+        </label>
+        <button type="button" class="tool-btn" id="clearImageBtn" onclick="clearCardImage()" style="display: none;">✕ إزالة</button>
+        <span id="imageStatusText" class="shortcuts-note">لم يتم اختيار صورة</span>
+      </div>
+      <div id="imagePreviewWrap" class="image-preview-wrap" style="display: none;">
+        <img id="cardImagePreview" alt="معاينة">
+      </div>
+      <br>
+      <button type="button" class="btn" onclick="saveCard()">حفظ البطاقة</button>
+    </section>
+
+    <section class="card review-section-card">
+      <h2>🧠 جلسة المراجعة</h2>
+      <div class="review-toolbar">
+        <button type="button" class="tool-btn fullscreen-review-btn" onclick="toggleFullScreenReview()">⛶ ملء الشاشة</button>
+        <button type="button" class="tool-btn focus-toggle-btn" onclick="toggleFocusMode()">🎯 تركيز</button>
+      </div>
+      <button type="button" class="btn btn-start-review" onclick="startReview()">▶️ ابدأ المراجعة</button>
+      <p class="shortcuts-note">اختصارات: <code>Space</code> للجواب • <code>1-4</code> للتقييم • <code>Esc</code> للإنهاء</p>
+      <div id="reviewProgressWrap" class="review-progress-wrap" style="display: none;">
+        <div class="review-progress-bar"><div id="reviewProgressFill" class="review-progress-fill"></div></div>
+        <span id="reviewProgressText" class="review-progress-text">0 / 0</span>
+      </div>
+      <div id="reviewBox"></div>
+      <div id="sessionStrugglesBox"></div>
+    </section>
+
+    <section class="card cards-library-section">
+      <h2>📚 بطاقاتي</h2>
+      <input id="searchInput" placeholder="ابحث..." oninput="renderCards()">
+      <br><br>
+      <div id="cards"></div>
+    </section>
+  </div>
+
+  <!-- Drawer (خارج container) -->
+  <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleStudyDrawer(false)"></div>
+  <aside id="studyDrawer" class="study-drawer">
+    <div class="drawer-header">
+      <h3>🧰 مترجم ومحاضرات</h3>
+      <button type="button" class="drawer-close-btn" onclick="toggleStudyDrawer(false)">✕</button>
+    </div>
+    <div class="drawer-tabs">
+      <button type="button" class="drawer-tab-btn active" id="tabBtnTranslator" onclick="switchDrawerTab('translator')">🌐 المترجم</button>
+      <button type="button" class="drawer-tab-btn" id="tabBtnLectures" onclick="switchDrawerTab('lectures')">📄 المحاضرات</button>
+    </div>
+    <div id="drawerTabTranslator" class="drawer-tab-panel active">
+      <div class="translator-controls">
+        <select id="medTransDir">
+          <option value="en|ar">إنجليزي ← عربي</option>
+          <option value="ar|en">عربي ← إنجليزي</option>
+        </select>
+        <input id="medTransInput" placeholder="اكتب مصطلح..." onkeydown="if(event.key==='Enter'){translateMedicalTerm();}">
+        <button type="button" class="btn" onclick="translateMedicalTerm()">ترجمة</button>
+      </div>
+      <div id="medTransResult" class="translator-result empty-state">اكتب مصطلحاً واضغط ترجمة.</div>
+    </div>
+    <div id="drawerTabLectures" class="drawer-tab-panel">
+      <div class="lecture-upload-bar">
+        <label class="btn secondary-btn import-label">➕ تحميل ملف
+          <input type="file" id="lectureFileInput" accept=".pdf,image/*,.txt" multiple onchange="handleLectureFilesUpload(event)" hidden>
+        </label>
+      </div>
+      <div id="lectureFilesList" class="lecture-files-list"></div>
+      <div id="lectureWorkspace" class="lecture-workspace" style="display: none;">
+        <div class="lecture-active-bar">
+          <strong id="activeLectureTitle">اختر محاضرة</strong>
+          <div class="header-tools">
+            <button type="button" class="tool-btn" onclick="toggleLectureFullScreen()">⛶ ملء الشاشة</button>
+            <button type="button" class="tool-btn" onclick="renameActiveLecture()">✏️ تغيير الاسم</button>
+          </div>
         </div>
-        <div class="drawer-body">
-            <p>هنا المترجم والمحاضرات (نسخة تجريبية)</p>
-        </div>
+        <div id="lectureStage" class="lecture-stage"><div id="lectureContentHost" class="lecture-content-host"></div></div>
+      </div>
     </div>
+  </aside>
 
-    <!-- الحاوية الرئيسية -->
-    <div class="container">
-        <header>
-            <div class="logo"><h1>🩺 MedStep</h1></div>
-            <div class="tools">
-                <button class="btn btn-secondary" onclick="toggleDrawer()">🧰 القائمة</button>
-                <button class="btn btn-secondary">🌙</button>
-            </div>
-        </header>
-
-        <section class="card">
-            <h2>📚 المواد</h2>
-            <div class="subjects-grid">
-                <div class="subject-tag">تشريح</div>
-                <div class="subject-tag">فيزيولوجيا</div>
-                <div class="subject-tag">أدوية</div>
-            </div>
-        </section>
-
-        <section class="card">
-            <h2>🧠 جلسة المراجعة</h2>
-            <div class="review-actions">
-                <div class="review-top-btns">
-                    <button class="btn">⛶ ملء الشاشة</button>
-                    <button class="btn">🎯 تركيز</button>
-                </div>
-                <button class="btn" style="font-size: 18px; padding: 15px;">▶️ ابدأ المراجعة</button>
-            </div>
-        </section>
+  <!-- Timer (خارج container) -->
+  <div id="floatingTimerModal" class="floating-timer mode-work">
+    <div class="floating-timer-top">
+      <span>⏱ المؤقت (<span id="timerLabel">تركيز</span>)</span>
+      <button type="button" class="floating-collapse-btn" onclick="toggleFloatingTimerMinimize()">_</button>
     </div>
-
-    <!-- المؤقت (خارج الحاوية) -->
-    <div class="timer-widget">
-        <div class="timer-display">25:00</div>
-        <button class="btn">تشغيل</button>
+    <div class="floating-timer-body">
+      <div id="timerDisplay" class="floating-timer-clock">25:00</div>
+      <div class="floating-timer-actions">
+        <button type="button" class="tool-btn" id="timerToggleBtn" onclick="toggleTimer()">ابدأ</button>
+        <button type="button" class="tool-btn" onclick="switchTimerMode()">25/5</button>
+        <button type="button" class="tool-btn" onclick="resetTimer()">تصفير</button>
+      </div>
     </div>
+  </div>
 
-    <script>
-        // --- JavaScript ---
-        function toggleDrawer() {
-            const drawer = document.getElementById('drawer');
-            const backdrop = document.getElementById('drawerBackdrop');
-            drawer.classList.toggle('active');
-            backdrop.classList.toggle('active');
-        }
-        console.log("MedStep is running perfectly!");
-    </script>
+  <script src="app.js"></script>
 </body>
 </html>
