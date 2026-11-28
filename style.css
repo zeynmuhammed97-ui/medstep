@@ -1,3 +1,15 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
+
+body {
+    font-family: 'Cairo', sans-serif !important;
+}
+
+button,
+input,
+textarea,
+select {
+    font-family: 'Cairo', sans-serif !important;
+}
 :root {
   --bg-gradient: radial-gradient(circle at top right, #2e1065 0%, #140826 48%, #090412 100%);
   --panel-bg: rgba(24, 11, 43, 0.82);
