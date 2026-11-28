@@ -541,6 +541,7 @@ function openLecture(id) {
 }
 
 
+
 function renderLectures() {
   const listEl = document.getElementById("lecturesList");
   if (!listEl) return;
@@ -567,15 +568,22 @@ function renderLectures() {
       min-width:0;
     ">
       <div style="min-width:0;flex:1;text-align:right;">
-        <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+        <div style="
+          font-weight:700;
+          overflow:hidden;
+          text-overflow:ellipsis;
+          white-space:nowrap;
+        ">
           📄 ${escapeHTML(lec.name)}
         </div>
+
         <div style="font-size:11px;color:var(--text-muted);">
           ${escapeHTML(lec.sizeKB)} KB
         </div>
       </div>
 
       <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+
         <button
           type="button"
           onclick="openLecture('${escapeAttr(lec.id)}')"
@@ -603,20 +611,33 @@ function renderLectures() {
           class="delete-btn"
           onclick="deleteLecture('${escapeAttr(lec.id)}')"
         >حذف</button>
+
       </div>
     </div>
   `).join("");
 }
 
-      
-
 function deleteLecture(id) {
+  if (!confirm("هل أنت متأكد من حذف هذا الملف؟")) return;
+
   const previousLectures = [...lectures];
-  lectures = lectures.filter(l => String(l.id) !== String(id));
+
+  lectures = lectures.filter(
+    lec => String(lec.id) !== String(id)
+  );
+
   if (!saveLecturesToStorage()) {
     lectures = previousLectures;
     return;
   }
+
+  const fileUrl = sessionLectureUrls.get(String(id));
+
+  if (fileUrl) {
+    URL.revokeObjectURL(fileUrl);
+    sessionLectureUrls.delete(String(id));
+  }
+
   renderLectures();
 }
 
