@@ -69,122 +69,33 @@ function saveLecturesToStorage() {
   }
 }
 
-function handleLectureUpload(event) {
-  const files = Array.from(event.target?.files || []);
-  if (!files.length) return;
+function handleCardImageSelect(event) {
+  const file = event.target?.files?.[0];
+  if (!file) return;
 
-  const maxLocalBytes = 1.5 * 1024 * 1024;
-  let processed = 0;
-  const newItems = [];
-
-  files.forEach(file => {
-    const baseItem = {
-      id: generateUniqueId(),
-      name: file.name,
-      type: file.type || "application/octet-stream",
-      sizeKB: Math.max(1, Math.round(file.size / 1024)),
-      dataUrl: ""
-    };
-
-    if (file.size > maxLocalBytes) {
-      newItems.push(baseItem);
-      processed++;
-      finalizeUpload();
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = function (e) {
-      baseItem.dataUrl = typeof e.target?.result === "string" ? e.target.result : "";
-      newItems.push(baseItem);
-      processed++;
-      finalizeUpload();
-    };
-    reader.onerror = function () {
-      newItems.push(baseItem);
-      processed++;
-      finalizeUpload();
-    };
-    reader.readAsDataURL(file);
-  });
-
-  function finalizeUpload() {
-    if (processed < files.length) return;
-    const previousLectures = [...lectures];
-    lectures = [...newItems, ...lectures];
-    if (!saveLecturesToStorage()) {
-      lectures = previousLectures;
-      return;
-    }
-    renderLectures();
-    if (event.target) event.target.value = "";
-  }
-}
-
-function openLecture(id) {
-  const lec = lectures.find(l => String(l.id) === String(id));
-  if (!lec) return;
-
-  if (!lec.dataUrl) {
-    alert("هذا الملف أكبر من الحد المسموح للتخزين المحلي في المتصفح (أكثر من 1.5 MB) أو لم يُحفظ رابطه، لذا لا يمكن فتحه مباشرة.");
+  if (!file.type.startsWith("image/")) {
+    alert("يرجى اختيار صورة صالحة.");
+    event.target.value = "";
     return;
   }
 
-  const win = window.open("", "_blank", "noopener,noreferrer");
-  if (!win) {
-    alert("يرجى السماح للنوافذ المنبثقة (Pop-ups) في المتصفح لفتح الملف.");
-    return;
-  }
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const img = new Image();
+    img.onload = function () {
+      const maxDim = 700;
+      let { width, height } = img;
 
-  win.document.write(`
-    <!DOCTYPE html>
-    <html lang="ar" dir="rtl">
-    <head>
-      <meta charset="UTF-8" />
-      <title>${escapeHTML(lec.name)}</title>
-      <style>
-        body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #fff; display: flex; flex-direction: column; height: 100vh; }
-        .bar { padding: 10px 16px; background: #1e1b4b; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-        a { color: #f472b6; font-weight: bold; text-decoration: none; }
-        iframe, img { flex: 1; width: 100%; border: none; object-fit: contain; }
-      </style>
-    </head>
-    <body>
-      <div class="bar">
-        <span>📄 ${escapeHTML(lec.name)}</span>
-        <a href="${escapeAttr(lec.dataUrl)}" download="${escapeAttr(lec.name)}">⬇ تحميل الملف</a>
-      </div>
-      ${lec.type.startsWith("image/")
-        ? `<img src="${escapeAttr(lec.dataUrl)}" alt="${escapeAttr(lec.name)}" />`
-        : `<iframe src="${escapeAttr(lec.dataUrl)}" title="${escapeAttr(lec.name)}"></iframe>`
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
       }
-    </body>
-    </html>
-  `);
-  win.document.close();
-}
 
-function renderLectures() {
-  const listEl = document.getElementById("lecturesList");
-  if (!listEl) return;
-
-  if (!lectures.length) {
-    listEl.innerHTML = `<p style="color: var(--text-muted); font-size: 13px; text-align: center;">لا توجد ملفات.</p>`;
-    return;
-  }
-
-  listEl.innerHTML = lectures.map(lec => `
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px; background:var(--bg-soft); border-radius:8px; margin-bottom:8px;">
-      <div style="min-width:0;">
-        <div style="font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📄 ${escapeHTML(lec.name)}</div>
-        <div style="font-size:11px; color:var(--text-muted);">${escapeHTML(lec.sizeKB)} KB</div>
-      </div>
-      <div style="display:flex; gap:6px; flex-shrink:0;">
-        <button type="button" class="btn-small-ghost" onclick="openLecture('${escapeAttr(lec.id)}')">فتح</button>
-        <button type="button" class="delete-btn" onclick="deleteLecture('${escapeAttr(lec.id)}')">حذف</button>
-      </div>
-    </div>`).join("");
-}
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
@@ -562,20 +473,95 @@ function handleLectureUpload(event) {
   const files = Array.from(event.target?.files || []);
   if (!files.length) return;
 
-  const added = files.map(file => ({
-    id: generateUniqueId(),
-    name: file.name,
-    sizeKB: Math.max(1, Math.round(file.size / 1024))
-  }));
+  const maxLocalBytes = 1.5 * 1024 * 1024;
+  let processed = 0;
+  const newItems = [];
 
-  lectures = [...added, ...lectures];
-  if (!saveLecturesToStorage()) {
-    lectures = lectures.slice(added.length);
+  files.forEach(file => {
+    const baseItem = {
+      id: generateUniqueId(),
+      name: file.name,
+      type: file.type || "application/octet-stream",
+      sizeKB: Math.max(1, Math.round(file.size / 1024)),
+      dataUrl: ""
+    };
+
+    if (file.size > maxLocalBytes) {
+      newItems.push(baseItem);
+      processed++;
+      finalizeUpload();
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      baseItem.dataUrl = typeof e.target?.result === "string" ? e.target.result : "";
+      newItems.push(baseItem);
+      processed++;
+      finalizeUpload();
+    };
+    reader.onerror = function () {
+      newItems.push(baseItem);
+      processed++;
+      finalizeUpload();
+    };
+    reader.readAsDataURL(file);
+  });
+
+  function finalizeUpload() {
+    if (processed < files.length) return;
+    const previousLectures = [...lectures];
+    lectures = [...newItems, ...lectures];
+    if (!saveLecturesToStorage()) {
+      lectures = previousLectures;
+      return;
+    }
+    renderLectures();
+    if (event.target) event.target.value = "";
+  }
+}
+
+function openLecture(id) {
+  const lec = lectures.find(l => String(l.id) === String(id));
+  if (!lec) return;
+
+  if (!lec.dataUrl) {
+    alert("هذا الملف أكبر من الحد المسموح للتخزين المحلي في المتصفح (أكثر من 1.5 MB) أو لم يُحفظ رابطه، لذا لا يمكن فتحه مباشرة.");
     return;
   }
 
-  renderLectures();
-  event.target.value = "";
+  const win = window.open("", "_blank", "noopener,noreferrer");
+  if (!win) {
+    alert("يرجى السماح للنوافذ المنبثقة (Pop-ups) في المتصفح لفتح الملف.");
+    return;
+  }
+
+  win.document.write(`
+    <!DOCTYPE html>
+    <html lang="ar" dir="rtl">
+    <head>
+      <meta charset="UTF-8" />
+      <title>${escapeHTML(lec.name)}</title>
+      <style>
+        body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #fff; display: flex; flex-direction: column; height: 100vh; }
+        .bar { padding: 10px 16px; background: #1e1b4b; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        a { color: #f472b6; font-weight: bold; text-decoration: none; }
+        iframe, img { flex: 1; width: 100%; border: none; object-fit: contain; }
+      </style>
+    </head>
+    <body>
+      <div class="bar">
+        <span>📄 ${escapeHTML(lec.name)}</span>
+        <a href="${escapeAttr(lec.dataUrl)}" download="${escapeAttr(lec.name)}">⬇ تحميل الملف</a>
+      </div>
+      ${lec.type.startsWith("image/")
+        ? `<img src="${escapeAttr(lec.dataUrl)}" alt="${escapeAttr(lec.name)}" />`
+        : `<iframe src="${escapeAttr(lec.dataUrl)}" title="${escapeAttr(lec.name)}"></iframe>`
+      }
+    </body>
+    </html>
+  `);
+  win.document.close();
 }
 
 function renderLectures() {
@@ -588,12 +574,15 @@ function renderLectures() {
   }
 
   listEl.innerHTML = lectures.map(lec => `
-    <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:var(--bg-soft); border-radius:8px; margin-bottom:8px;">
-      <div>
-        <div style="font-weight:700;">📄 ${escapeHTML(lec.name)}</div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px; background:var(--bg-soft); border-radius:8px; margin-bottom:8px;">
+      <div style="min-width:0;">
+        <div style="font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📄 ${escapeHTML(lec.name)}</div>
         <div style="font-size:11px; color:var(--text-muted);">${escapeHTML(lec.sizeKB)} KB</div>
       </div>
-      <button type="button" class="delete-btn" onclick="deleteLecture('${escapeAttr(lec.id)}')">حذف</button>
+      <div style="display:flex; gap:6px; flex-shrink:0;">
+        <button type="button" class="btn-small-ghost" onclick="openLecture('${escapeAttr(lec.id)}')">فتح</button>
+        <button type="button" class="delete-btn" onclick="deleteLecture('${escapeAttr(lec.id)}')">حذف</button>
+      </div>
     </div>`).join("");
 }
 
