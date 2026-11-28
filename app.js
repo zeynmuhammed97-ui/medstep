@@ -4,21 +4,22 @@ let openSubjects = {};
 
 // حالة جلسة المراجعة بنظام FSRS
 let reviewQueue = [];
+let totalSessionCards = 0;
 let currentReviewCard = null;
 let answerRevealed = false;
 let hintRevealed = false;
-let sessionStruggles = []; // بطاقات قيّمت بـ Again (1) أو Hard (2) خلال الجلسة
+let sessionStruggles = [];
 
-// وضع التركيز
+// وضع التركيز والوضع الليلي
 let isFocusMode = false;
+let isDarkMode = localStorage.getItem("medstep_dark_mode") === "1";
 
 // مؤقت الدراسة (بومودورو + عدّاد الجلسة)
 const POMODORO_WORK_SEC = 25 * 60;
 const POMODORO_BREAK_SEC = 5 * 60;
 let timerSeconds = POMODORO_WORK_SEC;
-let timerMode = "work"; // "work" | "break"
+let timerMode = "work";
 let timerRunning = false;
-let timerInterval = null;
 let sessionSeconds = 0;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -59,6 +60,13 @@ function isCardDue(card, now = Date.now()) {
   return c.fsrs.due <= now;
 }
 
+function getCardStatusClass(card) {
+  const c = ensureFSRSData(card);
+  if (isCardDue(c)) return "status-due";
+  if (c.fsrs.stability >= 3) return "status-mastered";
+  return "status-new";
+}
+
 function formatDueText(dueTimestamp) {
   const diffMs = dueTimestamp - Date.now();
   if (diffMs <= 0) return "مستحقة الآن";
@@ -96,11 +104,11 @@ function computeFSRSUpdate(fsrs, rating, now = Date.now()) {
     if (rating === 1) {
       s = 0.25;
       lapses += 1;
-      intervalDays = 0.007; // ~10 دقائق
+      intervalDays = 0.007;
     } else if (rating === 2) {
       s = 0.8;
       reps = 1;
-      intervalDays = 0.5; // 12 ساعة
+      intervalDays = 0.5;
     } else if (rating === 3) {
       s = 2.0;
       reps = 1;
@@ -183,7 +191,6 @@ function saveCard() {
 
   saveToStorage();
 
-  // تثبيت المادة المختارة تلقائياً لتسهيل إضافة بطاقات متتالية لنفس المادة
   questionEl.value = "";
   answerEl.value = "";
   if (hintEl) hintEl.value = "";
@@ -240,18 +247,23 @@ function renderCards() {
   filteredCards.forEach(rawCard => {
     const card = ensureFSRSData(rawCard);
     const dueLabel = formatDueText(card.fsrs.due);
+    const statusClass = getCardStatusClass(card);
+    const hintBadge = card.hint ? `<span class="hint-badge">💡 تلميح</span>` : "";
 
     cardsBox.innerHTML += `
-      <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-card ${statusClass}" onclick="this.classList.toggle('flipped')">
         <div class="flip-card-inner">
           <div class="flip-card-front">
             <div class="card-top">
-              <span class="card-subject">📚 ${escapeHtml(card.subject || "بدون مادة")}</span>
-              <span class="card-side-tag">سؤال • ${dueLabel}</span>
+              <div class="card-badges-group">
+                <span class="card-subject">📚 ${escapeHtml(card.subject || "بدون مادة")}</span>
+                ${hintBadge}
+              </div>
+              <span class="card-side-tag">${dueLabel}</span>
             </div>
             <div class="card-question">${escapeHtml(card.question)}</div>
             <div class="card-bottom">
-              <span class="card-hint">اضغط لقلب البطاقة (S: ${card.fsrs.stability}d)</span>
+              <span class="card-hint">اضغط للقلب • S: ${card.fsrs.stability}d</span>
             </div>
           </div>
           <div class="flip-card-back">
@@ -283,6 +295,26 @@ function updateStats() {
   }
 }
 
+function updateReviewProgress() {
+  const wrap = document.getElementById("reviewProgressWrap");
+  const fill = document.getElementById("reviewProgressFill");
+  const text = document.getElementById("reviewProgressText");
+  if (!wrap || !fill || !text) return;
+
+  if (!currentReviewCard && reviewQueue.length === 0) {
+    wrap.style.display = "none";
+    return;
+  }
+
+  wrap.style.display = "flex";
+  const remaining = reviewQueue.length + (currentReviewCard ? 1 : 0);
+  const completed = Math.max(0, totalSessionCards - remaining);
+  const pct = totalSessionCards > 0 ? Math.round((completed / totalSessionCards) * 100) : 0;
+
+  fill.style.width = `${pct}%`;
+  text.textContent = `${completed} / ${totalSessionCards}`;
+}
+
 // --- جلسة المراجعة بنظام FSRS ---
 
 function startReview() {
@@ -310,6 +342,7 @@ function startReview() {
       ? [...dueCards]
       : [...basePool].sort((a, b) => ensureFSRSData(a).fsrs.due - ensureFSRSData(b).fsrs.due);
 
+  totalSessionCards = reviewQueue.length;
   sessionStruggles = [];
   renderSessionStruggles();
   nextReviewCard();
@@ -320,14 +353,18 @@ function startStrugglesReview() {
   const idsSet = new Set(sessionStruggles.map(s => s.id));
   reviewQueue = cards.filter(c => idsSet.has(c.id));
   if (reviewQueue.length === 0) return;
+  totalSessionCards = reviewQueue.length;
   nextReviewCard();
 }
 
 function endReviewSession() {
   currentReviewCard = null;
   reviewQueue = [];
+  totalSessionCards = 0;
   answerRevealed = false;
   hintRevealed = false;
+  updateReviewProgress();
+
   const box = document.getElementById("reviewBox");
   if (box) {
     box.innerHTML = `<p class="empty-state">تم إنهاء الجلسة. يمكنك بدء جلسة جديدة في أي وقت.</p>`;
@@ -344,8 +381,9 @@ function nextReviewCard() {
 
   if (reviewQueue.length === 0) {
     currentReviewCard = null;
+    updateReviewProgress();
     box.innerHTML = `
-      <div class="card fsrs-done-card">
+      <div class="card empty-state">
         <h3>🎉 أحسنت! أنهيت بطاقات جلسة FSRS الحالية</h3>
         <p>تم تحديث مواعيد المراجعة القادمة لبطاقاتك تلقائياً.</p>
       </div>
@@ -358,6 +396,7 @@ function nextReviewCard() {
   }
 
   currentReviewCard = ensureFSRSData(reviewQueue.shift());
+  updateReviewProgress();
 
   const hintButtonHtml = currentReviewCard.hint
     ? `<button type="button" class="tool-btn hint-btn" onclick="revealHint()">💡 تلميح</button>`
@@ -367,7 +406,7 @@ function nextReviewCard() {
     <div class="card fsrs-review-card">
       <div class="fsrs-meta">
         <span>📚 ${escapeHtml(currentReviewCard.subject || "بدون مادة")}</span>
-        <span>متبقي في الجلسة: ${reviewQueue.length + 1}</span>
+        <span>متبقي: ${reviewQueue.length + 1}</span>
       </div>
       <h3 class="fsrs-question-text">${escapeHtml(currentReviewCard.question)}</h3>
       <div id="hintBox"></div>
@@ -437,7 +476,6 @@ function rateCard(rating) {
 
   saveToStorage();
 
-  // تسجيل البطاقات الصعبة أو المنسية في الجلسة الحالية
   if (rating === 1 || rating === 2) {
     const existingIdx = sessionStruggles.findIndex(s => s.id === currentData.id);
     const struggleEntry = {
@@ -457,6 +495,7 @@ function rateCard(rating) {
 
   if (rating === 1 && intervalDays < 1) {
     reviewQueue.push(cards[cardIndex]);
+    totalSessionCards++;
   }
 
   updateStats();
@@ -493,7 +532,7 @@ function renderSessionStruggles() {
   `;
 }
 
-// --- اختصارات الكيبورد أثناء جلسة المراجعة ---
+// --- اختصارات الكيبورد ---
 document.addEventListener("keydown", function (e) {
   const activeTag = document.activeElement?.tagName;
   if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
@@ -516,7 +555,7 @@ document.addEventListener("keydown", function (e) {
   }
 });
 
-// --- وضع التركيز (Focus Mode) ---
+// --- وضع التركيز والوضع الليلي ---
 function toggleFocusMode() {
   isFocusMode = !isFocusMode;
   document.body.classList.toggle("focus-mode", isFocusMode);
@@ -530,7 +569,21 @@ function toggleFocusMode() {
   }
 }
 
-// --- مؤقت الدراسة + عدّاد الجلسة ---
+function applyDarkModeUI() {
+  document.body.classList.toggle("dark-mode", isDarkMode);
+  const btn = document.getElementById("themeToggleBtn");
+  if (btn) {
+    btn.textContent = isDarkMode ? "☀️ وضع نهاري" : "🌙 وضع ليلي";
+  }
+}
+
+function toggleDarkMode() {
+  isDarkMode = !isDarkMode;
+  localStorage.setItem("medstep_dark_mode", isDarkMode ? "1" : "0");
+  applyDarkModeUI();
+}
+
+// --- مؤقت الدراسة العائم ---
 function formatClock(totalSeconds) {
   const mins = Math.floor(totalSeconds / 60);
   const secs = totalSeconds % 60;
@@ -559,11 +612,23 @@ function updateTimerUI() {
   const label = document.getElementById("timerLabel");
   const toggleBtn = document.getElementById("timerToggleBtn");
   const sessionEl = document.getElementById("sessionElapsed");
+  const modal = document.getElementById("floatingTimerModal");
 
   if (display) display.textContent = formatClock(timerSeconds);
   if (label) label.textContent = timerMode === "work" ? "تركيز" : "راحة";
   if (toggleBtn) toggleBtn.textContent = timerRunning ? "إيقاف" : "ابدأ";
   if (sessionEl) sessionEl.textContent = formatClock(sessionSeconds);
+
+  if (modal) {
+    modal.classList.toggle("mode-work", timerMode === "work");
+    modal.classList.toggle("mode-break", timerMode === "break");
+  }
+}
+
+function toggleFloatingTimerMinimize() {
+  const modal = document.getElementById("floatingTimerModal");
+  if (!modal) return;
+  modal.classList.toggle("minimized");
 }
 
 function toggleTimer() {
@@ -695,12 +760,17 @@ function renderSubjects() {
 
   const isAllSelected = !selectedSubject;
   const totalDue = cards.filter(c => isCardDue(c)).length;
+  const allReadyPct =
+    cards.length > 0 ? Math.round(((cards.length - totalDue) / cards.length) * 100) : 0;
 
   let html = `
     <div class="subject-gate ${isAllSelected ? "selected-filter" : ""}">
       <div class="subject-gate-header" onclick="selectSubjectFilter('', event)">
-        <span class="subject-gate-title">📚 الكل (${cards.length} بطاقة • ${totalDue} مستحقة)</span>
-        <span class="subject-gate-arrow">${isAllSelected ? "✓" : "عرض الكل"}</span>
+        <span class="subject-gate-title">📚 الكل (${cards.length} • ${totalDue} مستحقة)</span>
+        <span class="subject-gate-arrow">${isAllSelected ? "✓" : "عرض"}</span>
+      </div>
+      <div class="gate-mini-progress">
+        <div class="gate-mini-progress-fill" style="width: ${allReadyPct}%;"></div>
       </div>
     </div>
   `;
@@ -708,6 +778,11 @@ function renderSubjects() {
   Object.keys(groupedCards).forEach((subject, index) => {
     const subjectCards = groupedCards[subject];
     const dueInSubject = subjectCards.filter(c => isCardDue(c)).length;
+    const readyPct =
+      subjectCards.length > 0
+        ? Math.round(((subjectCards.length - dueInSubject) / subjectCards.length) * 100)
+        : 0;
+
     const gateKey = `gate_${index}`;
     const isOpen = !!openSubjects[gateKey];
     const isFiltered =
@@ -727,13 +802,16 @@ function renderSubjects() {
               )
               .join("")}
           </ul>`
-        : `<p class="subject-empty-note">لا توجد بطاقات بعد في هذه المادة.</p>`;
+        : `<p class="empty-state">لا توجد بطاقات بعد في هذه المادة.</p>`;
 
     html += `
       <div class="subject-gate ${isOpen ? "is-open" : ""} ${isFiltered ? "selected-filter" : ""}">
         <div class="subject-gate-header" onclick="toggleSubjectGate('${gateKey}', event)">
-          <span class="subject-gate-title">${escapeHtml(subject)} ${dueInSubject > 0 ? `(${dueInSubject} للمراجعة)` : ""}</span>
+          <span class="subject-gate-title">${escapeHtml(subject)} ${dueInSubject > 0 ? `(${dueInSubject})` : ""}</span>
           <span class="subject-gate-arrow">${isOpen ? "▲" : "▼"}</span>
+        </div>
+        <div class="gate-mini-progress">
+          <div class="gate-mini-progress-fill" style="width: ${readyPct}%;"></div>
         </div>
         <div class="subject-gate-body" style="display: ${isOpen ? "block" : "none"};">
           <div class="subject-gate-count">عدد البطاقات: <strong>${subjectCards.length}</strong> (مستحقة: <strong>${dueInSubject}</strong>)</div>
@@ -759,13 +837,9 @@ function filterSubject(subject) {
 }
 
 window.onload = function () {
+  applyDarkModeUI();
   renderCards();
   updateStats();
   renderSubjects();
   updateTimerUI();
 };
-function toggleFloatingTimerMinimize() {
-  const modal = document.getElementById("floatingTimerModal");
-  if (!modal) return;
-  modal.classList.toggle("minimized");
-}
