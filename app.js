@@ -558,14 +558,15 @@ function renderLectures() {
       display:flex;
       justify-content:space-between;
       align-items:center;
-      gap:8px;
+      gap:10px;
       padding:10px;
       background:var(--bg-soft);
       border:1px solid var(--panel-border);
-      border-radius:8px;
+      border-radius:10px;
       margin-bottom:8px;
+      min-width:0;
     ">
-      <div style="min-width:0;flex:1;">
+      <div style="min-width:0;flex:1;text-align:right;">
         <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
           📄 ${escapeHTML(lec.name)}
         </div>
@@ -573,6 +574,39 @@ function renderLectures() {
           ${escapeHTML(lec.sizeKB)} KB
         </div>
       </div>
+
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button
+          type="button"
+          onclick="openLecture('${escapeAttr(lec.id)}')"
+          style="
+            display:inline-flex !important;
+            visibility:visible !important;
+            opacity:1 !important;
+            align-items:center;
+            justify-content:center;
+            background:linear-gradient(135deg,#a855f7,#ec4899) !important;
+            color:#ffffff !important;
+            border:1px solid #c084fc !important;
+            border-radius:8px;
+            padding:6px 13px;
+            min-width:54px;
+            font-size:13px;
+            font-weight:700;
+            line-height:1.4;
+            cursor:pointer;
+          "
+        >فتح</button>
+
+        <button
+          type="button"
+          class="delete-btn"
+          onclick="deleteLecture('${escapeAttr(lec.id)}')"
+        >حذف</button>
+      </div>
+    </div>
+  `).join("");
+}
 
       <div style="display:flex;gap:6px;flex-shrink:0;">
         <button
