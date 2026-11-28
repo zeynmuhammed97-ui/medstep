@@ -764,3 +764,8 @@ window.onload = function () {
   renderSubjects();
   updateTimerUI();
 };
+function toggleFloatingTimerMinimize() {
+  const modal = document.getElementById("floatingTimerModal");
+  if (!modal) return;
+  modal.classList.toggle("minimized");
+}
