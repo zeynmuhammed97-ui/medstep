@@ -1,13 +1,13 @@
 /* ============================================================
-   MedStep — "Medical Neon" Theme
-   بنفسجي نيون + وردي + أزرق سماوي + صورة خلفية
+   MedStep — "Medical Neon" Theme (بدون صورة خلفية)
+   بنفسجي نيون + وردي + أزرق سماوي
    ============================================================ */
 
 /* ============================================================
    1. المتغيرات
    ============================================================ */
 :root {
-  --bg-page: #0a0a0a;
+  --bg-page: #0a0a12;
   --bg-card: rgba(20, 15, 30, 0.75);
   --bg-card-solid: #14101e;
   --bg-soft: rgba(40, 25, 60, 0.6);
@@ -71,7 +71,7 @@ body.light-mode {
 }
 
 /* ============================================================
-   3. الأساسيات + الخلفية
+   3. الأساسيات + الخلفية (بدون صورة - CSS فقط)
    ============================================================ */
 * {
   box-sizing: border-box;
@@ -89,18 +89,19 @@ body {
   min-height: 100vh;
   position: relative;
   background-image:
-    linear-gradient(rgba(10, 10, 15, 0.88), rgba(10, 10, 15, 0.94)),
-    url('bg-doctorjpg.jpeg');
-  background-size: cover;
-  background-position: center;
+    radial-gradient(circle at 15% 20%, rgba(168, 85, 247, 0.35) 0%, transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(236, 72, 153, 0.28) 0%, transparent 45%),
+    radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.15) 0%, transparent 55%),
+    linear-gradient(135deg, #0a0a15 0%, #1a0a2e 50%, #0a0a15 100%);
   background-attachment: fixed;
-  background-repeat: no-repeat;
+  background-size: cover;
 }
 
 body.light-mode {
   background-image:
-    linear-gradient(rgba(248, 250, 252, 0.93), rgba(248, 250, 252, 0.97)),
-    url('bg-doctorjpg.jpeg');
+    radial-gradient(circle at 15% 20%, rgba(124, 58, 237, 0.12) 0%, transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(219, 39, 119, 0.10) 0%, transparent 45%),
+    linear-gradient(135deg, #f8fafc 0%, #f3e8ff 50%, #f8fafc 100%);
 }
 
 body::before {
@@ -1517,7 +1518,7 @@ body.fullscreen-review-mode #floatingTimerModal {
 }
 
 /* ============================================================
-   20. Reduced Motion (للمستخدمين اللي ما بحبوا animations)
+   20. Reduced Motion
    ============================================================ */
 @media (prefers-reduced-motion: reduce) {
   *,
