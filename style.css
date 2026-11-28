@@ -36,9 +36,8 @@ body {
   align-items: start;
 }
 
-/* العناصر التي تمتد بعرض كامل الشبكة */
 header,
-.card:first-of-type,
+.stats-backup-card,
 .card:last-of-type {
   grid-column: 1 / -1;
 }
@@ -46,26 +45,73 @@ header,
 header {
   background: linear-gradient(120deg, #5d498a 0%, #7c67ad 65%, #9682c4 100%);
   color: #ffffff;
-  padding: 22px 26px;
+  padding: 20px 24px;
   border-radius: 18px;
   box-shadow: var(--shadow-md);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
 }
 
 header h1 {
   margin: 0;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 800;
 }
 
 header p {
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--yellow-soft);
   font-weight: 500;
+  font-size: 14px;
+}
+
+.header-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.study-timer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.15);
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.study-timer strong {
+  font-size: 16px;
+  color: var(--yellow-soft);
+}
+
+.tool-btn {
+  border: 1px solid rgba(109, 89, 154, 0.25);
+  background: #ffffff;
+  color: var(--purple-dark);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tool-btn:hover {
+  background: var(--yellow-soft);
+  color: var(--yellow-text);
+}
+
+.focus-toggle-btn {
+  background: var(--yellow-soft);
+  color: var(--yellow-text);
+  border-color: var(--yellow-accent);
+  padding: 7px 13px;
 }
 
 .card {
@@ -76,7 +122,6 @@ header p {
   box-shadow: var(--shadow-sm);
 }
 
-/* إزالة التداخل في حال وجود card داخل card */
 .card .card {
   background: var(--bg-soft);
   border-style: dashed;
@@ -86,24 +131,58 @@ header p {
 
 h2 {
   margin-top: 0;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   color: var(--purple-dark);
-  font-size: 20px;
+  font-size: 19px;
 }
 
-/* حقول الإدخال والبحث */
+.stats-backup-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.session-clock {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.secondary-btn {
+  background: var(--bg-soft);
+  color: var(--purple-dark);
+  border: 1px solid var(--purple-border);
+}
+
+.secondary-btn:hover {
+  background: var(--yellow-soft);
+  color: var(--yellow-text);
+}
+
+.import-label {
+  display: inline-flex;
+  align-items: center;
+}
+
 select,
 input,
 textarea {
   width: 100%;
-  padding: 11px 14px;
+  padding: 10px 13px;
   border: 1.5px solid var(--purple-border);
   border-radius: 10px;
   font-family: inherit;
-  font-size: 15px;
+  font-size: 14.5px;
   color: var(--text-main);
   background: #fcfbfe;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 select:focus,
@@ -119,7 +198,6 @@ textarea {
   resize: vertical;
 }
 
-/* الأزرار الأساسية */
 .btn {
   background-color: var(--purple-main);
   color: #ffffff;
@@ -127,22 +205,33 @@ textarea {
   border-radius: 10px;
   padding: 10px 18px;
   font-family: inherit;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 0.2s ease, transform 0.15s ease;
 }
 
 .btn:hover {
   background-color: var(--purple-dark);
-  transform: translateY(-1px);
+}
+
+.review-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shortcuts-note {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 8px 0 0;
 }
 
 /* بوابات المواد بالعرض */
 .subjects-slider {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
   align-items: start;
 }
 
@@ -151,7 +240,6 @@ textarea {
   border-radius: 12px;
   background: #ffffff;
   overflow: hidden;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .subject-gate.selected-filter {
@@ -164,20 +252,20 @@ textarea {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 11px 14px;
+  padding: 10px 13px;
   cursor: pointer;
-  background: var(--bg-soft);
+  background: #f9f7fc;
   color: var(--purple-dark);
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .subject-gate-header:hover {
-  background: #e5def2;
+  background: var(--bg-soft);
 }
 
 .subject-gate-body {
-  padding: 12px 14px;
+  padding: 11px 13px;
   background: #ffffff;
   border-top: 1px solid var(--purple-border);
   font-size: 13px;
@@ -186,14 +274,13 @@ textarea {
 .subject-card-titles {
   list-style: none;
   padding: 0;
-  margin: 8px 0 12px;
+  margin: 8px 0 10px;
 }
 
 .subject-card-title-item {
-  padding: 5px 8px;
+  padding: 5px 7px;
   border-radius: 7px;
   cursor: pointer;
-  color: var(--text-main);
 }
 
 .subject-card-title-item:hover {
@@ -214,12 +301,7 @@ textarea {
   color: var(--yellow-text);
 }
 
-.subject-filter-btn:hover {
-  background: var(--yellow-accent);
-  color: #2d2104;
-}
-
-/* عرض بطاقات الفلاش بالعرض */
+/* بطاقات الفلاش */
 #cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -264,14 +346,12 @@ textarea {
 
 .flip-card-front {
   background: linear-gradient(155deg, #ffffff 0%, #f5f2fb 100%);
-  color: var(--text-main);
 }
 
 .flip-card-back {
   transform: rotateY(180deg);
   background: linear-gradient(155deg, #fdfaf0 0%, #f7edd0 100%);
   border-color: #e6cf8a;
-  color: var(--text-main);
 }
 
 .card-top,
@@ -316,9 +396,10 @@ textarea {
   overflow-y: auto;
   margin: 8px 0;
   padding: 4px;
-  font-size: 15.5px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.6;
   text-align: center;
+  white-space: pre-line;
 }
 
 .card-question {
@@ -343,19 +424,55 @@ textarea {
   color: #ffffff;
 }
 
-/* أزرار تقييم FSRS */
+/* قسم FSRS والتلميح والأخطاء */
 .fsrs-meta {
   display: flex;
   justify-content: space-between;
   font-size: 13px;
   color: var(--text-muted);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   font-weight: 700;
+}
+
+.fsrs-question-text {
+  margin: 6px 0 12px;
+  white-space: pre-line;
+}
+
+.fsrs-hint-box {
+  background: var(--yellow-soft);
+  color: var(--yellow-text);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.fsrs-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.fsrs-answer-text {
+  font-size: 15.5px;
+  line-height: 1.65;
+  margin: 12px 0;
+  white-space: pre-line;
+}
+
+.fsrs-prompt {
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  color: var(--purple-dark);
 }
 
 .fsrs-ratings {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
   gap: 10px;
 }
 
@@ -390,7 +507,46 @@ textarea {
   color: #36597d;
 }
 
-/* استجابة الشاشات الأصغر */
+.struggles-box {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fdfaf0;
+  border: 1px solid #e6cf8a;
+}
+
+.struggles-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--yellow-text);
+}
+
+.struggles-list {
+  margin: 0;
+  padding-right: 18px;
+  font-size: 13.5px;
+}
+
+/* وضع التركيز */
+body.focus-mode .stats-backup-card,
+body.focus-mode .card:has(#subjectsSlider),
+body.focus-mode .card:has(#cards) {
+  display: none;
+}
+
+body.focus-mode .container {
+  grid-template-columns: 1fr;
+  max-width: 780px;
+}
+
+body.focus-mode .review-section-card {
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 900px) {
   .container {
     grid-template-columns: 1fr;
