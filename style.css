@@ -889,3 +889,223 @@ body.fullscreen-review-mode #floatingTimerModal {
     flex: 1 1 100%;
   }
 }
+/* القائمة الجانبية المخفية */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(18, 14, 30, 0.48);
+  z-index: 100000;
+  display: none;
+}
+
+.drawer-backdrop.open {
+  display: block;
+}
+
+.study-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: min(560px, 95vw);
+  height: 100vh;
+  background: var(--bg-card);
+  border-right: 2px solid var(--purple-border);
+  box-shadow: var(--shadow-md);
+  z-index: 100001;
+  transform: translateX(-105%);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.study-drawer.open {
+  transform: translateX(0);
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  background: linear-gradient(120deg, #564282, #7560a6);
+  color: #ffffff;
+}
+
+.drawer-header h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.drawer-close-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.drawer-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--purple-border);
+}
+
+.drawer-tab-btn {
+  border: 1px solid var(--purple-border);
+  background: var(--bg-card);
+  color: var(--purple-dark);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.drawer-tab-btn.active {
+  background: var(--purple-main);
+  color: #ffffff;
+  border-color: var(--purple-main);
+}
+
+.drawer-tab-panel {
+  display: none;
+  padding: 14px 16px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.drawer-tab-panel.active {
+  display: block;
+}
+
+/* ملفات المحاضرات وأدوات التحديد */
+.lecture-upload-bar {
+  margin-bottom: 12px;
+}
+
+.lecture-files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.lecture-file-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border: 1px solid var(--purple-border);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  font-size: 13px;
+}
+
+.lecture-file-item.active {
+  border-color: var(--yellow-accent);
+  background: var(--yellow-soft);
+  color: var(--yellow-text);
+  font-weight: 700;
+}
+
+.lecture-file-name {
+  flex: 1;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lecture-file-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.lecture-active-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.annotation-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--bg-soft);
+  border: 1px solid var(--purple-border);
+  margin-bottom: 10px;
+}
+
+.tool-btn.active-tool {
+  background: var(--purple-main);
+  color: #ffffff;
+  border-color: var(--purple-main);
+}
+
+.highlighter-colors {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.color-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.color-swatch.active {
+  border-color: var(--text-main);
+  transform: scale(1.15);
+}
+
+.lecture-stage {
+  position: relative;
+  width: 100%;
+  min-height: 360px;
+  border: 1.5px solid var(--purple-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.lecture-content-host {
+  width: 100%;
+  height: 420px;
+}
+
+.lecture-content-host iframe,
+.lecture-content-host img {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+  object-fit: contain;
+}
+
+.lecture-annotation-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  z-index: 5;
+}
