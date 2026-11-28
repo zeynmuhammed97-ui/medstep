@@ -608,33 +608,7 @@ function renderLectures() {
   `).join("");
 }
 
-      <div style="display:flex;gap:6px;flex-shrink:0;">
-        <button
-          type="button"
-          onclick="openLecture('${escapeAttr(lec.id)}')"
-          style="
-            display:inline-block;
-            background:linear-gradient(135deg,#a855f7,#ec4899);
-            color:white;
-            border:0;
-            border-radius:8px;
-            padding:6px 13px;
-            font-weight:700;
-            cursor:pointer;
-          "
-        >فتح</button>
-
-        <button
-          type="button"
-          class="delete-btn"
-          onclick="deleteLecture('${escapeAttr(lec.id)}')"
-        >حذف</button>
-      </div>
-    </div>
-  `).join("");
-}
-
-}
+      
 
 function deleteLecture(id) {
   const previousLectures = [...lectures];
