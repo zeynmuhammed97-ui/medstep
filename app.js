@@ -14,6 +14,9 @@ let sessionStruggles = [];
 let isFocusMode = false;
 let isDarkMode = localStorage.getItem("medstep_dark_mode") === "1";
 
+// صورة البطاقة المؤقتة قبل الحفظ
+let pendingCardImageData = "";
+
 // مؤقت الدراسة (بومودورو + عدّاد الجلسة)
 const POMODORO_WORK_SEC = 25 * 60;
 const POMODORO_BREAK_SEC = 5 * 60;
@@ -29,6 +32,7 @@ function ensureFSRSData(card) {
   return {
     ...card,
     hint: typeof card.hint === "string" ? card.hint : "",
+    image: typeof card.image === "string" ? card.image : "",
     fsrs: {
       stability: typeof card.fsrs?.stability === "number" ? card.fsrs.stability : 0.4,
       difficulty: typeof card.fsrs?.difficulty === "number" ? card.fsrs.difficulty : 5.0,
@@ -80,6 +84,74 @@ function formatDueText(dueTimestamp) {
   const diffDays = Math.round(diffMs / DAY_MS);
   if (diffDays === 1) return "غداً";
   return `بعد ${diffDays} أيام`;
+}
+
+// --- إدارة صور البطاقات (اختيار، ضغط، معاينة، إزالة) ---
+function handleCardImageSelect(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    alert("يرجى اختيار ملف صورة صالح.");
+    event.target.value = "";
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const img = new Image();
+    img.onload = function () {
+      const maxDim = 700;
+      let { width, height } = img;
+
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+
+      pendingCardImageData = canvas.toDataURL("image/jpeg", 0.78);
+      updateImagePreviewUI();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearCardImage() {
+  pendingCardImageData = "";
+  const input = document.getElementById("cardImageInput");
+  if (input) input.value = "";
+  updateImagePreviewUI();
+}
+
+function updateImagePreviewUI() {
+  const wrap = document.getElementById("imagePreviewWrap");
+  const img = document.getElementById("cardImagePreview");
+  const statusText = document.getElementById("imageStatusText");
+  const clearBtn = document.getElementById("clearImageBtn");
+
+  if (pendingCardImageData) {
+    if (wrap) wrap.style.display = "block";
+    if (img) img.src = pendingCardImageData;
+    if (statusText) statusText.textContent = "تم تجهيز الصورة وجاهزة للحفظ";
+    if (clearBtn) clearBtn.style.display = "inline-block";
+  } else {
+    if (wrap) wrap.style.display = "none";
+    if (img) img.src = "";
+    if (statusText) statusText.textContent = "لم يتم اختيار صورة";
+    if (clearBtn) clearBtn.style.display = "none";
+  }
 }
 
 // خوارزمية FSRS: rating 1 = Again, 2 = Hard, 3 = Good, 4 = Easy
@@ -179,21 +251,28 @@ function saveCard() {
     return;
   }
 
-  cards.push(
-    ensureFSRSData({
-      id: Date.now(),
-      subject,
-      question,
-      answer,
-      hint
-    })
-  );
+  const newCard = ensureFSRSData({
+    id: Date.now(),
+    subject,
+    question,
+    answer,
+    hint,
+    image: pendingCardImageData
+  });
 
-  saveToStorage();
+  try {
+    cards.push(newCard);
+    saveToStorage();
+  } catch (_) {
+    cards.pop();
+    alert("مساحة التخزين المحلية ممتلئة. يُنصح بتصدير نسخة JSON أو تقليل الصور.");
+    return;
+  }
 
   questionEl.value = "";
   answerEl.value = "";
   if (hintEl) hintEl.value = "";
+  clearCardImage();
   questionEl.focus();
 
   renderCards();
@@ -249,6 +328,10 @@ function renderCards() {
     const dueLabel = formatDueText(card.fsrs.due);
     const statusClass = getCardStatusClass(card);
     const hintBadge = card.hint ? `<span class="hint-badge">💡 تلميح</span>` : "";
+    const imgBadge = card.image ? `<span class="hint-badge">🖼️ صورة</span>` : "";
+    const cardImgHtml = card.image
+      ? `<img src="${card.image}" alt="صورة البطاقة" class="card-media-img">`
+      : "";
 
     cardsBox.innerHTML += `
       <div class="flip-card ${statusClass}" onclick="this.classList.toggle('flipped')">
@@ -257,11 +340,15 @@ function renderCards() {
             <div class="card-top">
               <div class="card-badges-group">
                 <span class="card-subject">📚 ${escapeHtml(card.subject || "بدون مادة")}</span>
+                ${imgBadge}
                 ${hintBadge}
               </div>
               <span class="card-side-tag">${dueLabel}</span>
             </div>
-            <div class="card-question">${escapeHtml(card.question)}</div>
+            <div class="card-question">
+              ${cardImgHtml}
+              <span>${escapeHtml(card.question)}</span>
+            </div>
             <div class="card-bottom">
               <span class="card-hint">اضغط للقلب • S: ${card.fsrs.stability}d</span>
             </div>
@@ -402,6 +489,10 @@ function nextReviewCard() {
     ? `<button type="button" class="tool-btn hint-btn" onclick="revealHint()">💡 تلميح</button>`
     : "";
 
+  const reviewImgHtml = currentReviewCard.image
+    ? `<div class="fsrs-image-wrap"><img src="${currentReviewCard.image}" alt="صورة الحالة" class="fsrs-media-img"></div>`
+    : "";
+
   box.innerHTML = `
     <div class="card fsrs-review-card">
       <div class="fsrs-meta">
@@ -409,6 +500,7 @@ function nextReviewCard() {
         <span>متبقي: ${reviewQueue.length + 1}</span>
       </div>
       <h3 class="fsrs-question-text">${escapeHtml(currentReviewCard.question)}</h3>
+      ${reviewImgHtml}
       <div id="hintBox"></div>
       <div class="fsrs-controls-row">
         <button type="button" class="btn" onclick="showAnswer()">إظهار الجواب</button>
@@ -720,6 +812,187 @@ function importCardsJSON(event) {
   reader.readAsText(file);
 }
 
+// --- تصدير البطاقات كصورة PNG عالية الدقة ---
+function wrapCanvasText(ctx, text, maxWidth) {
+  const paragraphs = String(text || "").split("\n");
+  const lines = [];
+
+  paragraphs.forEach(paragraph => {
+    const words = paragraph.split(" ");
+    let currentLine = "";
+
+    words.forEach(word => {
+      const testLine = currentLine ? `${currentLine} ${word}` : word;
+      if (ctx.measureText(testLine).width <= maxWidth) {
+        currentLine = testLine;
+      } else {
+        if (currentLine) lines.push(currentLine);
+        currentLine = word;
+      }
+    });
+
+    if (currentLine) lines.push(currentLine);
+  });
+
+  return lines.length > 0 ? lines : [""];
+}
+
+function drawRoundedRect(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function exportCardsAsImage() {
+  const targetCards = selectedSubject
+    ? cards.filter(
+        c => (c.subject || "").trim().toLowerCase() === selectedSubject.trim().toLowerCase()
+      )
+    : cards;
+
+  if (targetCards.length === 0) {
+    alert("لا توجد بطاقات لتصديرها كصورة.");
+    return;
+  }
+
+  const scale = 2;
+  const width = 1080;
+  const padding = 40;
+  const headerHeight = 110;
+  const cardGap = 20;
+  const cardInnerPad = 24;
+  const textMaxWidth = width - padding * 2 - cardInnerPad * 2;
+
+  const measureCanvas = document.createElement("canvas");
+  const mCtx = measureCanvas.getContext("2d");
+
+  const preparedCards = targetCards.map(raw => {
+    const card = ensureFSRSData(raw);
+    mCtx.font = "700 21px Tajawal, sans-serif";
+    const qLines = wrapCanvasText(mCtx, `س: ${card.question}`, textMaxWidth);
+
+    mCtx.font = "500 19px Tajawal, sans-serif";
+    const aLines = wrapCanvasText(mCtx, `ج: ${card.answer}`, textMaxWidth);
+
+    const cardHeight =
+      52 + qLines.length * 30 + 18 + aLines.length * 28 + cardInnerPad;
+
+    return { card, qLines, aLines, cardHeight };
+  });
+
+  const totalCardsHeight = preparedCards.reduce(
+    (sum, item) => sum + item.cardHeight + cardGap,
+    0
+  );
+  const totalHeight = padding + headerHeight + totalCardsHeight + padding;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width * scale;
+  canvas.height = totalHeight * scale;
+
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  ctx.direction = "rtl";
+  ctx.textAlign = "right";
+
+  ctx.fillStyle = "#f6f4fa";
+  ctx.fillRect(0, 0, width, totalHeight);
+
+  const headerGrad = ctx.createLinearGradient(padding, 0, width - padding, 0);
+  headerGrad.addColorStop(0, "#564282");
+  headerGrad.addColorStop(1, "#8570b5");
+  ctx.fillStyle = headerGrad;
+  drawRoundedRect(ctx, padding, padding, width - padding * 2, 86, 18);
+  ctx.fill();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 28px Tajawal, sans-serif";
+  const titleText = selectedSubject
+    ? `🩺 MedStep — ${selectedSubject}`
+    : "🩺 MedStep — ملخص البطاقات الدراسية";
+  ctx.fillText(titleText, width - padding - 24, padding + 42);
+
+  ctx.fillStyle = "#f4e3b2";
+  ctx.font = "500 16px Tajawal, sans-serif";
+  const dateLabel = new Date().toLocaleDateString("ar-EG");
+  ctx.fillText(
+    `عدد البطاقات: ${targetCards.length} • التاريخ: ${dateLabel}`,
+    width - padding - 24,
+    padding + 70
+  );
+
+  let currentY = padding + headerHeight;
+
+  preparedCards.forEach(({ card, qLines, aLines, cardHeight }) => {
+    ctx.fillStyle = "#ffffff";
+    drawRoundedRect(ctx, padding, currentY, width - padding * 2, cardHeight, 16);
+    ctx.fill();
+
+    ctx.strokeStyle = "#d7cee9";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#6d599a";
+    drawRoundedRect(ctx, width - padding - 7, currentY + 12, 5, cardHeight - 24, 4);
+    ctx.fill();
+
+    ctx.fillStyle = "#6d599a";
+    ctx.font = "700 15px Tajawal, sans-serif";
+    ctx.fillText(
+      `📚 ${card.subject || "بدون مادة"}`,
+      width - padding - cardInnerPad,
+      currentY + 30
+    );
+
+    let textY = currentY + 62;
+    ctx.fillStyle = "#241f33";
+    ctx.font = "700 21px Tajawal, sans-serif";
+    qLines.forEach(line => {
+      ctx.fillText(line, width - padding - cardInnerPad, textY);
+      textY += 30;
+    });
+
+    textY += 4;
+    ctx.strokeStyle = "#efeaf7";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(padding + cardInnerPad, textY);
+    ctx.lineTo(width - padding - cardInnerPad, textY);
+    ctx.stroke();
+
+    textY += 26;
+    ctx.fillStyle = "#4b3873";
+    ctx.font = "500 19px Tajawal, sans-serif";
+    aLines.forEach(line => {
+      ctx.fillText(line, width - padding - cardInnerPad, textY);
+      textY += 28;
+    });
+
+    currentY += cardHeight + cardGap;
+  });
+
+  canvas.toBlob(blob => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const dateTag = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `medstep-cards-${dateTag}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, "image/png");
+}
+
 // --- بوابات المواد والفلترة ---
 function toggleSubjectGate(subjectKey, event) {
   if (event) event.stopPropagation();
@@ -842,198 +1115,5 @@ window.onload = function () {
   updateStats();
   renderSubjects();
   updateTimerUI();
+  updateImagePreviewUI();
 };
-// --- تصدير البطاقات كصورة PNG عالية الدقة ---
-function wrapCanvasText(ctx, text, maxWidth) {
-  const paragraphs = String(text || "").split("\n");
-  const lines = [];
-
-  paragraphs.forEach(paragraph => {
-    const words = paragraph.split(" ");
-    let currentLine = "";
-
-    words.forEach(word => {
-      const testLine = currentLine ? `${currentLine} ${word}` : word;
-      if (ctx.measureText(testLine).width <= maxWidth) {
-        currentLine = testLine;
-      } else {
-        if (currentLine) lines.push(currentLine);
-        currentLine = word;
-      }
-    });
-
-    if (currentLine) lines.push(currentLine);
-  });
-
-  return lines.length > 0 ? lines : [""];
-}
-
-function drawRoundedRect(ctx, x, y, width, height, radius) {
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + width - radius, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
-  ctx.lineTo(x + width, y + height - radius);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-  ctx.lineTo(x + radius, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
-  ctx.closePath();
-}
-
-function exportCardsAsImage() {
-  // تصدير البطاقات المفلترة حالياً أو جميع البطاقات إذا لم يكن هناك فلتر
-  const targetCards = selectedSubject
-    ? cards.filter(
-        c => (c.subject || "").trim().toLowerCase() === selectedSubject.trim().toLowerCase()
-      )
-    : cards;
-
-  if (targetCards.length === 0) {
-    alert("لا توجد بطاقات لتصديرها كصورة.");
-    return;
-  }
-
-  const scale = 2; // دقة مضاعفة لوضوح الخط العربي
-  const width = 1080;
-  const padding = 40;
-  const headerHeight = 110;
-  const cardGap = 20;
-  const cardInnerPad = 24;
-  const textMaxWidth = width - padding * 2 - cardInnerPad * 2;
-
-  // قياس الارتفاع المطلوب لكل بطاقة مسبقاً
-  const measureCanvas = document.createElement("canvas");
-  const mCtx = measureCanvas.getContext("2d");
-
-  const preparedCards = targetCards.map(raw => {
-    const card = ensureFSRSData(raw);
-    mCtx.font = "700 21px Tajawal, sans-serif";
-    const qLines = wrapCanvasText(mCtx, `س: ${card.question}`, textMaxWidth);
-
-    mCtx.font = "500 19px Tajawal, sans-serif";
-    const aLines = wrapCanvasText(mCtx, `ج: ${card.answer}`, textMaxWidth);
-
-    const cardHeight =
-      52 + qLines.length * 30 + 18 + aLines.length * 28 + cardInnerPad;
-
-    return { card, qLines, aLines, cardHeight };
-  });
-
-  const totalCardsHeight = preparedCards.reduce(
-    (sum, item) => sum + item.cardHeight + cardGap,
-    0
-  );
-  const totalHeight = padding + headerHeight + totalCardsHeight + padding;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = width * scale;
-  canvas.height = totalHeight * scale;
-
-  const ctx = canvas.getContext("2d");
-  ctx.scale(scale, scale);
-  ctx.direction = "rtl";
-  ctx.textAlign = "right";
-
-  // خلفية الصفحة
-  ctx.fillStyle = "#f6f4fa";
-  ctx.fillRect(0, 0, width, totalHeight);
-
-  // ترويسة الصورة
-  const headerGrad = ctx.createLinearGradient(padding, 0, width - padding, 0);
-  headerGrad.addColorStop(0, "#564282");
-  headerGrad.addColorStop(1, "#8570b5");
-  ctx.fillStyle = headerGrad;
-  drawRoundedRect(ctx, padding, padding, width - padding * 2, 86, 18);
-  ctx.fill();
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "800 28px Tajawal, sans-serif";
-  const titleText = selectedSubject
-    ? `🩺 MedStep — ${selectedSubject}`
-    : "🩺 MedStep — ملخص البطاقات الدراسية";
-  ctx.fillText(titleText, width - padding - 24, padding + 42);
-
-  ctx.fillStyle = "#f4e3b2";
-  ctx.font = "500 16px Tajawal, sans-serif";
-  const dateLabel = new Date().toLocaleDateString("ar-EG");
-  ctx.fillText(
-    `عدد البطاقات: ${targetCards.length} • التاريخ: ${dateLabel}`,
-    width - padding - 24,
-    padding + 70
-  );
-
-  // رسم البطاقات
-  let currentY = padding + headerHeight;
-
-  preparedCards.forEach(({ card, qLines, aLines, cardHeight }) => {
-    // جسم البطاقة
-    ctx.fillStyle = "#ffffff";
-    drawRoundedRect(ctx, padding, currentY, width - padding * 2, cardHeight, 16);
-    ctx.fill();
-
-    ctx.strokeStyle = "#d7cee9";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // شريط جانبي بنفسجي
-    ctx.fillStyle = "#6d599a";
-    drawRoundedRect(ctx, width - padding - 7, currentY + 12, 5, cardHeight - 24, 4);
-    ctx.fill();
-
-    // اسم المادة
-    ctx.fillStyle = "#6d599a";
-    ctx.font = "700 15px Tajawal, sans-serif";
-    ctx.fillText(
-      `📚 ${card.subject || "بدون مادة"}`,
-      width - padding - cardInnerPad,
-      currentY + 30
-    );
-
-    // نص السؤال
-    let textY = currentY + 62;
-    ctx.fillStyle = "#241f33";
-    ctx.font = "700 21px Tajawal, sans-serif";
-    qLines.forEach(line => {
-      ctx.fillText(line, width - padding - cardInnerPad, textY);
-      textY += 30;
-    });
-
-    // خط فاصل خفيف
-    textY += 4;
-    ctx.strokeStyle = "#efeaf7";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(padding + cardInnerPad, textY);
-    ctx.lineTo(width - padding - cardInnerPad, textY);
-    ctx.stroke();
-
-    // نص الجواب
-    textY += 26;
-    ctx.fillStyle = "#4b3873";
-    ctx.font = "500 19px Tajawal, sans-serif";
-    aLines.forEach(line => {
-      ctx.fillText(line, width - padding - cardInnerPad, textY);
-      textY += 28;
-    });
-
-    currentY += cardHeight + cardGap;
-  });
-
-  // تنزيل الصورة
-  canvas.toBlob(blob => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    const dateTag = new Date().toISOString().slice(0, 10);
-    a.href = url;
-    a.download = `medstep-cards-${dateTag}.png`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  }, "image/png");
-}
-// متغير لتخزين الصورة المؤقتة قبل حفظ البطاقة
-let pendingCardImageData = "";
