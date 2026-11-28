@@ -144,3 +144,153 @@ onkeyup="renderCards()">
   <button type="button" class="tool-btn" onclick="switchTimerMode()">تبديل (25/5)</button>
   <button type="button" class="tool-btn" onclick="resetTimer()">تصفير</button>
 </div>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MedStep</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <div class="container">
+
+    <header>
+      <div>
+        <h1>🩺 MedStep</h1>
+        <p>خطوة يومية نحو طبيب أفضل</p>
+      </div>
+
+      <div class="header-tools">
+        <button type="button" class="tool-btn" id="themeToggleBtn" onclick="toggleDarkMode()">
+          🌙 وضع ليلي
+        </button>
+        <button type="button" class="tool-btn focus-toggle-btn" id="focusModeBtn" onclick="toggleFocusMode()">
+          🎯 وضع التركيز
+        </button>
+      </div>
+    </header>
+
+    <div class="card stats-backup-card">
+      <div>
+        <h2>📊 الإحصائيات</h2>
+        <h3>
+          عدد البطاقات:
+          <span id="cardCount">0</span>
+        </h3>
+        <p class="session-clock">وقت الجلسة الحالية: <strong id="sessionElapsed">00:00</strong></p>
+      </div>
+
+      <div class="backup-actions">
+        <button type="button" class="btn secondary-btn" onclick="exportCardsJSON()">⬇️ تصدير JSON</button>
+        <label class="btn secondary-btn import-label">
+          ⬆️ استيراد JSON
+          <input type="file" id="importFileInput" accept=".json,application/json" onchange="importCardsJSON(event)" hidden>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card">
+        <h2>📚 المواد</h2>
+        <div id="subjectsSlider" class="subjects-slider"></div>
+      </div>
+
+      <h2>📝 إضافة بطاقة جديدة</h2>
+
+      <select id="subject">
+        <option>🦴تشريح 1</option>
+        <option> 🩸فيزيولوجيا مرضية</option>
+        <option>🔍اعراض وتشخيص</option>
+        <option>🔬تشريح مرضي 1</option>
+        <option>💊1 أدوية</option>
+        <option>🧫1 أحياء دقيقة</option>
+      </select>
+
+      <br><br>
+
+      <input id="question" placeholder="اكتب السؤال">
+
+      <br><br>
+
+      <textarea id="answer" placeholder="اكتب الجواب (يمكنك استخدام أسطر جديدة أو نقاط)"></textarea>
+
+      <br><br>
+
+      <input id="hint" placeholder="تلميح اختياري قبل الجواب (مثال: تذكر الآلية أو المجموعة الدوائية)">
+
+      <br><br>
+
+      <button type="button" class="btn" onclick="saveCard()">
+        حفظ البطاقة
+      </button>
+    </div>
+
+    <div class="card review-section-card">
+      <div class="review-header-row">
+        <h2>🧠 جلسة المراجعة</h2>
+        <button type="button" class="tool-btn focus-toggle-btn" onclick="toggleFocusMode()">
+          🎯 تركيز
+        </button>
+      </div>
+
+      <button type="button" class="btn" onclick="startReview()">
+        ابدأ المراجعة
+      </button>
+
+      <p class="shortcuts-note">
+        اختصارات الكيبورد: <code>Space/Enter</code> لإظهار الجواب • <code>1-4</code> للتقييم • <code>Esc</code> للإنهاء
+      </p>
+
+      <div id="reviewProgressWrap" class="review-progress-wrap" style="display: none;">
+        <div class="review-progress-bar">
+          <div id="reviewProgressFill" class="review-progress-fill"></div>
+        </div>
+        <span id="reviewProgressText" class="review-progress-text">0 / 0</span>
+      </div>
+
+      <br>
+
+      <div id="reviewBox"></div>
+      <div id="sessionStrugglesBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>📚 بطاقاتي</h2>
+
+      <input id="searchInput" placeholder="ابحث عن بطاقة..." onkeyup="renderCards()">
+
+      <br><br>
+
+      <div id="cards"></div>
+    </div>
+
+  </div>
+
+  <!-- نافذة المؤقت العائمة الثابتة -->
+  <div id="floatingTimerModal" class="floating-timer mode-work" role="region" aria-label="نافذة المؤقت">
+    <div class="floating-timer-top">
+      <span class="floating-timer-title">⏱ المؤقت (<span id="timerLabel">تركيز</span>)</span>
+      <button type="button" class="floating-collapse-btn" onclick="toggleFloatingTimerMinimize()" title="تصغير/توسيع">_</button>
+    </div>
+    <div id="floatingTimerBody" class="floating-timer-body">
+      <div id="timerDisplay" class="floating-timer-clock">25:00</div>
+      <div class="floating-timer-actions">
+        <button type="button" class="tool-btn" id="timerToggleBtn" onclick="toggleTimer()">ابدأ</button>
+        <button type="button" class="tool-btn" onclick="switchTimerMode()">25/5</button>
+        <button type="button" class="tool-btn" onclick="resetTimer()">تصفير</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+
+</body>
+</html>
