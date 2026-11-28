@@ -108,9 +108,14 @@
     <section class="card review-section-card">
       <div class="review-header-row">
         <h2>🧠 جلسة المراجعة</h2>
-        <button type="button" class="tool-btn focus-toggle-btn" onclick="toggleFocusMode()">
-          🎯 تركيز
-        </button>
+        <div class="header-tools">
+          <button type="button" class="tool-btn fullscreen-review-btn" id="fullscreenReviewBtn" onclick="toggleFullScreenReview()">
+            ⛶ ملء الشاشة وتركيز
+          </button>
+          <button type="button" class="tool-btn focus-toggle-btn" onclick="toggleFocusMode()">
+            🎯 تركيز
+          </button>
+        </div>
       </div>
 
       <button type="button" class="btn" onclick="startReview()">
