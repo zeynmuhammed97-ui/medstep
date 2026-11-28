@@ -1035,3 +1035,5 @@ function exportCardsAsImage() {
     URL.revokeObjectURL(url);
   }, "image/png");
 }
+// متغير لتخزين الصورة المؤقتة قبل حفظ البطاقة
+let pendingCardImageData = "";
