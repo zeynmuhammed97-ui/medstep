@@ -218,43 +218,104 @@ currentReviewIndex++;
 showReviewCard();
 
 }
+let openSubjects = {}; // لتتبع أي بوابة مفتوحة حالياً
+
+function toggleSubjectGate(subjectKey, event) {
+  if (event) event.stopPropagation();
+  openSubjects[subjectKey] = !openSubjects[subjectKey];
+  renderSubjects();
+}
+
+function selectSubjectFilter(subjectName, event) {
+  if (event) event.stopPropagation();
+  selectedSubject = selectedSubject === subjectName ? "" : subjectName;
+  renderSubjects();
+  renderCards();
+}
+
 function renderSubjects() {
   const slider = document.getElementById("subjectsSlider");
   if (!slider) return;
 
-  const normalizedSelected = (selectedSubject || "").trim().toLowerCase();
-  const isAllActive = normalizedSelected === "";
+  const groupedCards = {};
 
-  slider.innerHTML = `
-    <div
-      class="subject-chip ${isAllActive ? "active" : ""}"
-      onclick="filterSubject('')">
-      📚 الكل
+  // 1. تجهيز جميع المواد من قائمة الاختيار أولاً
+  const selectEl = document.getElementById("subject");
+  if (selectEl) {
+    Array.from(selectEl.options).forEach(opt => {
+      const name = opt.textContent.trim();
+      if (name && !groupedCards[name]) {
+        groupedCards[name] = [];
+      }
+    });
+  }
+
+  // 2. توزيع البطاقات حسب المادة
+  cards.forEach(card => {
+    const subjectName = (card.subject || "بدون مادة").trim();
+    if (!groupedCards[subjectName]) {
+      groupedCards[subjectName] = [];
+    }
+    groupedCards[subjectName].push(card);
+  });
+
+  // خيار عرض الكل
+  const isAllSelected = !selectedSubject;
+  let html = `
+    <div class="subject-gate ${isAllSelected ? "selected-filter" : ""}">
+      <div class="subject-gate-header" onclick="selectSubjectFilter('', event)">
+        <span class="subject-gate-title">📚 الكل (${cards.length} بطاقة)</span>
+        <span class="subject-gate-arrow">${isAllSelected ? "✓" : "عرض الكل"}</span>
+      </div>
     </div>
   `;
 
-  const stats = {};
-  cards.forEach(card => {
-    const subjectName = (card.subject || "").trim();
-    if (!subjectName) return;
-    stats[subjectName] = (stats[subjectName] || 0) + 1;
-  });
-
-  Object.keys(stats).forEach(subject => {
-    const isActive = subject.toLowerCase() === normalizedSelected;
+  // بناء البوابات لكل مادة
+  Object.keys(groupedCards).forEach((subject, index) => {
+    const subjectCards = groupedCards[subject];
+    const gateKey = `gate_${index}`;
+    const isOpen = !!openSubjects[gateKey];
+    const isFiltered =
+      (selectedSubject || "").trim().toLowerCase() === subject.toLowerCase();
     const safeSubject = subject.replace(/'/g, "\\'");
 
-    slider.innerHTML += `
-      <div
-        class="subject-chip ${isActive ? "active" : ""}"
-        onclick="filterSubject('${safeSubject}')">
-        <div>${subject}</div>
-        <small>${stats[subject]} بطاقة</small>
+    const titlesListHtml =
+      subjectCards.length > 0
+        ? `<ul class="subject-card-titles">
+            ${subjectCards
+              .map(
+                c => `
+              <li class="subject-card-title-item" onclick="selectSubjectFilter('${safeSubject}', event)">
+                • ${c.question || "بطاقة بدون عنوان"}
+              </li>
+            `
+              )
+              .join("")}
+          </ul>`
+        : `<p class="subject-empty-note">لا توجد بطاقات بعد في هذه المادة.</p>`;
+
+    html += `
+      <div class="subject-gate ${isOpen ? "is-open" : ""} ${isFiltered ? "selected-filter" : ""}">
+        <div class="subject-gate-header" onclick="toggleSubjectGate('${gateKey}', event)">
+          <span class="subject-gate-title">${subject}</span>
+          <span class="subject-gate-arrow">${isOpen ? "▲" : "▼"}</span>
+        </div>
+        <div class="subject-gate-body" style="display: ${isOpen ? "block" : "none"};">
+          <div class="subject-gate-count">عدد البطاقات: <strong>${subjectCards.length}</strong></div>
+          ${titlesListHtml}
+          <button
+            type="button"
+            class="subject-filter-btn"
+            onclick="selectSubjectFilter('${safeSubject}', event)">
+            ${isFiltered ? "إلغاء الفلترة بهذه المادة" : "عرض بطاقات هذه المادة فقط"}
+          </button>
+        </div>
       </div>
     `;
   });
-}
 
+  slider.innerHTML = html;
+}
 function filterSubject(subject) {
   selectedSubject = subject || "";
   renderSubjects();
