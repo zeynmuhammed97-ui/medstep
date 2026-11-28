@@ -239,4 +239,38 @@ if(!slider) return;
 
 slider.innerHTML = "";
 
+const stats = {};
+
+cards.forEach(card => {
+
+if(!stats[card.subject]){
+
+stats[card.subject] = 0;
+
+}
+
+stats[card.subject]++;
+
+});
+
+Object.keys(stats).forEach(subject => {
+
+slider.innerHTML += `
+
+<div class="subject-chip">
+
+<div>
+${subject}
+</div>
+
+<small>
+${stats[subject]} بطاقة
+</small>
+
+</div>
+
+`;
+
+});
+
 }
