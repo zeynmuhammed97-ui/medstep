@@ -1251,6 +1251,52 @@ async function translateMedicalTerm() {
     return;
   }
 
+  const langpair = dirSelect ? dirSelect.value : "en|ar";
+  const lowerTerm = rawTerm.toLowerCase();
+  const normArTerm = normalizeArabic(rawTerm);
+
+  // 1. بحث إنجليزي -> عربي في القاموس المحلي
+  if (langpair === "en|ar" && LOCAL_MEDICAL_DICT[lowerTerm]) {
+    renderTranslatorOutput(rawTerm, LOCAL_MEDICAL_DICT[lowerTerm], "قاموس طبي محلي");
+    return;
+  }
+
+  // 2. بحث عربي -> إنجليزي في القاموس المحلي الموحد
+  if (langpair === "ar|en") {
+    if (AR_TO_EN_MEDICAL_DICT[normArTerm]) {
+      renderTranslatorOutput(rawTerm, AR_TO_EN_MEDICAL_DICT[normArTerm], "قاموس طبي محلي");
+      return;
+    }
+    if (LOCAL_MEDICAL_DICT[lowerTerm]) {
+      renderTranslatorOutput(rawTerm, LOCAL_MEDICAL_DICT[lowerTerm], "قاموس طبي محلي");
+      return;
+    }
+  }
+
+  // 3. في حال لم يُوجد في القاموس، تجربة الترجمة الآلية مع تنبيه بدقة المصطلحات الطبية
+  box.classList.remove("empty-state");
+  box.innerHTML = `<span class="shortcuts-note">جاري الترجمة...</span>`;
+
+  try {
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(rawTerm)}&langpair=${encodeURIComponent(langpair)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const apiText = data?.responseData?.translatedText?.trim();
+
+    if (apiText) {
+      const badge =
+        langpair === "ar|en"
+          ? "ترجمة آلية (راجع المصطلح الطبي)"
+          : "ترجمة فورية";
+      renderTranslatorOutput(rawTerm, apiText, badge);
+    } else {
+      box.innerHTML = `<span class="shortcuts-note">لم يتم العثور على ترجمة مباشرة لهذا المصطلح.</span>`;
+    }
+  } catch (_) {
+    box.innerHTML = `<span class="shortcuts-note">تعذر الاتصال بخدمة الترجمة. جرّب مصطلحاً من القاموس المحلي أو تحقق من الإنترنت.</span>`;
+  }
+}
+
   const normalized = rawTerm.toLowerCase();
   if (LOCAL_MEDICAL_DICT[normalized]) {
     renderTranslatorOutput(rawTerm, LOCAL_MEDICAL_DICT[normalized], "قاموس طبي محلي");
