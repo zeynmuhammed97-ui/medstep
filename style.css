@@ -299,87 +299,45 @@ textarea {
   align-items: start;
 }
 
-.subject-gate {
-  border: 1px solid var(--purple-border);
-  border-radius: 13px;
-  background: var(--bg-card);
-  overflow: hidden;
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
-}
-
-.subject-gate:hover {
-  transform: translateY(-2px);
-}
-
-.subject-gate.selected-filter {
-  border-color: var(--yellow-accent);
-  box-shadow: 0 0 0 2px rgba(217, 178, 76, 0.28);
-}
-
-.subject-gate-header {
+.subject-chip {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  padding: 10px 13px;
-  cursor: pointer;
+  justify-content: space-between;
+  padding: 10px 14px;
   background: var(--bg-card);
-  color: var(--purple-dark);
+  border: 1.5px solid var(--purple-border);
+  border-radius: 12px;
+  cursor: pointer;
   font-weight: 700;
   font-size: 13.5px;
+  color: var(--purple-dark);
+  transition: 0.2s;
 }
 
-.subject-gate-header:hover {
+.subject-chip:hover {
   background: var(--bg-soft);
+  transform: translateY(-1px);
 }
 
-.gate-mini-progress {
-  height: 5px;
-  background: var(--bg-soft);
-  width: 100%;
-}
-
-.gate-mini-progress-fill {
-  height: 100%;
-  background: var(--purple-main);
-  transition: width 0.25s ease;
-}
-
-.subject-gate-body {
-  padding: 11px 13px;
-  background: var(--bg-card);
-  border-top: 1px solid var(--purple-border);
-  font-size: 13px;
-}
-
-.subject-card-titles {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0 10px;
-}
-
-.subject-card-title-item {
-  padding: 5px 7px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-.subject-card-title-item:hover {
+.subject-chip.active {
   background: var(--yellow-soft);
   color: var(--yellow-text);
+  border-color: var(--yellow-accent);
 }
 
-.subject-filter-btn {
-  width: 100%;
-  border: none;
-  border-radius: 8px;
-  padding: 7px 10px;
-  font-family: inherit;
+.subject-count {
+  background: var(--bg-soft);
+  padding: 2px 8px;
+  border-radius: 6px;
   font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
+}
+
+.subject-due-badge {
   background: var(--yellow-soft);
   color: var(--yellow-text);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 6px;
 }
 
 /* بطاقات الفلاش */
@@ -442,14 +400,6 @@ textarea {
   border-color: var(--yellow-accent);
   transform: rotateY(180deg) translateZ(1px);
   z-index: 1;
-}
-
-.flip-card.flipped .flip-card-front {
-  z-index: 1;
-}
-
-.flip-card.flipped .flip-card-back {
-  z-index: 2;
 }
 
 .flip-card.status-due .flip-card-front {
@@ -790,15 +740,6 @@ body.focus-mode .review-section-card {
   grid-column: 1 / -1;
 }
 
-@media (max-width: 900px) {
-  .container {
-    grid-template-columns: 1fr;
-  }
-
-  .flip-card {
-    height: 230px;
-  }
-}
 /* وضع ملء الشاشة وتركيز المراجعة */
 body.fullscreen-review-mode {
   padding: 24px;
@@ -848,6 +789,7 @@ body.fullscreen-review-mode #floatingTimerModal {
   left: 22px !important;
   z-index: 2147483647 !important;
 }
+
 .translator-controls {
   display: flex;
   flex-wrap: wrap;
@@ -868,27 +810,6 @@ body.fullscreen-review-mode #floatingTimerModal {
   line-height: 1.7;
 }
 
-.translator-result-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.translator-insert-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-@media (max-width: 900px) {
-  .translator-controls select {
-    flex: 1 1 100%;
-  }
-}
 /* القائمة الجانبية المخفية */
 .drawer-backdrop {
   position: fixed;
@@ -986,7 +907,7 @@ body.fullscreen-review-mode #floatingTimerModal {
   display: block;
 }
 
-/* ملفات المحاضرات وأدوات التحديد */
+/* ملفات المحاضرات */
 .lecture-upload-bar {
   margin-bottom: 12px;
 }
@@ -996,9 +917,11 @@ body.fullscreen-review-mode #floatingTimerModal {
   flex-direction: column;
   gap: 8px;
   margin-bottom: 14px;
+  max-height: 180px;
+  overflow-y: auto;
 }
 
-.lecture-file-item {
+.lecture-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1008,26 +931,14 @@ body.fullscreen-review-mode #floatingTimerModal {
   border-radius: 10px;
   background: var(--bg-soft);
   font-size: 13px;
+  cursor: pointer;
 }
 
-.lecture-file-item.active {
+.lecture-item.active {
   border-color: var(--yellow-accent);
   background: var(--yellow-soft);
   color: var(--yellow-text);
   font-weight: 700;
-}
-
-.lecture-file-name {
-  flex: 1;
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lecture-file-actions {
-  display: flex;
-  gap: 5px;
 }
 
 .lecture-active-bar {
@@ -1038,102 +949,52 @@ body.fullscreen-review-mode #floatingTimerModal {
   margin-bottom: 8px;
 }
 
-.annotation-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: var(--bg-soft);
-  border: 1px solid var(--purple-border);
-  margin-bottom: 10px;
-}
-
-.tool-btn.active-tool {
-  background: var(--purple-main);
-  color: #ffffff;
-  border-color: var(--purple-main);
-}
-
-.highlighter-colors {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.color-swatch {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  cursor: pointer;
-  padding: 0;
-}
-
-.color-swatch.active {
-  border-color: var(--text-main);
-  transform: scale(1.15);
-}
-
 .lecture-stage {
   position: relative;
   width: 100%;
-  min-height: 360px;
+  min-height: 420px;
   border: 1.5px solid var(--purple-border);
   border-radius: 12px;
-  overflow: hidden;
-  background: #ffffff;
+  overflow: auto;
+  background: var(--bg-card);
 }
 
 .lecture-content-host {
   width: 100%;
-  height: 420px;
-}
-
-.lecture-content-host iframe,
-.lecture-content-host img {
-  width: 100%;
   height: 100%;
-  border: none;
-  display: block;
-  object-fit: contain;
-}
-
-.lecture-annotation-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-  cursor: crosshair;
-  z-index: 5;
-}
-/* تمرير طبقة الرسم عند اختيار أداة السهم */
-.lecture-annotation-canvas.pointer-mode {
-  pointer-events: none;
-  cursor: default;
 }
 
 /* وضع ملء الشاشة لمساحة المحاضرة */
-.lecture-workspace.is-fullscreen {
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 2147483646 !important;
+.lecture-workspace:fullscreen {
   background: var(--bg-card);
-  padding: 18px 22px;
+  padding: 24px;
+  overflow-y: auto;
+  width: 100vw;
+  height: 100vh;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
 }
 
-.lecture-workspace.is-fullscreen .lecture-stage {
+.lecture-workspace:-webkit-full-screen {
+  background: var(--bg-card);
+  padding: 24px;
+  overflow-y: auto;
+  width: 100vw;
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.lecture-workspace:fullscreen #lectureStage,
+.lecture-workspace:-webkit-full-screen #lectureStage {
   flex: 1;
   min-height: 0;
-  height: auto;
 }
 
-.lecture-workspace.is-fullscreen .lecture-content-host {
-  height: calc(100vh - 155px);
-  min-height: 420px;
+@media (max-width: 900px) {
+  .container {
+    grid-template-columns: 1fr;
+  }
 }
