@@ -230,3 +230,13 @@ currentReviewIndex++;
 showReviewCard();
 
 }
+function renderSubjects(){
+
+const slider =
+document.getElementById("subjectsSlider");
+
+if(!slider) return;
+
+slider.innerHTML = "";
+
+}
