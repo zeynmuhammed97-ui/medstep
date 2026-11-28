@@ -219,3 +219,25 @@ border-radius:12px;
 cursor:pointer;
 
 }
+.card-question{
+font-family:'Tajawal',sans-serif;
+font-size:28px;
+font-weight:700;
+letter-spacing:0.3px;
+}
+
+.card-answer{
+font-family:'Tajawal',sans-serif;
+font-size:24px;
+font-weight:500;
+}
+
+h1{
+font-family:'Tajawal',sans-serif;
+font-weight:800;
+}
+
+h2{
+font-family:'Tajawal',sans-serif;
+font-weight:700;
+}
