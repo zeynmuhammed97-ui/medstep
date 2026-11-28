@@ -543,3 +543,66 @@ opacity:.8;
     font-size: 14.5px;
   }
 }
+.fsrs-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #475569;
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.fsrs-answer-text {
+  font-size: 16px;
+  line-height: 1.6;
+  margin: 12px 0;
+}
+
+.fsrs-prompt {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.fsrs-ratings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.fsrs-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 10px 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.4;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.fsrs-btn:hover {
+  transform: translateY(-2px);
+  opacity: 0.95;
+}
+
+.fsrs-btn.again {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.fsrs-btn.hard {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.fsrs-btn.good {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.fsrs-btn.easy {
+  background: #dbeafe;
+  color: #1e40af;
+}
