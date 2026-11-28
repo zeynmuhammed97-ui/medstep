@@ -171,3 +171,23 @@
 
 </body>
 </html>
+<section class="card translator-section-card">
+      <h2>🌐 مترجم المصطلحات الطبية</h2>
+
+      <div class="translator-controls">
+        <select id="medTransDir">
+          <option value="en|ar">إنجليزي ← عربي</option>
+          <option value="ar|en">عربي ← إنجليزي</option>
+        </select>
+
+        <input id="medTransInput" placeholder="اكتب مصطلحاً طبياً أو عرضاً أو دواءً (مثال: Dyspnea أو زلة تنفسية)" onkeydown="if(event.key==='Enter'){translateMedicalTerm();}">
+
+        <button type="button" class="btn" onclick="translateMedicalTerm()">
+          ترجمة
+        </button>
+      </div>
+
+      <div id="medTransResult" class="translator-result empty-state">
+        اكتب مصطلحاً طبياً واضغط «ترجمة» لعرض المعنى والبادئات/الجذور إن توفرت.
+      </div>
+    </section>
