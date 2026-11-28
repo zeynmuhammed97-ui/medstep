@@ -369,3 +369,25 @@ body.light-mode .floating-timer { background: #ffffff; color: #1e293b; }
   font-weight: 700;
   line-height: 1;
 }
+/* مستطيل المؤقت العائم على اليسار مع إمكانية التصغير والتوسيع */
+.floating-timer {
+  position: fixed !important;
+  bottom: 20px !important;
+  left: 20px !important;
+  right: auto !important;
+  top: auto !important;
+  width: 245px !important;
+  z-index: 9997 !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45) !important;
+}
+
+.floating-timer.minimized {
+  width: auto !important;
+  min-width: 170px !important;
+}
+
+.floating-timer.minimized .floating-timer-body {
+  display: none !important;
+}
