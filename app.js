@@ -350,7 +350,10 @@ function renderCards() {
           <div class="flip-card-front">
             <div class="card-top">
               <div class="card-badges-group">
-                <span class="card-subject">📚 ${escapeHtml(card.subject || "بدون مادة")}</span>
+                <span class="card-subject" style="display: inline-flex; align-items: center; gap: 4px;">
+  ${getSubjectIcon(card.subject)}
+  <span>${escapeHtml(card.subject || "بدون مادة")}</span>
+</span>
                 ${imgBadge}
                 ${hintBadge}
               </div>
