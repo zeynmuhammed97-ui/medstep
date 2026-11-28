@@ -1610,3 +1610,11 @@ body.fullscreen-review-mode #floatingTimerModal {
     width: 100%;
   }
 }
+.btn-start-review {
+  animation: pulseGlow 2s infinite;
+}
+
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 20px rgba(168, 85, 247, 0.4); }
+  50% { box-shadow: 0 0 35px rgba(236, 72, 153, 0.6); }
+}
