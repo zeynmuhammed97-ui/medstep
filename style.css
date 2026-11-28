@@ -1,394 +1,112 @@
-:root {
-  --bg-page: #0a0a12;
-  --bg-card: rgba(20, 15, 30, 0.88);
-  --bg-soft: rgba(40, 25, 60, 0.82);
-  --primary-main: #a855f7;
-  --accent-main: #ec4899;
-  --text-main: #ffffff;
-  --text-muted: #d1d5db;
-  --border-soft: rgba(168, 85, 247, 0.3);
-  --gradient-primary: linear-gradient(135deg, #a855f7, #ec4899);
-  --page-bg-image: radial-gradient(circle at 15% 20%, rgba(168,85,247,0.3) 0%, transparent 45%),
-                   radial-gradient(circle at 85% 80%, rgba(236,72,153,0.25) 0%, transparent 45%),
-                   linear-gradient(135deg, #0a0a15 0%, #1a0a2e 100%);
-}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MedStep - خطوة يومية نحو طبيب أفضل</title>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <!-- تم تصحيح اسم الملف هنا: style.css بدلاً من styles.css -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand-box">
+        <h1>🩺 MedStep</h1>
+        <p>خطوة يومية نحو طبيب أفضل</p>
+      </div>
+      <div class="header-tools">
+        <button class="tool-btn" onclick="toggleDrawer()">🌐 المترجم والمحاضرات</button>
+        <button class="tool-btn" id="themeToggleBtn" onclick="toggleDarkMode()" title="تبديل المظهر">🌙</button>
+        <button class="tool-btn" onclick="startReview()">▶️ مراجعة</button>
+      </div>
+    </header>
 
-body.light-mode {
-  --bg-page: #f8fafc;
-  --bg-card: #ffffff;
-  --bg-soft: #f1f5f9;
-  --primary-main: #7c3aed;
-  --accent-main: #db2777;
-  --text-main: #1e293b;
-  --text-muted: #64748b;
-  --border-soft: #e2e8f0;
-  --page-bg-image: radial-gradient(circle at 15% 20%, rgba(124,58,237,0.08) 0%, transparent 45%),
-                   radial-gradient(circle at 85% 80%, rgba(219,39,119,0.08) 0%, transparent 45%),
-                   linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
-}
+    <section class="card">
+      <h2>📚 المواد</h2>
+      <div id="subjectsSlider" class="subjects-slider"></div>
+    </section>
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+    <section class="card">
+      <h2>📝 إضافة بطاقة جديدة</h2>
+      <select id="subject">
+        <option value="تشريح 1">تشريح 1</option>
+        <option value="فيزيولوجيا مرضية">فيزيولوجيا مرضية</option>
+        <option value="اعراض وتشخيص">اعراض وتشخيص</option>
+        <option value="تشريح مرضي 1">تشريح مرضي 1</option>
+        <option value="أدوية 1">أدوية 1</option>
+        <option value="أحياء دقيقة 1">أحياء دقيقة 1</option>
+      </select>
+      <input id="question" placeholder="اكتب السؤال (مثال: ما هي آلية عمل الأسبرين؟)">
+      <textarea id="answer" placeholder="اكتب الجواب بالتفصيل..."></textarea>
+      <button class="btn" style="width: 100%;" onclick="saveCard()">حفظ البطاقة</button>
+    </section>
 
-body {
-  font-family: 'Tajawal', sans-serif;
-  background-color: var(--bg-page);
-  color: var(--text-main);
-  padding: 20px;
-  min-height: 100vh;
-  line-height: 1.6;
-  background-image: var(--page-bg-image);
-  background-attachment: fixed;
-  transition: background-color 0.3s, color 0.3s;
-}
+    <section class="card" id="reviewSection" style="display: none;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <h2 style="margin: 0;">🧠 جلسة المراجعة</h2>
+        <button class="delete-btn" onclick="endReview()">إنهاء الجلسة</button>
+      </div>
+      <div id="reviewBox"></div>
+    </section>
 
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding-bottom: 120px;
-}
+    <section class="card">
+      <h2>🗂️ بطاقاتي (<span id="cardsCount">0</span>)</h2>
+      <div id="cards"></div>
+    </section>
+  </div>
 
-header {
-  background: var(--bg-card);
-  border: 1px solid var(--border-soft);
-  border-radius: 16px;
-  padding: 20px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 15px;
-  backdrop-filter: blur(10px);
-}
+  <!-- النافذة الجانبية -->
+  <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
+  <aside id="studyDrawer" class="study-drawer">
+    <div class="drawer-header">
+      <span>🌐 مترجم وملفات المحاضرات</span>
+      <button class="drawer-close-btn" onclick="toggleDrawer()" title="إغلاق">✕</button>
+    </div>
 
-header h1 { color: var(--primary-main); font-size: 26px; }
-header p { color: var(--text-muted); font-size: 13px; }
-.header-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+    <div class="drawer-tabs">
+      <button class="drawer-tab-btn active" onclick="switchTab('trans')">🌐 المترجم الطبي</button>
+      <button class="drawer-tab-btn" onclick="switchTab('lect')">📄 ملفات المحاضرات</button>
+    </div>
 
-.card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-soft);
-  border-radius: 16px;
-  padding: 20px;
-  backdrop-filter: blur(10px);
-}
+    <div id="tabTrans" class="drawer-tab-panel active">
+      <select id="translateDirection">
+        <option value="en|ar">إنجليزي ← عربي</option>
+        <option value="ar|en">عربي ← إنجليزي</option>
+      </select>
+      <input id="medicalTermInput" placeholder="اكتب مصطلحاً طبياً..." onkeydown="if(event.key==='Enter') translateMedicalTerm()">
+      <button class="btn" style="width: 100%;" onclick="translateMedicalTerm()">ترجمة</button>
+      <div id="translationResult" class="translation-result-box">
+        اكتب مصطلحاً طبياً واضغط «ترجمة».
+      </div>
+    </div>
 
-h2 {
-  font-size: 20px;
-  margin-bottom: 15px;
-  background: var(--gradient-primary);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  display: inline-block;
-}
+    <div id="tabLect" class="drawer-tab-panel">
+      <label class="upload-dropzone" for="lectureFileInput">
+        <div style="font-weight: 700; margin-bottom: 4px;">+ تحميل ملف محاضرة</div>
+        <div style="font-size: 12px; color: var(--text-muted);">PDF أو صور</div>
+      </label>
+      <input type="file" id="lectureFileInput" accept=".pdf,image/*" multiple style="display: none;" onchange="handleLectureUpload(event)">
+      <div id="lecturesList"></div>
+    </div>
+  </aside>
 
-.btn {
-  background: var(--gradient-primary);
-  color: #fff;
-  border: none;
-  border-radius: 10px;
-  padding: 10px 20px;
-  font-weight: 700;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 14px;
-  transition: 0.2s;
-}
-.btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(236,72,153,0.4); }
+  <!-- المؤقت العائم -->
+  <div id="floatingTimerModal" class="floating-timer">
+    <div class="floating-timer-top">
+      <span>⏱️ المؤقت (تركيز)</span>
+      <button class="floating-collapse-btn" id="timerCollapseBtn" onclick="toggleMinimizeTimer()">_</button>
+    </div>
+    <div class="floating-timer-body">
+      <div class="floating-timer-clock" id="timerDisplay">25:00</div>
+      <div class="floating-timer-actions">
+        <button class="timer-btn-primary" onclick="toggleTimer()" id="timerToggleBtn">ابدأ</button>
+        <button class="timer-btn-sec" onclick="switchPomodoroMode()" id="timerModeBtn">25/5</button>
+        <button class="timer-btn-sec" onclick="resetTimer()">تصفير</button>
+      </div>
+    </div>
+  </div>
 
-.tool-btn {
-  background: var(--bg-soft);
-  color: var(--text-main);
-  border: 1px solid var(--border-soft);
-  border-radius: 10px;
-  padding: 8px 14px;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 13px;
-  transition: 0.2s;
-}
-.tool-btn:hover { background: var(--primary-main); color: #fff; }
-
-input, select, textarea {
-  width: 100%;
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--bg-soft);
-  border: 1px solid var(--border-soft);
-  color: var(--text-main);
-  font-family: inherit;
-  font-size: 14px;
-  margin-bottom: 10px;
-}
-input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary-main); }
-textarea { min-height: 85px; resize: vertical; }
-
-.subjects-slider { display: flex; flex-wrap: wrap; gap: 10px; }
-.subject-chip {
-  background: var(--bg-soft);
-  border: 1px solid var(--border-soft);
-  padding: 8px 15px;
-  border-radius: 10px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  transition: 0.2s;
-}
-.subject-chip:hover { border-color: var(--primary-main); }
-.subject-chip.active { background: var(--gradient-primary); color: #fff; border-color: transparent; }
-
-#cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px; }
-.flip-card { height: 230px; perspective: 1000px; cursor: pointer; }
-.flip-card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
-.flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
-.flip-card-front, .flip-card-back {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-  background: var(--bg-soft);
-  border: 1px solid var(--border-soft);
-  border-radius: 12px;
-  padding: 15px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.flip-card-back { transform: rotateY(180deg); background: var(--bg-card); border-color: var(--primary-main); }
-.card-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted); }
-.card-subject { background: var(--primary-main); color: #fff; padding: 3px 8px; border-radius: 6px; font-weight: 700; }
-.card-question, .card-answer {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  font-weight: 700;
-  white-space: pre-line;
-  font-size: 14px;
-  overflow-y: auto;
-  padding: 8px 4px;
-}
-.card-answer { font-weight: 500; }
-.delete-btn {
-  background: rgba(239,68,68,0.15);
-  color: #ef4444;
-  border: 1px solid rgba(239,68,68,0.3);
-  border-radius: 6px;
-  padding: 3px 10px;
-  font-size: 11px;
-  cursor: pointer;
-  font-family: inherit;
-  font-weight: 700;
-}
-.delete-btn:hover { background: #ef4444; color: #fff; }
-
-.review-card-box {
-  background: var(--bg-soft);
-  border: 1px solid var(--primary-main);
-  border-radius: 14px;
-  padding: 25px;
-  text-align: center;
-  max-width: 600px;
-  margin: 0 auto;
-}
-.review-progress { font-size: 13px; color: var(--text-muted); margin-bottom: 12px; font-weight: 700; }
-.review-content { font-size: 18px; font-weight: 700; min-height: 110px; display: flex; align-items: center; justify-content: center; white-space: pre-line; margin: 15px 0; }
-.review-answer-box { background: var(--bg-card); padding: 15px; border-radius: 10px; border: 1px dashed var(--border-soft); margin-top: 15px; font-size: 15px; white-space: pre-line; }
-.review-actions { display: flex; gap: 10px; justify-content: center; margin-top: 20px; flex-wrap: wrap; }
-.btn-hard { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; padding: 10px 20px; border-radius: 10px; cursor: pointer; font-weight: 700; font-family: inherit; }
-.btn-easy { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; padding: 10px 20px; border-radius: 10px; cursor: pointer; font-weight: 700; font-family: inherit; }
-
-/* القائمة الجانبية */
-.drawer-backdrop {
-  display: none !important;
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.65);
-  z-index: 9998;
-}
-.drawer-backdrop.open { display: block !important; }
-
-.study-drawer {
-  position: fixed !important;
-  top: 0 !important;
-  left: 0 !important;
-  width: min(440px, 92vw) !important;
-  height: 100vh !important;
-  background: #140c24;
-  border-right: 1px solid var(--border-soft);
-  z-index: 9999 !important;
-  transform: translateX(-110%) !important;
-  transition: transform 0.3s ease !important;
-  display: flex;
-  flex-direction: column;
-  color: #ffffff;
-}
-body.light-mode .study-drawer { background: #ffffff; color: #1e293b; }
-.study-drawer.open { transform: translateX(0) !important; }
-
-.drawer-header {
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--border-soft);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 800;
-  font-size: 17px;
-}
-.drawer-close-btn {
-  background: rgba(255,255,255,0.08);
-  border: 1px solid var(--border-soft);
-  color: inherit;
-  cursor: pointer;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.drawer-close-btn:hover { background: var(--primary-main); color: #fff; }
-.drawer-tabs { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-soft); }
-.drawer-tab-btn {
-  flex: 1;
-  padding: 8px 10px;
-  background: var(--bg-soft);
-  border: 1px solid var(--border-soft);
-  color: inherit;
-  border-radius: 8px;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  transition: 0.2s;
-}
-.drawer-tab-btn.active { background: var(--gradient-primary); color: #fff; border-color: transparent; }
-.drawer-tab-panel { display: none; padding: 16px; overflow-y: auto; flex: 1; }
-.drawer-tab-panel.active { display: block; }
-
-.translation-result-box {
-  margin-top: 14px;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--bg-soft);
-  border: 1px solid var(--border-soft);
-  font-size: 14px;
-  line-height: 1.7;
-}
-.upload-dropzone {
-  display: block;
-  border: 2px dashed var(--border-soft);
-  border-radius: 12px;
-  padding: 18px;
-  text-align: center;
-  background: var(--bg-soft);
-  cursor: pointer;
-  transition: 0.2s;
-  margin-bottom: 14px;
-}
-.upload-dropzone:hover { border-color: var(--primary-main); }
-.lecture-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--bg-soft);
-  border: 1px solid var(--border-soft);
-  margin-bottom: 8px;
-  font-size: 13px;
-}
-
-/* المؤقت العائم */
-.floating-timer {
-  position: fixed !important;
-  bottom: 20px !important;
-  left: 20px !important;
-  right: auto !important;
-  top: auto !important;
-  width: 245px !important;
-  z-index: 9997 !important;
-  background: #170e29;
-  border: 1px solid var(--border-soft);
-  border-radius: 14px !important;
-  overflow: hidden !important;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45) !important;
-  color: #ffffff;
-}
-body.light-mode .floating-timer { background: #ffffff; color: #1e293b; }
-.floating-timer-top {
-  padding: 10px 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  font-weight: 700;
-  font-size: 14px;
-  border-bottom: 1px solid var(--border-soft);
-}
-.floating-timer-body { padding: 14px; text-align: center; }
-.floating-timer-clock {
-  font-size: 28px;
-  font-weight: 800;
-  color: var(--text-main);
-  margin-bottom: 12px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 1px;
-}
-.floating-timer-actions { display: flex; gap: 8px; justify-content: center; align-items: center; }
-.timer-btn-primary {
-  background: var(--gradient-primary);
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  padding: 7px 16px;
-  font-weight: 700;
-  font-size: 13px;
-  cursor: pointer;
-  font-family: inherit;
-}
-.timer-btn-sec {
-  background: var(--bg-soft);
-  color: var(--text-main);
-  border: 1px solid var(--border-soft);
-  border-radius: 8px;
-  padding: 7px 11px;
-  font-weight: 700;
-  font-size: 12px;
-  cursor: pointer;
-  font-family: inherit;
-}
-.timer-btn-sec:hover { border-color: var(--primary-main); }
-.floating-timer.minimized {
-  width: auto !important;
-  min-width: 170px !important;
-}
-.floating-timer.minimized .floating-timer-top {
-  border-bottom: none;
-}
-.floating-timer.minimized .floating-timer-body {
-  display: none !important;
-}
-.floating-collapse-btn {
-  background: var(--bg-soft);
-  border: 1px solid var(--border-soft);
-  color: var(--text-main);
-  padding: 0 8px;
-  height: 24px;
-  border-radius: 5px;
-  cursor: pointer;
-  font-weight: 700;
-  line-height: 1;
-}
+  <script src="app.js"></script>
+</body>
+</html>
