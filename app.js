@@ -146,9 +146,9 @@ window.onload = function(){
 
 renderCards();
 updateStats();
+renderSubjects();
 
 };
-
 let currentReviewIndex = 0;
 
 function startReview(){
