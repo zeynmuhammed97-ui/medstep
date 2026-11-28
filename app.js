@@ -540,26 +540,66 @@ function openLecture(id) {
   window.open(targetUrl, "_blank", "noopener,noreferrer");
 }
 
+
 function renderLectures() {
   const listEl = document.getElementById("lecturesList");
   if (!listEl) return;
 
   if (!lectures.length) {
-    listEl.innerHTML = `<p style="color: var(--text-muted); font-size: 13px; text-align: center;">لا توجد ملفات.</p>`;
+    listEl.innerHTML = `
+      <p style="color:var(--text-muted);font-size:13px;text-align:center;">
+        لا توجد ملفات.
+      </p>`;
     return;
   }
 
   listEl.innerHTML = lectures.map(lec => `
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px; background:var(--bg-soft); border-radius:8px; margin-bottom:8px;">
-      <div style="min-width:0;">
-        <div style="font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📄 ${escapeHTML(lec.name)}</div>
-        <div style="font-size:11px; color:var(--text-muted);">${escapeHTML(lec.sizeKB)} KB</div>
+    <div style="
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:8px;
+      padding:10px;
+      background:var(--bg-soft);
+      border:1px solid var(--panel-border);
+      border-radius:8px;
+      margin-bottom:8px;
+    ">
+      <div style="min-width:0;flex:1;">
+        <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          📄 ${escapeHTML(lec.name)}
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);">
+          ${escapeHTML(lec.sizeKB)} KB
+        </div>
       </div>
-      <div style="display:flex; gap:6px; flex-shrink:0;">
-        <button type="button" class="btn-small-ghost" onclick="openLecture('${escapeAttr(lec.id)}')">فتح</button>
-        <button type="button" class="delete-btn" onclick="deleteLecture('${escapeAttr(lec.id)}')">حذف</button>
+
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button
+          type="button"
+          onclick="openLecture('${escapeAttr(lec.id)}')"
+          style="
+            display:inline-block;
+            background:linear-gradient(135deg,#a855f7,#ec4899);
+            color:white;
+            border:0;
+            border-radius:8px;
+            padding:6px 13px;
+            font-weight:700;
+            cursor:pointer;
+          "
+        >فتح</button>
+
+        <button
+          type="button"
+          class="delete-btn"
+          onclick="deleteLecture('${escapeAttr(lec.id)}')"
+        >حذف</button>
       </div>
-    </div>`).join("");
+    </div>
+  `).join("");
+}
+
 }
 
 function deleteLecture(id) {
