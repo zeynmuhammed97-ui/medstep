@@ -14,7 +14,7 @@ document.getElementById("answer").value;
 const subject =
 document.getElementById("subject").value;
 
-if (!question || !answer) {
+if(!question || !answer){
 alert("يرجى إدخال السؤال والجواب");
 return;
 }
@@ -62,10 +62,10 @@ document.getElementById("cards");
 
 if(!cardsBox) return;
 
+let searchText = "";
+
 const searchInput =
 document.getElementById("searchInput");
-
-let searchText = "";
 
 if(searchInput){
 searchText =
@@ -89,7 +89,7 @@ cardsBox.innerHTML += `
 <small>${card.subject}</small>
 <br><br>
 <button onclick="deleteCard(${card.id})">
-حذف
+🗑 حذف
 </button>
 </div>
 `;
@@ -143,21 +143,15 @@ cards[currentReviewIndex];
 
 if(!card){
 
-box.innerHTML = `
-<h3>
-🎉 انتهت المراجعة
-</h3>
-`;
+box.innerHTML =
+"<h3>🎉 انتهت المراجعة</h3>";
 
 return;
 }
 
 box.innerHTML = `
 <div class="card">
-
-<h3>
-${card.question}
-</h3>
+<h3>${card.question}</h3>
 
 <br>
 
@@ -183,35 +177,20 @@ cards[currentReviewIndex];
 
 document.getElementById("answerBox")
 .innerHTML = `
-
 <hr>
 
-<h3>
-${card.answer}
-</h3>
+<h3>${card.answer}</h3>
 
 <br>
 
-<button onclick="rateCard('again')">
-🔴 نسيتها
-</button>
-
-<button onclick="rateCard('hard')">
-🟠 صعبة
-</button>
-
-<button onclick="rateCard('good')">
-🟢 جيدة
-</button>
-
-<button onclick="rateCard('easy')">
-🔵 سهلة
+<button onclick="rateCard()">
+التالي
 </button>
 `;
 
 }
 
-function rateCard(rating){
+function rateCard(){
 
 currentReviewIndex++;
 
