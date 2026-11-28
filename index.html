@@ -122,6 +122,20 @@ onkeyup="renderCards()">
 <script src="app.js"></script>
 
 </body>
+  <div id="floatingTimerModal" class="floating-timer" role="region" aria-label="نافذة المؤقت">
+  <div class="floating-timer-top">
+    <span class="floating-timer-title">⏱ المؤقت (<span id="timerLabel">تركيز</span>)</span>
+    <button type="button" class="floating-collapse-btn" onclick="toggleFloatingTimerMinimize()" title="تصغير/توسيع">_</button>
+  </div>
+  <div id="floatingTimerBody" class="floating-timer-body">
+    <div id="timerDisplay" class="floating-timer-clock">25:00</div>
+    <div class="floating-timer-actions">
+      <button type="button" class="tool-btn" id="timerToggleBtn" onclick="toggleTimer()">ابدأ</button>
+      <button type="button" class="tool-btn" onclick="switchTimerMode()">25/5</button>
+      <button type="button" class="tool-btn" onclick="resetTimer()">تصفير</button>
+    </div>
+  </div>
+</div>
 </html>
 <div class="review-timer-bar">
   <span>⏱ مؤقت الدراسة (<span id="timerLabel">تركيز</span>):</span>
