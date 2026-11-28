@@ -40,7 +40,7 @@ body.light-mode {
 }
 
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+  font-family: 'Cairo', sans-serif;
   background: var(--bg-gradient);
   background-attachment: fixed;
   color: var(--text-main);
