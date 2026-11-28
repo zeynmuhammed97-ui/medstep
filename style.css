@@ -1,54 +1,64 @@
 /* ============================================================
-   MedStep — Medical Fresh Theme
-   باليت: teal + برتقالي دافئ + رمادي حديث
+   MedStep — "GeneralsOnline Dark" Theme
+   بنفسجي نيون + أسود مزرق + إحساس gaming
    ============================================================ */
 
 /* ============================================================
-   1. المتغيرات العامة (Light Mode)
+   1. المتغيرات العامة (Dark Mode افتراضي)
    ============================================================ */
 :root {
-  --bg-page: #f8fafb;
-  --bg-card: #ffffff;
-  --bg-soft: #f0f5f5;
-  --primary-main: #2c7a7b;
-  --primary-dark: #234e52;
-  --primary-light: #e6fffa;
-  --primary-border: #b2e0e0;
-  --accent-soft: #fff4e6;
-  --accent-main: #f6ad55;
-  --accent-text: #7b3f00;
-  --success-soft: #e6fffa;
-  --success-main: #38b2ac;
-  --success-text: #234e52;
-  --text-main: #1a202c;
-  --text-muted: #718096;
-  --border-soft: #e2e8f0;
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(44, 122, 123, 0.06);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06), 0 12px 28px rgba(44, 122, 123, 0.10);
+  --bg-page: #0a0a12;
+  --bg-card: #12121e;
+  --bg-soft: #1a1a2e;
+  --bg-elevated: #1e1e30;
+  --primary-main: #8b5cf6;
+  --primary-dark: #7c3aed;
+  --primary-light: #2a1f4d;
+  --primary-border: #3d2e6b;
+  --accent-soft: #1e1b4b;
+  --accent-main: #6366f1;
+  --accent-text: #a5b4fc;
+  --success-soft: #0f2e1f;
+  --success-main: #22c55e;
+  --success-text: #86efac;
+  --text-main: #ffffff;
+  --text-muted: #a1a1aa;
+  --border-soft: #27272a;
+  --border-glow: rgba(139, 92, 246, 0.4);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 0 20px rgba(139, 92, 246, 0.3);
+  --gradient-primary: linear-gradient(135deg, #8b5cf6, #6366f1);
+  --gradient-primary-hover: linear-gradient(135deg, #7c3aed, #4f46e5);
 }
 
 /* ============================================================
-   2. الوضع الليلي
+   2. الوضع الفاتح (اختياري)
    ============================================================ */
-body.dark-mode {
-  --bg-page: #0f172a;
-  --bg-card: #1e293b;
-  --bg-soft: #334155;
-  --primary-main: #4fd1c5;
-  --primary-dark: #81e6d9;
-  --primary-light: #1a3a3a;
-  --primary-border: #2d5a5a;
-  --accent-soft: #3d2a1a;
-  --accent-main: #f6ad55;
-  --accent-text: #fbd38d;
-  --success-soft: #1a3a3a;
-  --success-main: #4fd1c5;
-  --success-text: #b2f5ea;
-  --text-main: #f1f5f9;
-  --text-muted: #94a3b8;
-  --border-soft: #334155;
-  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
+body.light-mode {
+  --bg-page: #f8fafc;
+  --bg-card: #ffffff;
+  --bg-soft: #f1f5f9;
+  --bg-elevated: #ffffff;
+  --primary-main: #7c3aed;
+  --primary-dark: #6d28d9;
+  --primary-light: #f3e8ff;
+  --primary-border: #d8b4fe;
+  --accent-soft: #eef2ff;
+  --accent-main: #6366f1;
+  --accent-text: #4338ca;
+  --success-soft: #ecfdf5;
+  --success-main: #16a34a;
+  --success-text: #166534;
+  --text-main: #1e293b;
+  --text-muted: #64748b;
+  --border-soft: #e2e8f0;
+  --border-glow: rgba(124, 58, 237, 0.3);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.1);
+  --shadow-glow: 0 0 20px rgba(124, 58, 237, 0.15);
+  --gradient-primary: linear-gradient(135deg, #7c3aed, #6366f1);
+  --gradient-primary-hover: linear-gradient(135deg, #6d28d9, #4f46e5);
 }
 
 /* ============================================================
@@ -67,6 +77,16 @@ body {
   line-height: 1.65;
   letter-spacing: 0.2px;
   transition: background-color 0.25s ease, color 0.25s ease;
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(139, 92, 246, 0.12) 0%, transparent 40%),
+    radial-gradient(circle at 100% 100%, rgba(99, 102, 241, 0.08) 0%, transparent 40%);
+  background-attachment: fixed;
+}
+
+body.light-mode {
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(124, 58, 237, 0.05) 0%, transparent 40%),
+    radial-gradient(circle at 100% 100%, rgba(99, 102, 241, 0.04) 0%, transparent 40%);
 }
 
 .container {
@@ -86,15 +106,14 @@ header,
 }
 
 /* ============================================================
-   4. الهيدر — أبيض نقي مع خط teal
+   4. الهيدر
    ============================================================ */
 header {
   background: var(--bg-card);
   color: var(--text-main);
-  padding: 22px 26px;
+  padding: 26px 30px;
   border-radius: 20px;
   border: 1px solid var(--border-soft);
-  border-bottom: 3px solid var(--primary-main);
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-wrap: wrap;
@@ -105,36 +124,62 @@ header {
   overflow: hidden;
 }
 
-header::before {
+header::after {
   content: "";
   position: absolute;
   top: 0;
+  left: 0;
   right: 0;
-  width: 180px;
-  height: 100%;
-  background: linear-gradient(135deg, transparent 0%, rgba(44, 122, 123, 0.04) 100%);
+  height: 3px;
+  background: var(--gradient-primary);
+}
+
+header::before {
+  content: "";
+  position: absolute;
+  top: -50%;
+  right: -20%;
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.15) 0%, transparent 70%);
   pointer-events: none;
 }
 
 header h1 {
   margin: 0;
-  font-size: 27px;
+  font-size: 32px;
   font-weight: 800;
-  color: var(--primary-main);
-  letter-spacing: -0.3px;
+  background: linear-gradient(135deg, #ffffff, #c4b5fd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: -0.5px;
+  position: relative;
+  z-index: 1;
+}
+
+body.light-mode header h1 {
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 header p {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   color: var(--text-muted);
   font-weight: 500;
   font-size: 14px;
+  position: relative;
+  z-index: 1;
 }
 
 .brand-box {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  position: relative;
+  z-index: 1;
 }
 
 .header-tools {
@@ -142,26 +187,29 @@ header p {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  position: relative;
+  z-index: 1;
 }
 
 .tool-btn {
   border: 1px solid var(--border-soft);
-  background: var(--bg-card);
+  background: var(--bg-soft);
   color: var(--text-main);
   border-radius: 10px;
-  padding: 8px 14px;
+  padding: 9px 15px;
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: all 0.2s ease;
 }
 
 .tool-btn:hover {
   transform: translateY(-1px);
   background: var(--primary-light);
-  color: var(--primary-dark);
+  color: var(--primary-main);
   border-color: var(--primary-border);
+  box-shadow: 0 0 15px rgba(139, 92, 246, 0.2);
 }
 
 .icon-tool {
@@ -175,15 +223,17 @@ header p {
 }
 
 .focus-toggle-btn {
-  background: var(--primary-main);
+  background: var(--gradient-primary);
   color: #ffffff;
-  border-color: var(--primary-main);
+  border: none;
+  box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
 }
 
 .focus-toggle-btn:hover {
-  background: var(--primary-dark);
+  background: var(--gradient-primary-hover);
   color: #ffffff;
-  border-color: var(--primary-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.5);
 }
 
 /* ============================================================
@@ -193,26 +243,31 @@ header p {
   background: var(--bg-card);
   border: 1px solid var(--border-soft);
   border-radius: 18px;
-  padding: 22px;
+  padding: 24px;
   box-shadow: var(--shadow-sm);
-  transition: box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  position: relative;
 }
 
 .card:hover {
-  box-shadow: var(--shadow-md);
+  border-color: var(--border-glow);
+  box-shadow: var(--shadow-md), 0 0 20px rgba(139, 92, 246, 0.1);
 }
 
 .review-section-card {
-  border-top: 4px solid var(--primary-main);
+  border-top: 3px solid transparent;
+  border-image: var(--gradient-primary) 1;
+  border-image-slice: 1;
+  border-top-width: 3px;
 }
 
 h2 {
   margin-top: 0;
-  margin-bottom: 14px;
-  color: var(--primary-dark);
-  font-size: 19px;
+  margin-bottom: 16px;
+  color: var(--text-main);
+  font-size: 22px;
   font-weight: 800;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.3px;
 }
 
 .stats-backup-card {
@@ -232,6 +287,7 @@ h2 {
 .session-clock strong {
   color: var(--primary-main);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .backup-actions {
@@ -244,23 +300,25 @@ h2 {
    6. الأزرار
    ============================================================ */
 .btn {
-  background-color: var(--primary-main);
+  background: var(--gradient-primary);
   color: #ffffff;
   border: none;
   border-radius: 11px;
-  padding: 11px 20px;
+  padding: 12px 22px;
   font-family: inherit;
   font-size: 14.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.18s ease;
-  box-shadow: 0 2px 6px rgba(44, 122, 123, 0.2);
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+  position: relative;
+  overflow: hidden;
 }
 
 .btn:hover {
-  background-color: var(--primary-dark);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(44, 122, 123, 0.3);
+  background: var(--gradient-primary-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 25px rgba(139, 92, 246, 0.5);
 }
 
 .btn:active {
@@ -269,16 +327,16 @@ h2 {
 
 .secondary-btn {
   background: var(--bg-soft);
-  color: var(--primary-dark);
+  color: var(--text-main);
   border: 1px solid var(--border-soft);
   box-shadow: none;
 }
 
 .secondary-btn:hover {
-  background: var(--primary-light);
-  color: var(--primary-dark);
-  border-color: var(--primary-border);
-  box-shadow: none;
+  background: var(--bg-elevated);
+  color: var(--primary-main);
+  border-color: var(--border-glow);
+  box-shadow: 0 0 15px rgba(139, 92, 246, 0.15);
 }
 
 .import-label {
@@ -294,14 +352,14 @@ select,
 input,
 textarea {
   width: 100%;
-  padding: 11px 14px;
+  padding: 12px 15px;
   border: 1.5px solid var(--border-soft);
   border-radius: 11px;
   font-family: inherit;
   font-size: 14.5px;
   color: var(--text-main);
-  background: var(--bg-page);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  background: var(--bg-soft);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
 select:focus,
@@ -309,8 +367,14 @@ input:focus,
 textarea:focus {
   outline: none;
   border-color: var(--primary-main);
-  box-shadow: 0 0 0 3px rgba(44, 122, 123, 0.12);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
   background: var(--bg-card);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 0.7;
 }
 
 textarea {
@@ -361,11 +425,12 @@ textarea {
 
 .shortcuts-note code {
   background: var(--bg-soft);
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 5px;
   font-size: 11.5px;
-  color: var(--primary-dark);
+  color: var(--primary-main);
   font-family: monospace;
+  border: 1px solid var(--border-soft);
 }
 
 /* ============================================================
@@ -375,12 +440,12 @@ textarea {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 .review-progress-bar {
   flex: 1;
-  height: 9px;
+  height: 10px;
   background: var(--bg-soft);
   border-radius: 999px;
   overflow: hidden;
@@ -390,16 +455,18 @@ textarea {
 .review-progress-fill {
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, var(--primary-main), var(--accent-main));
+  background: var(--gradient-primary);
   transition: width 0.3s ease;
   border-radius: 999px;
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
 }
 
 .review-progress-text {
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--primary-dark);
+  color: var(--text-main);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ============================================================
@@ -417,52 +484,53 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 16px;
-  background: var(--bg-card);
+  padding: 13px 17px;
+  background: var(--bg-soft);
   border: 1.5px solid var(--border-soft);
   border-radius: 13px;
   cursor: pointer;
   font-weight: 700;
   font-size: 13.5px;
   color: var(--text-main);
-  transition: all 0.18s ease;
+  transition: all 0.2s ease;
 }
 
 .subject-chip:hover {
-  background: var(--primary-light);
-  border-color: var(--primary-border);
+  background: var(--bg-elevated);
+  border-color: var(--border-glow);
   transform: translateY(-2px);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 0 20px rgba(139, 92, 246, 0.15);
 }
 
 .subject-chip.active {
-  background: var(--primary-main);
+  background: var(--gradient-primary);
   color: #ffffff;
-  border-color: var(--primary-main);
-  box-shadow: 0 4px 12px rgba(44, 122, 123, 0.25);
+  border-color: transparent;
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.4);
 }
 
 .subject-chip.active .subject-count {
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
 }
 
 .subject-chip.active .subject-due-badge {
-  background: var(--accent-main);
+  background: rgba(255, 255, 255, 0.25);
   color: #ffffff;
 }
 
 .subject-count {
-  background: var(--bg-soft);
+  background: var(--bg-card);
   padding: 3px 9px;
   border-radius: 7px;
   font-size: 12px;
   font-weight: 700;
+  border: 1px solid var(--border-soft);
 }
 
 .subject-due-badge {
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: var(--primary-light);
+  color: var(--primary-main);
   font-size: 11px;
   padding: 3px 7px;
   border-radius: 7px;
@@ -527,7 +595,7 @@ textarea {
 }
 
 .flip-card-back {
-  background: var(--bg-soft);
+  background: var(--bg-elevated);
   border-color: var(--primary-border);
   transform: rotateY(180deg) translateZ(1px);
   z-index: 1;
@@ -563,11 +631,12 @@ textarea {
 
 .card-subject {
   background: var(--primary-light);
-  color: var(--primary-dark);
+  color: var(--primary-main);
   font-size: 12px;
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 8px;
+  border: 1px solid var(--primary-border);
 }
 
 .hint-badge {
@@ -580,8 +649,8 @@ textarea {
 }
 
 .card-back-label {
-  background: var(--primary-light);
-  color: var(--primary-dark);
+  background: var(--accent-soft);
+  color: var(--accent-text);
   font-size: 12px;
   font-weight: 700;
   padding: 4px 10px;
@@ -645,9 +714,9 @@ textarea {
 
 .delete-btn {
   margin-right: auto;
-  background: #fef2f2;
-  color: #b91c1c;
-  border: 1px solid #fecaca;
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.3);
   border-radius: 8px;
   padding: 5px 11px;
   font-family: inherit;
@@ -658,14 +727,15 @@ textarea {
 }
 
 .delete-btn:hover {
-  background: #dc2626;
+  background: #ef4444;
   color: #ffffff;
-  border-color: #dc2626;
+  border-color: #ef4444;
+  box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
 }
 
 .empty-state {
   text-align: center;
-  padding: 24px;
+  padding: 28px;
   border: 1.5px dashed var(--border-soft);
   border-radius: 14px;
   color: var(--text-muted);
@@ -680,20 +750,21 @@ textarea {
   justify-content: space-between;
   font-size: 13px;
   color: var(--text-muted);
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   font-weight: 700;
-  padding-bottom: 10px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--border-soft);
 }
 
 .fsrs-question-text {
-  margin: 12px 0 16px;
-  font-size: 20px;
+  margin: 14px 0 18px;
+  font-size: 22px;
   text-align: center;
   white-space: pre-line;
   color: var(--text-main);
   line-height: 1.5;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.3px;
 }
 
 .fsrs-image-wrap {
@@ -715,7 +786,7 @@ textarea {
   background: var(--accent-soft);
   color: var(--accent-text);
   border-radius: 10px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   font-size: 13.5px;
   margin-bottom: 14px;
   font-weight: 600;
@@ -734,19 +805,20 @@ textarea {
 .fsrs-answer-text {
   font-size: 15.5px;
   line-height: 1.7;
-  margin: 14px 0;
+  margin: 16px 0;
   white-space: pre-line;
-  padding: 12px 16px;
+  padding: 14px 18px;
   background: var(--bg-soft);
   border-radius: 12px;
   border-right: 4px solid var(--primary-main);
+  color: var(--text-main);
 }
 
 .fsrs-prompt {
   font-size: 14px;
   font-weight: 700;
   margin-bottom: 12px;
-  color: var(--primary-dark);
+  color: var(--text-main);
   text-align: center;
 }
 
@@ -765,7 +837,7 @@ textarea {
   font-weight: 700;
   font-size: 13px;
   line-height: 1.4;
-  transition: all 0.18s ease;
+  transition: all 0.2s ease;
 }
 
 .fsrs-btn:hover {
@@ -782,54 +854,61 @@ textarea {
 }
 
 .fsrs-btn.again {
-  background: #fef2f2;
-  color: #b91c1c;
-  border-color: #fecaca;
+  background: rgba(239, 68, 68, 0.1);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.3);
 }
 
 .fsrs-btn.again:hover {
-  background: #fee2e2;
-  border-color: #fca5a5;
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #ef4444;
+  box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);
 }
 
 .fsrs-btn.hard {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  border-color: #fed7aa;
+  background: rgba(245, 158, 11, 0.1);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.3);
 }
 
 .fsrs-btn.hard:hover {
-  background: #ffe8cc;
+  background: rgba(245, 158, 11, 0.2);
+  border-color: #f59e0b;
+  box-shadow: 0 0 15px rgba(245, 158, 11, 0.3);
 }
 
 .fsrs-btn.good {
-  background: var(--success-soft);
-  color: var(--success-text);
-  border-color: var(--primary-border);
+  background: rgba(34, 197, 94, 0.1);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.3);
 }
 
 .fsrs-btn.good:hover {
-  background: #ccfbf1;
+  background: rgba(34, 197, 94, 0.2);
+  border-color: #22c55e;
+  box-shadow: 0 0 15px rgba(34, 197, 94, 0.3);
 }
 
 .fsrs-btn.easy {
-  background: #eff6ff;
-  color: #1e40af;
-  border-color: #bfdbfe;
+  background: rgba(59, 130, 246, 0.1);
+  color: #60a5fa;
+  border-color: rgba(59, 130, 246, 0.3);
 }
 
 .fsrs-btn.easy:hover {
-  background: #dbeafe;
+  background: rgba(59, 130, 246, 0.2);
+  border-color: #3b82f6;
+  box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
 }
 
 .struggles-box {
   margin-top: 16px;
-  padding: 14px 16px;
+  padding: 16px 18px;
   border-radius: 12px;
-  background: var(--accent-soft);
-  border: 1px solid #fed7aa;
-  border-right: 4px solid var(--accent-main);
-  color: var(--accent-text);
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-right: 4px solid #f59e0b;
+  color: var(--text-main);
 }
 
 .struggles-header {
@@ -843,16 +922,18 @@ textarea {
 
 .struggles-header strong {
   font-size: 13.5px;
+  color: #fbbf24;
 }
 
 .struggles-list {
   margin: 0;
   padding-right: 20px;
   font-size: 13.5px;
+  color: var(--text-main);
 }
 
 .struggles-list li {
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 
 /* ============================================================
@@ -866,9 +947,9 @@ textarea {
   display: block !important;
   min-width: 220px;
   background: var(--bg-card);
-  border: 1.5px solid var(--border-soft);
+  border: 1.5px solid var(--primary-border);
   border-radius: 18px;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-md), 0 0 30px rgba(139, 92, 246, 0.2);
   overflow: hidden;
   backdrop-filter: blur(10px);
 }
@@ -882,7 +963,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: linear-gradient(135deg, var(--primary-main), var(--primary-dark));
+  background: var(--gradient-primary);
   color: #ffffff;
   padding: 8px 14px;
   font-size: 13px;
@@ -890,12 +971,12 @@ textarea {
 }
 
 .floating-timer.mode-break .floating-timer-top {
-  background: linear-gradient(135deg, var(--accent-main), #d97706);
+  background: linear-gradient(135deg, #6366f1, #3b82f6);
 }
 
 .floating-collapse-btn {
   border: none;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
   border-radius: 6px;
   width: 24px;
@@ -922,6 +1003,8 @@ textarea {
   margin-bottom: 10px;
   direction: ltr;
   letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 15px rgba(139, 92, 246, 0.5);
 }
 
 .floating-timer-actions {
@@ -962,352 +1045,3 @@ body.focus-mode .review-section-card {
    15. وضع ملء الشاشة للمراجعة
    ============================================================ */
 body.fullscreen-review-mode {
-  padding: 24px;
-  overflow-y: auto;
-}
-
-body.fullscreen-review-mode .stats-backup-card,
-body.fullscreen-review-mode .subjects-section-card,
-body.fullscreen-review-mode .add-card-section,
-body.fullscreen-review-mode .cards-library-section,
-body.fullscreen-review-mode header {
-  display: none !important;
-}
-
-body.fullscreen-review-mode .container {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: calc(100vh - 48px);
-  max-width: 100%;
-}
-
-body.fullscreen-review-mode .review-section-card {
-  width: 100%;
-  max-width: 920px;
-  min-height: 78vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 30px 36px;
-  border-radius: 22px;
-  box-shadow: var(--shadow-md);
-}
-
-body.fullscreen-review-mode .fsrs-question-text {
-  font-size: 26px;
-}
-
-body.fullscreen-review-mode .fsrs-media-img {
-  max-height: 340px;
-}
-
-body.fullscreen-review-mode #floatingTimerModal {
-  display: block !important;
-  position: fixed !important;
-  bottom: 22px !important;
-  left: 22px !important;
-  z-index: 2147483647 !important;
-}
-
-/* ============================================================
-   16. المترجم الطبي
-   ============================================================ */
-.translator-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.translator-controls select {
-  flex: 0 0 175px;
-}
-
-.translator-controls input {
-  flex: 1 1 220px;
-}
-
-.translator-result {
-  text-align: right;
-  line-height: 1.7;
-}
-
-.trans-result-card {
-  background: var(--bg-soft);
-  border-radius: 12px;
-  padding: 14px 16px;
-  border-right: 4px solid var(--primary-main);
-}
-
-.trans-result-card h4 {
-  margin: 0 0 8px;
-  color: var(--primary-dark);
-  font-size: 15px;
-}
-
-.trans-result-card p {
-  margin: 6px 0;
-  font-size: 13.5px;
-}
-
-.trans-result-card code {
-  background: var(--bg-card);
-  padding: 2px 8px;
-  border-radius: 6px;
-  color: var(--primary-main);
-  font-weight: 700;
-}
-
-/* ============================================================
-   17. القائمة الجانبية (Drawer)
-   ============================================================ */
-.drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.5);
-  z-index: 100000;
-  display: none;
-  backdrop-filter: blur(2px);
-}
-
-.drawer-backdrop.open {
-  display: block;
-}
-
-.study-drawer {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: min(560px, 95vw);
-  height: 100vh;
-  background: var(--bg-card);
-  border-right: 1px solid var(--border-soft);
-  box-shadow: var(--shadow-md);
-  z-index: 100001;
-  transform: translateX(-105%);
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.study-drawer.open {
-  transform: translateX(0);
-}
-
-.drawer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
-  background: linear-gradient(135deg, var(--primary-main), var(--primary-dark));
-  color: #ffffff;
-}
-
-.drawer-header h3 {
-  margin: 0;
-  font-size: 16px;
-}
-
-.drawer-close-btn {
-  border: none;
-  background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
-  border-radius: 8px;
-  width: 30px;
-  height: 30px;
-  cursor: pointer;
-  font-weight: 700;
-  transition: background 0.15s ease;
-}
-
-.drawer-close-btn:hover {
-  background: rgba(255, 255, 255, 0.35);
-}
-
-.drawer-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  padding: 12px 16px;
-  background: var(--bg-soft);
-  border-bottom: 1px solid var(--border-soft);
-}
-
-.drawer-tab-btn {
-  border: 1px solid var(--border-soft);
-  background: var(--bg-card);
-  color: var(--text-main);
-  border-radius: 10px;
-  padding: 9px 12px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.drawer-tab-btn.active {
-  background: var(--primary-main);
-  color: #ffffff;
-  border-color: var(--primary-main);
-}
-
-.drawer-tab-panel {
-  display: none;
-  padding: 16px 18px;
-  overflow-y: auto;
-  flex: 1;
-}
-
-.drawer-tab-panel.active {
-  display: block;
-}
-
-/* ============================================================
-   18. ملفات المحاضرات
-   ============================================================ */
-.lecture-upload-bar {
-  margin-bottom: 14px;
-}
-
-.lecture-files-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 14px;
-  max-height: 180px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-.lecture-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 13px;
-  border: 1px solid var(--border-soft);
-  border-radius: 10px;
-  background: var(--bg-soft);
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.lecture-item:hover {
-  border-color: var(--primary-border);
-  background: var(--primary-light);
-}
-
-.lecture-item.active {
-  border-color: var(--primary-main);
-  background: var(--primary-main);
-  color: #ffffff;
-  font-weight: 700;
-}
-
-.lecture-item.active .delete-btn {
-  background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.3);
-}
-
-.lecture-active-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-  flex-wrap: wrap;
-}
-
-.lecture-stage {
-  position: relative;
-  width: 100%;
-  min-height: 420px;
-  border: 1.5px solid var(--border-soft);
-  border-radius: 12px;
-  overflow: auto;
-  background: var(--bg-card);
-}
-
-.lecture-content-host {
-  width: 100%;
-  height: 100%;
-}
-
-.lecture-workspace:fullscreen {
-  background: var(--bg-card);
-  padding: 24px;
-  overflow-y: auto;
-  width: 100vw;
-  height: 100vh;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-}
-
-.lecture-workspace:-webkit-full-screen {
-  background: var(--bg-card);
-  padding: 24px;
-  overflow-y: auto;
-  width: 100vw;
-  height: 100vh;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-}
-
-.lecture-workspace:fullscreen #lectureStage,
-.lecture-workspace:-webkit-full-screen #lectureStage {
-  flex: 1;
-  min-height: 0;
-}
-
-/* ============================================================
-   19. الاستجابة للشاشات الصغيرة
-   ============================================================ */
-@media (max-width: 900px) {
-  .container {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 600px) {
-  body {
-    padding: 12px;
-  }
-
-  .btn-text {
-    display: none;
-  }
-
-  header {
-    padding: 16px 18px;
-    gap: 12px;
-  }
-
-  header h1 {
-    font-size: 23px;
-  }
-
-  .card {
-    padding: 16px;
-  }
-
-  #cards {
-    grid-template-columns: 1fr;
-  }
-
-  .fsrs-ratings {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .floating-timer {
-    bottom: 12px !important;
-    left: 12px !important;
-    min-width: 180px;
-  }
-}
