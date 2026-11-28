@@ -34,22 +34,41 @@ JSON.stringify(cards)
 document.getElementById("question").value="";
 document.getElementById("answer").value="";
 
-renderCards();
-updateStats();
-}
+function renderCards(){
 
-function deleteCard(id){
+const cardsBox =
+document.getElementById("cards");
 
-cards =
-cards.filter(card => card.id !== id);
+if(!cardsBox) return;
 
-localStorage.setItem(
-"medstep_cards",
-JSON.stringify(cards)
-);
+const searchText =
+document.getElementById("searchInput")
+?.value
+?.toLowerCase() || "";
 
-renderCards();
-updateStats();
+cardsBox.innerHTML="";
+
+cards
+.filter(card =>
+card.question.toLowerCase().includes(searchText) ||
+card.answer.toLowerCase().includes(searchText) ||
+card.subject.toLowerCase().includes(searchText)
+)
+.forEach(card=>{
+
+cardsBox.innerHTML += `
+<div class="card">
+<h3>${card.question}</h3>
+<p>${card.answer}</p>
+<small>${card.subject}</small>
+<br><br>
+<button onclick="deleteCard(${card.id})">
+حذف
+</button>
+</div>
+`;
+
+});
 }
 
 function renderCards(){
