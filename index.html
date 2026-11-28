@@ -43,12 +43,13 @@
       </div>
 
       <div class="backup-actions">
-        <button type="button" class="btn secondary-btn" onclick="exportCardsJSON()">⬇️ تصدير JSON</button>
-        <label class="btn secondary-btn import-label">
-          ⬆️ استيراد JSON
-          <input type="file" id="importFileInput" accept=".json,application/json" onchange="importCardsJSON(event)" hidden>
-        </label>
-      </div>
+  <button type="button" class="btn" onclick="exportCardsAsImage()">🖼️ تصدير كصورة (PNG)</button>
+  <button type="button" class="btn secondary-btn" onclick="exportCardsJSON()">⬇️ تصدير JSON</button>
+  <label class="btn secondary-btn import-label">
+    ⬆️ استيراد JSON
+    <input type="file" id="importFileInput" accept=".json,application/json" onchange="importCardsJSON(event)" hidden>
+  </label>
+</div>
     </section>
 
     <section class="card subjects-section-card">
