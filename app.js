@@ -543,6 +543,7 @@ function openLecture(id) {
 
 
 function renderLectures() {
+  console.log("renderLectures تعمل");
   const listEl = document.getElementById("lecturesList");
   if (!listEl) return;
 
