@@ -13,6 +13,9 @@ let timerRunning = false;
 let isBreakMode = false;
 let seconds = 25 * 60;
 
+// متغير الصورة المؤقتة
+let pendingCardImageData = "";
+
 // القاموس الطبي
 const medicalDictionary = {
   "dyspnea": { ar: "زلة تنفسية / ضيق في التنفس", root: "Dys- (صعب/مضطرب) + -pnea (تنفس)" },
@@ -39,6 +42,74 @@ function saveToStorage() {
   localStorage.setItem("medstep_cards", JSON.stringify(cards));
 }
 
+// --- إدارة صور البطاقات ---
+function handleCardImageSelect(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    alert("يرجى اختيار ملف صورة صالح.");
+    event.target.value = "";
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const img = new Image();
+    img.onload = function () {
+      const maxDim = 700;
+      let { width, height } = img;
+
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+
+      pendingCardImageData = canvas.toDataURL("image/jpeg", 0.78);
+      updateImagePreviewUI();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearCardImage() {
+  pendingCardImageData = "";
+  const input = document.getElementById("cardImageInput");
+  if (input) input.value = "";
+  updateImagePreviewUI();
+}
+
+function updateImagePreviewUI() {
+  const wrap = document.getElementById("imagePreviewWrap");
+  const img = document.getElementById("cardImagePreview");
+  const statusText = document.getElementById("imageStatusText");
+  const clearBtn = document.getElementById("clearImageBtn");
+
+  if (pendingCardImageData) {
+    if (wrap) wrap.style.display = "block";
+    if (img) img.src = pendingCardImageData;
+    if (statusText) statusText.textContent = "تم تجهيز الصورة وجاهزة للحفظ";
+    if (clearBtn) clearBtn.style.display = "inline-block";
+  } else {
+    if (wrap) wrap.style.display = "none";
+    if (img) img.src = "";
+    if (statusText) statusText.textContent = "لم يتم اختيار صورة";
+    if (clearBtn) clearBtn.style.display = "none";
+  }
+}
+
 // --- عرض البطاقات والمواد ---
 function renderCards() {
   const box = document.getElementById('cards');
@@ -54,6 +125,7 @@ function renderCards() {
   }
 
   filteredCards.forEach(card => {
+    const imgHtml = card.image ? `<img src="${card.image}" style="max-width: 100%; max-height: 80px; border-radius: 8px; margin-bottom: 5px;" alt="صورة">` : '';
     box.innerHTML += `
       <div class="flip-card" onclick="this.classList.toggle('flipped')">
         <div class="flip-card-inner">
@@ -62,7 +134,7 @@ function renderCards() {
               <span class="card-subject">📚 ${escapeHTML(card.subject)}</span>
               <span>👆 اضغط للقلب</span>
             </div>
-            <div class="card-question">${escapeHTML(card.question)}</div>
+            <div class="card-question">${imgHtml}${escapeHTML(card.question)}</div>
             <div class="card-top" style="justify-content: flex-end;">
               <button class="delete-btn" onclick="event.stopPropagation(); deleteCard(${card.id})">حذف</button>
             </div>
@@ -100,17 +172,17 @@ function filterSubject(sub) {
   renderCards();
 }
 
-// --- إضافة وحذف البطاقات ---
 function saveCard() {
   const q = document.getElementById('question').value.trim();
   const a = document.getElementById('answer').value.trim();
   const s = document.getElementById('subject').value;
   if (!q || !a) return alert("يرجى كتابة السؤال والجواب أولاً!");
 
-  cards.unshift({ id: Date.now(), subject: s, question: q, answer: a });
+  cards.unshift({ id: Date.now(), subject: s, question: q, answer: a, image: pendingCardImageData });
   saveToStorage();
   renderSubjects();
   renderCards();
+  clearCardImage();
 
   document.getElementById('question').value = "";
   document.getElementById('answer').value = "";
@@ -151,10 +223,11 @@ function renderReviewCard() {
   }
 
   const current = reviewQueue[0];
+  const imgHtml = current.image ? `<div style="text-align:center; margin-bottom:10px;"><img src="${current.image}" style="max-width: 100%; max-height: 150px; border-radius: 10px;"></div>` : '';
   box.innerHTML = `
     <div class="review-card-box">
       <div class="review-progress">المادة: ${escapeHTML(current.subject)} | المتبقي: ${reviewQueue.length} من ${reviewTotal}</div>
-      <div class="review-content">${escapeHTML(current.question)}</div>
+      <div class="review-content">${imgHtml}${escapeHTML(current.question)}</div>
       ${showReviewAnswer
         ? `<div class="review-answer-box"><strong>💡 الإجابة:</strong><br>${escapeHTML(current.answer)}</div>
            <div class="review-actions">
@@ -243,7 +316,6 @@ async function translateMedicalTerm() {
   }
 }
 
-// --- إدارة المحاضرات ---
 function handleLectureUpload(event) {
   const files = Array.from(event.target.files || []);
   if (!files.length) return;
@@ -289,7 +361,6 @@ function deleteLecture(id) {
   renderLectures();
 }
 
-// --- الوضع الليلي والنهاري ---
 function toggleDarkMode() {
   const isLight = document.body.classList.toggle('light-mode');
   document.getElementById('themeToggleBtn').textContent = isLight ? "☀️" : "🌙";
@@ -301,7 +372,6 @@ if (localStorage.getItem("medstep_theme") === "light") {
   document.getElementById('themeToggleBtn').textContent = "☀️";
 }
 
-// --- المؤقت العائم ---
 function toggleMinimizeTimer() {
   const timerBox = document.getElementById('floatingTimerModal');
   const btn = document.getElementById('timerCollapseBtn');
@@ -355,7 +425,6 @@ function resetTimer() {
   updateTimerDisplay();
 }
 
-// --- التشغيل الأولي ---
 renderSubjects();
 renderCards();
 renderLectures();
