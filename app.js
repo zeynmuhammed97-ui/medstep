@@ -240,7 +240,18 @@ document.getElementById("subjectsSlider");
 if(!slider) return;
 
 slider.innerHTML = "";
+  
+slider.innerHTML += `
 
+<div
+class="subject-chip"
+onclick="filterSubject('')">
+
+📚 الكل
+
+</div>
+
+`;
 const stats = {};
 
 cards.forEach(card => {
@@ -259,8 +270,9 @@ Object.keys(stats).forEach(subject => {
 
 slider.innerHTML += `
 
-<div class="subject-chip">
-
+<div
+class="subject-chip"
+onclick="filterSubject('${subject}')">
 <div>
 ${subject}
 </div>
@@ -274,5 +286,12 @@ ${stats[subject]} بطاقة
 `;
 
 });
+
+}
+function filterSubject(subject){
+
+selectedSubject = subject;
+
+renderCards();
 
 }
