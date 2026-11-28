@@ -312,4 +312,13 @@
     function updateTimerDisplay() { const m = Math.floor(seconds / 60).toString().padStart(2, '0'), s = (seconds % 60).toString().padStart(2, '0'); document.getElementById('timerDisplay').textContent = `${m}:${s}`; }
     function toggleTimer() {
       timerRunning = !timerRunning; document.getElementById('timerToggleBtn').textContent = timerRunning ? "إيقاف" : "ابدأ";
-      if (timerRunning) { timerInterval = setInterval(() => { seconds--; updateTimerDisplay(); if (seconds <= 0) { clearInterval(timerInterval); timerRunning = false; document.getElementById('timerToggleBtn').textContent = "ابدأ"; alert(isBreakMode ? "☕ انتهت الراحة!" : "⏰ انتهت الجلسة!"); resetTimer(); }
+      if (timerRunning) { timerInterval = setInterval(() => { seconds--; updateTimerDisplay(); if (seconds <= 0) { clearInterval(timerInterval); timerRunning = false; document.getElementById('timerToggleBtn').textContent = "ابدأ"; alert(isBreakMode ? "☕ انتهت الراحة!" : "⏰ انتهت الجلسة!"); resetTimer(); } }, 1000); }
+      else { clearInterval(timerInterval); }
+    }
+    function switchPomodoroMode() { clearInterval(timerInterval); timerRunning = false; isBreakMode = !isBreakMode; seconds = (isBreakMode ? 5 : 25) * 60; document.getElementById('timerToggleBtn').textContent = "ابدأ"; document.getElementById('timerModeBtn').style.borderColor = isBreakMode ? "#22c55e" : ""; updateTimerDisplay(); }
+    function resetTimer() { clearInterval(timerInterval); timerRunning = false; seconds = (isBreakMode ? 5 : 25) * 60; document.getElementById('timerToggleBtn').textContent = "ابدأ"; updateTimerDisplay(); }
+
+    renderSubjects(); renderCards(); renderLectures();
+  </script>
+</body>
+</html>
