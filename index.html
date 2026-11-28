@@ -1,603 +1,168 @@
-<script>
-    const STORAGE_KEYS = {
-      cards: "medstep_cards",
-      lectures: "medstep_lectures",
-      theme: "medstep_theme"
-    };
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedStep — بطاقات ومراجعة طبية</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
 
-    function safeLoadArray(key) {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(key));
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (e) {
-        return [];
-      }
-    }
+  <aside id="studyDrawer" class="study-drawer" aria-label="أدوات الدراسة">
+    <div class="drawer-header">
+      <h3>🌐 المترجم والمحاضرات</h3>
+      <button type="button" class="icon-btn" onclick="toggleDrawer()" aria-label="إغلاق">✕</button>
+    </div>
 
-    let cards = safeLoadArray(STORAGE_KEYS.cards);
-    let lectures = safeLoadArray(STORAGE_KEYS.lectures);
-    let currentFilter = "الكل";
-    let reviewQueue = [];
-    let reviewTotal = 0;
-    let showReviewAnswer = false;
+    <div class="drawer-tabs">
+      <button type="button" class="drawer-tab-btn active" onclick="switchTab('trans')">📖 المترجم الطبي</button>
+      <button type="button" class="drawer-tab-btn" onclick="switchTab('lect')">📁 المحاضرات</button>
+    </div>
 
-    let timerInterval = null;
-    let timerRunning = false;
-    let isBreakMode = false;
-    let seconds = 25 * 60;
-    let targetEndTime = null;
-    let pendingCardImageData = "";
+    <div id="tabTrans" class="drawer-tab-panel active">
+      <div class="field-group">
+        <label for="translateDirection">اتجاه الترجمة</label>
+        <select id="translateDirection">
+          <option value="en|ar">إنجليزي ← عربي</option>
+          <option value="ar|en">عربي ← إنجليزي</option>
+        </select>
+      </div>
 
-    const medicalDictionary = {
-      "dyspnea": { ar: "زلة تنفسية / ضيق في التنفس", root: "Dys- (صعب/مضطرب) + -pnea (تنفس)" },
-      "tachycardia": { ar: "تسرّع القلب", root: "Tachy- (سريع) + cardi- (قلب) + -ia (حالة)" },
-      "bradycardia": { ar: "بطء القلب", root: "Brady- (بطيء) + cardi- (قلب) + -ia (حالة)" },
-      "hypertension": { ar: "فرط ضغط الدم", root: "Hyper- (مفرط) + tension (ضغط)" },
-      "hypotension": { ar: "انخفاض ضغط الدم", root: "Hypo- (منخفض) + tension (ضغط)" }
-    };
+      <div class="field-group">
+        <label for="medicalTermInput">المصطلح الطبي</label>
+        <input
+          type="text"
+          id="medicalTermInput"
+          placeholder="مثال: dyspnea أو تسرع القلب..."
+          onkeydown="if(event.key==='Enter'){event.preventDefault();translateMedicalTerm();}"
+        />
+      </div>
 
-    function generateUniqueId() {
-      return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    }
+      <button type="button" class="btn full-width" onclick="translateMedicalTerm()">ترجمة وتحليل</button>
+      <div id="translationResult" class="translation-box">أدخل مصطلحاً للبحث في القاموس الطبي أو الترجمة الفورية.</div>
+    </div>
 
-    function escapeHTML(str) {
-      const div = document.createElement("div");
-      div.textContent = str == null ? "" : String(str);
-      return div.innerHTML;
-    }
+    <div id="tabLect" class="drawer-tab-panel">
+      <label for="lectureFileInput" class="upload-dropzone">
+        <span>➕ إضافة ملفات محاضرات (PDF, PPT, DOC, صور...)</span>
+        <input type="file" id="lectureFileInput" multiple onchange="handleLectureUpload(event)" hidden />
+      </label>
+      <div id="lecturesList" class="lectures-list"></div>
+    </div>
+  </aside>
 
-    function escapeAttr(str) {
-      return escapeHTML(str).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
-    }
+  <div class="app-container">
+    <header class="card-panel top-header">
+      <div class="brand-block">
+        <div class="brand-title">
+          <span class="brand-icon">🩺</span>
+          <h1>MedStep</h1>
+        </div>
+        <p class="brand-subtitle">خطوة يومية نحو طبيب أفضل</p>
+      </div>
 
-    function ensureImageUploadUI() {
-      if (document.getElementById("cardImageInput")) return;
+      <div class="header-actions">
+        <button type="button" class="btn btn-review" onclick="startReview()">▶ مراجعة</button>
+        <button type="button" id="themeToggleBtn" class="icon-btn" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع">🌙</button>
+        <button type="button" class="btn btn-ghost" onclick="toggleDrawer()">🌐 المترجم والمحاضرات</button>
+      </div>
+    </header>
 
-      const answerEl = document.getElementById("answer");
-      const saveBtn = document.querySelector('button[onclick*="saveCard"]');
-      const parentContainer = answerEl?.parentElement || saveBtn?.parentElement;
-      if (!parentContainer) return;
+    <section id="reviewSection" class="card-panel review-section" style="display: none;">
+      <div class="section-head">
+        <h2>🎯 جلسة المراجعة</h2>
+        <button type="button" class="btn-small-ghost" onclick="endReview()">إنهاء الجلسة</button>
+      </div>
+      <div id="reviewBox"></div>
+    </section>
 
-      const box = document.createElement("div");
-      box.id = "cardImageUploadBox";
-      box.style.cssText = "margin: 12px 0; padding: 12px; border-radius: 12px; background: var(--bg-soft, rgba(255,255,255,0.04)); border: 1px dashed rgba(192,132,252,0.4);";
-
-      box.innerHTML = `
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
-          <label for="cardImageInput" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background: rgba(192, 132, 252, 0.18); border: 1px solid rgba(192, 132, 252, 0.5); color: inherit; font-size: 13px; font-weight: 700; cursor: pointer;">
-            🖼️ إرفاق صورة للبطاقة
+    <section class="card-panel">
+      <div class="section-head">
+        <h2>🗂️ المواد</h2>
+        <div class="backup-actions">
+          <button type="button" class="btn-small-ghost" onclick="exportCardsJSON()">⬇ تصدير</button>
+          <label class="btn-small-ghost" style="cursor: pointer;">
+            ⬆ استيراد
+            <input type="file" accept=".json,application/json" onchange="importCardsJSON(event)" hidden />
           </label>
-          <input type="file" id="cardImageInput" accept="image/*" onchange="handleCardImageSelect(event)" style="display: none;" />
-          <span id="imageStatusText" style="font-size: 12px; color: var(--text-muted, #aaa);">لم يتم اختيار صورة</span>
-          <button type="button" id="clearImageBtn" onclick="clearCardImage()" style="display: none; padding: 6px 10px; border-radius: 8px; border: none; background: rgba(248, 113, 113, 0.2); color: #fca5a5; font-size: 12px; cursor: pointer;">
-            إزالة الصورة
-          </button>
         </div>
-        <div id="imagePreviewWrap" style="display: none; margin-top: 10px; text-align: center;">
-          <img id="cardImagePreview" src="" alt="معاينة الصورة" style="max-width: 100%; max-height: 150px; border-radius: 10px; object-fit: contain;" />
+      </div>
+      <div id="subjectsSlider" class="subjects-slider"></div>
+    </section>
+
+    <section class="card-panel">
+      <h2>📝 إضافة بطاقة جديدة</h2>
+
+      <div class="field-group">
+        <label for="subject">المادة</label>
+        <select id="subject">
+          <option value="تشريح 1">تشريح 1</option>
+          <option value="تشريح 2">تشريح 2</option>
+          <option value="فيزيولوجيا">فيزيولوجيا</option>
+          <option value="نسج">نسج</option>
+          <option value="كيمياء حيوية">كيمياء حيوية</option>
+          <option value="باثولوجيا">باثولوجيا</option>
+          <option value="فارماكولوجيا">فارماكولوجيا</option>
+          <option value="عام">عام</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label for="question">السؤال</label>
+        <input type="text" id="question" placeholder="اكتب السؤال..." />
+      </div>
+
+      <div class="field-group">
+        <label for="answer">الجواب</label>
+        <textarea id="answer" rows="3" placeholder="اكتب الجواب..."></textarea>
+      </div>
+
+      <div class="image-upload-box">
+        <div class="image-upload-row">
+          <label for="cardImageInput" class="btn-upload-image">🖼️ إرفاق صورة للبطاقة</label>
+          <input type="file" id="cardImageInput" accept="image/*" onchange="handleCardImageSelect(event)" hidden />
+          <span id="imageStatusText" class="image-status">لم يتم اختيار صورة</span>
+          <button type="button" id="clearImageBtn" class="btn-remove-img" style="display: none;" onclick="clearCardImage()">إزالة الصورة</button>
         </div>
-      `;
-
-      if (answerEl && answerEl.nextSibling) {
-        parentContainer.insertBefore(box, answerEl.nextSibling);
-      } else if (saveBtn) {
-        parentContainer.insertBefore(box, saveBtn);
-      } else {
-        parentContainer.appendChild(box);
-      }
-    }
-
-    function saveToStorage() {
-      try {
-        localStorage.setItem(STORAGE_KEYS.cards, JSON.stringify(cards));
-        return true;
-      } catch (e) {
-        alert("تعذّر حفظ البطاقات: قد تكون مساحة التخزين المحلية ممتلئة (خصوصاً بسبب الصور).");
-        return false;
-      }
-    }
-
-    function saveLecturesToStorage() {
-      try {
-        localStorage.setItem(STORAGE_KEYS.lectures, JSON.stringify(lectures));
-        return true;
-      } catch (e) {
-        alert("تعذّر حفظ قائمة المحاضرات بسبب امتلاء مساحة التخزين.");
-        return false;
-      }
-    }
-
-    function handleCardImageSelect(event) {
-      const file = event.target?.files?.[0];
-      if (!file) return;
-
-      if (!file.type.startsWith("image/")) {
-        alert("يرجى اختيار صورة صالحة.");
-        event.target.value = "";
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        const img = new Image();
-        img.onload = function () {
-          const maxDim = 700;
-          let { width, height } = img;
-
-          if (width > maxDim || height > maxDim) {
-            if (width > height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-
-          const canvas = document.createElement("canvas");
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, width, height);
-
-          pendingCardImageData = canvas.toDataURL("image/jpeg", 0.78);
-          updateImagePreviewUI();
-        };
-        img.onerror = function () {
-          alert("تعذّر قراءة الصورة المختارة.");
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function clearCardImage() {
-      pendingCardImageData = "";
-      const input = document.getElementById("cardImageInput");
-      if (input) input.value = "";
-      updateImagePreviewUI();
-    }
-
-    function updateImagePreviewUI() {
-      const wrap = document.getElementById("imagePreviewWrap");
-      const img = document.getElementById("cardImagePreview");
-      const statusText = document.getElementById("imageStatusText");
-      const clearBtn = document.getElementById("clearImageBtn");
-
-      if (pendingCardImageData) {
-        if (wrap) wrap.style.display = "block";
-        if (img) img.src = pendingCardImageData;
-        if (statusText) statusText.textContent = "تم تجهيز الصورة";
-        if (clearBtn) clearBtn.style.display = "inline-block";
-      } else {
-        if (wrap) wrap.style.display = "none";
-        if (img) img.src = "";
-        if (statusText) statusText.textContent = "لم يتم اختيار صورة";
-        if (clearBtn) clearBtn.style.display = "none";
-      }
-    }
-
-    function renderCards() {
-      const box = document.getElementById("cards");
-      const countEl = document.getElementById("cardsCount");
-      if (!box) return;
-
-      const filteredCards = currentFilter === "الكل"
-        ? cards
-        : cards.filter(c => c.subject === currentFilter);
-
-      if (countEl) countEl.textContent = filteredCards.length;
-      box.innerHTML = "";
-
-      if (filteredCards.length === 0) {
-        box.innerHTML = `<p style="text-align:center; color:var(--text-muted); grid-column: 1/-1;">لا توجد بطاقات.</p>`;
-        return;
-      }
-
-      filteredCards.forEach(card => {
-        const imgHtml = card.image
-          ? `<img src="${escapeAttr(card.image)}" style="max-width: 100%; max-height: 80px; border-radius: 8px; margin-bottom: 5px;" alt="صورة البطاقة">`
-          : "";
-
-        box.innerHTML += `
-          <div class="flip-card" onclick="this.classList.toggle('flipped')">
-            <div class="flip-card-inner">
-              <div class="flip-card-front">
-                <div class="card-top">
-                  <span class="card-subject">📚 ${escapeHTML(card.subject)}</span>
-                  <span>👆 اضغط للقلب</span>
-                </div>
-                <div class="card-question">${imgHtml}${escapeHTML(card.question)}</div>
-                <div class="card-top" style="justify-content: flex-end;">
-                  <button type="button" class="delete-btn" onclick="event.stopPropagation(); deleteCard('${escapeAttr(card.id)}')">حذف</button>
-                </div>
-              </div>
-              <div class="flip-card-back">
-                <div class="card-top">
-                  <span>💡 الجواب</span>
-                  <span>👆 اضغط للعودة</span>
-                </div>
-                <div class="card-answer">${escapeHTML(card.answer)}</div>
-              </div>
-            </div>
-          </div>`;
-      });
-    }
-
-    function renderSubjects() {
-      const slider = document.getElementById("subjectsSlider");
-      if (!slider) return;
-
-      const uniqueSubjects = [...new Set(cards.map(c => c.subject).filter(Boolean))];
-      if (currentFilter !== "الكل" && !uniqueSubjects.includes(currentFilter)) {
-        currentFilter = "الكل";
-      }
-
-      const subjects = ["الكل", ...uniqueSubjects];
-      slider.innerHTML = subjects.map(sub => {
-        const count = sub === "الكل" ? cards.length : cards.filter(c => c.subject === sub).length;
-        const safeSub = String(sub).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-        return `<div class="subject-chip ${currentFilter === sub ? "active" : ""}" onclick="filterSubject('${safeSub}')">${escapeHTML(sub)} (${count})</div>`;
-      }).join("");
-    }
-
-    function filterSubject(sub) {
-      currentFilter = sub;
-      renderSubjects();
-      renderCards();
-    }
-
-    function saveCard() {
-      const qEl = document.getElementById("question");
-      const aEl = document.getElementById("answer");
-      const sEl = document.getElementById("subject");
-      if (!qEl || !aEl || !sEl) return;
-
-      const q = qEl.value.trim();
-      const a = aEl.value.trim();
-      const s = sEl.value.trim() || "عام";
-
-      if (!q || !a) {
-        alert("املأ السؤال والجواب!");
-        return;
-      }
-
-      const newCard = {
-        id: generateUniqueId(),
-        subject: s,
-        question: q,
-        answer: a,
-        image: pendingCardImageData
-      };
-
-      cards.unshift(newCard);
-      if (!saveToStorage()) {
-        cards.shift();
-        return;
-      }
-
-      renderSubjects();
-      renderCards();
-      clearCardImage();
-      qEl.value = "";
-      aEl.value = "";
-    }
-
-    function deleteCard(id) {
-      if (!confirm("تأكيد الحذف؟")) return;
-      const previousCards = [...cards];
-      cards = cards.filter(c => String(c.id) !== String(id));
-      if (!saveToStorage()) {
-        cards = previousCards;
-        return;
-      }
-      renderSubjects();
-      renderCards();
-    }
-
-    function startReview() {
-      const pool = currentFilter === "الكل"
-        ? [...cards]
-        : cards.filter(c => c.subject === currentFilter);
-
-      if (pool.length === 0) {
-        alert("لا توجد بطاقات!");
-        return;
-      }
-
-      reviewQueue = pool.sort(() => Math.random() - 0.5);
-      reviewTotal = reviewQueue.length;
-      showReviewAnswer = false;
-
-      const reviewSection = document.getElementById("reviewSection");
-      if (reviewSection) {
-        reviewSection.style.display = "block";
-        reviewSection.scrollIntoView({ behavior: "smooth" });
-      }
-      renderReviewCard();
-    }
-
-    function renderReviewCard() {
-      const box = document.getElementById("reviewBox");
-      if (!box) return;
-
-      if (reviewQueue.length === 0) {
-        box.innerHTML = `
-          <div class="review-card-box">
-            <h3 style="color:#4ade80;">🎉 أنهيت الجلسة!</h3>
-            <button type="button" class="btn" onclick="endReview()">إغلاق</button>
-          </div>`;
-        return;
-      }
-
-      const current = reviewQueue[0];
-      const imgHtml = current.image
-        ? `<div style="text-align:center; margin-bottom:10px;"><img src="${escapeAttr(current.image)}" alt="صورة المراجعة" style="max-width: 100%; max-height: 150px; border-radius: 10px;"></div>`
-        : "";
-
-      box.innerHTML = `
-        <div class="review-card-box">
-          <div class="review-progress">${escapeHTML(current.subject)} | المتبقي: ${reviewQueue.length}/${reviewTotal}</div>
-          <div class="review-content">${imgHtml}${escapeHTML(current.question)}</div>
-          ${showReviewAnswer
-            ? `<div class="review-answer-box"><strong>💡 الإجابة:</strong><br>${escapeHTML(current.answer)}</div>
-               <div class="review-actions">
-                 <button type="button" class="btn-hard" onclick="rateCard(false)">🔁 صعب</button>
-                 <button type="button" class="btn-easy" onclick="rateCard(true)">✅ تذكرتها</button>
-               </div>`
-            : `<button type="button" class="btn" onclick="revealReviewAnswer()">إظهار الإجابة</button>`
-          }
-        </div>`;
-    }
-
-    function revealReviewAnswer() {
-      showReviewAnswer = true;
-      renderReviewCard();
-    }
-
-    function rateCard(remembered) {
-      const card = reviewQueue.shift();
-      if (!remembered && card) reviewQueue.push(card);
-      showReviewAnswer = false;
-      renderReviewCard();
-    }
-
-    function endReview() {
-      const reviewSection = document.getElementById("reviewSection");
-      if (reviewSection) reviewSection.style.display = "none";
-      reviewQueue = [];
-    }
-
-    function toggleDrawer() {
-      const drawer = document.getElementById("studyDrawer");
-      const backdrop = document.getElementById("studyDrawerBackdrop");
-      if (drawer) drawer.classList.toggle("open");
-      if (backdrop) backdrop.classList.toggle("open");
-    }
-
-    function switchTab(tab) {
-      document.querySelectorAll(".drawer-tab-panel").forEach(p => p.classList.remove("active"));
-      document.querySelectorAll(".drawer-tab-btn").forEach(b => b.classList.remove("active"));
-
-      if (tab === "trans") {
-        document.getElementById("tabTrans")?.classList.add("active");
-        document.querySelectorAll(".drawer-tab-btn")[0]?.classList.add("active");
-      } else {
-        document.getElementById("tabLect")?.classList.add("active");
-        document.querySelectorAll(".drawer-tab-btn")[1]?.classList.add("active");
-      }
-    }
-
-    function findDictionaryMatch(term, dir) {
-      const normalized = term.toLowerCase().trim();
-      if (dir === "en|ar" && medicalDictionary[normalized]) {
-        return { term, ...medicalDictionary[normalized] };
-      }
-      if (dir === "ar|en") {
-        const entry = Object.entries(medicalDictionary).find(([, val]) =>
-          val.ar.toLowerCase().includes(normalized)
-        );
-        if (entry) {
-          return { term: entry[0], ...entry[1] };
-        }
-      }
-      return null;
-    }
-
-    async function translateMedicalTerm() {
-      const inputEl = document.getElementById("medicalTermInput");
-      const resultEl = document.getElementById("translationResult");
-      const dirEl = document.getElementById("translateDirection");
-      if (!inputEl || !resultEl || !dirEl) return;
-
-      const term = inputEl.value.trim();
-      const dir = dirEl.value;
-
-      if (!term) {
-        resultEl.innerHTML = `<span style="color:#f87171;">أدخل مصطلحاً.</span>`;
-        return;
-      }
-
-      const dictMatch = findDictionaryMatch(term, dir);
-      if (dictMatch) {
-        resultEl.innerHTML = `
-          <div><strong>المصطلح:</strong> ${escapeHTML(dictMatch.term)}</div>
-          <div><strong>الترجمة:</strong> <span style="color:#c084fc;">${escapeHTML(dictMatch.ar)}</span></div>
-          <div style="font-size:12px; color:var(--text-muted);"><strong>التحليل:</strong> ${escapeHTML(dictMatch.root)}</div>`;
-        return;
-      }
-
-      resultEl.innerHTML = `<span style="color:var(--text-muted);">جاري الترجمة...</span>`;
-      try {
-        const [fromLang, toLang] = dir.split("|");
-        const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(term)}&langpair=${encodeURIComponent(fromLang)}|${encodeURIComponent(toLang)}`);
-        if (!res.ok) throw new Error("Network response error");
-        const data = await res.json();
-        const translated = data?.responseData?.translatedText;
-
-        if (translated) {
-          resultEl.innerHTML = `
-            <div><strong>الأصلي:</strong> ${escapeHTML(term)}</div>
-            <div><strong>الترجمة:</strong> <span style="color:#c084fc;">${escapeHTML(translated)}</span></div>`;
-        } else {
-          resultEl.innerHTML = `<span style="color:#f87171;">تعذرت الترجمة.</span>`;
-        }
-      } catch (e) {
-        resultEl.innerHTML = `<span style="color:#f87171;">لا يوجد اتصال أو تعذّر الوصول لخدمة الترجمة.</span>`;
-      }
-    }
-
-    function handleLectureUpload(event) {
-      const files = Array.from(event.target?.files || []);
-      if (!files.length) return;
-
-      const added = files.map(file => ({
-        id: generateUniqueId(),
-        name: file.name,
-        sizeKB: Math.max(1, Math.round(file.size / 1024))
-      }));
-
-      lectures = [...added, ...lectures];
-      if (!saveLecturesToStorage()) {
-        lectures = lectures.slice(added.length);
-        return;
-      }
-
-      renderLectures();
-      event.target.value = "";
-    }
-
-    function renderLectures() {
-      const listEl = document.getElementById("lecturesList");
-      if (!listEl) return;
-
-      if (!lectures.length) {
-        listEl.innerHTML = `<p style="color: var(--text-muted); font-size: 13px; text-align: center;">لا توجد ملفات.</p>`;
-        return;
-      }
-
-      listEl.innerHTML = lectures.map(lec => `
-        <div class="lecture-item" style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:var(--bg-soft); border-radius:8px; margin-bottom:8px;">
-          <div>
-            <div style="font-weight:700;">📄 ${escapeHTML(lec.name)}</div>
-            <div style="font-size:11px; color:var(--text-muted);">${escapeHTML(lec.sizeKB)} KB</div>
-          </div>
-          <button type="button" class="delete-btn" onclick="deleteLecture('${escapeAttr(lec.id)}')">حذف</button>
-        </div>`).join("");
-    }
-
-    function deleteLecture(id) {
-      const previousLectures = [...lectures];
-      lectures = lectures.filter(l => String(l.id) !== String(id));
-      if (!saveLecturesToStorage()) {
-        lectures = previousLectures;
-        return;
-      }
-      renderLectures();
-    }
-
-    function syncThemeIcon() {
-      const btn = document.getElementById("themeToggleBtn");
-      if (!btn) return;
-      const isLight = document.body.classList.contains("light-mode");
-      btn.textContent = isLight ? "☀️" : "🌙";
-    }
-
-    function toggleDarkMode() {
-      const isLight = document.body.classList.toggle("light-mode");
-      syncThemeIcon();
-      try {
-        localStorage.setItem(STORAGE_KEYS.theme, isLight ? "light" : "dark");
-      } catch (e) {}
-    }
-
-    if (localStorage.getItem(STORAGE_KEYS.theme) === "light") {
-      document.body.classList.add("light-mode");
-    }
-    syncThemeIcon();
-
-    function toggleMinimizeTimer() {
-      const timerBox = document.getElementById("floatingTimerModal");
-      const btn = document.getElementById("timerCollapseBtn");
-      if (!timerBox) return;
-      const isMinimized = timerBox.classList.toggle("minimized");
-      if (btn) btn.textContent = isMinimized ? "+" : "_";
-    }
-
-    function updateTimerDisplay() {
-      const display = document.getElementById("timerDisplay");
-      if (!display) return;
-      const safeSeconds = Math.max(0, seconds);
-      const m = Math.floor(safeSeconds / 60).toString().padStart(2, "0");
-      const s = (safeSeconds % 60).toString().padStart(2, "0");
-      display.textContent = `${m}:${s}`;
-    }
-
-    function stopTimerInterval() {
-      if (timerInterval) {
-        clearInterval(timerInterval);
-        timerInterval = null;
-      }
-      timerRunning = false;
-      targetEndTime = null;
-      const toggleBtn = document.getElementById("timerToggleBtn");
-      if (toggleBtn) toggleBtn.textContent = "ابدأ";
-    }
-
-    function toggleTimer() {
-      if (timerRunning) {
-        if (targetEndTime) {
-          seconds = Math.max(0, Math.ceil((targetEndTime - Date.now()) / 1000));
-        }
-        stopTimerInterval();
-        updateTimerDisplay();
-        return;
-      }
-
-      if (seconds <= 0) {
-        seconds = (isBreakMode ? 5 : 25) * 60;
-      }
-
-      timerRunning = true;
-      targetEndTime = Date.now() + seconds * 1000;
-      const toggleBtn = document.getElementById("timerToggleBtn");
-      if (toggleBtn) toggleBtn.textContent = "إيقاف";
-
-      if (timerInterval) clearInterval(timerInterval);
-      timerInterval = setInterval(() => {
-        seconds = Math.max(0, Math.ceil((targetEndTime - Date.now()) / 1000));
-        updateTimerDisplay();
-
-        if (seconds <= 0) {
-          const finishedBreak = isBreakMode;
-          stopTimerInterval();
-          seconds = (isBreakMode ? 5 : 25) * 60;
-          updateTimerDisplay();
-          alert(finishedBreak ? "☕ انتهت الراحة!" : "⏰ انتهت الجلسة!");
-        }
-      }, 250);
-    }
-
-    function switchPomodoroMode() {
-      stopTimerInterval();
-      isBreakMode = !isBreakMode;
-      seconds = (isBreakMode ? 5 : 25) * 60;
-      const modeBtn = document.getElementById("timerModeBtn");
-      if (modeBtn) modeBtn.style.borderColor = isBreakMode ? "#22c55e" : "";
-      updateTimerDisplay();
-    }
-
-    function resetTimer() {
-      stopTimerInterval();
-      seconds = (isBreakMode ? 5 : 25) * 60;
-      updateTimerDisplay();
-    }
-
-    ensureImageUploadUI();
-    updateTimerDisplay();
-    renderSubjects();
-    renderCards();
-    renderLectures();
-  </script>
+        <div id="imagePreviewWrap" class="image-preview-wrap" style="display: none;">
+          <img id="cardImagePreview" src="" alt="معاينة الصورة" />
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary full-width" onclick="saveCard()">حفظ البطاقة</button>
+    </section>
+
+    <section class="card-panel">
+      <div class="section-head cards-head">
+        <h2>🃏 بطاقاتي (<span id="cardsCount">0</span>)</h2>
+        <input
+          type="search"
+          id="cardSearchInput"
+          class="search-input"
+          placeholder="ابحث في الأسئلة أو الأجوبة..."
+          oninput="renderCards()"
+        />
+      </div>
+      <div id="cards" class="cards-grid"></div>
+    </section>
+  </div>
+
+  <div id="floatingTimerModal" class="floating-timer" aria-label="مؤقت التركيز">
+    <div class="timer-header">
+      <span>⏱️ المؤقت (تركيز)</span>
+      <button type="button" id="timerCollapseBtn" class="timer-min-btn" onclick="toggleMinimizeTimer()" title="تصغير أو تكبير">_</button>
+    </div>
+    <div class="timer-body">
+      <div id="timerDisplay" class="timer-display">25:00</div>
+      <div class="timer-controls">
+        <button type="button" id="timerToggleBtn" class="timer-btn timer-start" onclick="toggleTimer()">ابدأ</button>
+        <button type="button" id="timerModeBtn" class="timer-btn" onclick="switchPomodoroMode()">25/5</button>
+        <button type="button" class="timer-btn" onclick="resetTimer()">تصفير</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
 </body>
 </html>
