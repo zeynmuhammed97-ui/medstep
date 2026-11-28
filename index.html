@@ -50,6 +50,43 @@
       return escapeHTML(str).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
     }
 
+    function ensureImageUploadUI() {
+      if (document.getElementById("cardImageInput")) return;
+
+      const answerEl = document.getElementById("answer");
+      const saveBtn = document.querySelector('button[onclick*="saveCard"]');
+      const parentContainer = answerEl?.parentElement || saveBtn?.parentElement;
+      if (!parentContainer) return;
+
+      const box = document.createElement("div");
+      box.id = "cardImageUploadBox";
+      box.style.cssText = "margin: 12px 0; padding: 12px; border-radius: 12px; background: var(--bg-soft, rgba(255,255,255,0.04)); border: 1px dashed rgba(192,132,252,0.4);";
+
+      box.innerHTML = `
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+          <label for="cardImageInput" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; background: rgba(192, 132, 252, 0.18); border: 1px solid rgba(192, 132, 252, 0.5); color: inherit; font-size: 13px; font-weight: 700; cursor: pointer;">
+            🖼️ إرفاق صورة للبطاقة
+          </label>
+          <input type="file" id="cardImageInput" accept="image/*" onchange="handleCardImageSelect(event)" style="display: none;" />
+          <span id="imageStatusText" style="font-size: 12px; color: var(--text-muted, #aaa);">لم يتم اختيار صورة</span>
+          <button type="button" id="clearImageBtn" onclick="clearCardImage()" style="display: none; padding: 6px 10px; border-radius: 8px; border: none; background: rgba(248, 113, 113, 0.2); color: #fca5a5; font-size: 12px; cursor: pointer;">
+            إزالة الصورة
+          </button>
+        </div>
+        <div id="imagePreviewWrap" style="display: none; margin-top: 10px; text-align: center;">
+          <img id="cardImagePreview" src="" alt="معاينة الصورة" style="max-width: 100%; max-height: 150px; border-radius: 10px; object-fit: contain;" />
+        </div>
+      `;
+
+      if (answerEl && answerEl.nextSibling) {
+        parentContainer.insertBefore(box, answerEl.nextSibling);
+      } else if (saveBtn) {
+        parentContainer.insertBefore(box, saveBtn);
+      } else {
+        parentContainer.appendChild(box);
+      }
+    }
+
     function saveToStorage() {
       try {
         localStorage.setItem(STORAGE_KEYS.cards, JSON.stringify(cards));
@@ -556,6 +593,7 @@
       updateTimerDisplay();
     }
 
+    ensureImageUploadUI();
     updateTimerDisplay();
     renderSubjects();
     renderCards();
