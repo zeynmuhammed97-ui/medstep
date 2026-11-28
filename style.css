@@ -1562,3 +1562,51 @@ body.fullscreen-review-mode #floatingTimerModal {
 .subject-chip.active svg {
   opacity: 1;
 }
+/* ============================================================
+   تنسيق أزرار جلسة المراجعة (إصلاح الترتيب)
+   ============================================================ */
+
+/* حاوية أزرار الأدوات */
+.review-toolbar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.review-toolbar .tool-btn {
+  flex: 1;
+  text-align: center;
+  justify-content: center;
+  min-width: 140px;
+}
+
+/* زر ابدأ المراجعة (كبير وواضح) */
+.btn-start-review {
+  display: block;
+  width: 100%;
+  margin-bottom: 14px;
+  font-size: 16px;
+  padding: 15px 24px;
+  text-align: center;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+/* تنسيق الاختصارات تحت الزر */
+.review-section-card .shortcuts-note {
+  text-align: center;
+  margin-bottom: 16px;
+  line-height: 2;
+}
+
+/* استجابة للجوال */
+@media (max-width: 600px) {
+  .review-toolbar {
+    flex-direction: column;
+  }
+  
+  .review-toolbar .tool-btn {
+    width: 100%;
+  }
+}
