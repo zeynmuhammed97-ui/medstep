@@ -26,6 +26,7 @@ let isBreakMode = false;
 let seconds = 25 * 60;
 let targetEndTime = null;
 let pendingCardImageData = "";
+const sessionLectureUrls = new Map();
 
 const medicalDictionary = {
   "dyspnea": { ar: "زلة تنفسية / ضيق في التنفس", root: "Dys- (صعب/مضطرب) + -pnea (تنفس)" },
@@ -478,10 +479,15 @@ function handleLectureUpload(event) {
   const newItems = [];
 
   files.forEach(file => {
+    const id = generateUniqueId();
+    try {
+      sessionLectureUrls.set(id, URL.createObjectURL(file));
+    } catch (e) {}
+
     const baseItem = {
-      id: generateUniqueId(),
+      id,
       name: file.name,
-      type: file.type || "application/octet-stream",
+      type: file.type || "application/pdf",
       sizeKB: Math.max(1, Math.round(file.size / 1024)),
       dataUrl: ""
     };
@@ -525,43 +531,13 @@ function openLecture(id) {
   const lec = lectures.find(l => String(l.id) === String(id));
   if (!lec) return;
 
-  if (!lec.dataUrl) {
-    alert("هذا الملف أكبر من الحد المسموح للتخزين المحلي في المتصفح (أكثر من 1.5 MB) أو لم يُحفظ رابطه، لذا لا يمكن فتحه مباشرة.");
+  const targetUrl = sessionLectureUrls.get(String(lec.id)) || lec.dataUrl;
+  if (!targetUrl) {
+    alert("هذا الملف كبير (" + lec.sizeKB + " KB) ولا يُحفظ محتواه بعد إعادة تحميل الصفحة. اضغط (+ تحميل ملف محاضرة) واختر الملف من جهازك لفتحه فوراً.");
     return;
   }
 
-  const win = window.open("", "_blank", "noopener,noreferrer");
-  if (!win) {
-    alert("يرجى السماح للنوافذ المنبثقة (Pop-ups) في المتصفح لفتح الملف.");
-    return;
-  }
-
-  win.document.write(`
-    <!DOCTYPE html>
-    <html lang="ar" dir="rtl">
-    <head>
-      <meta charset="UTF-8" />
-      <title>${escapeHTML(lec.name)}</title>
-      <style>
-        body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #fff; display: flex; flex-direction: column; height: 100vh; }
-        .bar { padding: 10px 16px; background: #1e1b4b; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-        a { color: #f472b6; font-weight: bold; text-decoration: none; }
-        iframe, img { flex: 1; width: 100%; border: none; object-fit: contain; }
-      </style>
-    </head>
-    <body>
-      <div class="bar">
-        <span>📄 ${escapeHTML(lec.name)}</span>
-        <a href="${escapeAttr(lec.dataUrl)}" download="${escapeAttr(lec.name)}">⬇ تحميل الملف</a>
-      </div>
-      ${lec.type.startsWith("image/")
-        ? `<img src="${escapeAttr(lec.dataUrl)}" alt="${escapeAttr(lec.name)}" />`
-        : `<iframe src="${escapeAttr(lec.dataUrl)}" title="${escapeAttr(lec.name)}"></iframe>`
-      }
-    </body>
-    </html>
-  `);
-  win.document.close();
+  window.open(targetUrl, "_blank", "noopener,noreferrer");
 }
 
 function renderLectures() {
