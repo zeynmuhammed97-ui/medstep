@@ -96,11 +96,11 @@
     </div>
   </aside>
 
-  <!-- المؤقت العائم -->
+  <!-- المؤقت العائم على اليسار -->
   <div id="floatingTimerModal" class="floating-timer">
     <div class="floating-timer-top">
       <span>⏱️ المؤقت (تركيز)</span>
-      <button class="floating-collapse-btn" onclick="document.getElementById('floatingTimerModal').classList.toggle('minimized')" title="تصغير/توسيع">_</button>
+      <button class="floating-collapse-btn" id="timerCollapseBtn" onclick="toggleMinimizeTimer()" title="تصغير/توسيع">_</button>
     </div>
     <div class="floating-timer-body">
       <div class="floating-timer-clock" id="timerDisplay">25:00</div>
