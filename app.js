@@ -652,9 +652,11 @@ function toggleFocusMode() {
 }
 
 function applyDarkModeUI() {
-  document.body.classList.toggle("dark-mode", isDarkMode);
+  document.body.classList.toggle("light-mode", !isDarkMode);
   const btn = document.getElementById("themeToggleBtn");
-  if (btn) btn.textContent = isDarkMode ? "☀️ وضع نهاري" : "🌙 وضع ليلي";
+  if (btn) {
+    btn.innerHTML = isDarkMode ? "<span>☀️</span> <span class=\"btn-text\">نهاري</span>" : "<span>🌙</span> <span class=\"btn-text\">ليلي</span>";
+  }
 }
 
 function toggleDarkMode() {
