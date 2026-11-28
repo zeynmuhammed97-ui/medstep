@@ -118,25 +118,27 @@
       </button>
     </section>
 
-    <section class="card review-section-card">
-      <div class="review-header-row">
-        <h2>🧠 جلسة المراجعة</h2>
-        <div class="header-tools">
-          <button type="button" class="tool-btn fullscreen-review-btn" id="fullscreenReviewBtn" onclick="toggleFullScreenReview()">
-            ⛶ ملء الشاشة وتركيز
-          </button>
-          <button type="button" class="tool-btn focus-toggle-btn" onclick="toggleFocusMode()">
-            🎯 تركيز
-          </button>
-        </div>
+       <section class="card review-section-card">
+      <h2>🧠 جلسة المراجعة</h2>
+
+      <!-- شريط الأدوات (وضع ملء الشاشة + تركيز) -->
+      <div class="review-toolbar">
+        <button type="button" class="tool-btn fullscreen-review-btn" id="fullscreenReviewBtn" onclick="toggleFullScreenReview()">
+          ⛶ ملء الشاشة
+        </button>
+        <button type="button" class="tool-btn focus-toggle-btn" onclick="toggleFocusMode()">
+          🎯 وضع التركيز
+        </button>
       </div>
 
-      <button type="button" class="btn" onclick="startReview()">
-        ابدأ المراجعة
+      <!-- زر بدء المراجعة (كبير وواضح) -->
+      <button type="button" class="btn btn-start-review" onclick="startReview()">
+        ▶️ ابدأ المراجعة
       </button>
 
+      <!-- اختصارات الكيبورد (تحت الزر ومرتبة) -->
       <p class="shortcuts-note">
-        اختصارات الكيبورد: <code>Space/Enter</code> لإظهار الجواب • <code>1-4</code> للتقييم • <code>Esc</code> للإنهاء
+        اختصارات: <code>Space</code> لإظهار الجواب • <code>1-4</code> للتقييم • <code>Esc</code> للإنهاء
       </p>
 
       <div id="reviewProgressWrap" class="review-progress-wrap" style="display: none;">
@@ -145,8 +147,6 @@
         </div>
         <span id="reviewProgressText" class="review-progress-text">0 / 0</span>
       </div>
-
-      <br>
 
       <div id="reviewBox"></div>
       <div id="sessionStrugglesBox"></div>
