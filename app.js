@@ -1172,3 +1172,107 @@ document.addEventListener("fullscreenchange", function () {
   }
   syncFullScreenReviewUI();
 });
+// --- قاموس طبي سريع (يعمل بدون إنترنت) ---
+const LOCAL_MEDICAL_DICT = {
+  "dyspnea": "زلة تنفسية / ضيق نفس (dys- صعب + -pnea تنفس)",
+  "tachypnea": "تسرّع التنفس (tachy- سريع + -pnea تنفس)",
+  "bradycardia": "بطء القلب (brady- بطيء + cardi- قلب + -ia حالة)",
+  "tachycardia": "تسرّع القلب (tachy- سريع + cardi- قلب + -ia حالة)",
+  "hypertension": "ارتفاع ضغط الدم الشرياني",
+  "hypotension": "انخفاض ضغط الدم الشرياني",
+  "edema": "وذمة / تورم ناتج عن تجمع السوائل",
+  "hematuria": "بيلة دموية / وجود دم في البول",
+  "anemia": "فقر الدم",
+  "ischemia": "نقص التروية الدموية",
+  "infarction": "احتشاء / تموت نسيجي بسبب نقص التروية",
+  "inflammation": "التهاب",
+  "nephritis": "التهاب الكلية",
+  "hepatomegaly": "ضخامة الكبد",
+  "splenomegaly": "ضخامة الطحال",
+  "osteoporosis": "هشاشة العظام",
+  "arthritis": "التهاب المفاصل",
+  "meningitis": "التهاب السحايا",
+  "pneumonia": "ذات الرئة / التهاب رئوي",
+  "sepsis": "إنتان / تعفن الدم",
+  "زلة تنفسية": "Dyspnea (صعوبة أو ضيق في التنفس)",
+  "ضيق نفس": "Dyspnea",
+  "ارتفاع ضغط الدم": "Hypertension",
+  "انخفاض ضغط الدم": "Hypotension",
+  "فقر الدم": "Anemia",
+  "نقص التروية": "Ischemia",
+  "احتشاء": "Infarction",
+  "وذمة": "Edema",
+  "بيلة دموية": "Hematuria",
+  "التهاب السحايا": "Meningitis",
+  "ذات الرئة": "Pneumonia"
+};
+
+let lastTranslatedText = "";
+
+function applyTranslationToField(fieldId) {
+  const target = document.getElementById(fieldId);
+  if (!target || !lastTranslatedText) return;
+  target.value = target.value.trim()
+    ? `${target.value.trim()}\n${lastTranslatedText}`
+    : lastTranslatedText;
+  target.focus();
+}
+
+function renderTranslatorOutput(sourceTerm, translatedText, sourceBadge) {
+  const box = document.getElementById("medTransResult");
+  if (!box) return;
+
+  lastTranslatedText = translatedText;
+
+  box.classList.remove("empty-state");
+  box.innerHTML = `
+    <div class="translator-result-header">
+      <strong>${escapeHtml(sourceTerm)}</strong>
+      <span class="hint-badge">${escapeHtml(sourceBadge)}</span>
+    </div>
+    <div>${escapeHtml(translatedText)}</div>
+    <div class="translator-insert-actions">
+      <button type="button" class="tool-btn" onclick="applyTranslationToField('question')">+ إضافة للسؤال</button>
+      <button type="button" class="tool-btn" onclick="applyTranslationToField('answer')">+ إضافة للجواب</button>
+      <button type="button" class="tool-btn" onclick="applyTranslationToField('hint')">+ إضافة للتلميح</button>
+    </div>
+  `;
+}
+
+async function translateMedicalTerm() {
+  const input = document.getElementById("medTransInput");
+  const dirSelect = document.getElementById("medTransDir");
+  const box = document.getElementById("medTransResult");
+  if (!input || !box) return;
+
+  const rawTerm = input.value.trim();
+  if (!rawTerm) {
+    alert("يرجى كتابة مصطلح طبي لترجمته.");
+    return;
+  }
+
+  const normalized = rawTerm.toLowerCase();
+  if (LOCAL_MEDICAL_DICT[normalized]) {
+    renderTranslatorOutput(rawTerm, LOCAL_MEDICAL_DICT[normalized], "قاموس طبي محلي");
+    return;
+  }
+
+  const langpair = dirSelect ? dirSelect.value : "en|ar";
+  box.classList.remove("empty-state");
+  box.innerHTML = `<span class="shortcuts-note">جاري الترجمة...</span>`;
+
+  try {
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(rawTerm)}&langpair=${encodeURIComponent(langpair)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const apiText = data?.responseData?.translatedText?.trim();
+
+    if (apiText) {
+      renderTranslatorOutput(rawTerm, apiText, "ترجمة فورية");
+    } else {
+      box.innerHTML = `<span class="shortcuts-note">لم يتم العثور على ترجمة مباشرة لهذا المصطلح.</span>`;
+    }
+  } catch (_) {
+    box.innerHTML = `<span class="shortcuts-note">تعذر الاتصال بخدمة الترجمة. جرّب مصطلحاً من القاموس المحلي أو تحقق من الإنترنت.</span>`;
+  }
+}
