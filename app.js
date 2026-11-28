@@ -1148,7 +1148,7 @@ function renderLectureFilesList() {
   `).join("");
 }
 
-ffunction selectLectureFile(id) {
+function selectLectureFile(id) {
   activeLectureId = id;
   renderLectureFilesList();
 
@@ -1164,14 +1164,14 @@ ffunction selectLectureFile(id) {
   if (lec.type.startsWith("image/")) {
     host.innerHTML = `<img src="${lec.data}" alt="محاضرة" class="lecture-media-view" id="activeLectureMediaImg" onload="initLectureCanvas()">`;
   } else if (lec.type === "application/pdf") {
-    // حل مشكلة عدم ظهور الـ PDF عبر إضافة زر وممكّن عرض مباشر
+    // حل مشكلة المتصفح عبر توفير رابط مباشر وواضح لفتح أو قراءة الملف بدلاً من الاعتماد الكلي على iframe المقيّد أمنياً
     host.innerHTML = `
       <div style="padding: 30px; text-align: center;">
         <p style="margin-bottom: 15px; font-weight: 700; color: var(--text-main);">📄 ملف PDF جاهز: ${escapeHtml(lec.name)}</p>
         <a href="${lec.data}" target="_blank" class="btn" style="display: inline-block; text-decoration: none; margin-bottom: 15px;">
           📂 فتح وقراءة الملف في نافذة مستقلة
         </a>
-        <p class="shortcuts-note" style="margin-top: 10px;">ملاحظة: يمكنك التخطيط والكتابة فوق هذه المساحة بعد فتح الملف أو اعتماده كمرجع، أو رفع المحاضرة كصور لتظهر مباشرة داخل التطبيق.</p>
+        <p class="shortcuts-note" style="margin-top: 10px;">ملاحظة: يمكنك استخدام أدوات القلم والهايلايتر للتخطيط فوق هذه المساحة أو حفظ صفحات المحاضرة كصور لتظهر مباشرة.</p>
       </div>
     `;
     setTimeout(initLectureCanvas, 300);
