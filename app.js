@@ -57,80 +57,66 @@ updateStats();
 renderSubjects();
 }
 
-function renderCards(){
+function renderCards() {
+  const cardsBox = document.getElementById("cards");
+  if (!cardsBox) return;
 
-const cardsBox =
-document.getElementById("cards");
+  let searchText = "";
+  const searchInput = document.getElementById("searchInput");
+  if (searchInput) {
+    searchText = searchInput.value.trim().toLowerCase();
+  }
 
-if(!cardsBox) return;
+  cardsBox.innerHTML = "";
 
-let searchText = "";
+  const filteredCards = cards.filter(card => {
+    const cardSubject = (card.subject || "").trim();
+    const matchesSubject =
+      !selectedSubject || cardSubject.toLowerCase() === selectedSubject.toLowerCase();
 
-const searchInput =
-document.getElementById("searchInput");
+    const matchesSearch =
+      !searchText ||
+      (card.question || "").toLowerCase().includes(searchText) ||
+      (card.answer || "").toLowerCase().includes(searchText) ||
+      cardSubject.toLowerCase().includes(searchText);
 
-if(searchInput){
-searchText =
-searchInput.value.toLowerCase();
-}
+    return matchesSubject && matchesSearch;
+  });
 
-cardsBox.innerHTML="";
+  if (filteredCards.length === 0) {
+    cardsBox.innerHTML = `<p class="empty-state">لا توجد بطاقات مطابقة للفلتر الحالي.</p>`;
+    return;
+  }
 
-cards
-.filter(card =>
-card.question.toLowerCase().includes(searchText) ||
-card.answer.toLowerCase().includes(searchText) ||
-card.subject.toLowerCase().includes(searchText)
-)
-.forEach(card=>{
-
-cardsBox.innerHTML += `
-
-<div class="flip-card"
-onclick="this.classList.toggle('flipped')">
-
-<div class="flip-card-inner">
-
-<div class="flip-card-front">
-
-<div class="card-subject">
-📚 ${card.subject}
-</div>
-
-<div class="card-question">
-${card.question}
-</div>
-
-<div class="card-hint">
-اضغط على البطاقة لإظهار الجواب
-</div>
-
-</div>
-
-<div class="flip-card-back">
-
-<div class="card-answer">
-${card.answer}
-</div>
-
-<button
-class="delete-btn"
-onclick="event.stopPropagation(); deleteCard(${card.id})">
-
-🗑 حذف
-
-</button>
-
-</div>
-
-</div>
-
-</div>
-
-`;
-
-});
-
+  filteredCards.forEach(card => {
+    cardsBox.innerHTML += `
+      <div class="flip-card" onclick="this.classList.toggle('flipped')">
+        <div class="flip-card-inner">
+          <div class="flip-card-front">
+            <div class="card-subject">
+              📚 ${card.subject || "بدون مادة"}
+            </div>
+            <div class="card-question">
+              ${card.question}
+            </div>
+            <div class="card-hint">
+              اضغط على البطاقة لإظهار الجواب
+            </div>
+          </div>
+          <div class="flip-card-back">
+            <div class="card-answer">
+              ${card.answer}
+            </div>
+            <button
+              class="delete-btn"
+              onclick="event.stopPropagation(); deleteCard(${card.id})">
+              🗑 حذف
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  });
 }
 
 function updateStats(){
