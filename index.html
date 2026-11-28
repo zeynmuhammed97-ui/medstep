@@ -3,14 +3,165 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="MedStep — تطبيق بطاقات دراسية طبية">
   <title>MedStep</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  
+  <style>
+    /* ===== CSS كامل ومستقل ===== */
+    :root {
+      --bg-page: #0a0a12;
+      --bg-card: rgba(20, 15, 30, 0.85);
+      --bg-soft: rgba(40, 25, 60, 0.8);
+      --primary-main: #a855f7;
+      --accent-main: #ec4899;
+      --cyan-main: #38bdf8;
+      --text-main: #ffffff;
+      --text-muted: #d1d5db;
+      --border-soft: rgba(168, 85, 247, 0.3);
+      --gradient-primary: linear-gradient(135deg, #a855f7, #ec4899);
+    }
+    body.light-mode {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-soft: #f1f5f9;
+      --primary-main: #7c3aed;
+      --accent-main: #db2777;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --border-soft: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Tajawal', sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      padding: 20px;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(circle at 15% 20%, rgba(168,85,247,0.3) 0%, transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(236,72,153,0.25) 0%, transparent 45%),
+        linear-gradient(135deg, #0a0a15 0%, #1a0a2e 100%);
+      background-attachment: fixed;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    header {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+    header h1 { color: var(--primary-main); font-size: 26px; }
+    header p { color: var(--text-muted); font-size: 13px; }
+    .header-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+    
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    h2 { font-size: 20px; margin-bottom: 15px; background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    
+    .btn {
+      background: var(--gradient-primary); color: #fff; border: none;
+      border-radius: 10px; padding: 11px 20px; font-weight: 700; cursor: pointer;
+      transition: 0.2s; font-family: inherit; font-size: 14px;
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(236,72,153,0.4); }
+    .tool-btn {
+      background: var(--bg-soft); color: var(--text-main); border: 1px solid var(--border-soft);
+      border-radius: 10px; padding: 9px 14px; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 13px;
+    }
+    .tool-btn:hover { background: var(--primary-main); color: #fff; }
+    
+    input, select, textarea {
+      width: 100%; padding: 12px; border-radius: 10px;
+      background: var(--bg-soft); border: 1px solid var(--border-soft);
+      color: var(--text-main); font-family: inherit; font-size: 14px;
+      margin-bottom: 10px;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary-main); }
+    textarea { min-height: 80px; resize: vertical; }
+
+    /* ترتيب المواد */
+    .subjects-slider { display: flex; flex-wrap: wrap; gap: 10px; }
+    .subject-chip {
+      background: var(--bg-soft); border: 1px solid var(--border-soft);
+      padding: 10px 15px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 700;
+      display: flex; align-items: center; gap: 8px; transition: 0.2s;
+    }
+    .subject-chip:hover { background: var(--primary-main); color: #fff; }
+    .subject-chip.active { background: var(--gradient-primary); color: #fff; border: none; }
+    
+    /* أزرار المراجعة */
+    .review-toolbar { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+    .review-toolbar .tool-btn { flex: 1; text-align: center; }
+    .btn-start-review { width: 100%; padding: 15px; font-size: 16px; font-weight: 800; margin-bottom: 10px; }
+    .shortcuts-note { text-align: center; font-size: 12px; color: var(--text-muted); }
+    .shortcuts-note code { background: var(--bg-soft); padding: 2px 6px; border-radius: 4px; color: var(--primary-main); }
+
+    /* البطاقات */
+    #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px; }
+    .flip-card { height: 220px; perspective: 1000px; cursor: pointer; }
+    .flip-card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
+    .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+    .flip-card-front, .flip-card-back {
+      position: absolute; inset: 0; backface-visibility: hidden;
+      background: var(--bg-soft); border: 1px solid var(--border-soft); border-radius: 12px;
+      padding: 15px; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .flip-card-back { transform: rotateY(180deg); background: var(--bg-card); }
+    .card-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); }
+    .card-subject { background: var(--primary-main); color: #fff; padding: 3px 8px; border-radius: 6px; font-weight: 700; }
+    .card-question, .card-answer { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-weight: 700; white-space: pre-line; font-size: 14px; overflow-y: auto; }
+    .card-answer { font-weight: 500; }
+    .card-media-img { max-width: 100%; max-height: 80px; border-radius: 6px; margin-bottom: 6px; }
+    .delete-btn { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.3); border-radius: 6px; padding: 3px 10px; font-size: 11px; cursor: pointer; }
+
+    /* القائمة الجانبية (Drawer) */
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9998; display: none; }
+    .drawer-backdrop.open { display: block; }
+    .study-drawer {
+      position: fixed; top: 0; left: 0; width: min(400px, 90vw); height: 100vh;
+      background: var(--bg-card); border-left: 1px solid var(--border-soft);
+      z-index: 9999; transform: translateX(-100%); transition: transform 0.3s ease;
+      display: flex; flex-direction: column;
+    }
+    .study-drawer.open { transform: translateX(0); }
+    .drawer-header { padding: 15px; background: var(--gradient-primary); display: flex; justify-content: space-between; align-items: center; color: #fff; }
+    .drawer-close-btn { background: transparent; border: none; color: #fff; cursor: pointer; font-size: 18px; }
+    .drawer-tabs { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border-soft); }
+    .drawer-tab-btn { flex: 1; padding: 8px; background: transparent; border: 1px solid var(--border-soft); color: var(--text-main); border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 13px; }
+    .drawer-tab-btn.active { background: var(--primary-main); color: #fff; border-color: transparent; }
+    .drawer-tab-panel { display: none; padding: 15px; overflow-y: auto; flex: 1; }
+    .drawer-tab-panel.active { display: block; }
+
+    /* المؤقت العائم */
+    .floating-timer { position: fixed; bottom: 20px; left: 20px; z-index: 9997; background: var(--bg-card); border: 1px solid var(--primary-main); border-radius: 12px; width: 200px; overflow: hidden; box-shadow: 0 0 20px rgba(168,85,247,0.3); }
+    .floating-timer-top { background: var(--gradient-primary); padding: 8px 12px; display: flex; justify-content: space-between; color: #fff; font-weight: 700; font-size: 13px; }
+    .floating-timer-body { padding: 12px; text-align: center; }
+    .floating-timer-clock { font-size: 22px; font-weight: 800; color: var(--primary-main); margin-bottom: 8px; }
+    .floating-timer-actions { display: flex; gap: 5px; justify-content: center; }
+    .floating-timer.minimized .floating-timer-body { display: none; }
+    .floating-collapse-btn { background: rgba(255,255,255,0.2); border: none; color: #fff; padding: 0 8px; border-radius: 4px; cursor: pointer; }
+  </style>
 </head>
 <body>
+
   <div class="container">
     <header>
       <div class="brand-box">
@@ -18,39 +169,18 @@
         <p>خطوة يومية نحو طبيب أفضل</p>
       </div>
       <div class="header-tools">
-        <button type="button" class="tool-btn icon-tool" onclick="toggleStudyDrawer()">
-          <span>🧰</span> <span class="btn-text">المكتبة والمترجم</span>
-        </button>
-        <button type="button" class="tool-btn icon-tool" id="themeToggleBtn" onclick="toggleDarkMode()">
-          <span>🌙</span>
-        </button>
-        <button type="button" class="tool-btn focus-toggle-btn icon-tool" onclick="toggleFocusMode()">
-          <span>🎯</span> <span class="btn-text">تركيز</span>
-        </button>
+        <button class="tool-btn" onclick="toggleDrawer()">🧰 المكتبة</button>
+        <button class="tool-btn" id="themeToggleBtn" onclick="toggleDarkMode()">🌙</button>
+        <button class="tool-btn" onclick="startReview()">▶️ مراجعة</button>
       </div>
     </header>
 
-    <section class="card stats-backup-card">
-      <div>
-        <h2>📊 الإحصائيات</h2>
-        <h3>عدد البطاقات: <span id="cardCount">0</span></h3>
-        <p class="session-clock">وقت الجلسة: <strong id="sessionElapsed">00:00</strong></p>
-      </div>
-      <div class="backup-actions">
-        <button type="button" class="btn" onclick="exportCardsAsImage()">🖼️ صورة PNG</button>
-        <button type="button" class="btn secondary-btn" onclick="exportCardsJSON()">⬇️ JSON</button>
-        <label class="btn secondary-btn import-label">⬆️ استيراد
-          <input type="file" id="importFileInput" accept=".json" onchange="importCardsJSON(event)" hidden>
-        </label>
-      </div>
-    </section>
-
-    <section class="card subjects-section-card">
+    <section class="card">
       <h2>📚 المواد</h2>
       <div id="subjectsSlider" class="subjects-slider"></div>
     </section>
 
-    <section class="card add-card-section">
+    <section class="card">
       <h2>📝 إضافة بطاقة جديدة</h2>
       <select id="subject">
         <option value="تشريح 1">تشريح 1</option>
@@ -60,109 +190,170 @@
         <option value="أدوية 1">أدوية 1</option>
         <option value="أحياء دقيقة 1">أحياء دقيقة 1</option>
       </select>
-      <br><br>
       <input id="question" placeholder="اكتب السؤال">
-      <br><br>
       <textarea id="answer" placeholder="اكتب الجواب"></textarea>
-      <br><br>
-      <input id="hint" placeholder="تلميح اختياري">
-      <br><br>
-      <div class="image-upload-box">
-        <label class="btn secondary-btn import-label">🖼️ إرفاق صورة
-          <input type="file" id="cardImageInput" accept="image/*" onchange="handleCardImageSelect(event)" hidden>
-        </label>
-        <button type="button" class="tool-btn" id="clearImageBtn" onclick="clearCardImage()" style="display: none;">✕ إزالة</button>
-        <span id="imageStatusText" class="shortcuts-note">لم يتم اختيار صورة</span>
-      </div>
-      <div id="imagePreviewWrap" class="image-preview-wrap" style="display: none;">
-        <img id="cardImagePreview" alt="معاينة">
-      </div>
-      <br>
-      <button type="button" class="btn" onclick="saveCard()">حفظ البطاقة</button>
+      <button class="btn" style="width: 100%;" onclick="saveCard()">حفظ البطاقة</button>
     </section>
 
-    <section class="card review-section-card">
+    <section class="card">
       <h2>🧠 جلسة المراجعة</h2>
-      <div class="review-toolbar">
-        <button type="button" class="tool-btn fullscreen-review-btn" onclick="toggleFullScreenReview()">⛶ ملء الشاشة</button>
-        <button type="button" class="tool-btn focus-toggle-btn" onclick="toggleFocusMode()">🎯 تركيز</button>
-      </div>
-      <button type="button" class="btn btn-start-review" onclick="startReview()">▶️ ابدأ المراجعة</button>
-      <p class="shortcuts-note">اختصارات: <code>Space</code> للجواب • <code>1-4</code> للتقييم • <code>Esc</code> للإنهاء</p>
-      <div id="reviewProgressWrap" class="review-progress-wrap" style="display: none;">
-        <div class="review-progress-bar"><div id="reviewProgressFill" class="review-progress-fill"></div></div>
-        <span id="reviewProgressText" class="review-progress-text">0 / 0</span>
-      </div>
       <div id="reviewBox"></div>
-      <div id="sessionStrugglesBox"></div>
     </section>
 
-    <section class="card cards-library-section">
+    <section class="card">
       <h2>📚 بطاقاتي</h2>
-      <input id="searchInput" placeholder="ابحث..." oninput="renderCards()">
-      <br><br>
       <div id="cards"></div>
     </section>
   </div>
 
-  <!-- Drawer (خارج container) -->
-  <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleStudyDrawer(false)"></div>
+  <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
   <aside id="studyDrawer" class="study-drawer">
     <div class="drawer-header">
-      <h3>🧰 مترجم ومحاضرات</h3>
-      <button type="button" class="drawer-close-btn" onclick="toggleStudyDrawer(false)">✕</button>
+      <span>⚙️ الإعدادات</span>
+      <button class="drawer-close-btn" onclick="toggleDrawer()">✕</button>
     </div>
     <div class="drawer-tabs">
-      <button type="button" class="drawer-tab-btn active" id="tabBtnTranslator" onclick="switchDrawerTab('translator')">🌐 المترجم</button>
-      <button type="button" class="drawer-tab-btn" id="tabBtnLectures" onclick="switchDrawerTab('lectures')">📄 المحاضرات</button>
+      <button class="drawer-tab-btn active" onclick="switchTab('trans')">🌐 المترجم</button>
+      <button class="drawer-tab-btn" onclick="switchTab('lect')">📄 المحاضرات</button>
     </div>
-    <div id="drawerTabTranslator" class="drawer-tab-panel active">
-      <div class="translator-controls">
-        <select id="medTransDir">
-          <option value="en|ar">إنجليزي ← عربي</option>
-          <option value="ar|en">عربي ← إنجليزي</option>
-        </select>
-        <input id="medTransInput" placeholder="اكتب مصطلح..." onkeydown="if(event.key==='Enter'){translateMedicalTerm();}">
-        <button type="button" class="btn" onclick="translateMedicalTerm()">ترجمة</button>
-      </div>
-      <div id="medTransResult" class="translator-result empty-state">اكتب مصطلحاً واضغط ترجمة.</div>
+    <div id="tabTrans" class="drawer-tab-panel active">
+      <p style="color: var(--text-muted);">المترجم قيد التطوير...</p>
     </div>
-    <div id="drawerTabLectures" class="drawer-tab-panel">
-      <div class="lecture-upload-bar">
-        <label class="btn secondary-btn import-label">➕ تحميل ملف
-          <input type="file" id="lectureFileInput" accept=".pdf,image/*,.txt" multiple onchange="handleLectureFilesUpload(event)" hidden>
-        </label>
-      </div>
-      <div id="lectureFilesList" class="lecture-files-list"></div>
-      <div id="lectureWorkspace" class="lecture-workspace" style="display: none;">
-        <div class="lecture-active-bar">
-          <strong id="activeLectureTitle">اختر محاضرة</strong>
-          <div class="header-tools">
-            <button type="button" class="tool-btn" onclick="toggleLectureFullScreen()">⛶ ملء الشاشة</button>
-            <button type="button" class="tool-btn" onclick="renameActiveLecture()">✏️ تغيير الاسم</button>
-          </div>
-        </div>
-        <div id="lectureStage" class="lecture-stage"><div id="lectureContentHost" class="lecture-content-host"></div></div>
-      </div>
+    <div id="tabLect" class="drawer-tab-panel">
+      <p style="color: var(--text-muted);">عارض المحاضرات قيد التطوير...</p>
     </div>
   </aside>
 
-  <!-- Timer (خارج container) -->
-  <div id="floatingTimerModal" class="floating-timer mode-work">
+  <div id="floatingTimerModal" class="floating-timer">
     <div class="floating-timer-top">
-      <span>⏱ المؤقت (<span id="timerLabel">تركيز</span>)</span>
-      <button type="button" class="floating-collapse-btn" onclick="toggleFloatingTimerMinimize()">_</button>
+      <span>⏱ المؤقت</span>
+      <button class="floating-collapse-btn" onclick="document.getElementById('floatingTimerModal').classList.toggle('minimized')">_</button>
     </div>
     <div class="floating-timer-body">
-      <div id="timerDisplay" class="floating-timer-clock">25:00</div>
+      <div class="floating-timer-clock" id="timerDisplay">25:00</div>
       <div class="floating-timer-actions">
-        <button type="button" class="tool-btn" id="timerToggleBtn" onclick="toggleTimer()">ابدأ</button>
-        <button type="button" class="tool-btn" onclick="switchTimerMode()">25/5</button>
-        <button type="button" class="tool-btn" onclick="resetTimer()">تصفير</button>
+        <button class="tool-btn" onclick="toggleTimer()" id="timerToggleBtn">ابدأ</button>
       </div>
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script>
+    // ===== JS كامل ومستقل =====
+    let cards = JSON.parse(localStorage.getItem("medstep_cards")) || [];
+    let timerInterval = null;
+    let timerRunning = false;
+    let seconds = 25 * 60;
+
+    function saveToStorage() {
+      localStorage.setItem("medstep_cards", JSON.stringify(cards));
+    }
+
+    function getSubjectIcon(name) {
+      // أيقونة افتراضية بسيطة
+      return "📚";
+    }
+
+    function renderCards() {
+      const box = document.getElementById('cards');
+      box.innerHTML = "";
+      if (cards.length === 0) { box.innerHTML = '<p style="text-align:center; color:var(--text-muted)">لا توجد بطاقات.</p>'; return; }
+      
+      cards.forEach(card => {
+        box.innerHTML += `
+          <div class="flip-card" onclick="this.classList.toggle('flipped')">
+            <div class="flip-card-inner">
+              <div class="flip-card-front">
+                <div class="card-top">
+                  <span class="card-subject">${getSubjectIcon(card.subject)} ${card.subject}</span>
+                  <span>👆 اضغط للقلب</span>
+                </div>
+                <div class="card-question">${card.question}</div>
+                <div class="card-top" style="justify-content: flex-end;">
+                   <button class="delete-btn" onclick="event.stopPropagation(); deleteCard(${card.id})">حذف</button>
+                </div>
+              </div>
+              <div class="flip-card-back">
+                <div class="card-top">
+                  <span>💡 الجواب</span>
+                </div>
+                <div class="card-answer">${card.answer}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function renderSubjects() {
+      const slider = document.getElementById('subjectsSlider');
+      const subjects = ["الكل", ...new Set(cards.map(c => c.subject))];
+      slider.innerHTML = subjects.map(sub => `
+        <div class="subject-chip" onclick="filterSubject('${sub}')">
+          ${sub}
+        </div>
+      `).join('');
+    }
+
+    function saveCard() {
+      const q = document.getElementById('question').value.trim();
+      const a = document.getElementById('answer').value.trim();
+      const s = document.getElementById('subject').value;
+      if (!q || !a) return alert("املأ السؤال والجواب!");
+      cards.push({ id: Date.now(), subject: s, question: q, answer: a });
+      saveToStorage();
+      renderCards();
+      renderSubjects();
+      document.getElementById('question').value = "";
+      document.getElementById('answer').value = "";
+    }
+
+    function deleteCard(id) {
+      cards = cards.filter(c => c.id !== id);
+      saveToStorage();
+      renderCards();
+      renderSubjects();
+    }
+
+    function toggleDrawer() {
+      document.getElementById('studyDrawer').classList.toggle('open');
+      document.getElementById('studyDrawerBackdrop').classList.toggle('open');
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.drawer-tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.drawer-tab-btn').forEach(b => b.classList.remove('active'));
+      if(tab === 'trans') { document.getElementById('tabTrans').classList.add('active'); document.querySelectorAll('.drawer-tab-btn')[0].classList.add('active'); }
+      else { document.getElementById('tabLect').classList.add('active'); document.querySelectorAll('.drawer-tab-btn')[1].classList.add('active'); }
+    }
+
+    function toggleDarkMode() {
+      document.body.classList.toggle('light-mode');
+    }
+
+    function toggleTimer() {
+      timerRunning = !timerRunning;
+      document.getElementById('timerToggleBtn').textContent = timerRunning ? "إيقاف" : "ابدأ";
+      if (timerRunning) {
+        timerInterval = setInterval(() => {
+          seconds--;
+          const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+          const s = (seconds % 60).toString().padStart(2, '0');
+          document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+          if (seconds <= 0) { clearInterval(timerInterval); timerRunning = false; }
+        }, 1000);
+      } else {
+        clearInterval(timerInterval);
+      }
+    }
+
+    function startReview() {
+      // دالة تجريبية بسيطة
+      alert("جلسة المراجعة ستكون متاحة قريباً!");
+    }
+
+    // التهيئة
+    renderCards();
+    renderSubjects();
+  </script>
 </body>
 </html>
