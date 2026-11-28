@@ -1055,13 +1055,16 @@ function renderSubjects() {
     const isSelected = selectedSubject === subjName;
     const dueBadge = dueCount > 0 ? `<span class="subject-due-badge">⚡ ${dueCount}</span>` : "";
 
-    html += `
-      <div class="subject-chip ${isSelected ? "active" : ""}" data-subject="${escapeHtml(subjName)}" onclick="selectSubjectFilter(this.dataset.subject, event)">
-        <span>📚 ${escapeHtml(subjName)}</span>
-        ${dueBadge}
-        <span class="subject-count">${list.length}</span>
-      </div>
-    `;
+  html += `
+  <div class="subject-chip ${isSelected ? "active" : ""}" data-subject="${escapeHtml(subjName)}" onclick="selectSubjectFilter(this.dataset.subject, event)">
+    <span style="display: inline-flex; align-items: center; gap: 6px;">
+      ${getSubjectIcon(subjName)}
+      <span>${escapeHtml(subjName)}</span>
+    </span>
+    ${dueBadge}
+    <span class="subject-count">${list.length}</span>
+  </div>
+`;
   });
 
   slider.innerHTML = html;
