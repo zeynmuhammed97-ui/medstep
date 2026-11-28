@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MedStep - خطوة يومية نحو طبيب أفضل</title>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <!-- تم تصحيح اسم الملف هنا: style.css بدلاً من styles.css -->
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,9 +15,9 @@
         <p>خطوة يومية نحو طبيب أفضل</p>
       </div>
       <div class="header-tools">
-        <button class="tool-btn" onclick="toggleDrawer()">🌐 المترجم والمحاضرات</button>
-        <button class="tool-btn" id="themeToggleBtn" onclick="toggleDarkMode()" title="تبديل المظهر">🌙</button>
-        <button class="tool-btn" onclick="startReview()">▶️ مراجعة</button>
+        <button type="button" class="tool-btn" onclick="toggleDrawer()">🌐 المترجم والمحاضرات</button>
+        <button type="button" class="tool-btn" id="themeToggleBtn" onclick="toggleDarkMode()" title="تبديل المظهر">🌙</button>
+        <button type="button" class="tool-btn" onclick="startReview()">▶️ مراجعة</button>
       </div>
     </header>
 
@@ -39,13 +38,32 @@
       </select>
       <input id="question" placeholder="اكتب السؤال (مثال: ما هي آلية عمل الأسبرين؟)">
       <textarea id="answer" placeholder="اكتب الجواب بالتفصيل..."></textarea>
-      <button class="btn" style="width: 100%;" onclick="saveCard()">حفظ البطاقة</button>
+
+      <div class="image-upload-box">
+        <label class="tool-btn" for="cardImageInput" style="cursor: pointer;">
+          🖼️ إرفاق صورة (اختياري)
+        </label>
+        <input type="file" id="cardImageInput" accept="image/*" style="display: none;" onchange="handleCardImageSelect(event)">
+        <button type="button" class="tool-btn" id="clearImageBtn" onclick="clearCardImage()" style="display: none;">
+          ✕ إزالة الصورة
+        </button>
+        <span id="imageStatusText" style="font-size: 12px; color: var(--text-muted);">لم يتم اختيار صورة</span>
+      </div>
+
+      <div id="imagePreviewWrap" class="image-preview-wrap" style="display: none;">
+        <img id="cardImagePreview" alt="معاينة الصورة">
+      </div>
+
+      <button type="button" class="btn" style="width: 100%;" onclick="saveCard()">حفظ البطاقة</button>
     </section>
 
     <section class="card" id="reviewSection" style="display: none;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 15px;">
         <h2 style="margin: 0;">🧠 جلسة المراجعة</h2>
-        <button class="delete-btn" onclick="endReview()">إنهاء الجلسة</button>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button type="button" class="tool-btn" id="fullscreenReviewBtn" onclick="toggleFullScreenReview()">⛶ ملء الشاشة</button>
+          <button type="button" class="delete-btn" onclick="endReview()">إنهاء الجلسة</button>
+        </div>
       </div>
       <div id="reviewBox"></div>
     </section>
@@ -61,12 +79,12 @@
   <aside id="studyDrawer" class="study-drawer">
     <div class="drawer-header">
       <span>🌐 مترجم وملفات المحاضرات</span>
-      <button class="drawer-close-btn" onclick="toggleDrawer()" title="إغلاق">✕</button>
+      <button type="button" class="drawer-close-btn" onclick="toggleDrawer()" title="إغلاق">✕</button>
     </div>
 
     <div class="drawer-tabs">
-      <button class="drawer-tab-btn active" onclick="switchTab('trans')">🌐 المترجم الطبي</button>
-      <button class="drawer-tab-btn" onclick="switchTab('lect')">📄 ملفات المحاضرات</button>
+      <button type="button" class="drawer-tab-btn active" onclick="switchTab('trans')">🌐 المترجم الطبي</button>
+      <button type="button" class="drawer-tab-btn" onclick="switchTab('lect')">📄 ملفات المحاضرات</button>
     </div>
 
     <div id="tabTrans" class="drawer-tab-panel active">
@@ -75,7 +93,7 @@
         <option value="ar|en">عربي ← إنجليزي</option>
       </select>
       <input id="medicalTermInput" placeholder="اكتب مصطلحاً طبياً..." onkeydown="if(event.key==='Enter') translateMedicalTerm()">
-      <button class="btn" style="width: 100%;" onclick="translateMedicalTerm()">ترجمة</button>
+      <button type="button" class="btn" style="width: 100%;" onclick="translateMedicalTerm()">ترجمة</button>
       <div id="translationResult" class="translation-result-box">
         اكتب مصطلحاً طبياً واضغط «ترجمة».
       </div>
@@ -95,14 +113,14 @@
   <div id="floatingTimerModal" class="floating-timer">
     <div class="floating-timer-top">
       <span>⏱️ المؤقت (تركيز)</span>
-      <button class="floating-collapse-btn" id="timerCollapseBtn" onclick="toggleMinimizeTimer()">_</button>
+      <button type="button" class="floating-collapse-btn" id="timerCollapseBtn" onclick="toggleMinimizeTimer()">_</button>
     </div>
     <div class="floating-timer-body">
       <div class="floating-timer-clock" id="timerDisplay">25:00</div>
       <div class="floating-timer-actions">
-        <button class="timer-btn-primary" onclick="toggleTimer()" id="timerToggleBtn">ابدأ</button>
-        <button class="timer-btn-sec" onclick="switchPomodoroMode()" id="timerModeBtn">25/5</button>
-        <button class="timer-btn-sec" onclick="resetTimer()">تصفير</button>
+        <button type="button" class="timer-btn-primary" onclick="toggleTimer()" id="timerToggleBtn">ابدأ</button>
+        <button type="button" class="timer-btn-sec" onclick="switchPomodoroMode()" id="timerModeBtn">25/5</button>
+        <button type="button" class="timer-btn-sec" onclick="resetTimer()">تصفير</button>
       </div>
     </div>
   </div>
