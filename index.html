@@ -22,7 +22,7 @@
         <p>خطوة يومية نحو طبيب أفضل</p>
       </div>
 
-    <div class="header-tools">
+      <div class="header-tools">
         <button type="button" class="tool-btn" onclick="toggleStudyDrawer()">
           ☰ مترجم ومحاضرات
         </button>
@@ -33,6 +33,7 @@
           🎯 وضع التركيز
         </button>
       </div>
+    </header>
 
     <section class="card stats-backup-card">
       <div>
@@ -153,6 +154,95 @@
 
   </div>
 
+  <!-- خلفية معتمة عند فتح القائمة الجانبية -->
+  <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleStudyDrawer(false)"></div>
+
+  <!-- قائمة جانبية مخفية للمترجم وملفات المحاضرات -->
+  <aside id="studyDrawer" class="study-drawer" aria-label="القائمة الجانبية للمترجم والمحاضرات">
+    <div class="drawer-header">
+      <h3>🧰 مترجم وملفات المحاضرات</h3>
+      <button type="button" class="drawer-close-btn" onclick="toggleStudyDrawer(false)" title="إغلاق">✕</button>
+    </div>
+
+    <div class="drawer-tabs">
+      <button type="button" class="drawer-tab-btn active" id="tabBtnTranslator" onclick="switchDrawerTab('translator')">
+        🌐 المترجم الطبي
+      </button>
+      <button type="button" class="drawer-tab-btn" id="tabBtnLectures" onclick="switchDrawerTab('lectures')">
+        📄 ملفات المحاضرات
+      </button>
+    </div>
+
+    <!-- تبويب المترجم الطبي -->
+    <div id="drawerTabTranslator" class="drawer-tab-panel active">
+      <div class="translator-controls">
+        <select id="medTransDir">
+          <option value="en|ar">إنجليزي ← عربي</option>
+          <option value="ar|en">عربي ← إنجليزي</option>
+        </select>
+
+        <input id="medTransInput" placeholder="اكتب مصطلحاً طبياً أو عرضاً أو دواءً (مثال: Dyspnea أو زلة تنفسية)" onkeydown="if(event.key==='Enter'){translateMedicalTerm();}">
+
+        <button type="button" class="btn" onclick="translateMedicalTerm()">
+          ترجمة
+        </button>
+      </div>
+
+      <div id="medTransResult" class="translator-result empty-state">
+        اكتب مصطلحاً طبياً واضغط «ترجمة» لعرض المعنى والبادئات/الجذور إن توفرت.
+      </div>
+    </div>
+
+    <!-- تبويب ملفات المحاضرات وأدوات التحديد -->
+    <div id="drawerTabLectures" class="drawer-tab-panel">
+      <div class="lecture-upload-bar">
+        <label class="btn secondary-btn import-label">
+          ➕ تحميل ملف محاضرة
+          <input type="file" id="lectureFileInput" accept=".pdf,image/*,.txt,.html" multiple onchange="handleLectureFilesUpload(event)" hidden>
+        </label>
+      </div>
+
+      <div id="lectureFilesList" class="lecture-files-list"></div>
+
+      <div id="lectureWorkspace" class="lecture-workspace" style="display: none;">
+        <div class="lecture-active-bar">
+          <strong id="activeLectureTitle">اختر محاضرة</strong>
+          <button type="button" class="tool-btn" onclick="renameActiveLecture()">✏️ تغيير الاسم</button>
+        </div>
+
+        <!-- شريط أدوات القلم والهايلايتر والممحاة -->
+        <div class="annotation-toolbar">
+          <button type="button" class="tool-btn active-tool" id="toolPenBtn" onclick="setAnnotationTool('pen')">
+            ✏️ قلم
+          </button>
+          <button type="button" class="tool-btn" id="toolHighlighterBtn" onclick="setAnnotationTool('highlighter')">
+            🖍️ هايلايتر
+          </button>
+          <button type="button" class="tool-btn" id="toolEraserBtn" onclick="setAnnotationTool('eraser')">
+            🧽 ممحاة
+          </button>
+
+          <div class="highlighter-colors" id="highlighterColorsGroup" title="ألوان الهايلايتر والقلم">
+            <button type="button" class="color-swatch active" data-color="#ffe066" style="background:#ffe066;" onclick="selectAnnotationColor('#ffe066', this)"></button>
+            <button type="button" class="color-swatch" data-color="#8ce99a" style="background:#8ce99a;" onclick="selectAnnotationColor('#8ce99a', this)"></button>
+            <button type="button" class="color-swatch" data-color="#74c0fc" style="background:#74c0fc;" onclick="selectAnnotationColor('#74c0fc', this)"></button>
+            <button type="button" class="color-swatch" data-color="#faa2c1" style="background:#faa2c1;" onclick="selectAnnotationColor('#faa2c1', this)"></button>
+          </div>
+
+          <button type="button" class="delete-btn" onclick="clearCurrentLectureAnnotations()">
+            🗑 مسح التخطيط
+          </button>
+        </div>
+
+        <!-- مساحة عرض الملف مع طبقة الرسم التفاعلية -->
+        <div id="lectureStage" class="lecture-stage">
+          <div id="lectureContentHost" class="lecture-content-host"></div>
+          <canvas id="lectureAnnotationCanvas" class="lecture-annotation-canvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </aside>
+
   <!-- نافذة المؤقت العائمة الثابتة -->
   <div id="floatingTimerModal" class="floating-timer mode-work" role="region" aria-label="نافذة المؤقت">
     <div class="floating-timer-top">
@@ -173,23 +263,3 @@
 
 </body>
 </html>
-<section class="card translator-section-card">
-      <h2>🌐 مترجم المصطلحات الطبية</h2>
-
-      <div class="translator-controls">
-        <select id="medTransDir">
-          <option value="en|ar">إنجليزي ← عربي</option>
-          <option value="ar|en">عربي ← إنجليزي</option>
-        </select>
-
-        <input id="medTransInput" placeholder="اكتب مصطلحاً طبياً أو عرضاً أو دواءً (مثال: Dyspnea أو زلة تنفسية)" onkeydown="if(event.key==='Enter'){translateMedicalTerm();}">
-
-        <button type="button" class="btn" onclick="translateMedicalTerm()">
-          ترجمة
-        </button>
-      </div>
-
-      <div id="medTransResult" class="translator-result empty-state">
-        اكتب مصطلحاً طبياً واضغط «ترجمة» لعرض المعنى والبادئات/الجذور إن توفرت.
-      </div>
-    </section>
