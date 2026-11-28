@@ -54,7 +54,7 @@ JSON.stringify(cards)
 
 renderCards();
 updateStats();
-
+renderSubjects();
 }
 
 function renderCards(){
