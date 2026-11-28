@@ -1168,8 +1168,28 @@ function selectLectureFile(id) {
       </div>
     `;
   } else {
-    host.innerHTML = `<div class="lecture-text-view" style="padding: 20px; white-space: pre-wrap; text-align: right;">${escapeHtml(lec.data)}</div>`;
+    
+  host.innerHTML = `<div class="lecture-text-view" style="padding: 20px; white-space: pre-wrap; text-align: right;">${escapeHtml(lec.data)}</div>`;
   }
+  // --- دالة آمنة لفتح ملفات الـ PDF والملفات الكبيرة بدون تعليق المتصفح ---
+function openPdfBlob(dataUrl) {
+  try {
+    const arr = dataUrl.split(',');
+    const mime = arr[0].match(/:(.*?);/)[1];
+    const bstr = atob(arr[1]);
+    let n = bstr.length;
+    const u8arr = new Uint8Array(n);
+    while (n--) {
+      u8arr[n] = bstr.charCodeAt(n);
+    }
+    const blob = new Blob([u8arr], { type: mime });
+    const blobUrl = URL.createObjectURL(blob);
+    window.open(blobUrl, '_blank');
+  } catch (e) {
+    // في حال حدث أي استثناء، يتم فتح الرابط بالطريقة العادية كخيار بديل
+    window.open(dataUrl, '_blank');
+  }
+}
 }
 
 function deleteLectureFile(id) {
