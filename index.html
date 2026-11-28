@@ -204,14 +204,21 @@
 
       <div id="lectureFilesList" class="lecture-files-list"></div>
 
-      <div id="lectureWorkspace" class="lecture-workspace" style="display: none;">
-        <div class="lecture-active-bar">
+     <div class="lecture-active-bar">
           <strong id="activeLectureTitle">اختر محاضرة</strong>
-          <button type="button" class="tool-btn" onclick="renameActiveLecture()">✏️ تغيير الاسم</button>
+          <div class="header-tools">
+            <button type="button" class="tool-btn" id="lectureFullscreenBtn" onclick="toggleLectureFullScreen()">
+              ⛶ ملء الشاشة
+            </button>
+            <button type="button" class="tool-btn" onclick="renameActiveLecture()">✏️ تغيير الاسم</button>
+          </div>
         </div>
 
-        <!-- شريط أدوات القلم والهايلايتر والممحاة -->
+        <!-- شريط أدوات السهم والقلم والهايلايتر والممحاة -->
         <div class="annotation-toolbar">
+          <button type="button" class="tool-btn" id="toolPointerBtn" onclick="setAnnotationTool('pointer')">
+            ➤ سهم
+          </button>
           <button type="button" class="tool-btn active-tool" id="toolPenBtn" onclick="setAnnotationTool('pen')">
             ✏️ قلم
           </button>
