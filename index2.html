@@ -8,8 +8,8 @@
   <style>
     :root {
       --bg-page: #0a0a12;
-      --bg-card: rgba(20, 15, 30, 0.85);
-      --bg-soft: rgba(40, 25, 60, 0.8);
+      --bg-card: rgba(20, 15, 30, 0.88);
+      --bg-soft: rgba(40, 25, 60, 0.82);
       --primary-main: #a855f7;
       --accent-main: #ec4899;
       --text-main: #ffffff;
@@ -59,7 +59,7 @@
       display: flex;
       flex-direction: column;
       gap: 20px;
-      padding-bottom: 80px;
+      padding-bottom: 120px;
     }
 
     header {
@@ -101,7 +101,7 @@
       color: #fff;
       border: none;
       border-radius: 10px;
-      padding: 11px 20px;
+      padding: 10px 20px;
       font-weight: 700;
       cursor: pointer;
       font-family: inherit;
@@ -115,7 +115,7 @@
       color: var(--text-main);
       border: 1px solid var(--border-soft);
       border-radius: 10px;
-      padding: 9px 14px;
+      padding: 8px 14px;
       font-weight: 600;
       cursor: pointer;
       font-family: inherit;
@@ -217,51 +217,189 @@
     .btn-hard { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
     .btn-easy { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
 
-    /* القائمة الجانبية */
-    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9998; display: none; }
+    /* النافذة الجانبية (مترجم وملفات المحاضرات) */
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 9998; display: none; }
     .drawer-backdrop.open { display: block; }
     .study-drawer {
       position: fixed;
       top: 0;
       left: 0;
-      width: min(400px, 90vw);
+      width: min(440px, 92vw);
       height: 100vh;
-      background: var(--bg-card);
+      background: #140c24;
       border-right: 1px solid var(--border-soft);
       z-index: 9999;
       transform: translateX(-100%);
       transition: transform 0.3s ease;
       display: flex;
       flex-direction: column;
+      color: #ffffff;
+    }
+    body.light-mode .study-drawer {
+      background: #ffffff;
+      color: #1e293b;
     }
     .study-drawer.open { transform: translateX(0); }
-    .drawer-header { padding: 15px; background: var(--gradient-primary); display: flex; justify-content: space-between; align-items: center; color: #fff; font-weight: 700; }
-    .drawer-close-btn { background: transparent; border: none; color: #fff; cursor: pointer; font-size: 18px; padding: 0 5px; }
-    .drawer-tabs { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border-soft); }
-    .drawer-tab-btn { flex: 1; padding: 8px; background: transparent; border: 1px solid var(--border-soft); color: var(--text-main); border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 13px; }
-    .drawer-tab-btn.active { background: var(--primary-main); color: #fff; border-color: transparent; }
-    .drawer-tab-panel { display: none; padding: 15px; overflow-y: auto; flex: 1; }
+    .drawer-header {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      font-size: 17px;
+    }
+    .drawer-close-btn {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid var(--border-soft);
+      color: inherit;
+      cursor: pointer;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .drawer-close-btn:hover { background: var(--primary-main); color: #fff; }
+    .drawer-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .drawer-tab-btn {
+      flex: 1;
+      padding: 8px 10px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border-soft);
+      color: inherit;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      transition: 0.2s;
+    }
+    .drawer-tab-btn.active {
+      background: var(--gradient-primary);
+      color: #fff;
+      border-color: transparent;
+    }
+    .drawer-tab-panel { display: none; padding: 16px; overflow-y: auto; flex: 1; }
     .drawer-tab-panel.active { display: block; }
 
-    /* المؤقت العائم */
+    .translation-result-box {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border-soft);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    .upload-dropzone {
+      border: 2px dashed var(--border-soft);
+      border-radius: 12px;
+      padding: 18px;
+      text-align: center;
+      background: var(--bg-soft);
+      cursor: pointer;
+      transition: 0.2s;
+      margin-bottom: 14px;
+    }
+    .upload-dropzone:hover { border-color: var(--primary-main); }
+    .lecture-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border-soft);
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    /* المؤقت العائم الأصلي (أسفل اليسار) */
     .floating-timer {
       position: fixed;
       bottom: 20px;
       left: 20px;
       z-index: 9997;
-      background: var(--bg-card);
-      border: 1px solid var(--primary-main);
-      border-radius: 12px;
-      width: 210px;
+      background: #170e29;
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      width: 245px;
       overflow: hidden;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45);
+      color: #ffffff;
     }
-    .floating-timer-top { background: var(--gradient-primary); padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; color: #fff; font-weight: 700; font-size: 13px; }
-    .floating-timer-body { padding: 12px; text-align: center; }
-    .floating-timer-clock { font-size: 24px; font-weight: 800; color: var(--primary-main); margin-bottom: 8px; font-variant-numeric: tabular-nums; }
-    .floating-timer-actions { display: flex; gap: 6px; justify-content: center; }
+    body.light-mode .floating-timer {
+      background: #ffffff;
+      color: #1e293b;
+    }
+    .floating-timer-top {
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 14px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .floating-timer-body { padding: 14px; text-align: center; }
+    .floating-timer-clock {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 12px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+    }
+    .floating-timer-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      align-items: center;
+    }
+    .timer-btn-primary {
+      background: var(--gradient-primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 16px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .timer-btn-sec {
+      background: var(--bg-soft);
+      color: var(--text-main);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .timer-btn-sec:hover { border-color: var(--primary-main); }
     .floating-timer.minimized .floating-timer-body { display: none; }
-    .floating-collapse-btn { background: rgba(255,255,255,0.2); border: none; color: #fff; padding: 2px 8px; border-radius: 4px; cursor: pointer; }
+    .floating-collapse-btn {
+      background: var(--bg-soft);
+      border: 1px solid var(--border-soft);
+      color: var(--text-main);
+      padding: 0 8px;
+      height: 24px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: 700;
+      line-height: 1;
+    }
   </style>
 </head>
 <body>
@@ -272,7 +410,7 @@
         <p>خطوة يومية نحو طبيب أفضل</p>
       </div>
       <div class="header-tools">
-        <button class="tool-btn" onclick="toggleDrawer()">🧰 المكتبة</button>
+        <button class="tool-btn" onclick="toggleDrawer()">🌐 المترجم والمحاضرات</button>
         <button class="tool-btn" id="themeToggleBtn" onclick="toggleDarkMode()" title="تبديل المظهر">🌙</button>
         <button class="tool-btn" onclick="startReview()">▶️ مراجعة</button>
       </div>
@@ -312,55 +450,97 @@
     </section>
   </div>
 
-  <!-- القائمة الجانبية -->
+  <!-- النافذة الجانبية: مترجم وملفات المحاضرات -->
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
   <aside id="studyDrawer" class="study-drawer">
     <div class="drawer-header">
-      <span>🧰 أدوات الدراسة</span>
-      <button class="drawer-close-btn" onclick="toggleDrawer()">✕</button>
+      <span>🌐 مترجم وملفات المحاضرات</span>
+      <button class="drawer-close-btn" onclick="toggleDrawer()" title="إغلاق">✕</button>
     </div>
+
     <div class="drawer-tabs">
-      <button class="drawer-tab-btn active" onclick="switchTab('trans')">🌐 المترجم</button>
-      <button class="drawer-tab-btn" onclick="switchTab('lect')">📄 المحاضرات</button>
+      <button class="drawer-tab-btn active" onclick="switchTab('trans')">🌐 المترجم الطبي</button>
+      <button class="drawer-tab-btn" onclick="switchTab('lect')">📄 ملفات المحاضرات</button>
     </div>
+
+    <!-- تبويب المترجم الطبي -->
     <div id="tabTrans" class="drawer-tab-panel active">
-      <p style="color: var(--text-muted); font-size: 14px;">المترجم الطبي قيد التطوير...</p>
+      <select id="translateDirection">
+        <option value="en|ar">إنجليزي ← عربي</option>
+        <option value="ar|en">عربي ← إنجليزي</option>
+      </select>
+      <input id="medicalTermInput" placeholder="اكتب مصطلحاً طبياً أو عرضاً أو دواءً (مثال: Dyspnea أو زلة تنفسية)" onkeydown="if(event.key==='Enter') translateMedicalTerm()">
+      <button class="btn" style="width: 100%;" onclick="translateMedicalTerm()">ترجمة</button>
+
+      <div id="translationResult" class="translation-result-box">
+        اكتب مصطلحاً طبياً واضغط «ترجمة» لعرض المعنى والبادئات/الجذور إن توفرت.
+      </div>
     </div>
+
+    <!-- تبويب ملفات المحاضرات -->
     <div id="tabLect" class="drawer-tab-panel">
-      <p style="color: var(--text-muted); font-size: 14px;">عارض المحاضرات قيد التطوير...</p>
+      <label class="upload-dropzone" for="lectureFileInput">
+        <div style="font-weight: 700; margin-bottom: 4px;">+ تحميل ملف محاضرة</div>
+        <div style="font-size: 12px; color: var(--text-muted);">PDF أو صور (JPG, PNG)</div>
+      </label>
+      <input type="file" id="lectureFileInput" accept=".pdf,image/*" multiple style="display: none;" onchange="handleLectureUpload(event)">
+
+      <div id="lecturesList">
+        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">
+          لم تقم بإرفاق أي ملفات محاضرة بعد. اضغط فوق لإضافة ملف PDF أو صور.
+        </p>
+      </div>
     </div>
   </aside>
 
-  <!-- المؤقت العائم -->
+  <!-- المؤقت العائم الأصلي -->
   <div id="floatingTimerModal" class="floating-timer">
     <div class="floating-timer-top">
-      <span>⏱ مؤقت التركيز</span>
-      <button class="floating-collapse-btn" onclick="document.getElementById('floatingTimerModal').classList.toggle('minimized')">_</button>
+      <span>⏱️ المؤقت (تركيز)</span>
+      <button class="floating-collapse-btn" onclick="document.getElementById('floatingTimerModal').classList.toggle('minimized')" title="تصغير/توسيع">_</button>
     </div>
     <div class="floating-timer-body">
       <div class="floating-timer-clock" id="timerDisplay">25:00</div>
       <div class="floating-timer-actions">
-        <button class="tool-btn" onclick="toggleTimer()" id="timerToggleBtn">ابدأ</button>
-        <button class="tool-btn" onclick="resetTimer()" title="إعادة ضبط">↺</button>
+        <button class="timer-btn-primary" onclick="toggleTimer()" id="timerToggleBtn">ابدأ</button>
+        <button class="timer-btn-sec" onclick="switchPomodoroMode()" id="timerModeBtn" title="تبديل بين 25 دقيقة تركيز و 5 دقائق راحة">25/5</button>
+        <button class="timer-btn-sec" onclick="resetTimer()" title="تصفير">تصفير</button>
       </div>
     </div>
   </div>
 
   <script>
     let cards = JSON.parse(localStorage.getItem("medstep_cards")) || [];
+    let lectures = JSON.parse(localStorage.getItem("medstep_lectures")) || [];
     let currentFilter = "الكل";
-    
+
     // متغيرات المراجعة
     let reviewQueue = [];
     let reviewTotal = 0;
     let showReviewAnswer = false;
 
-    // متغيرات المؤقت
+    // متغيرات المؤقت (25 دقيقة تركيز / 5 دقائق استراحة)
     let timerInterval = null;
     let timerRunning = false;
+    let isBreakMode = false;
     let seconds = 25 * 60;
 
-    // تعقيم النصوص لمنع تداخل الرموز الطبية مثل < و > مع HTML
+    // قاموس طبي سريع للمصطلحات الشائعة والبادئات
+    const medicalDictionary = {
+      "dyspnea": { ar: "زلة تنفسية / ضيق في التنفس", root: "Dys- (صعب/مضطرب) + -pnea (تنفس)" },
+      "tachycardia": { ar: "تسرّع القلب (زيادة معدل نبض القلب عن 100/دقيقة)", root: "Tachy- (سريع) + cardi- (قلب) + -ia (حالة)" },
+      "bradycardia": { ar: "بطء القلب (انخفاض معدل نبض القلب عن 60/دقيقة)", root: "Brady- (بطيء) + cardi- (قلب) + -ia (حالة)" },
+      "hypertension": { ar: "فرط ضغط الدم / ارتفاع ضغط الدم", root: "Hyper- (مفرط/مرتفع) + tension (ضغط/توتر)" },
+      "hypotension": { ar: "انخفاض ضغط الدم", root: "Hypo- (منخفض/دون الطبيعي) + tension (ضغط)" },
+      "edema": { ar: "وذمة / تورّم ناتج عن تجمّع السوائل", root: "Oidema (تورّم/انتفاخ)" },
+      "anemia": { ar: "فقر الدم", root: "An- (نقص/غياب) + -emia (حالة الدم)" },
+      "nephritis": { ar: "التهاب الكلية", root: "Nephr- (كلية) + -itis (التهاب)" },
+      "hepatitis": { ar: "التهاب الكبد", root: "Hepat- (كبد) + -itis (التهاب)" },
+      "pneumonia": { ar: "ذات الرئة / التهاب رئوي", root: "Pneumon- (رئة) + -ia (حالة)" },
+      "ischemia": { ar: "نقص التروية الدموية", root: "Isch- (حبس/منع) + -emia (دم)" },
+      "infarction": { ar: "احتشاء (تموّت نسيجي بسبب نقص التروية)", root: "Infarctus (محشو/مسدود)" }
+    };
+
     function escapeHTML(str) {
       const div = document.createElement('div');
       div.textContent = str;
@@ -373,8 +553,8 @@
 
     function renderCards() {
       const box = document.getElementById('cards');
-      const filteredCards = currentFilter === "الكل" 
-        ? cards 
+      const filteredCards = currentFilter === "الكل"
+        ? cards
         : cards.filter(c => c.subject === currentFilter);
 
       document.getElementById('cardsCount').textContent = filteredCards.length;
@@ -382,7 +562,7 @@
 
       if (filteredCards.length === 0) {
         box.innerHTML = `<p style="text-align:center; color:var(--text-muted); grid-column: 1/-1; padding: 20px;">
-          ${cards.length === 0 ? 'لا توجد بطاقات بعد. أضف أول بطاقة طبية لك!' : 'لا توجد بطاقات في هذه المادة.'}
+          ${cards.length === 0 ? 'لا توجد بطاقات بعد. أضف أول بطاقة طبية لك!' : 'لا توجد بطاقات مطابقة للفلتر الحالي.'}
         </p>`;
         return;
       }
@@ -416,8 +596,7 @@
     function renderSubjects() {
       const slider = document.getElementById('subjectsSlider');
       const uniqueSubjects = [...new Set(cards.map(c => c.subject))];
-      
-      // إذا حُذفت كل بطاقات المادة المختارة حالياً، نعود للكل
+
       if (currentFilter !== "الكل" && !uniqueSubjects.includes(currentFilter)) {
         currentFilter = "الكل";
       }
@@ -464,15 +643,14 @@
 
     // --- نظام جلسة المراجعة ---
     function startReview() {
-      const pool = currentFilter === "الكل" 
-        ? [...cards] 
+      const pool = currentFilter === "الكل"
+        ? [...cards]
         : cards.filter(c => c.subject === currentFilter);
 
       if (pool.length === 0) {
         return alert("لا توجد بطاقات للمراجعة في القسم المحدد!");
       }
 
-      // خلط البطاقات عشوائياً
       reviewQueue = pool.sort(() => Math.random() - 0.5);
       reviewTotal = reviewQueue.length;
       showReviewAnswer = false;
@@ -496,15 +674,13 @@
       }
 
       const current = reviewQueue[0];
-      const completed = reviewTotal - reviewQueue.length;
-
       box.innerHTML = `
         <div class="review-card-box">
           <div class="review-progress">
             المادة: ${escapeHTML(current.subject)} | المتبقي: ${reviewQueue.length} من ${reviewTotal}
           </div>
           <div class="review-content">${escapeHTML(current.question)}</div>
-          ${showReviewAnswer 
+          ${showReviewAnswer
             ? `<div class="review-answer-box"><strong>💡 الإجابة:</strong><br>${escapeHTML(current.answer)}</div>
                <div class="review-actions">
                  <button class="tool-btn btn-hard" onclick="rateCard(false)">🔁 صعب (أعدها لاحقاً)</button>
@@ -523,7 +699,6 @@
     function rateCard(remembered) {
       const card = reviewQueue.shift();
       if (!remembered) {
-        // إعادة البطاقة لنهاية الطابور للتكرار
         reviewQueue.push(card);
       }
       showReviewAnswer = false;
@@ -535,7 +710,7 @@
       reviewQueue = [];
     }
 
-    // --- القائمة الجانبية والوضع الليلي ---
+    // --- النافذة الجانبية والمترجم والمحاضرات ---
     function toggleDrawer() {
       document.getElementById('studyDrawer').classList.toggle('open');
       document.getElementById('studyDrawerBackdrop').classList.toggle('open');
@@ -553,19 +728,106 @@
       }
     }
 
+    async function translateMedicalTerm() {
+      const inputEl = document.getElementById('medicalTermInput');
+      const resultEl = document.getElementById('translationResult');
+      const term = inputEl.value.trim();
+      const dir = document.getElementById('translateDirection').value;
+
+      if (!term) {
+        resultEl.innerHTML = `<span style="color:#f87171;">يرجى إدخال مصطلح أو نص طبي أولاً.</span>`;
+        return;
+      }
+
+      const lower = term.toLowerCase();
+      if (dir === 'en|ar' && medicalDictionary[lower]) {
+        const item = medicalDictionary[lower];
+        resultEl.innerHTML = `
+          <div><strong>المصطلح:</strong> ${escapeHTML(term)}</div>
+          <div style="margin-top:6px;"><strong>الترجمة الطبية:</strong> <span style="color:#c084fc; font-weight:700;">${escapeHTML(item.ar)}</span></div>
+          <div style="margin-top:6px; font-size:12.5px; color:var(--text-muted);"><strong>التحليل اللفظي:</strong> ${escapeHTML(item.root)}</div>
+        `;
+        return;
+      }
+
+      resultEl.innerHTML = `<span style="color:var(--text-muted);">جاري الترجمة...</span>`;
+      try {
+        const [fromLang, toLang] = dir.split('|');
+        const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(term)}&langpair=${fromLang}|${toLang}`);
+        const data = await res.json();
+        const translated = data?.responseData?.translatedText;
+
+        if (translated) {
+          resultEl.innerHTML = `
+            <div><strong>النص الأصلي:</strong> ${escapeHTML(term)}</div>
+            <div style="margin-top:6px;"><strong>الترجمة:</strong> <span style="color:#c084fc; font-weight:700;">${escapeHTML(translated)}</span></div>
+          `;
+        } else {
+          resultEl.innerHTML = `<span style="color:#f87171;">تعذّر إتمام الترجمة حالياً.</span>`;
+        }
+      } catch (e) {
+        resultEl.innerHTML = `<span style="color:#f87171;">لا يوجد اتصال بالإنترنت للترجمة الفورية، جرّب مصطلحاً من القاموس المحلي (مثل Dyspnea أو Tachycardia).</span>`;
+      }
+    }
+
+    function handleLectureUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      files.forEach(file => {
+        lectures.unshift({
+          id: Date.now() + Math.random(),
+          name: file.name,
+          sizeKB: Math.max(1, Math.round(file.size / 1024)),
+          type: file.type || 'ملف'
+        });
+      });
+
+      localStorage.setItem("medstep_lectures", JSON.stringify(lectures));
+      renderLectures();
+      event.target.value = "";
+    }
+
+    function renderLectures() {
+      const listEl = document.getElementById('lecturesList');
+      if (!lectures.length) {
+        listEl.innerHTML = `
+          <p style="color: var(--text-muted); font-size: 13px; text-align: center;">
+            لم تقم بإرفاق أي ملفات محاضرة بعد. اضغط فوق لإضافة ملف PDF أو صور.
+          </p>`;
+        return;
+      }
+
+      listEl.innerHTML = lectures.map(lec => `
+        <div class="lecture-item">
+          <div style="overflow:hidden; text-overflow:ellipsis;">
+            <div style="font-weight:700;">📄 ${escapeHTML(lec.name)}</div>
+            <div style="font-size:11px; color:var(--text-muted);">${lec.sizeKB} KB</div>
+          </div>
+          <button class="delete-btn" onclick="deleteLecture('${lec.id}')">حذف</button>
+        </div>
+      `).join('');
+    }
+
+    function deleteLecture(id) {
+      lectures = lectures.filter(l => String(l.id) !== String(id));
+      localStorage.setItem("medstep_lectures", JSON.stringify(lectures));
+      renderLectures();
+    }
+
+    // --- الوضع الليلي والنهاري ---
     function toggleDarkMode() {
       const isLight = document.body.classList.toggle('light-mode');
       document.getElementById('themeToggleBtn').textContent = isLight ? "☀️" : "🌙";
       localStorage.setItem("medstep_theme", isLight ? "light" : "dark");
     }
 
-    // استعادة المظهر المحفوظ عند التحميل
     if (localStorage.getItem("medstep_theme") === "light") {
       document.body.classList.add('light-mode');
       document.getElementById('themeToggleBtn').textContent = "☀️";
     }
 
-    // --- المؤقت ---
+    // --- المؤقت العائم ---
     function updateTimerDisplay() {
       const m = Math.floor(seconds / 60).toString().padStart(2, '0');
       const s = (seconds % 60).toString().padStart(2, '0');
@@ -583,7 +845,7 @@
             clearInterval(timerInterval);
             timerRunning = false;
             document.getElementById('timerToggleBtn').textContent = "ابدأ";
-            alert("⏰ انتهت جلسة التركيز (25 دقيقة)! خذ استراحة قصيرة.");
+            alert(isBreakMode ? "☕ انتهت فترة الراحة! عد للتركيز." : "⏰ انتهت جلسة التركيز (25 دقيقة)! خذ استراحة.");
             resetTimer();
           }
         }, 1000);
@@ -592,10 +854,20 @@
       }
     }
 
+    function switchPomodoroMode() {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      isBreakMode = !isBreakMode;
+      seconds = (isBreakMode ? 5 : 25) * 60;
+      document.getElementById('timerToggleBtn').textContent = "ابدأ";
+      document.getElementById('timerModeBtn').style.borderColor = isBreakMode ? "#22c55e" : "";
+      updateTimerDisplay();
+    }
+
     function resetTimer() {
       clearInterval(timerInterval);
       timerRunning = false;
-      seconds = 25 * 60;
+      seconds = (isBreakMode ? 5 : 25) * 60;
       document.getElementById('timerToggleBtn').textContent = "ابدأ";
       updateTimerDisplay();
     }
@@ -603,6 +875,7 @@
     // التشغيل الأولي
     renderSubjects();
     renderCards();
+    renderLectures();
   </script>
 </body>
 </html>
