@@ -1,22 +1,36 @@
 let cards = JSON.parse(localStorage.getItem("medstep_cards")) || [];
 let selectedSubject = "";
-let openSubjects = {}; // لتتبع أي بوابة مفتوحة حالياً
+let openSubjects = {};
 
-// حالة جلسة المراجعة الحالية
+// حالة جلسة المراجعة بنظام FSRS
 let reviewQueue = [];
 let currentReviewCard = null;
 let answerRevealed = false;
+let hintRevealed = false;
+let sessionStruggles = []; // بطاقات قيّمت بـ Again (1) أو Hard (2) خلال الجلسة
+
+// وضع التركيز
+let isFocusMode = false;
+
+// مؤقت الدراسة (بومودورو + عدّاد الجلسة)
+const POMODORO_WORK_SEC = 25 * 60;
+const POMODORO_BREAK_SEC = 5 * 60;
+let timerSeconds = POMODORO_WORK_SEC;
+let timerMode = "work"; // "work" | "break"
+let timerRunning = false;
+let timerInterval = null;
+let sessionSeconds = 0;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// تهيئة بيانات FSRS لأي بطاقة قديمة أو جديدة
 function ensureFSRSData(card) {
   const now = Date.now();
   return {
     ...card,
+    hint: typeof card.hint === "string" ? card.hint : "",
     fsrs: {
-      stability: typeof card.fsrs?.stability === "number" ? card.fsrs.stability : 0.4, // باليوم
-      difficulty: typeof card.fsrs?.difficulty === "number" ? card.fsrs.difficulty : 5.0, // من 1 إلى 10
+      stability: typeof card.fsrs?.stability === "number" ? card.fsrs.stability : 0.4,
+      difficulty: typeof card.fsrs?.difficulty === "number" ? card.fsrs.difficulty : 5.0,
       reps: typeof card.fsrs?.reps === "number" ? card.fsrs.reps : 0,
       lapses: typeof card.fsrs?.lapses === "number" ? card.fsrs.lapses : 0,
       lastReview: card.fsrs?.lastReview || null,
@@ -25,12 +39,19 @@ function ensureFSRSData(card) {
   };
 }
 
-// تطبيع جميع البطاقات عند التحميل
 cards = cards.map(ensureFSRSData);
 saveToStorage();
 
 function saveToStorage() {
   localStorage.setItem("medstep_cards", JSON.stringify(cards));
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function isCardDue(card, now = Date.now()) {
@@ -53,30 +74,25 @@ function formatDueText(dueTimestamp) {
   return `بعد ${diffDays} أيام`;
 }
 
-// خوارزمية FSRS المبسطة لحساب الثبات والصعوبة والفترة القادمة (بالأيام)
-// rating: 1 = Again, 2 = Hard, 3 = Good, 4 = Easy
+// خوارزمية FSRS: rating 1 = Again, 2 = Hard, 3 = Good, 4 = Easy
 function computeFSRSUpdate(fsrs, rating, now = Date.now()) {
   let s = Math.max(0.1, fsrs.stability);
   let d = Math.min(10, Math.max(1, fsrs.difficulty));
   let reps = fsrs.reps;
   let lapses = fsrs.lapses;
 
-  // حساب الأيام المنقضية منذ آخر مراجعة
   const elapsedDays = fsrs.lastReview
     ? Math.max(0, (now - fsrs.lastReview) / DAY_MS)
     : 0;
 
-  // احتمالية التذكر التقريبية R بناءً على الثبات
   const retrievability = Math.exp(Math.log(0.9) * (elapsedDays / s));
 
-  // تحديث الصعوبة D (1..10)
   const deltaD = -(rating - 3) * 0.65;
   d = Math.min(10, Math.max(1, +(d + deltaD).toFixed(2)));
 
   let intervalDays = 1;
 
   if (reps === 0 && !fsrs.lastReview) {
-    // بطاقة جديدة لم تُراجع من قبل
     if (rating === 1) {
       s = 0.25;
       lapses += 1;
@@ -88,22 +104,19 @@ function computeFSRSUpdate(fsrs, rating, now = Date.now()) {
     } else if (rating === 3) {
       s = 2.0;
       reps = 1;
-      intervalDays = 1; // يوم واحد
+      intervalDays = 1;
     } else if (rating === 4) {
       s = 4.0;
       reps = 1;
-      intervalDays = 4; // 4 أيام
+      intervalDays = 4;
     }
   } else {
-    // بطاقة تمت مراجعتها سابقاً
     if (rating === 1) {
-      // نسيان / خطأ
       lapses += 1;
       reps = 0;
       s = Math.max(0.2, +(s * 0.35 * Math.pow(11 - d, 0.15)).toFixed(2));
-      intervalDays = 0.007; // ~10 دقائق
+      intervalDays = 0.007;
     } else {
-      // تذكر ناجح
       reps += 1;
       const hardPenalty = rating === 2 ? 0.75 : 1;
       const easyBonus = rating === 4 ? 1.35 : 1;
@@ -143,9 +156,15 @@ function computeFSRSUpdate(fsrs, rating, now = Date.now()) {
 }
 
 function saveCard() {
-  const question = document.getElementById("question").value.trim();
-  const answer = document.getElementById("answer").value.trim();
-  const subject = document.getElementById("subject").value;
+  const questionEl = document.getElementById("question");
+  const answerEl = document.getElementById("answer");
+  const subjectEl = document.getElementById("subject");
+  const hintEl = document.getElementById("hint");
+
+  const question = questionEl.value.trim();
+  const answer = answerEl.value.trim();
+  const subject = subjectEl.value;
+  const hint = hintEl ? hintEl.value.trim() : "";
 
   if (!question || !answer) {
     alert("يرجى إدخال السؤال والجواب");
@@ -157,14 +176,18 @@ function saveCard() {
       id: Date.now(),
       subject,
       question,
-      answer
+      answer,
+      hint
     })
   );
 
   saveToStorage();
 
-  document.getElementById("question").value = "";
-  document.getElementById("answer").value = "";
+  // تثبيت المادة المختارة تلقائياً لتسهيل إضافة بطاقات متتالية لنفس المادة
+  questionEl.value = "";
+  answerEl.value = "";
+  if (hintEl) hintEl.value = "";
+  questionEl.focus();
 
   renderCards();
   updateStats();
@@ -173,11 +196,13 @@ function saveCard() {
 
 function deleteCard(id) {
   cards = cards.filter(card => card.id !== id);
+  sessionStruggles = sessionStruggles.filter(item => item.id !== id);
   saveToStorage();
 
   renderCards();
   updateStats();
   renderSubjects();
+  renderSessionStruggles();
 }
 
 function renderCards() {
@@ -201,6 +226,7 @@ function renderCards() {
       !searchText ||
       (card.question || "").toLowerCase().includes(searchText) ||
       (card.answer || "").toLowerCase().includes(searchText) ||
+      (card.hint || "").toLowerCase().includes(searchText) ||
       cardSubject.toLowerCase().includes(searchText);
 
     return matchesSubject && matchesSearch;
@@ -220,10 +246,10 @@ function renderCards() {
         <div class="flip-card-inner">
           <div class="flip-card-front">
             <div class="card-top">
-              <span class="card-subject">📚 ${card.subject || "بدون مادة"}</span>
+              <span class="card-subject">📚 ${escapeHtml(card.subject || "بدون مادة")}</span>
               <span class="card-side-tag">سؤال • ${dueLabel}</span>
             </div>
-            <div class="card-question">${card.question}</div>
+            <div class="card-question">${escapeHtml(card.question)}</div>
             <div class="card-bottom">
               <span class="card-hint">اضغط لقلب البطاقة (S: ${card.fsrs.stability}d)</span>
             </div>
@@ -233,7 +259,7 @@ function renderCards() {
               <span class="card-back-label">💡 الجواب</span>
               <span class="card-side-tag">إجابة</span>
             </div>
-            <div class="card-answer">${card.answer}</div>
+            <div class="card-answer">${escapeHtml(card.answer)}</div>
             <div class="card-bottom">
               <button
                 type="button"
@@ -257,12 +283,6 @@ function updateStats() {
   }
 }
 
-window.onload = function () {
-  renderCards();
-  updateStats();
-  renderSubjects();
-};
-
 // --- جلسة المراجعة بنظام FSRS ---
 
 function startReview() {
@@ -281,7 +301,6 @@ function startReview() {
     return;
   }
 
-  // الأولوية للبطاقات المستحقة الآن، وإذا لم يوجد بطاقات مستحقة نعرض الأقرب استحقاقاً
   const dueCards = basePool
     .filter(c => isCardDue(c, now))
     .sort((a, b) => ensureFSRSData(a).fsrs.due - ensureFSRSData(b).fsrs.due);
@@ -291,7 +310,29 @@ function startReview() {
       ? [...dueCards]
       : [...basePool].sort((a, b) => ensureFSRSData(a).fsrs.due - ensureFSRSData(b).fsrs.due);
 
+  sessionStruggles = [];
+  renderSessionStruggles();
   nextReviewCard();
+}
+
+function startStrugglesReview() {
+  if (sessionStruggles.length === 0) return;
+  const idsSet = new Set(sessionStruggles.map(s => s.id));
+  reviewQueue = cards.filter(c => idsSet.has(c.id));
+  if (reviewQueue.length === 0) return;
+  nextReviewCard();
+}
+
+function endReviewSession() {
+  currentReviewCard = null;
+  reviewQueue = [];
+  answerRevealed = false;
+  hintRevealed = false;
+  const box = document.getElementById("reviewBox");
+  if (box) {
+    box.innerHTML = `<p class="empty-state">تم إنهاء الجلسة. يمكنك بدء جلسة جديدة في أي وقت.</p>`;
+  }
+  renderSessionStruggles();
 }
 
 function nextReviewCard() {
@@ -299,11 +340,12 @@ function nextReviewCard() {
   if (!box) return;
 
   answerRevealed = false;
+  hintRevealed = false;
 
   if (reviewQueue.length === 0) {
     currentReviewCard = null;
     box.innerHTML = `
-      <div class="card">
+      <div class="card fsrs-done-card">
         <h3>🎉 أحسنت! أنهيت بطاقات جلسة FSRS الحالية</h3>
         <p>تم تحديث مواعيد المراجعة القادمة لبطاقاتك تلقائياً.</p>
       </div>
@@ -311,25 +353,41 @@ function nextReviewCard() {
     updateStats();
     renderCards();
     renderSubjects();
+    renderSessionStruggles();
     return;
   }
 
   currentReviewCard = ensureFSRSData(reviewQueue.shift());
 
+  const hintButtonHtml = currentReviewCard.hint
+    ? `<button type="button" class="tool-btn hint-btn" onclick="revealHint()">💡 تلميح</button>`
+    : "";
+
   box.innerHTML = `
     <div class="card fsrs-review-card">
       <div class="fsrs-meta">
-        <span>📚 ${currentReviewCard.subject || "بدون مادة"}</span>
+        <span>📚 ${escapeHtml(currentReviewCard.subject || "بدون مادة")}</span>
         <span>متبقي في الجلسة: ${reviewQueue.length + 1}</span>
       </div>
-      <h3>${currentReviewCard.question}</h3>
-      <br>
-      <button type="button" class="btn" onclick="showAnswer()">
-        إظهار الجواب
-      </button>
+      <h3 class="fsrs-question-text">${escapeHtml(currentReviewCard.question)}</h3>
+      <div id="hintBox"></div>
+      <div class="fsrs-controls-row">
+        <button type="button" class="btn" onclick="showAnswer()">إظهار الجواب</button>
+        ${hintButtonHtml}
+        <button type="button" class="tool-btn" onclick="endReviewSession()">إنهاء الجلسة</button>
+      </div>
       <div id="answerBox"></div>
     </div>
   `;
+}
+
+function revealHint() {
+  if (!currentReviewCard || !currentReviewCard.hint || hintRevealed) return;
+  hintRevealed = true;
+  const hintBox = document.getElementById("hintBox");
+  if (hintBox) {
+    hintBox.innerHTML = `<div class="fsrs-hint-box">💡 تلميح: ${escapeHtml(currentReviewCard.hint)}</div>`;
+  }
 }
 
 function showAnswer() {
@@ -343,20 +401,20 @@ function showAnswer() {
 
   document.getElementById("answerBox").innerHTML = `
     <hr>
-    <p class="fsrs-answer-text">${currentReviewCard.answer}</p>
+    <p class="fsrs-answer-text">${escapeHtml(currentReviewCard.answer)}</p>
     <p class="fsrs-prompt">قيّم مدى تذكرك للإجابة (FSRS):</p>
     <div class="fsrs-ratings">
       <button type="button" class="fsrs-btn again" onclick="rateCard(1)">
-        ❌ نسيت / صعب جداً<br><small>${preview1}</small>
+        ❌ نسيت [1]<br><small>${preview1}</small>
       </button>
       <button type="button" class="fsrs-btn hard" onclick="rateCard(2)">
-        😓 صعب<br><small>${preview2}</small>
+        😓 صعب [2]<br><small>${preview2}</small>
       </button>
       <button type="button" class="fsrs-btn good" onclick="rateCard(3)">
-        ✅ جيد<br><small>${preview3}</small>
+        ✅ جيد [3]<br><small>${preview3}</small>
       </button>
       <button type="button" class="fsrs-btn easy" onclick="rateCard(4)">
-        ⚡ سهل<br><small>${preview4}</small>
+        ⚡ سهل [4]<br><small>${preview4}</small>
       </button>
     </div>
   `;
@@ -379,7 +437,24 @@ function rateCard(rating) {
 
   saveToStorage();
 
-  // إذا اختار المستخدم "نسيت" والفترة أقل من يوم، نعيد البطاقة لنهاية الجلسة الحالية لتثبيتها
+  // تسجيل البطاقات الصعبة أو المنسية في الجلسة الحالية
+  if (rating === 1 || rating === 2) {
+    const existingIdx = sessionStruggles.findIndex(s => s.id === currentData.id);
+    const struggleEntry = {
+      id: currentData.id,
+      question: currentData.question,
+      subject: currentData.subject,
+      rating
+    };
+    if (existingIdx === -1) {
+      sessionStruggles.push(struggleEntry);
+    } else {
+      sessionStruggles[existingIdx] = struggleEntry;
+    }
+  } else {
+    sessionStruggles = sessionStruggles.filter(s => s.id !== currentData.id);
+  }
+
   if (rating === 1 && intervalDays < 1) {
     reviewQueue.push(cards[cardIndex]);
   }
@@ -387,11 +462,200 @@ function rateCard(rating) {
   updateStats();
   renderCards();
   renderSubjects();
+  renderSessionStruggles();
   nextReviewCard();
 }
 
-// --- بوابات المواد والفلترة ---
+function renderSessionStruggles() {
+  const box = document.getElementById("sessionStrugglesBox");
+  if (!box) return;
 
+  if (sessionStruggles.length === 0) {
+    box.innerHTML = "";
+    return;
+  }
+
+  const itemsHtml = sessionStruggles
+    .map(item => {
+      const tag = item.rating === 1 ? "نسيت" : "صعب";
+      return `<li><span>[${tag}]</span> ${escapeHtml(item.question)}</li>`;
+    })
+    .join("");
+
+  box.innerHTML = `
+    <div class="struggles-box">
+      <div class="struggles-header">
+        <strong>📌 بطاقات تحتاج تركيزاً في هذه الجلسة (${sessionStruggles.length})</strong>
+        <button type="button" class="tool-btn" onclick="startStrugglesReview()">إعادة مراجعتها الآن</button>
+      </div>
+      <ul class="struggles-list">${itemsHtml}</ul>
+    </div>
+  `;
+}
+
+// --- اختصارات الكيبورد أثناء جلسة المراجعة ---
+document.addEventListener("keydown", function (e) {
+  const activeTag = document.activeElement?.tagName;
+  if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
+    return;
+  }
+
+  if (!currentReviewCard) return;
+
+  if (e.code === "Space" || e.key === "Enter") {
+    if (!answerRevealed) {
+      e.preventDefault();
+      showAnswer();
+    }
+  } else if (answerRevealed && ["1", "2", "3", "4"].includes(e.key)) {
+    e.preventDefault();
+    rateCard(Number(e.key));
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    endReviewSession();
+  }
+});
+
+// --- وضع التركيز (Focus Mode) ---
+function toggleFocusMode() {
+  isFocusMode = !isFocusMode;
+  document.body.classList.toggle("focus-mode", isFocusMode);
+
+  document.querySelectorAll(".focus-toggle-btn").forEach(btn => {
+    btn.textContent = isFocusMode ? "🔓 خروج من التركيز" : "🎯 وضع التركيز";
+  });
+
+  if (isFocusMode && !currentReviewCard && cards.length > 0) {
+    startReview();
+  }
+}
+
+// --- مؤقت الدراسة + عدّاد الجلسة ---
+function formatClock(totalSeconds) {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function playGentleBeep() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(660, ctx.currentTime);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+  } catch (_) {}
+}
+
+function updateTimerUI() {
+  const display = document.getElementById("timerDisplay");
+  const label = document.getElementById("timerLabel");
+  const toggleBtn = document.getElementById("timerToggleBtn");
+  const sessionEl = document.getElementById("sessionElapsed");
+
+  if (display) display.textContent = formatClock(timerSeconds);
+  if (label) label.textContent = timerMode === "work" ? "تركيز" : "راحة";
+  if (toggleBtn) toggleBtn.textContent = timerRunning ? "إيقاف" : "ابدأ";
+  if (sessionEl) sessionEl.textContent = formatClock(sessionSeconds);
+}
+
+function toggleTimer() {
+  timerRunning = !timerRunning;
+  updateTimerUI();
+}
+
+function switchTimerMode() {
+  timerRunning = false;
+  timerMode = timerMode === "work" ? "break" : "work";
+  timerSeconds = timerMode === "work" ? POMODORO_WORK_SEC : POMODORO_BREAK_SEC;
+  updateTimerUI();
+}
+
+function resetTimer() {
+  timerRunning = false;
+  timerSeconds = timerMode === "work" ? POMODORO_WORK_SEC : POMODORO_BREAK_SEC;
+  updateTimerUI();
+}
+
+setInterval(() => {
+  sessionSeconds++;
+  if (timerRunning) {
+    if (timerSeconds > 0) {
+      timerSeconds--;
+    } else {
+      playGentleBeep();
+      timerMode = timerMode === "work" ? "break" : "work";
+      timerSeconds = timerMode === "work" ? POMODORO_WORK_SEC : POMODORO_BREAK_SEC;
+    }
+  }
+  updateTimerUI();
+}, 1000);
+
+// --- تصدير واستيراد نسخة احتياطية JSON ---
+function exportCardsJSON() {
+  const dataStr = JSON.stringify(cards, null, 2);
+  const blob = new Blob([dataStr], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  const dateTag = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `medstep-backup-${dateTag}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function importCardsJSON(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (!Array.isArray(parsed)) {
+        alert("ملف JSON غير صالح: يجب أن يحتوي على مصفوفة بطاقات.");
+        return;
+      }
+
+      const existingIds = new Set(cards.map(c => c.id));
+      let addedCount = 0;
+
+      parsed.forEach(raw => {
+        if (!raw || !raw.question || !raw.answer) return;
+        const normalized = ensureFSRSData({
+          ...raw,
+          id: existingIds.has(raw.id) ? Date.now() + Math.floor(Math.random() * 10000) : raw.id
+        });
+        cards.push(normalized);
+        existingIds.add(normalized.id);
+        addedCount++;
+      });
+
+      saveToStorage();
+      renderCards();
+      updateStats();
+      renderSubjects();
+      alert(`تم استيراد ${addedCount} بطاقة بنجاح.`);
+    } catch (_) {
+      alert("تعذر قراءة ملف JSON.");
+    } finally {
+      event.target.value = "";
+    }
+  };
+  reader.readAsText(file);
+}
+
+// --- بوابات المواد والفلترة ---
 function toggleSubjectGate(subjectKey, event) {
   if (event) event.stopPropagation();
   openSubjects[subjectKey] = !openSubjects[subjectKey];
@@ -457,7 +721,7 @@ function renderSubjects() {
               .map(
                 c => `
               <li class="subject-card-title-item" onclick="selectSubjectFilter('${safeSubject}', event)">
-                - ${c.question || "بطاقة بدون عنوان"} <small>(${formatDueText(ensureFSRSData(c).fsrs.due)})</small>
+                - ${escapeHtml(c.question || "بطاقة بدون عنوان")} <small>(${formatDueText(ensureFSRSData(c).fsrs.due)})</small>
               </li>
             `
               )
@@ -468,7 +732,7 @@ function renderSubjects() {
     html += `
       <div class="subject-gate ${isOpen ? "is-open" : ""} ${isFiltered ? "selected-filter" : ""}">
         <div class="subject-gate-header" onclick="toggleSubjectGate('${gateKey}', event)">
-          <span class="subject-gate-title">${subject} ${dueInSubject > 0 ? `(${dueInSubject} للمراجعة)` : ""}</span>
+          <span class="subject-gate-title">${escapeHtml(subject)} ${dueInSubject > 0 ? `(${dueInSubject} للمراجعة)` : ""}</span>
           <span class="subject-gate-arrow">${isOpen ? "▲" : "▼"}</span>
         </div>
         <div class="subject-gate-body" style="display: ${isOpen ? "block" : "none"};">
@@ -493,3 +757,10 @@ function filterSubject(subject) {
   renderSubjects();
   renderCards();
 }
+
+window.onload = function () {
+  renderCards();
+  updateStats();
+  renderSubjects();
+  updateTimerUI();
+};
