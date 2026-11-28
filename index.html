@@ -2,14 +2,12 @@
 <html lang="ar" dir="rtl">
 
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>MedStep</title>
 
 <link rel="stylesheet" href="style.css">
-
 </head>
 
 <body>
@@ -17,64 +15,31 @@
 <div class="container">
 
 <header>
-
 <h1>🩺 MedStep</h1>
-
-<p>
-خطوة يومية نحو طبيب أفضل
-</p>
-
+<p>خطوة يومية نحو طبيب أفضل</p>
 </header>
 
 <div class="card">
-
-<h2>
-📊 الإحصائيات
-</h2>
+<h2>📊 الإحصائيات</h2>
 
 <h3>
-
 عدد البطاقات:
-
-<span id="cardCount">
-0
-</span>
-
+<span id="cardCount">0</span>
 </h3>
-
 </div>
 
 <div class="card">
 
-<h2>
-➕ إضافة بطاقة جديدة
-</h2>
+<h2>➕ إضافة بطاقة جديدة</h2>
 
 <select id="subject">
 
-<option>
-تشريح
-</option>
-
-<option>
-فيزيولوجيا
-</option>
-
-<option>
-كيمياء حيوية
-</option>
-
-<option>
-أمراض
-</option>
-
-<option>
-أدوية
-</option>
-
-<option>
-أحياء دقيقة
-</option>
+<option>تشريح</option>
+<option>فيزيولوجيا</option>
+<option>كيمياء حيوية</option>
+<option>أمراض</option>
+<option>أدوية</option>
+<option>أحياء دقيقة</option>
 
 </select>
 
@@ -88,8 +53,7 @@ placeholder="اكتب السؤال">
 
 <textarea
 id="answer"
-placeholder="اكتب الجواب">
-</textarea>
+placeholder="اكتب الجواب"></textarea>
 
 <br><br>
 
@@ -103,8 +67,7 @@ onclick="saveCard()">
 
 </div>
 
-
-  <div class="card">
+<div class="card">
 
 <h2>🧠 جلسة المراجعة</h2>
 
@@ -121,11 +84,10 @@ onclick="startReview()">
 <div id="reviewBox"></div>
 
 </div>
+
 <div class="card">
 
-<h2>
-📚 بطاقاتي
-</h2>
+<h2>📚 بطاقاتي</h2>
 
 <input
 id="searchInput"
@@ -134,8 +96,13 @@ onkeyup="renderCards()">
 
 <br><br>
 
-<div id="cards">
+<div id="cards"></div>
 
 </div>
 
 </div>
+
+<script src="app.js"></script>
+
+</body>
+</html>
