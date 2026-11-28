@@ -65,20 +65,21 @@ header,
 .cards-library-section {
   grid-column: 1 / -1;
 }
-
 header {
-  background: linear-gradient(120deg, #564282 0%, #7560a6 65%, #907bc0 100%);
+  background: rgba(86, 66, 130, 0.85); /* تأثير زجاجي شفاف أنيق */
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #ffffff;
   padding: 20px 24px;
   border-radius: 18px;
-  box-shadow: var(--shadow-md);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
 }
-
 header h1 {
   margin: 0;
   font-size: 26px;
