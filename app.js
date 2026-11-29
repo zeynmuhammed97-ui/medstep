@@ -1650,12 +1650,12 @@ async function extractPdfText(event) {
 
     if (textEl) {
       textEl.replaceChildren();
-      extractedText.split("\\n").forEach(lineText => {
+      extractedText.split("\n").forEach(lineText => {
         const lineElement = document.createElement("div");
-        const isArabic = /[\\u0600-\\u06FF]/.test(lineText);
+        const isArabic = /[\u0600-\u06FF]/.test(lineText);
         lineElement.dir = isArabic ? "rtl" : "ltr";
         lineElement.style.textAlign = isArabic ? "right" : "left";
-        lineElement.textContent = lineText || "\\u00A0";
+        lineElement.textContent = lineText || "\u00A0";
         textEl.appendChild(lineElement);
       });
     }
