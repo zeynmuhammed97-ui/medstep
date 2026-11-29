@@ -1579,6 +1579,7 @@ async function extractPdfText(event) {
           str: item.str.trim(),
           x: item.transform?.[4] ?? 0,
           y: item.transform?.[5] ?? 0,
+          width: Math.abs(item.width ?? 0),
           height: Math.abs(item.transform?.[3] ?? 0) || item.height || 10,
           dir: item.dir || "ltr"
         }));
@@ -1607,7 +1608,34 @@ async function extractPdfText(event) {
         const rtlLine = rtlCount > ltrCount;
 
         line.items.sort((a, b) => rtlLine ? b.x - a.x : a.x - b.x);
-        return line.items.map(item => item.str).join(" ").replace(/\s+/g, " ").trim();
+
+        return line.items.reduce((result, item, index, ordered) => {
+          if (index === 0) return item.str;
+
+          const previous = ordered[index - 1];
+          const previousLeft = previous.x;
+          const previousRight = previous.x + previous.width;
+          const currentLeft = item.x;
+          const currentRight = item.x + item.width;
+
+          const gap = rtlLine
+            ? previousLeft - currentRight
+            : currentLeft - previousRight;
+
+          const threshold = Math.max(
+            1,
+            Math.max(previous.height, item.height) * 0.18
+          );
+
+          const startsWithPunctuation = /^[،؛:,.!?؟)\\]}»]/u.test(item.str);
+          const endsWithOpeningPunctuation = /[(\\[{«]$/u.test(previous.str);
+          const addSpace =
+            gap > threshold &&
+            !startsWithPunctuation &&
+            !endsWithOpeningPunctuation;
+
+          return result + (addSpace ? " " : "") + item.str;
+        }, "").replace(/\s+/g, " ").trim();
       }).filter(Boolean).join("\n");
 
       pageTexts.push("— الصفحة " + pageNumber + " —\n" + pageText);
