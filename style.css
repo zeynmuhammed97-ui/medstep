@@ -2173,3 +2173,42 @@ body.quiz-mode .timer-controls {
   text-shadow: 0 3px 14px rgba(0,0,0,.24);
   box-shadow: 0 14px 36px rgba(7, 50, 40, .28);
 }
+
+
+/* إصلاح وضوح نصوص القائمة الرئيسية بعد تطبيق الهوية الجديدة */
+.main-navigation {
+  background: #075B4A !important;
+  color: #FFFFFF !important;
+}
+.main-navigation::before {
+  content: "القائمة الرئيسية";
+  display: block;
+  padding: 4px 10px 10px;
+  color: #FFFFFF;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.main-navigation .main-nav-btn {
+  color: #FFFFFF !important;
+  background: rgba(255, 255, 255, .10) !important;
+  border: 1px solid rgba(255, 255, 255, .18) !important;
+  text-align: right;
+  justify-content: flex-start;
+  opacity: 1 !important;
+  visibility: visible !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+.main-navigation .main-nav-btn.active {
+  color: #171717 !important;
+  background: #FFD60A !important;
+  border-color: #FFD60A !important;
+  -webkit-text-fill-color: #171717 !important;
+}
+.main-navigation .main-nav-btn:hover {
+  background: rgba(255, 214, 10, .22) !important;
+  color: #FFFFFF !important;
+}
+.main-navigation .main-nav-btn.active:hover {
+  background: #F2C900 !important;
+  color: #171717 !important;
+}
