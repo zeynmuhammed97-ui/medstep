@@ -2392,3 +2392,186 @@ body.light-mode textarea {
   background: #FFFFFF !important;
   color: #171717 !important;
 }
+
+
+/* MedStep wordmark: text-only identity, no pictorial logo */
+.brand-title.brand-wordmark {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 2px !important;
+}
+.medstep-name {
+  margin: 0 !important;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: 'Cairo', 'Arial', sans-serif !important;
+  font-size: clamp(2rem, 4vw, 2.65rem) !important;
+  line-height: 1 !important;
+  font-weight: 1000 !important;
+  letter-spacing: -1.8px !important;
+  color: #075B4A !important;
+}
+.medstep-name span { color: #D6AC00 !important; }
+.brand-title .brand-kicker {
+  margin: 4px 0 0 2px !important;
+  font-size: .58rem !important;
+  letter-spacing: 2.2px !important;
+  color: #52665F !important;
+  font-weight: 800 !important;
+}
+.top-header .brand-block { flex: 1 1 auto; }
+.top-header .header-actions { margin-inline-start: auto; }
+
+/* Theme palette is controlled only by body.light-mode */
+body:not(.light-mode) {
+  --bg-gradient: linear-gradient(145deg, #071F1B 0%, #0B3028 55%, #102D27 100%);
+  --panel-bg: #103B32;
+  --panel-border: rgba(255,214,10,.18);
+  --bg-soft: rgba(255,255,255,.07);
+  --text-main: #F7F3E8;
+  --text-muted: #C7D8D0;
+  --shadow: 0 10px 28px rgba(0,0,0,.22);
+  background: var(--bg-gradient) !important;
+  background-color: #071F1B !important;
+  color: var(--text-main) !important;
+  color-scheme: dark;
+}
+body:not(.light-mode) .app-container,
+body:not(.light-mode) .workspace-layout,
+body:not(.light-mode) .workspace-main,
+body:not(.light-mode) .app-view,
+body:not(.light-mode) .section-head,
+body:not(.light-mode) .stats-grid,
+body:not(.light-mode) .stats-section {
+  color: var(--text-main) !important;
+}
+body:not(.light-mode) .card-panel,
+body:not(.light-mode) .study-drawer,
+body:not(.light-mode) .floating-timer,
+body:not(.light-mode) .quiz-focus-overlay,
+body:not(.light-mode) .focus-quiz-shell,
+body:not(.light-mode) .manual-quiz-runner,
+body:not(.light-mode) .manual-question-editor,
+body:not(.light-mode) .stat-card,
+body:not(.light-mode) .review-card-box,
+body:not(.light-mode) .translation-box,
+body:not(.light-mode) .image-upload-box,
+body:not(.light-mode) .upload-dropzone,
+body:not(.light-mode) .flip-card-front,
+body:not(.light-mode) .flip-card-back,
+body:not(.light-mode) .focus-review-item {
+  background: #103B32 !important;
+  color: #F7F3E8 !important;
+  border-color: rgba(255,214,10,.18) !important;
+}
+body:not(.light-mode) .card-panel *,
+body:not(.light-mode) .study-drawer *,
+body:not(.light-mode) .floating-timer *,
+body:not(.light-mode) .focus-quiz-shell *,
+body:not(.light-mode) .manual-quiz-runner *,
+body:not(.light-mode) .manual-question-editor * {
+  color: inherit;
+}
+body:not(.light-mode) .card-panel h1,
+body:not(.light-mode) .card-panel h2,
+body:not(.light-mode) .card-panel h3,
+body:not(.light-mode) .card-panel p,
+body:not(.light-mode) .card-panel label,
+body:not(.light-mode) .study-drawer h3,
+body:not(.light-mode) .field-group label,
+body:not(.light-mode) .stats-subtitle,
+body:not(.light-mode) .stats-empty,
+body:not(.light-mode) .review-progress,
+body:not(.light-mode) .review-subject,
+body:not(.light-mode) .review-label {
+  color: #F7F3E8 !important;
+}
+body:not(.light-mode) input,
+body:not(.light-mode) select,
+body:not(.light-mode) textarea {
+  background: #092B25 !important;
+  color: #F7F3E8 !important;
+  border-color: rgba(255,214,10,.28) !important;
+  color-scheme: dark;
+}
+body:not(.light-mode) select option {
+  background: #103B32 !important;
+  color: #F7F3E8 !important;
+}
+body:not(.light-mode) .top-header,
+body:not(.light-mode) .main-navigation,
+body:not(.light-mode) .drawer-header {
+  background: #075B4A !important;
+  color: #FFFFFF !important;
+}
+body:not(.light-mode) .main-nav-btn:not(.active),
+body:not(.light-mode) .drawer-tab-btn:not(.active),
+body:not(.light-mode) .btn-ghost,
+body:not(.light-mode) .btn-small-ghost,
+body:not(.light-mode) .icon-btn,
+body:not(.light-mode) .timer-btn {
+  background: rgba(255,255,255,.09) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(255,214,10,.22) !important;
+}
+body:not(.light-mode) .medstep-name { color: #F7F3E8 !important; }
+body:not(.light-mode) .medstep-name span { color: #FFD60A !important; }
+body:not(.light-mode) .brand-kicker { color: #C7D8D0 !important; }
+body:not(.light-mode) .stat-info strong,
+body:not(.light-mode) .review-stats strong,
+body:not(.light-mode) .timer-display { color: #FFD60A !important; }
+
+body.light-mode {
+  --bg-gradient: linear-gradient(145deg, #F7F6F1 0%, #F3EDDF 100%);
+  --panel-bg: rgba(255,255,255,.96);
+  --panel-border: rgba(7,91,74,.16);
+  --bg-soft: rgba(7,91,74,.055);
+  --text-main: #171717;
+  --text-muted: #52665F;
+  --shadow: 0 10px 26px rgba(14,55,44,.09);
+  background: var(--bg-gradient) !important;
+  background-color: #F7F6F1 !important;
+  color: #171717 !important;
+  color-scheme: light;
+}
+body.light-mode .card-panel,
+body.light-mode .study-drawer,
+body.light-mode .floating-timer,
+body.light-mode .quiz-focus-overlay,
+body.light-mode .focus-quiz-shell,
+body.light-mode .manual-quiz-runner,
+body.light-mode .manual-question-editor,
+body.light-mode .stat-card,
+body.light-mode .review-card-box,
+body.light-mode .translation-box,
+body.light-mode .image-upload-box,
+body.light-mode .upload-dropzone,
+body.light-mode .flip-card-front,
+body.light-mode .flip-card-back,
+body.light-mode .focus-review-item {
+  background: rgba(255,255,255,.96) !important;
+  color: #171717 !important;
+  border-color: rgba(7,91,74,.16) !important;
+}
+body.light-mode .top-header,
+body.light-mode .main-navigation,
+body.light-mode .drawer-header {
+  background: #075B4A !important;
+  color: #FFFFFF !important;
+}
+body.light-mode .medstep-name { color: #075B4A !important; }
+body.light-mode .medstep-name span { color: #D6AC00 !important; }
+body.light-mode .brand-kicker { color: #52665F !important; }
+body.light-mode .main-navigation .main-nav-btn:not(.active),
+body.light-mode .drawer-tabs .drawer-tab-btn:not(.active) {
+  color: #FFFFFF !important;
+}
+body.light-mode input,
+body.light-mode select,
+body.light-mode textarea {
+  background: #FFFFFF !important;
+  color: #171717 !important;
+  color-scheme: light;
+}
