@@ -297,16 +297,14 @@ function updateCardStats() {
     card.fsrsReviews.forEach(review => {
       if (!review) return;
 
-      const reviewDate = new Date(review.review);
+     const reviewDate = new Date(review.reviewTime);
 
-      if (Number.isNaN(reviewDate.getTime())) return;
+if (Number.isNaN(reviewDate.getTime())) return;
 
-      allReviews.push({
-        date: reviewDate,
-        rating: Number(review.rating)
-      });
-    });
-  });
+allReviews.push({
+  date: reviewDate,
+  rating: Number(review.rating)
+});
 
   // =====================================
   // نشاط المراجعة خلال آخر 7 أيام
