@@ -195,6 +195,34 @@ body {
   border-color: transparent;
 }
 
+.subject-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.subject-edit-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.subject-edit-row button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .subject-edit-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .subject-edit-row button {
+    justify-content: center;
+    min-height: 40px;
+  }
+}
+
 .field-group {
   display: flex;
   flex-direction: column;
