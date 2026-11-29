@@ -1627,8 +1627,9 @@ async function extractPdfText(event) {
             Math.max(previous.height, item.height) * 0.18
           );
 
-          const startsWithPunctuation = /^[،؛:,.!?؟)\\]}»]/u.test(item.str);
-          const endsWithOpeningPunctuation = /[(\\[{«]$/u.test(previous.str);
+          const startsWithPunctuation = "،؛:,.!?؟)»".includes(item.str[0] || "");
+          const endsWithOpeningPunctuation =
+            previous.str.endsWith("(") || previous.str.endsWith("«");
           const addSpace =
             gap > threshold &&
             !startsWithPunctuation &&
