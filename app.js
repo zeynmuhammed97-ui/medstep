@@ -2,7 +2,8 @@
 const STORAGE_KEYS = {
   cards: "medstep_cards",
   lectures: "medstep_lectures",
-  theme: "medstep_theme"
+  theme: "medstep_theme",
+  quizSettings: "medstep_quiz_settings"
 };
 
 function safeLoadArray(key) {
@@ -16,6 +17,22 @@ function safeLoadArray(key) {
 
 let cards = safeLoadArray(STORAGE_KEYS.cards);
 let lectures = safeLoadArray(STORAGE_KEYS.lectures);
+
+function loadQuizSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.quizSettings));
+    return saved && typeof saved === "object"
+      ? {
+          subject: typeof saved.subject === "string" ? saved.subject : "الكل",
+          questionCount: Number.isInteger(saved.questionCount) && saved.questionCount >= 0 ? saved.questionCount : 0
+        }
+      : { subject: "الكل", questionCount: 0 };
+  } catch (error) {
+    return { subject: "الكل", questionCount: 0 };
+  }
+}
+
+let quizSettings = loadQuizSettings();
 let currentFilter = "الكل";
 
 let reviewQueue = [];
@@ -1938,10 +1955,94 @@ function resetTimer() {
 // =====================================
 
 // =====================================
+// إعداد الاختبارات الذكية - المرحلة الأولى
+// =====================================
+
+function getQuizCandidateCards() {
+  const selectedSubject = document.getElementById("quizSubjectSelect")?.value || quizSettings.subject || "الكل";
+  return selectedSubject === "الكل" ? [...cards] : cards.filter(card => card.subject === selectedSubject);
+}
+
+function openQuizSetup() {
+  const section = document.getElementById("quizSetupSection");
+  if (!section) return;
+  section.scrollIntoView({ behavior: "smooth", block: "start" });
+  document.getElementById("quizSubjectSelect")?.focus({ preventScroll: true });
+}
+
+function initQuizSetup() {
+  const subjectSelect = document.getElementById("quizSubjectSelect");
+  const countSelect = document.getElementById("quizQuestionCount");
+  if (!subjectSelect || !countSelect) return;
+
+  const subjects = [...new Set(cards.map(card => String(card.subject || "عام")))]
+    .sort((a, b) => a.localeCompare(b, "ar"));
+
+  subjectSelect.innerHTML = [
+    '<option value="الكل">كل المواد</option>',
+    ...subjects.map(subject => `<option value="${escapeAttr(subject)}">${escapeHTML(subject)}</option>`)
+  ].join("");
+
+  subjectSelect.value = subjects.includes(quizSettings.subject) ? quizSettings.subject : "الكل";
+  countSelect.value = String(quizSettings.questionCount);
+  updateQuizSetupSummary();
+}
+
+function updateQuizSetupSummary() {
+  const summary = document.getElementById("quizSetupSummary");
+  const countSelect = document.getElementById("quizQuestionCount");
+  if (!summary || !countSelect) return;
+
+  const available = getQuizCandidateCards().length;
+  const requested = Number(countSelect.value);
+  const planned = requested === 0 ? available : Math.min(requested, available);
+
+  summary.innerHTML = `
+    <div class="quiz-summary-item"><span>البطاقات المتاحة</span><strong>${available}</strong></div>
+    <div class="quiz-summary-item"><span>عدد أسئلة الاختبار</span><strong>${planned}</strong></div>
+  `;
+
+  const status = document.getElementById("quizSettingsStatus");
+  if (status) status.textContent = "";
+}
+
+function saveQuizSettings() {
+  const subjectSelect = document.getElementById("quizSubjectSelect");
+  const countSelect = document.getElementById("quizQuestionCount");
+  const status = document.getElementById("quizSettingsStatus");
+  if (!subjectSelect || !countSelect || !status) return;
+
+  const available = getQuizCandidateCards().length;
+  if (available === 0) {
+    status.textContent = "لا توجد بطاقات ضمن المادة المحددة. أضف بطاقات أولاً.";
+    status.className = "quiz-settings-status is-warning";
+    return;
+  }
+
+  const requested = Number(countSelect.value);
+  quizSettings = {
+    subject: subjectSelect.value,
+    questionCount: requested === 0 ? available : Math.min(requested, available)
+  };
+
+  try {
+    localStorage.setItem(STORAGE_KEYS.quizSettings, JSON.stringify(quizSettings));
+    status.textContent = `تم حفظ الإعدادات: ${quizSettings.questionCount} سؤالاً من ${quizSettings.subject === "الكل" ? "كل المواد" : quizSettings.subject}.`;
+    status.className = "quiz-settings-status is-success";
+  } catch (error) {
+    status.textContent = "تعذّر حفظ الإعدادات في هذا المتصفح.";
+    status.className = "quiz-settings-status is-warning";
+  }
+
+  updateQuizSetupSummary();
+}
+
+// =====================================
 // تشغيل الموقع عند تحميل الصفحة
 // =====================================
 
 updateTimerDisplay();
+initQuizSetup();
 updateCardStats();
 renderSubjects();
 renderCards();

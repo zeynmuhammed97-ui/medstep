@@ -65,6 +65,7 @@
 
       <div class="header-actions">
         <button type="button" class="btn btn-review" onclick="startReview()">▶ مراجعة</button>
+        <button type="button" class="btn btn-ghost" onclick="openQuizSetup()">🧠 الاختبارات</button>
         <button type="button" id="themeToggleBtn" class="icon-btn" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع">🌙</button>
         <button type="button" class="btn btn-ghost" onclick="toggleDrawer()">🌐 المترجم والمحاضرات</button>
       </div>
@@ -76,6 +77,45 @@
         <button type="button" class="btn-small-ghost" onclick="endReview()">إنهاء الجلسة</button>
       </div>
       <div id="reviewBox"></div>
+    </section>
+
+    <section id="quizSetupSection" class="card-panel quiz-setup-section">
+      <div class="section-head">
+        <div>
+          <h2>🧠 الاختبارات الذكية</h2>
+          <p class="stats-subtitle">اختبارات اختيار من متعدد مبنية على بطاقاتك</p>
+        </div>
+        <span class="quiz-type-badge">MCQ</span>
+      </div>
+      <div class="quiz-setup-grid">
+        <div class="field-group">
+          <label for="quizSubjectSelect">المادة</label>
+          <select id="quizSubjectSelect" onchange="updateQuizSetupSummary()">
+            <option value="الكل">كل المواد</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="quizQuestionCount">عدد الأسئلة</label>
+          <select id="quizQuestionCount" onchange="updateQuizSetupSummary()">
+            <option value="5">5 أسئلة</option>
+            <option value="10">10 أسئلة</option>
+            <option value="15">15 سؤالاً</option>
+            <option value="20">20 سؤالاً</option>
+            <option value="0">كل البطاقات المتاحة</option>
+          </select>
+        </div>
+      </div>
+      <div id="quizSetupSummary" class="quiz-setup-summary" aria-live="polite">
+        جارٍ حساب البطاقات المتاحة...
+      </div>
+      <div class="quiz-setup-note">
+        <strong>طريقة إعداد الأسئلة:</strong>
+        سيقترح الذكاء الاصطناعي خيارات خاطئة، وستراجعها وتعتمدها قبل بدء الاختبار.
+      </div>
+      <div class="quiz-setup-actions">
+        <button type="button" class="btn btn-primary" onclick="saveQuizSettings()">حفظ إعدادات الاختبار</button>
+      </div>
+      <p id="quizSettingsStatus" class="quiz-settings-status" aria-live="polite"></p>
     </section>
 
     <!-- لوحة إحصائيات المراجعة -->
