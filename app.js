@@ -2044,24 +2044,33 @@ function handleLectureUpload(event) {
 
   files.forEach(file => {
     const id = generateUniqueId();
+    let objectUrl = "";
+    let objectUrlError = "";
 
     try {
-      sessionLectureUrls.set(
-        id,
-        URL.createObjectURL(file)
-      );
-    } catch (e) {}
+      if (!window.URL || typeof window.URL.createObjectURL !== "function") {
+        throw new Error("المتصفح لا يدعم إنشاء روابط الملفات المؤقتة.");
+      }
+
+      objectUrl = window.URL.createObjectURL(file);
+      if (typeof objectUrl !== "string" || !objectUrl.startsWith("blob:")) {
+        throw new Error("لم يُنشأ رابط صالح للملف.");
+      }
+
+      sessionLectureUrls.set(String(id), objectUrl);
+    } catch (error) {
+      objectUrlError = error?.message || String(error);
+      console.error("MedStep lecture URL creation failed:", error);
+    }
 
     const baseItem = {
       id,
       name: file.name,
       type: file.type || "application/pdf",
       subject: document.getElementById("lectureSubjectInput")?.value || "عام",
-      sizeKB: Math.max(
-        1,
-        Math.round(file.size / 1024)
-      ),
-      dataUrl: ""
+      sizeKB: Math.max(1, Math.round(file.size / 1024)),
+      dataUrl: "",
+      openError: objectUrlError
     };
 
     if (file.size > maxLocalBytes) {
@@ -2081,14 +2090,13 @@ function handleLectureUpload(event) {
 
       newItems.push(baseItem);
       processed++;
-
       finalizeUpload();
     };
 
     reader.onerror = function () {
+      baseItem.openError = reader.error?.message || "تعذّرت قراءة الملف.";
       newItems.push(baseItem);
       processed++;
-
       finalizeUpload();
     };
 
@@ -2099,14 +2107,17 @@ function handleLectureUpload(event) {
     if (processed < files.length) return;
 
     const previousLectures = [...lectures];
-
-    lectures = [
-      ...newItems,
-      ...lectures
-    ];
+    lectures = [...newItems, ...lectures];
 
     if (!saveLecturesToStorage()) {
       lectures = previousLectures;
+      newItems.forEach(item => {
+        const url = sessionLectureUrls.get(String(item.id));
+        if (url) {
+          window.URL.revokeObjectURL(url);
+          sessionLectureUrls.delete(String(item.id));
+        }
+      });
       return;
     }
 
@@ -2130,20 +2141,27 @@ function openLecture(id) {
     lec.dataUrl;
 
   if (!targetUrl) {
-    alert(
-      "هذا الملف كبير (" +
-      lec.sizeKB +
-      " KB) ولا يُحفظ محتواه بعد إعادة تحميل الصفحة. اضغط (+ تحميل ملف محاضرة) واختر الملف من جهازك لفتحه فوراً."
-    );
+    const reason = lec.openError
+      ? "\\nسبب الخطأ: " + lec.openError
+      : "";
 
+    alert(
+      "تعذّر فتح الملف حالياً. لم يتوفر رابط صالح للملف." +
+      reason +
+      "\\nأعد اختيار الملف من جهازك، وإذا تكررت المشكلة أرسل لي نص رسالة الخطأ."
+    );
     return;
   }
 
-  window.open(
-    targetUrl,
-    "_blank",
-    "noopener,noreferrer"
-  );
+  // استخدام رابط مباشر على عنصر <a> لتجنب فتح تبويب فارغ.
+  const link = document.createElement("a");
+  link.href = targetUrl;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 }
 
 // =====================================
