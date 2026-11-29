@@ -19,7 +19,6 @@
     <div class="drawer-tabs">
       <button type="button" class="drawer-tab-btn active" onclick="switchTab('trans')">📖 المترجم الطبي</button>
       <button type="button" class="drawer-tab-btn" onclick="switchTab('lect')">📁 المحاضرات</button>
-      <button type="button" class="drawer-tab-btn" onclick="switchTab('pdf')">📄 استخراج النصوص</button>
     </div>
 
     <div id="tabTrans" class="drawer-tab-panel active">
@@ -107,15 +106,14 @@
     <header class="card-panel top-header">
       <div class="brand-block">
         <div class="brand-title">
-          <span class="brand-icon">🩺</span>
-          <h1>MedStep</h1>
+          <span class="brand-icon" aria-hidden="true">✚</span>
+          <div class="brand-wordmark"><h1>Med<span>Step</span></h1><span class="brand-kicker">MEDICAL LEARNING</span></div>
         </div>
         <p class="brand-subtitle">خطوة يومية نحو طبيب أفضل</p>
       </div>
 
       <div class="header-actions">
         <button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">▶ مراجعة</button>
-        <button type="button" class="btn btn-ghost" onclick="showAppView('quizzes')">🧠 الاختبارات</button>
         <button type="button" id="themeToggleBtn" class="icon-btn" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع">🌙</button>
       </div>
     </header>
