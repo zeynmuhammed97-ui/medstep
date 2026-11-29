@@ -1783,6 +1783,7 @@ function handleLectureUpload(event) {
     }
 
     renderLectures();
+renderManualQuizzes();
 
     if (event.target) {
       event.target.value = "";
@@ -2131,6 +2132,75 @@ function resetTimer() {
 // =====================================
 
 // =====================================
+// الاختبارات اليدوية المستقلة حسب المادة
+const MANUAL_QUIZZES_KEY = "medstep_manual_quizzes";
+let manualQuizzes = safeLoadArray(MANUAL_QUIZZES_KEY);
+let manualQuizDraft = [];
+let activeManualQuiz = null;
+let activeManualIndex = 0;
+let activeManualAnswers = [];
+let manualAnswerLocked = false;
+
+function persistManualQuizzes() {
+  try { localStorage.setItem(MANUAL_QUIZZES_KEY, JSON.stringify(manualQuizzes)); return true; }
+  catch (error) { alert("تعذّر حفظ الاختبار. قد تكون مساحة التخزين ممتلئة."); return false; }
+}
+function addManualQuestion() {
+  const prompt = document.getElementById("manualQuestionText").value.trim();
+  const keys = ["a","b","c","d"];
+  const options = Object.fromEntries(keys.map(k=>[k,document.getElementById("manualOption"+k.toUpperCase()).value.trim()]));
+  const status = document.getElementById("manualQuizStatus");
+  if (!prompt || keys.some(k=>!options[k])) { status.textContent="اكتب السؤال واملأ الخيارات الأربعة أولاً."; status.className="quiz-settings-status is-warning"; return; }
+  manualQuizDraft.push({prompt,options,correctOption:document.getElementById("manualCorrectOption").value,explanation:document.getElementById("manualExplanation").value.trim()});
+  ["manualQuestionText","manualOptionA","manualOptionB","manualOptionC","manualOptionD","manualExplanation"].forEach(id=>document.getElementById(id).value="");
+  document.getElementById("manualQuestionEditorTitle").textContent="السؤال "+(manualQuizDraft.length+1);
+  status.textContent="تمت إضافة السؤال. يمكنك إضافة سؤال آخر.";
+  status.className="quiz-settings-status is-success"; renderManualDraft();
+}
+function renderManualDraft() {
+  const box=document.getElementById("manualDraftQuestions"); if(!box)return;
+  box.innerHTML=manualQuizDraft.map((q,i)=>'<div class="manual-draft-item"><span><strong>'+(i+1)+'.</strong> '+escapeHTML(q.prompt)+'</span><button type="button" class="btn-small-ghost" onclick="removeManualDraftQuestion('+i+')">حذف</button></div>').join("");
+}
+function removeManualDraftQuestion(i) { manualQuizDraft.splice(i,1); document.getElementById("manualQuestionEditorTitle").textContent="السؤال "+(manualQuizDraft.length+1); renderManualDraft(); }
+function saveManualQuiz() {
+  const title=document.getElementById("manualQuizTitle").value.trim(), subject=document.getElementById("manualQuizSubject").value, status=document.getElementById("manualQuizStatus");
+  if(!title||!manualQuizDraft.length){status.textContent="أدخل اسم الاختبار وأضف سؤالاً واحداً على الأقل.";status.className="quiz-settings-status is-warning";return;}
+  manualQuizzes.unshift({id:generateUniqueId(),title,subject,questions:manualQuizDraft.map(q=>({...q})),createdAt:new Date().toISOString()});
+  if(!persistManualQuizzes()){manualQuizzes.shift();return;}
+  manualQuizDraft=[]; document.getElementById("manualQuizTitle").value=""; document.getElementById("manualQuestionEditorTitle").textContent="السؤال الأول";
+  status.textContent="تم حفظ الاختبار بنجاح.";status.className="quiz-settings-status is-success";renderManualDraft();renderManualQuizzes();
+}
+function renderManualQuizzes() {
+  const box=document.getElementById("manualQuizList"),filter=document.getElementById("manualQuizFilter");if(!box||!filter)return;
+  const subjects=[...new Set(manualQuizzes.map(q=>q.subject))].sort((a,b)=>a.localeCompare(b,"ar")),previous=filter.value;
+  filter.innerHTML='<option value="الكل">كل المواد</option>'+subjects.map(s=>'<option value="'+escapeAttr(s)+'">'+escapeHTML(s)+'</option>').join("");
+  filter.value=subjects.includes(previous)||previous==="الكل"?previous:"الكل";
+  const visible=manualQuizzes.filter(q=>filter.value==="الكل"||q.subject===filter.value);
+  box.innerHTML=visible.length?visible.map(q=>'<article class="manual-quiz-card"><div><span class="manual-quiz-subject">'+escapeHTML(q.subject)+'</span><h4>'+escapeHTML(q.title)+'</h4><p>'+q.questions.length+' سؤال</p></div><div class="manual-quiz-actions"><button type="button" class="btn btn-primary" onclick="startManualQuiz(\''+escapeAttr(q.id)+'\')">ابدأ الاختبار</button><button type="button" class="btn-small-ghost" onclick="deleteManualQuiz(\''+escapeAttr(q.id)+'\')">حذف</button></div></article>').join(""):'<p class="stats-empty">لا توجد اختبارات محفوظة لهذه المادة بعد.</p>';
+}
+function deleteManualQuiz(id) { if(!confirm("هل تريد حذف هذا الاختبار؟"))return;const old=manualQuizzes;manualQuizzes=manualQuizzes.filter(q=>String(q.id)!==String(id));if(!persistManualQuizzes())manualQuizzes=old;renderManualQuizzes(); }
+function startManualQuiz(id) {
+  const quiz=manualQuizzes.find(q=>String(q.id)===String(id));if(!quiz||!quiz.questions.length)return;
+  activeManualQuiz=quiz;activeManualIndex=0;activeManualAnswers=[];renderManualQuizQuestion();document.getElementById("manualQuizRunner").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function renderManualQuizQuestion() {
+  const box=document.getElementById("manualQuizRunner"),q=activeManualQuiz?.questions[activeManualIndex];if(!box||!activeManualQuiz)return;
+  if(!q){const score=activeManualAnswers.filter((a,i)=>a===activeManualQuiz.questions[i].correctOption).length;box.innerHTML='<div class="manual-quiz-result"><h3>انتهى الاختبار 🎉</h3><strong>'+score+' / '+activeManualQuiz.questions.length+'</strong><p>إجابات صحيحة</p><button class="btn btn-primary" onclick="closeManualQuiz()">العودة للاختبارات</button></div>';box.hidden=false;return;}
+  manualAnswerLocked=false;
+  const opts=["a","b","c","d"].map(k=>'<button type="button" class="manual-answer-option" data-option="'+k+'" onclick="chooseManualAnswer(\''+k+'\')"><strong>'+k.toUpperCase()+'.</strong> '+escapeHTML(q.options[k])+'</button>').join("");
+  box.innerHTML='<div class="manual-run-head"><span>'+escapeHTML(activeManualQuiz.subject)+' · '+escapeHTML(activeManualQuiz.title)+'</span><span>السؤال '+(activeManualIndex+1)+' / '+activeManualQuiz.questions.length+'</span></div><div class="manual-run-progress"><span style="width:'+((activeManualIndex+1)/activeManualQuiz.questions.length*100)+'%"></span></div><h3>'+escapeHTML(q.prompt)+'</h3><div class="manual-run-options">'+opts+'</div><div id="manualAnswerFeedback" class="manual-answer-feedback" hidden></div><button id="manualNextBtn" type="button" class="btn btn-primary" onclick="nextManualQuestion()" disabled>تأكيد الإجابة</button> <button type="button" class="btn-small-ghost" onclick="closeManualQuiz()">إنهاء الاختبار</button>';
+  box.hidden=false;
+}
+function chooseManualAnswer(key) { if(manualAnswerLocked)return;document.querySelectorAll(".manual-answer-option").forEach(b=>b.classList.toggle("selected",b.dataset.option===key));document.getElementById("manualNextBtn").disabled=false;activeManualAnswers[activeManualIndex]=key; }
+function nextManualQuestion() {
+  if(manualAnswerLocked||!activeManualAnswers[activeManualIndex])return;manualAnswerLocked=true;
+  const q=activeManualQuiz.questions[activeManualIndex],chosen=activeManualAnswers[activeManualIndex];
+  document.querySelectorAll(".manual-answer-option").forEach(b=>{b.disabled=true;if(b.dataset.option===q.correctOption)b.classList.add("correct");else if(b.dataset.option===chosen)b.classList.add("incorrect");});
+  const feedback=document.getElementById("manualAnswerFeedback");feedback.hidden=false;feedback.innerHTML='<strong>'+(chosen===q.correctOption?'إجابة صحيحة ✓':'الإجابة الصحيحة: '+q.correctOption.toUpperCase())+'</strong>'+(q.explanation?'<p>'+escapeHTML(q.explanation)+'</p>':'');
+  const btn=document.getElementById("manualNextBtn");btn.textContent=activeManualIndex===activeManualQuiz.questions.length-1?"عرض النتيجة":"السؤال التالي";btn.onclick=()=>{activeManualIndex++;renderManualQuizQuestion();};btn.disabled=false;
+}
+function closeManualQuiz() { activeManualQuiz=null;const box=document.getElementById("manualQuizRunner");box.hidden=true;box.innerHTML=""; }
+
 // إعداد الاختبارات الذكية - المرحلة الأولى
 // =====================================
 
