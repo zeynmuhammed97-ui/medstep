@@ -2083,6 +2083,56 @@ function openLecture(id) {
 // عرض المحاضرات
 // =====================================
 
+let lectureLongPressTimer = null;
+let lectureSuppressNextClick = false;
+
+function closeLectureDeleteMenus(except = null) {
+  document.querySelectorAll(".lecture-folder-tile.menu-open").forEach(tile => {
+    if (tile !== except) tile.classList.remove("menu-open");
+  });
+}
+
+function showLectureDeleteMenu(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  cancelLectureLongPress();
+  const tile = event.currentTarget;
+  closeLectureDeleteMenus(tile);
+  tile.classList.add("menu-open");
+}
+
+function startLectureLongPress(event) {
+  if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
+  cancelLectureLongPress();
+  lectureLongPressTimer = setTimeout(() => {
+    lectureSuppressNextClick = true;
+    const tile = event.currentTarget;
+    closeLectureDeleteMenus(tile);
+    tile.classList.add("menu-open");
+    if (navigator.vibrate) navigator.vibrate(25);
+    lectureLongPressTimer = null;
+  }, 560);
+}
+
+function cancelLectureLongPress() {
+  if (lectureLongPressTimer) {
+    clearTimeout(lectureLongPressTimer);
+    lectureLongPressTimer = null;
+  }
+}
+
+function handleLectureTileClick(event, id) {
+  if (lectureSuppressNextClick) {
+    lectureSuppressNextClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  if (event.target.closest(".lecture-folder-context")) return;
+  closeLectureDeleteMenus();
+  openLecture(id);
+}
+
 function renderLectures() {
   renderLectureSubjectOptions();
   const listEl = document.getElementById("lecturesList");
@@ -2130,17 +2180,36 @@ function renderLectures() {
       </div>
       <div class="lecture-group-items">
         ${items.map(lec => `
-          <article class="lecture-file-card">
-            <div class="lecture-file-info">
-              <div class="lecture-file-name" title="${escapeAttr(lec.name)}">📄 ${escapeHTML(lec.name)}</div>
-              <div class="lecture-file-meta">${escapeHTML(lec.sizeKB)} KB</div>
-            </div>
-            <div class="lecture-file-actions">
-              <button type="button" class="lecture-open-btn" onclick="openLecture('${escapeAttr(lec.id)}')">فتح</button>
-              <button type="button" class="delete-btn" onclick="deleteLecture('${escapeAttr(lec.id)}')">حذف</button>
+          <article class="lecture-folder-tile"
+            role="button" tabindex="0"
+            aria-label="فتح محاضرة ${escapeAttr(lec.name)}"
+            onclick="handleLectureTileClick(event, '${escapeAttr(lec.id)}')"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleLectureTileClick(event,'${escapeAttr(lec.id)}')}"
+            onpointerdown="startLectureLongPress(event, '${escapeAttr(lec.id)}')"
+            onpointerup="cancelLectureLongPress()"
+            onpointerleave="cancelLectureLongPress()"
+            onpointercancel="cancelLectureLongPress()"
+            oncontextmenu="showLectureDeleteMenu(event)">
+            <svg class="lecture-folder-icon" viewBox="0 0 112 88" aria-hidden="true">
+              <defs>
+                <linearGradient id="folderBack" x1="0" y1="0" x2="0.9" y2="1">
+                  <stop offset="0" stop-color="#FFE982"/><stop offset="1" stop-color="#E9A900"/>
+                </linearGradient>
+                <linearGradient id="folderFront" x1="0" y1="0" x2="0.15" y2="1">
+                  <stop offset="0" stop-color="#FFDF55"/><stop offset="1" stop-color="#F4B900"/>
+                </linearGradient>
+              </defs>
+              <path d="M8 19a9 9 0 0 1 9-9h27l10 10h34a9 9 0 0 1 9 9v42a9 9 0 0 1-9 9H17a9 9 0 0 1-9-9z" fill="url(#folderBack)"/>
+              <path d="M8 32a9 9 0 0 1 9-9h78a9 9 0 0 1 9 9v39a9 9 0 0 1-9 9H17a9 9 0 0 1-9-9z" fill="url(#folderFront)"/>
+              <path d="M13 34a6 6 0 0 1 6-6h76a6 6 0 0 1 6 6" fill="none" stroke="#FFF5B9" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+              <path d="M13 43h82" stroke="#FFF1A6" stroke-width="1.5" opacity=".32"/>
+            </svg>
+            <span class="lecture-folder-name" title="${escapeAttr(lec.name)}">${escapeHTML(lec.name)}</span>
+            <span class="lecture-folder-meta">${escapeHTML(lec.sizeKB)} KB</span>
+            <div class="lecture-folder-context" role="group" aria-label="خيارات المحاضرة">
+              <button type="button" class="lecture-folder-delete" onclick="event.stopPropagation();deleteLecture('${escapeAttr(lec.id)}')">حذف المحاضرة</button>
             </div>
           </article>
-        `).join("")}
       </div>
     </section>
   `).join("");
