@@ -203,7 +203,88 @@ function saveToStorage() {
     return false;
   }
 }
+// =====================================
+// إحصائيات البطاقات
+// =====================================
 
+function updateCardStats() {
+  const now = new Date();
+
+  const total = cards.length;
+
+  const newCards = cards.filter(card => !card.fsrs).length;
+
+  const dueCards = cards.filter(card => {
+    if (!card.fsrs) return false;
+
+    const dueDate = new Date(card.fsrs.dueAt);
+
+    return !Number.isNaN(dueDate.getTime()) &&
+      dueDate <= now;
+  }).length;
+
+  const futureCards = cards.filter(card => {
+    if (!card.fsrs) return false;
+
+    const dueDate = new Date(card.fsrs.dueAt);
+
+    return !Number.isNaN(dueDate.getTime()) &&
+      dueDate > now;
+  }).length;
+
+  const totalEl = document.getElementById("statTotalCards");
+  const newEl = document.getElementById("statNewCards");
+  const dueEl = document.getElementById("statDueCards");
+  const futureEl = document.getElementById("statFutureCards");
+
+  if (totalEl) totalEl.textContent = total;
+  if (newEl) newEl.textContent = newCards;
+  if (dueEl) dueEl.textContent = dueCards;
+  if (futureEl) futureEl.textContent = futureCards;
+
+  // توزيع حالة البطاقات
+  const statusEl = document.getElementById("cardStatusStats");
+
+  if (statusEl) {
+    statusEl.innerHTML = `
+      <div class="stats-row">
+        <span>✨ بطاقات جديدة</span>
+        <strong>${newCards}</strong>
+      </div>
+      <div class="stats-row">
+        <span>⏰ بطاقات مستحقة</span>
+        <strong>${dueCards}</strong>
+      </div>
+      <div class="stats-row">
+        <span>📅 بطاقات مؤجلة</span>
+        <strong>${futureCards}</strong>
+      </div>
+    `;
+  }
+
+  // توزيع البطاقات حسب المادة
+  const subjectEl = document.getElementById("subjectStats");
+
+  if (subjectEl) {
+    const subjects = {};
+
+    cards.forEach(card => {
+      const subject = card.subject || "عام";
+      subjects[subject] = (subjects[subject] || 0) + 1;
+    });
+
+    const entries = Object.entries(subjects);
+
+    subjectEl.innerHTML = entries.length
+      ? entries.map(([subject, count]) => `
+          <div class="stats-row">
+            <span>📚 ${escapeHTML(subject)}</span>
+            <strong>${count}</strong>
+          </div>
+        `).join("")
+      : `<p class="stats-empty">لا توجد بطاقات بعد.</p>`;
+  }
+}
 function saveLecturesToStorage() {
   try {
     localStorage.setItem(
@@ -315,6 +396,7 @@ function updateImagePreviewUI() {
 // =====================================
 
 function renderCards() {
+  updateCardStats();
   const box = document.getElementById("cards");
   const countEl = document.getElementById("cardsCount");
 
