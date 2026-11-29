@@ -1374,7 +1374,7 @@ function switchTab(tab) {
   const tabs = {
     trans: { panel: "tabTrans", index: 0 },
     lect: { panel: "tabLect", index: 1 },
-    pdf: { panel: "tabPdf", index: 2 }
+    pdf: { panel: "tabPdf", index: null }
   };
   const selected = tabs[tab] || tabs.trans;
 
@@ -1384,8 +1384,10 @@ function switchTab(tab) {
     .forEach(button => button.classList.remove("active"));
 
   document.getElementById(selected.panel)?.classList.add("active");
-  document.querySelectorAll(".drawer-tab-btn")[selected.index]
-    ?.classList.add("active");
+  if (selected.index !== null) {
+    document.querySelectorAll(".drawer-tab-btn")[selected.index]
+      ?.classList.add("active");
+  }
 }
 
 function openDrawerTab(tab) {
