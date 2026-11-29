@@ -1526,6 +1526,79 @@ async function translateMedicalTerm() {
 }
 
 // =====================================
+// استخراج النص من ملفات PDF
+// =====================================
+
+async function extractPdfText(event) {
+  const file = event.target?.files?.[0];
+  const statusEl = document.getElementById("pdfExtractStatus");
+  const textEl = document.getElementById("pdfExtractedText");
+
+  if (!file) return;
+
+  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+    if (statusEl) statusEl.textContent = "يرجى اختيار ملف PDF فقط.";
+    event.target.value = "";
+    return;
+  }
+
+  if (file.size > 20 * 1024 * 1024) {
+    if (statusEl) statusEl.textContent = "حجم الملف أكبر من 20 ميغابايت. اختر ملفاً أصغر.";
+    event.target.value = "";
+    return;
+  }
+
+  if (!window.pdfjsLib) {
+    if (statusEl) statusEl.textContent = "تعذّر تحميل أداة قراءة PDF. تحقق من الاتصال بالإنترنت ثم أعد تحميل الصفحة.";
+    event.target.value = "";
+    return;
+  }
+
+  if (statusEl) statusEl.textContent = "جارٍ قراءة الملف واستخراج النص...";
+  if (textEl) textEl.value = "";
+
+  try {
+    const buffer = await file.arrayBuffer();
+    const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
+
+    if (pdf.numPages > 50) {
+      throw new Error("النسخة الأولى تدعم ملفات حتى 50 صفحة. قسّم الملف ثم أعد المحاولة.");
+    }
+
+    const pageTexts = [];
+
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const pageText = content.items
+        .filter(item => typeof item.str === "string")
+        .map(item => item.str)
+        .join(" ");
+
+      pageTexts.push("— الصفحة " + pageNumber + " —\n" + pageText);
+    }
+
+    const extractedText = pageTexts.join("\n\n").trim();
+
+    if (!extractedText) {
+      throw new Error("لم يُعثر على نص داخل الملف. قد يكون PDF عبارة عن صور ممسوحة ضوئياً.");
+    }
+
+    if (textEl) textEl.value = extractedText;
+    if (statusEl) {
+      statusEl.textContent = "تم استخراج النص بنجاح من " + pdf.numPages + " صفحة. يمكنك مراجعته وتعديله أدناه.";
+    }
+  } catch (error) {
+    console.error("PDF extraction error:", error);
+    if (statusEl) {
+      statusEl.textContent = error.message || "حدث خطأ أثناء قراءة ملف PDF.";
+    }
+  } finally {
+    event.target.value = "";
+  }
+}
+
+// =====================================
 // رفع ملفات المحاضرات
 // =====================================
 
