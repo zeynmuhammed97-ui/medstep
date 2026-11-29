@@ -1784,3 +1784,72 @@ body.light-mode .performance-main strong {
   .lecture-file-actions { width: 100%; }
   .lecture-file-actions button { flex: 1; }
 }
+
+
+/* Refined MedStep top bar and wordmark */
+.top-header {
+  position: relative;
+  overflow: hidden;
+  min-height: 104px;
+  padding: 20px 26px;
+  border: 1px solid color-mix(in srgb, var(--panel-border) 72%, #4f8fba 28%);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 8% 0%, rgba(68, 157, 190, .16), transparent 34%),
+    linear-gradient(115deg, var(--panel-bg), color-mix(in srgb, var(--panel-bg) 88%, #2b829c 12%));
+  box-shadow: 0 12px 34px rgba(18, 55, 78, .09);
+}
+.brand-title { gap: 14px; }
+.brand-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  border-radius: 17px;
+  color: #fff;
+  font-size: 1.65rem;
+  font-weight: 900;
+  background: linear-gradient(145deg, #39a7b5, #24658e);
+  box-shadow: 0 8px 20px rgba(38, 119, 151, .26);
+}
+.brand-wordmark { display: flex; flex-direction: column; gap: 1px; }
+.brand-title h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 2.55rem);
+  line-height: 1;
+  letter-spacing: -1.7px;
+  font-weight: 900;
+  color: var(--text-main);
+}
+.brand-title h1 span { color: #2994a8; }
+.brand-kicker {
+  margin-top: 5px;
+  font-size: .58rem;
+  font-weight: 800;
+  letter-spacing: 3.1px;
+  color: var(--text-muted);
+}
+.brand-subtitle {
+  margin: 7px 0 0 68px;
+  font-size: .82rem;
+  letter-spacing: .1px;
+}
+.header-actions { gap: 10px; }
+.header-actions .btn-review {
+  min-height: 42px;
+  padding: 10px 20px;
+  border-radius: 13px;
+  box-shadow: 0 5px 14px rgba(35, 125, 153, .18);
+}
+.header-actions .icon-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+}
+@media (max-width: 600px) {
+  .top-header { padding: 16px; min-height: auto; }
+  .brand-icon { width: 46px; height: 46px; flex-basis: 46px; }
+  .brand-subtitle { margin-right: 0; margin-left: 0; }
+  .brand-title h1 { font-size: 2rem; }
+}
