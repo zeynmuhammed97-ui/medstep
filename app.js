@@ -18,6 +18,80 @@ function safeLoadArray(key) {
 let cards = safeLoadArray(STORAGE_KEYS.cards);
 let lectures = safeLoadArray(STORAGE_KEYS.lectures);
 
+const DEFAULT_LECTURE_SUBJECTS = [
+  "تشريح 1", "تشريح 2", "فيزيولوجيا", "نسج",
+  "كيمياء حيوية", "باثولوجيا", "فارماكولوجيا", "عام"
+];
+let lectureSubjectNames = [...DEFAULT_LECTURE_SUBJECTS];
+
+function renderLectureSubjectOptions() {
+  const uploadSelect = document.getElementById("lectureSubjectInput");
+  const filterSelect = document.getElementById("lectureFilterSelect");
+  const currentUpload = uploadSelect?.value || lectureSubjectNames[0];
+  const currentFilter = filterSelect?.value || "الكل";
+  const subjects = [...new Set([
+    ...lectureSubjectNames,
+    ...lectures.map(item => item.subject || "غير مصنف")
+  ])];
+
+  if (uploadSelect) {
+    uploadSelect.innerHTML = subjects.map(name =>
+      `<option value="${escapeAttr(name)}">${escapeHTML(name)}</option>`
+    ).join("");
+    uploadSelect.value = subjects.includes(currentUpload) ? currentUpload : subjects[0];
+  }
+
+  if (filterSelect) {
+    filterSelect.innerHTML = ['<option value="الكل">كل المواد</option>',
+      ...subjects.map(name => `<option value="${escapeAttr(name)}">${escapeHTML(name)}</option>`),
+      '<option value="غير مصنف">غير مصنف</option>'
+    ].join("");
+    filterSelect.value = currentFilter === "الكل" || subjects.includes(currentFilter) || currentFilter === "غير مصنف"
+      ? currentFilter : "الكل";
+  }
+}
+
+function renameLectureSubject() {
+  const select = document.getElementById("lectureSubjectInput");
+  if (!select) return;
+  const oldName = select.value;
+  const newName = prompt("اكتب الاسم الجديد للمادة:", oldName);
+  if (newName === null) return;
+
+  const cleanName = newName.trim();
+  if (!cleanName) {
+    alert("اسم المادة لا يمكن أن يكون فارغاً.");
+    return;
+  }
+  if (cleanName === oldName) return;
+  if (lectureSubjectNames.includes(cleanName) || lectures.some(item => (item.subject || "غير مصنف") === cleanName)) {
+    alert("يوجد مادة بهذا الاسم بالفعل.");
+    return;
+  }
+
+  const previousNames = [...lectureSubjectNames];
+  const previousLectures = lectures.map(item => ({...item}));
+  const filterSelect = document.getElementById("lectureFilterSelect");
+  const wasFiltered = filterSelect?.value === oldName;
+
+  lectureSubjectNames = lectureSubjectNames.map(name => name === oldName ? cleanName : name);
+  lectures = lectures.map(item => ({
+    ...item,
+    subject: (item.subject || "غير مصنف") === oldName ? cleanName : item.subject
+  }));
+
+  if (!saveLecturesToStorage()) {
+    lectureSubjectNames = previousNames;
+    lectures = previousLectures;
+    return;
+  }
+
+  renderLectureSubjectOptions();
+  if (select) select.value = cleanName;
+  if (wasFiltered && filterSelect) filterSelect.value = cleanName;
+  renderLectures();
+}
+
 function loadQuizSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.quizSettings));
@@ -1937,6 +2011,7 @@ function openLecture(id) {
 // =====================================
 
 function renderLectures() {
+  renderLectureSubjectOptions();
   const listEl = document.getElementById("lecturesList");
   if (!listEl) return;
 
