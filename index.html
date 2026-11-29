@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
-  <link rel="stylesheet" href="style.css?v=20261130-8" />
+  <link rel="stylesheet" href="style.css?v=20261130-9" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -85,7 +85,15 @@
       <div id="lecturesList" class="lectures-list"></div>
     </div>
 
-    <div id="tabPdf" class="drawer-tab-panel">
+  </aside>
+
+  <div id="pdfExtractorModal" class="pdf-extractor-modal" aria-hidden="true" onclick="if(event.target===this) closePdfExtractor()">
+    <section class="pdf-extractor-dialog" role="dialog" aria-modal="true" aria-labelledby="pdfExtractorTitle">
+      <header class="pdf-extractor-header">
+        <h3 id="pdfExtractorTitle">📄 استخراج النصوص من PDF</h3>
+        <button type="button" class="icon-btn pdf-extractor-close" onclick="closePdfExtractor()" aria-label="إغلاق نافذة استخراج النصوص">✕</button>
+      </header>
+          <div class="pdf-extractor-body">
       <div class="pdf-import-panel">
         <h4>📄 استخراج النص من PDF</h4>
         <p>اختر ملف PDF نصياً لاستخراج محتواه ومراجعته قبل تحويله إلى بطاقات.</p>
@@ -97,7 +105,8 @@
         <textarea id="pdfExtractedText" class="pdf-extracted-text" rows="9" placeholder="سيظهر النص المستخرج من ملف PDF هنا، ويمكنك تعديله..." aria-label="النص المستخرج من PDF" dir="auto"></textarea>
       </div>
     </div>
-  </aside>
+    </section>
+  </div>
 
   <div class="app-container">
     <header class="card-panel top-header">
@@ -372,6 +381,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261130-8"></script>
+  <script src="app.js?v=20261130-9"></script>
 </body>
 </html>
