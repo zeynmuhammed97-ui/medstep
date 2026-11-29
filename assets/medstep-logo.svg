@@ -1,16 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 120" role="img" aria-labelledby="t d">
-<title id="t">MedStep</title><desc id="d">Medical learning logo with an open book and graduation cap</desc>
-<g transform="translate(4 8)">
-<path d="M8 48 Q38 31 67 49 V101 Q38 82 8 98Z" fill="#075B4A"/>
-<path d="M67 49 Q96 31 126 48 V98 Q96 82 67 101Z" fill="#075B4A"/>
-<path d="M15 58 Q40 47 61 59 M73 59 Q94 47 119 58" fill="none" stroke="#FFD60A" stroke-width="4" stroke-linecap="round"/>
-<path d="M67 49 V101" stroke="#FFD60A" stroke-width="3"/>
-<path d="M30 28 L67 10 L105 28 L67 45Z" fill="#075B4A"/>
-<path d="M105 28 V51" stroke="#FFD60A" stroke-width="3.5" stroke-linecap="round"/>
-<circle cx="105" cy="56" r="4" fill="#FFD60A"/>
-<path d="M58 70 L65 70 L70 60 L77 82 L83 70 L91 70" fill="none" stroke="#FFD60A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 180" role="img" aria-labelledby="title desc">
+<title id="title">MedStep</title><desc id="desc">Stethoscope, graduation cap, heartbeat and open book in emerald and canary yellow</desc>
+<defs><linearGradient id="emerald" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#08745D"/><stop offset="1" stop-color="#064638"/></linearGradient></defs>
+<g transform="translate(8 5)">
+<!-- stethoscope tubing -->
+<path d="M52 38 C15 28 4 52 15 83 C23 106 47 111 64 91 C73 81 75 68 75 58" fill="none" stroke="#075B4A" stroke-width="9" stroke-linecap="round"/>
+<path d="M75 58 C79 103 112 115 136 92" fill="none" stroke="#075B4A" stroke-width="9" stroke-linecap="round"/>
+<rect x="39" y="25" width="26" height="16" rx="8" fill="#075B4A"/>
+<rect x="70" y="25" width="26" height="16" rx="8" fill="#075B4A"/>
+<circle cx="138" cy="90" r="17" fill="#FFD60A" stroke="#075B4A" stroke-width="7"/>
+<!-- open book -->
+<path d="M10 119 Q70 91 132 126 L132 164 Q70 130 10 158Z" fill="url(#emerald)"/>
+<path d="M132 126 Q194 91 254 119 L254 158 Q194 130 132 164Z" fill="url(#emerald)"/>
+<path d="M21 127 Q73 109 121 132 M143 132 Q191 109 243 127" fill="none" stroke="#FFD60A" stroke-width="5" stroke-linecap="round"/>
+<path d="M132 126 V164" stroke="#FFD60A" stroke-width="4"/>
+<!-- graduation cap -->
+<path d="M42 34 L132 3 L222 34 L132 66Z" fill="#075B4A"/>
+<path d="M65 43 V72 Q132 100 199 72 V43" fill="#064638"/>
+<path d="M222 34 V81" stroke="#FFD60A" stroke-width="5" stroke-linecap="round"/>
+<circle cx="222" cy="88" r="7" fill="#FFD60A"/>
+<!-- ECG pulse -->
+<path d="M146 91 H165 L176 69 L190 112 L204 81 L214 91 H238" fill="none" stroke="#FFD60A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<text x="150" y="79" font-family="Arial, Helvetica, sans-serif" font-size="66" font-weight="800" letter-spacing="-2" fill="#075B4A">Med</text>
-<text x="278" y="79" font-family="Arial, Helvetica, sans-serif" font-size="66" font-weight="800" letter-spacing="-2" fill="#E5B900">Step</text>
-<path d="M151 96 H438" stroke="#075B4A" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+<g font-family="Arial, Helvetica, sans-serif" font-weight="800" letter-spacing="-3">
+<text x="285" y="104" font-size="76" fill="#075B4A">Med</text>
+<text x="423" y="104" font-size="76" fill="#E8B900">Step</text>
+</g>
+<text x="292" y="137" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700" letter-spacing="2.5" fill="#52665F">MEDICAL LEARNING</text>
 </svg>
