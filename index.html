@@ -223,16 +223,10 @@
 
       <div class="field-group">
         <label for="subject">المادة</label>
-        <select id="subject">
-          <option value="تشريح 1">تشريح 1</option>
-          <option value="تشريح 2">تشريح 2</option>
-          <option value="فيزيولوجيا">فيزيولوجيا</option>
-          <option value="نسج">نسج</option>
-          <option value="كيمياء حيوية">كيمياء حيوية</option>
-          <option value="باثولوجيا">باثولوجيا</option>
-          <option value="فارماكولوجيا">فارماكولوجيا</option>
-          <option value="عام">عام</option>
-        </select>
+        <div class="subject-edit-row">
+          <select id="subject"></select>
+          <button type="button" class="btn-small-ghost" onclick="renameSelectedSubject()">✏️ تعديل اسم المادة</button>
+        </div>
       </div>
 
       <div class="field-group">
