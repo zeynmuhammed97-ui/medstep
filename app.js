@@ -380,12 +380,22 @@ function importCardsJSON(event) {
       const normalized = imported
         .filter(item => item && item.question && item.answer)
         .map(item => ({
-          id: String(item.id || generateUniqueId()),
-          subject: String(item.subject || "عام"),
-          question: String(item.question),
-          answer: String(item.answer),
-          image: typeof item.image === "string" ? item.image : ""
-        }));
+  id: String(item.id || generateUniqueId()),
+  subject: String(item.subject || "عام"),
+  question: String(item.question),
+  answer: String(item.answer),
+  image: typeof item.image === "string" ? item.image : "",
+
+  // الاحتفاظ ببيانات جدولة FSRS عند الاستيراد
+  fsrs: item.fsrs && typeof item.fsrs === "object"
+    ? item.fsrs
+    : null,
+
+  // الاحتفاظ بسجل المراجعات
+  fsrsReviews: Array.isArray(item.fsrsReviews)
+    ? item.fsrsReviews
+    : []
+}));
 
       const previousCards = [...cards];
       cards = [...normalized, ...cards];
@@ -406,59 +416,196 @@ function importCardsJSON(event) {
   reader.readAsText(file);
 }
 
-function startReview() {
-  const pool = currentFilter === "الكل"
-    ? [...cards]
-    : cards.filter(c => c.subject === currentFilter);
+// ===============================
+// جلسة المراجعة الذكية
+// ===============================
 
-  if (pool.length === 0) {
-    alert("لا توجد بطاقات!");
-    return;
-  }
-
-  reviewQueue = pool.sort(() => Math.random() - 0.5);
-  reviewTotal = reviewQueue.length;
-  showReviewAnswer = false;
-
+async function startReview() {
   const reviewSection = document.getElementById("reviewSection");
-  if (reviewSection) {
+  const box = document.getElementById("reviewBox");
+
+  if (!reviewSection || !box) return;
+
+  try {
+    box.innerHTML = `
+      <div class="review-loading">
+        <div class="review-loader"></div>
+        <p>جارٍ تجهيز البطاقات وحساب مواعيد المراجعة...</p>
+      </div>
+    `;
+
     reviewSection.style.display = "block";
-    reviewSection.scrollIntoView({ behavior: "smooth" });
+    document.body.classList.add("review-mode");
+
+    const { scheduler } = await getFsrsScheduler();
+
+    const pool = currentFilter === "الكل"
+      ? [...cards]
+      : cards.filter(card => card.subject === currentFilter);
+
+    const now = new Date();
+
+    // البطاقات الجديدة والبطاقات التي حان موعدها فقط
+    reviewQueue = pool.filter(card => isCardDue(card, now));
+
+    // خلط البطاقات المستحقة
+    for (let i = reviewQueue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [reviewQueue[i], reviewQueue[j]] =
+        [reviewQueue[j], reviewQueue[i]];
+    }
+
+    reviewTotal = reviewQueue.length;
+    reviewReviewedCount = 0;
+    reviewSessionStartedAt = Date.now();
+    showReviewAnswer = false;
+
+    renderReviewCard();
+
+  } catch (error) {
+    console.error(error);
+
+    box.innerHTML = `
+      <div class="review-card-box">
+        <h3>تعذّر تشغيل نظام المراجعة</h3>
+        <p>تحقق من اتصال الإنترنت ثم حاول مجدداً.</p>
+        <button class="btn" onclick="endReview()">إغلاق</button>
+      </div>
+    `;
   }
-  renderReviewCard();
 }
 
 function renderReviewCard() {
   const box = document.getElementById("reviewBox");
   if (!box) return;
 
-  if (reviewQueue.length === 0) {
+  const current = reviewQueue[0];
+
+  if (!current) {
+    const remaining = cards.filter(card => {
+      const matchesSubject =
+        currentFilter === "الكل" || card.subject === currentFilter;
+
+      return matchesSubject && !isCardDue(card);
+    }).length;
+
     box.innerHTML = `
-      <div class="review-card-box">
-        <h3 style="color:#4ade80; margin-bottom:10px;">🎉 أنهيت الجلسة!</h3>
-        <button type="button" class="btn" onclick="endReview()">إغلاق</button>
-      </div>`;
+      <div class="review-finished">
+        <div class="review-finished-icon">🎉</div>
+        <h2>أحسنت! انتهت المراجعة</h2>
+
+        <div class="review-stats">
+          <div>
+            <strong>${reviewReviewedCount}</strong>
+            <span>بطاقة تمت مراجعتها</span>
+          </div>
+          <div>
+            <strong>${remaining}</strong>
+            <span>بطاقة موعدها لاحق</span>
+          </div>
+        </div>
+
+        <p>تم تحديث مواعيد المراجعة وحفظ تقدمك.</p>
+
+        <button class="btn" onclick="endReview()">
+          العودة إلى الصفحة الرئيسية
+        </button>
+      </div>
+    `;
     return;
   }
 
-  const current = reviewQueue[0];
+  const progress = reviewTotal
+    ? Math.round((reviewReviewedCount / reviewTotal) * 100)
+    : 0;
+
   const imgHtml = current.image
-    ? `<div style="margin-bottom:10px;"><img src="${escapeAttr(current.image)}" alt="صورة المراجعة" style="max-width: 100%; max-height: 150px; border-radius: 10px; object-fit: contain;"></div>`
+    ? `<div class="review-image-wrap">
+         <img src="${escapeAttr(current.image)}"
+              alt="صورة البطاقة">
+       </div>`
     : "";
 
   box.innerHTML = `
-    <div class="review-card-box">
-      <div class="review-progress">${escapeHTML(current.subject)} | المتبقي: ${reviewQueue.length}/${reviewTotal}</div>
-      <div class="review-content">${imgHtml}${escapeHTML(current.question)}</div>
+    <div class="review-main">
+
+      <div class="review-top-info">
+        <span class="review-subject">
+          📚 ${escapeHTML(current.subject)}
+        </span>
+
+        <span class="review-counter">
+          ${reviewReviewedCount + 1} / ${reviewTotal}
+        </span>
+      </div>
+
+      <div class="review-progress-track">
+        <div class="review-progress-fill"
+             style="width:${progress}%"></div>
+      </div>
+
+      <div class="review-question-area">
+        <span class="review-label">السؤال</span>
+
+        ${imgHtml}
+
+        <div class="review-question">
+          ${escapeHTML(current.question)}
+        </div>
+      </div>
+
       ${showReviewAnswer
-        ? `<div class="review-answer-box"><strong>💡 الإجابة:</strong><br>${escapeHTML(current.answer)}</div>
-           <div class="review-actions">
-             <button type="button" class="btn-hard" onclick="rateCard(false)">🔁 صعب</button>
-             <button type="button" class="btn-easy" onclick="rateCard(true)">✅ تذكرتها</button>
-           </div>`
-        : `<button type="button" class="btn" onclick="revealReviewAnswer()">إظهار الإجابة</button>`
+        ? `
+          <div class="review-answer-area">
+            <span class="review-label">الإجابة</span>
+            <div class="review-answer">
+              ${escapeHTML(current.answer)}
+            </div>
+          </div>
+
+          <div class="review-rating-area">
+            <h3>كيف كان تذكّرك للإجابة؟</h3>
+            <p>اختر التقييم الأقرب إلى أدائك</p>
+
+            <div class="fsrs-rating-grid">
+
+              <button class="fsrs-rating again"
+                      onclick="rateCard(1)">
+                <strong>مرة أخرى</strong>
+                <span>Again</span>
+              </button>
+
+              <button class="fsrs-rating hard"
+                      onclick="rateCard(2)">
+                <strong>صعبة</strong>
+                <span>Hard</span>
+              </button>
+
+              <button class="fsrs-rating good"
+                      onclick="rateCard(3)">
+                <strong>جيدة</strong>
+                <span>Good</span>
+              </button>
+
+              <button class="fsrs-rating easy"
+                      onclick="rateCard(4)">
+                <strong>سهلة</strong>
+                <span>Easy</span>
+              </button>
+
+            </div>
+          </div>
+        `
+        : `
+          <button class="btn review-reveal-btn"
+                  onclick="revealReviewAnswer()">
+            إظهار الإجابة
+          </button>
+        `
       }
-    </div>`;
+
+    </div>
+  `;
 }
 
 function revealReviewAnswer() {
@@ -466,17 +613,113 @@ function revealReviewAnswer() {
   renderReviewCard();
 }
 
-function rateCard(remembered) {
-  const card = reviewQueue.shift();
-  if (!remembered && card) reviewQueue.push(card);
-  showReviewAnswer = false;
-  renderReviewCard();
+// التقييم وفق FSRS:
+// 1 = Again
+// 2 = Hard
+// 3 = Good
+// 4 = Easy
+
+async function rateCard(ratingValue) {
+  if (!showReviewAnswer || !reviewQueue.length) return;
+
+  const current = reviewQueue[0];
+
+  const ratingMap = {
+    1: "Again",
+    2: "Hard",
+    3: "Good",
+    4: "Easy"
+  };
+
+  const ratingName = ratingMap[ratingValue];
+
+  if (!ratingName) return;
+
+  const ratingButton = document.querySelector(
+    `.fsrs-rating.${{
+      1: "again",
+      2: "hard",
+      3: "good",
+      4: "easy"
+    }[ratingValue]}`
+  );
+
+  if (ratingButton) {
+    ratingButton.disabled = true;
+  }
+
+  try {
+    const { scheduler, Rating } = await getFsrsScheduler();
+
+    const cardIndex = cards.findIndex(
+      card => String(card.id) === String(current.id)
+    );
+
+    if (cardIndex === -1) {
+      reviewQueue.shift();
+      showReviewAnswer = false;
+      renderReviewCard();
+      return;
+    }
+
+    const oldCard = { ...cards[cardIndex] };
+
+    const fsrsCard = await getCardFsrsState(
+      current,
+      scheduler
+    );
+
+    const result = scheduler.review({
+      card: fsrsCard,
+      grade: Rating[ratingName],
+      now: new Date()
+    });
+
+    // تحديث حالة البطاقة وفق نتيجة FSRS
+    cards[cardIndex] = {
+      ...cards[cardIndex],
+      fsrs: serializeFsrsCard(result.card),
+      fsrsReviews: [
+        ...(cards[cardIndex].fsrsReviews || []),
+        result.revlog
+      ]
+    };
+
+    if (!saveToStorage()) {
+      cards[cardIndex] = oldCard;
+      if (ratingButton) ratingButton.disabled = false;
+      return;
+    }
+
+    reviewQueue.shift();
+    reviewReviewedCount++;
+    showReviewAnswer = false;
+
+    renderReviewCard();
+
+  } catch (error) {
+    console.error("FSRS rating error:", error);
+
+    alert("حدث خطأ أثناء تحديث موعد البطاقة. لم يتم اعتماد التقييم.");
+
+    if (ratingButton) ratingButton.disabled = false;
+  }
 }
 
 function endReview() {
   const reviewSection = document.getElementById("reviewSection");
-  if (reviewSection) reviewSection.style.display = "none";
+
+  if (reviewSection) {
+    reviewSection.style.display = "none";
+  }
+
+  document.body.classList.remove("review-mode");
+
   reviewQueue = [];
+  reviewTotal = 0;
+  reviewReviewedCount = 0;
+  showReviewAnswer = false;
+  reviewSessionStartedAt = null;
 }
 
 function toggleDrawer() {
