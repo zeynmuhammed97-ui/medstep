@@ -48,6 +48,7 @@ let timerRunning = false;
 let isBreakMode = false;
 let seconds = 25 * 60;
 let targetEndTime = null;
+let quizTimerActive = false;
 
 let pendingCardImageData = "";
 const sessionLectureUrls = new Map();
@@ -755,71 +756,71 @@ function renderCardSubjectOptions(selectedValue) {
   select.value = selected;
 }
 
-function renameSelectedSubject() {
-  const select = document.getElementById("subject");
+function renderManualQuizSubjectOptions(selectedValue) {
+  const select = document.getElementById("manualQuizSubject");
   if (!select) return;
+  const selected = selectedValue || select.value || subjectNames[0] || "عام";
+  select.innerHTML = subjectNames.map(name =>
+    `<option value="${escapeAttr(name)}">${escapeHTML(name)}</option>`
+  ).join("");
+  if (!subjectNames.includes(selected)) {
+    select.insertAdjacentHTML("beforeend", `<option value="${escapeAttr(selected)}">${escapeHTML(selected)}</option>`);
+  }
+  select.value = selected;
+}
 
+function renameSubjectFromSelect(selectId) {
+  const select = document.getElementById(selectId);
+  if (!select) return;
   const oldName = select.value;
   const newName = prompt("اكتب الاسم الجديد للمادة:", oldName);
   if (newName === null) return;
-
   const cleanName = newName.trim();
-  if (!cleanName) {
-    alert("اسم المادة لا يمكن أن يكون فارغاً.");
-    return;
-  }
+  if (!cleanName) { alert("اسم المادة لا يمكن أن يكون فارغاً."); return; }
   if (cleanName === oldName) return;
-  if (subjectNames.includes(cleanName)) {
-    alert("يوجد مادة بهذا الاسم بالفعل.");
-    return;
-  }
+  if (subjectNames.includes(cleanName)) { alert("يوجد مادة بهذا الاسم بالفعل."); return; }
 
   const previousCards = cards;
   const previousNames = [...subjectNames];
-  cards = cards.map(card =>
-    card.subject === oldName ? { ...card, subject: cleanName } : card
-  );
+  const previousQuizzes = typeof manualQuizzes !== "undefined" ? manualQuizzes : null;
+  cards = cards.map(card => card.subject === oldName ? { ...card, subject: cleanName } : card);
   subjectNames = subjectNames.map(name => name === oldName ? cleanName : name);
 
   if (typeof manualQuizzes !== "undefined") {
-    manualQuizzes = manualQuizzes.map(quiz =>
-      quiz.subject === oldName ? { ...quiz, subject: cleanName } : quiz
-    );
-    if (typeof persistManualQuizzes === "function") persistManualQuizzes();
+    manualQuizzes = manualQuizzes.map(quiz => quiz.subject === oldName ? { ...quiz, subject: cleanName } : quiz);
+    if (typeof persistManualQuizzes === "function" && !persistManualQuizzes()) {
+      cards = previousCards; subjectNames = previousNames; manualQuizzes = previousQuizzes; return;
+    }
   }
 
   if (quizSettings.subject === oldName) {
     quizSettings = { ...quizSettings, subject: cleanName };
-    try {
-      localStorage.setItem(STORAGE_KEYS.quizSettings, JSON.stringify(quizSettings));
-    } catch (error) {}
+    try { localStorage.setItem(STORAGE_KEYS.quizSettings, JSON.stringify(quizSettings)); } catch (error) {}
   }
-
   try {
     localStorage.setItem(SUBJECTS_STORAGE_KEY, JSON.stringify(subjectNames));
   } catch (error) {
-    cards = previousCards;
-    subjectNames = previousNames;
-    alert("تعذّر حفظ أسماء المواد في هذا المتصفح.");
-    return;
+    cards = previousCards; subjectNames = previousNames;
+    if (previousQuizzes) manualQuizzes = previousQuizzes;
+    alert("تعذّر حفظ أسماء المواد في هذا المتصفح."); return;
   }
-
   if (!saveToStorage()) {
-    cards = previousCards;
-    subjectNames = previousNames;
+    cards = previousCards; subjectNames = previousNames;
+    if (previousQuizzes) manualQuizzes = previousQuizzes;
     try { localStorage.setItem(SUBJECTS_STORAGE_KEY, JSON.stringify(subjectNames)); } catch (error) {}
     return;
   }
 
   if (currentFilter === oldName) currentFilter = cleanName;
   renderCardSubjectOptions(cleanName);
-  renderSubjects();
-  renderCards();
-  initQuizSetup();
+  renderManualQuizSubjectOptions(cleanName);
+  renderSubjects(); renderCards(); initQuizSetup();
   if (typeof renderManualQuizzes === "function") renderManualQuizzes();
   alert("تم تعديل اسم المادة بنجاح.");
 }
 
+function renameSelectedSubject() { renameSubjectFromSelect("subject"); }
+function renameManualQuizSubject() { renameSubjectFromSelect("manualQuizSubject"); }
 function saveCard() {
   const qEl = document.getElementById("question");
   const aEl = document.getElementById("answer");
@@ -2096,83 +2097,63 @@ function updateTimerDisplay() {
 }
 
 function stopTimerInterval() {
-  if (timerInterval) {
-    clearInterval(timerInterval);
-    timerInterval = null;
-  }
-
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
   timerRunning = false;
   targetEndTime = null;
-
+  quizTimerActive = false;
   const toggleBtn = document.getElementById("timerToggleBtn");
-
-  if (toggleBtn) {
-    toggleBtn.textContent = "ابدأ";
-  }
+  if (toggleBtn) { toggleBtn.textContent = "ابدأ المؤقت"; toggleBtn.disabled = false; }
 }
 
 function toggleTimer() {
-  if (timerRunning) {
-    if (targetEndTime) {
-      seconds = Math.max(
-        0,
-        Math.ceil(
-          (targetEndTime - Date.now()) / 1000
-        )
-      );
-    }
-
-    stopTimerInterval();
-    updateTimerDisplay();
-
-    return;
-  }
-
-  if (seconds <= 0) {
-    seconds = (isBreakMode ? 5 : 25) * 60;
-  }
-
+  if (timerRunning) return;
+  if (seconds <= 0) seconds = (isBreakMode ? 5 : 25) * 60;
   timerRunning = true;
-
-  targetEndTime =
-    Date.now() + seconds * 1000;
-
+  targetEndTime = Date.now() + seconds * 1000;
   const toggleBtn = document.getElementById("timerToggleBtn");
-
-  if (toggleBtn) {
-    toggleBtn.textContent = "إيقاف";
-  }
-
-  if (timerInterval) {
-    clearInterval(timerInterval);
-  }
-
+  if (toggleBtn) { toggleBtn.textContent = "يعمل"; toggleBtn.disabled = true; }
+  if (timerInterval) clearInterval(timerInterval);
   timerInterval = setInterval(() => {
-    seconds = Math.max(
-      0,
-      Math.ceil(
-        (targetEndTime - Date.now()) / 1000
-      )
-    );
-
+    seconds = Math.max(0, Math.ceil((targetEndTime - Date.now()) / 1000));
     updateTimerDisplay();
-
     if (seconds <= 0) {
       const finishedBreak = isBreakMode;
-
       stopTimerInterval();
-
       seconds = (isBreakMode ? 5 : 25) * 60;
-
       updateTimerDisplay();
-
-      alert(
-        finishedBreak
-          ? "☕ انتهت الراحة!"
-          : "⏰ انتهت الجلسة!"
-      );
+      alert(finishedBreak ? "☕ انتهت الراحة!" : "⏰ انتهت الجلسة!");
     }
   }, 250);
+}
+
+function startQuizCountdown(minutes) {
+  stopTimerInterval();
+  const safeMinutes = Math.min(300, Math.max(1, Number(minutes) || 25));
+  seconds = Math.round(safeMinutes * 60);
+  isBreakMode = false;
+  quizTimerActive = true;
+  timerRunning = true;
+  targetEndTime = Date.now() + seconds * 1000;
+  updateTimerDisplay();
+  const modeBtn = document.getElementById("timerModeBtn");
+  if (modeBtn) modeBtn.style.display = "none";
+  const resetBtn = document.getElementById("timerResetBtn");
+  if (resetBtn) resetBtn.style.display = "none";
+  timerInterval = setInterval(() => {
+    seconds = Math.max(0, Math.ceil((targetEndTime - Date.now()) / 1000));
+    updateTimerDisplay();
+    if (seconds <= 0) {
+      stopTimerInterval();
+      if (focusQuiz) finishFocusQuiz();
+    }
+  }, 250);
+}
+
+function restoreTimerControls() {
+  const modeBtn = document.getElementById("timerModeBtn");
+  const resetBtn = document.getElementById("timerResetBtn");
+  if (modeBtn) modeBtn.style.display = "";
+  if (resetBtn) resetBtn.style.display = "";
 }
 
 function switchPomodoroMode() {
@@ -2237,8 +2218,9 @@ function renderManualDraft() {
 function removeManualDraftQuestion(i) { manualQuizDraft.splice(i,1); document.getElementById("manualQuestionEditorTitle").textContent="السؤال "+(manualQuizDraft.length+1); renderManualDraft(); }
 function saveManualQuiz() {
   const title=document.getElementById("manualQuizTitle").value.trim(), subject=document.getElementById("manualQuizSubject").value, status=document.getElementById("manualQuizStatus");
+  const durationMinutes = Math.min(300, Math.max(1, Number(document.getElementById("manualQuizDuration")?.value) || 25));
   if(!title||!manualQuizDraft.length){status.textContent="أدخل اسم الاختبار وأضف سؤالاً واحداً على الأقل.";status.className="quiz-settings-status is-warning";return;}
-  manualQuizzes.unshift({id:generateUniqueId(),title,subject,questions:manualQuizDraft.map(q=>({...q})),createdAt:new Date().toISOString()});
+  manualQuizzes.unshift({id:generateUniqueId(),title,subject,durationMinutes,questions:manualQuizDraft.map(q=>({...q})),createdAt:new Date().toISOString()});
   if(!persistManualQuizzes()){manualQuizzes.shift();return;}
   manualQuizDraft=[]; document.getElementById("manualQuizTitle").value=""; document.getElementById("manualQuestionEditorTitle").textContent="السؤال الأول";
   status.textContent="تم حفظ الاختبار بنجاح.";status.className="quiz-settings-status is-success";renderManualDraft();renderManualQuizzes();
@@ -2297,6 +2279,7 @@ function startFocusQuiz(quiz, source) {
   if (!overlay) return;
   overlay.hidden = false;
   renderFocusQuizQuestion();
+  startQuizCountdown(quiz.durationMinutes || 25);
 }
 
 function renderFocusQuizQuestion() {
@@ -2373,6 +2356,8 @@ function moveFocusQuiz(direction) {
 
 function finishFocusQuiz() {
   if (!focusQuiz) return;
+  stopTimerInterval();
+  restoreTimerControls();
   const overlay = document.getElementById("quizFocusOverlay");
   const total = focusQuiz.questions.length;
   const score = focusQuiz.questions.reduce((sum, q, i) => sum + (focusQuizAnswers[i] === q.correctOption ? 1 : 0), 0);
@@ -2396,7 +2381,9 @@ function finishFocusQuiz() {
 
 function closeFocusQuiz(askConfirm) {
   if (!focusQuiz) return;
-  if (askConfirm && !confirm("هل تريد إنهاء الاختبار والعودة؟ لن تُعرض النتيجة إلا إذا أنهيت الاختبار من زر عرض النتيجة.")) return;
+  if (askConfirm && !confirm("هل تريد إنهاء الاختبار والعودة؟")) return;
+  stopTimerInterval();
+  restoreTimerControls();
   document.body.classList.remove("quiz-mode");
   const overlay = document.getElementById("quizFocusOverlay");
   if (overlay) { overlay.hidden = true; overlay.innerHTML = ""; }
@@ -2487,6 +2474,7 @@ function updateQuizSetupSummary() {
 }
 
 function saveQuizSettings() {
+  return;
   const subjectSelect = document.getElementById("quizSubjectSelect");
   const countSelect = document.getElementById("quizQuestionCount");
   const status = document.getElementById("quizSettingsStatus");
@@ -2552,6 +2540,7 @@ function renderGeneratedQuizQuestions(questions) {
 }
 
 function startSmartQuizFocus() {
+  return;
   if (!smartQuizQuestions.length) return;
   const subject = document.getElementById("quizSubjectSelect")?.value || "الكل";
   startFocusQuiz({
@@ -2562,6 +2551,7 @@ function startSmartQuizFocus() {
 }
 
 async function generateSmartQuiz() {
+  return;
   const status = document.getElementById("quizSettingsStatus");
   const button = document.getElementById("quizGenerateBtn");
   const output = document.getElementById("quizGeneratedQuestions");
@@ -2647,6 +2637,7 @@ async function generateSmartQuiz() {
 
 updateTimerDisplay();
 renderCardSubjectOptions();
+renderManualQuizSubjectOptions();
 initQuizSetup();
 updateCardStats();
 renderSubjects();
