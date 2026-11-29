@@ -19,6 +19,7 @@
     <div class="drawer-tabs">
       <button type="button" class="drawer-tab-btn active" onclick="switchTab('trans')">📖 المترجم الطبي</button>
       <button type="button" class="drawer-tab-btn" onclick="switchTab('lect')">📁 المحاضرات</button>
+      <button type="button" class="drawer-tab-btn" onclick="switchTab('pdf')">📄 استخراج النصوص</button>
     </div>
 
     <div id="tabTrans" class="drawer-tab-panel active">
@@ -85,6 +86,10 @@
         </div>
       </div>
 
+      <div id="lecturesList" class="lectures-list"></div>
+    </div>
+
+    <div id="tabPdf" class="drawer-tab-panel">
       <div class="pdf-import-panel">
         <h4>📄 استخراج النص من PDF</h4>
         <p>اختر ملف PDF نصياً لاستخراج محتواه ومراجعته قبل تحويله إلى بطاقات.</p>
@@ -95,8 +100,6 @@
         <label class="pdf-text-label" for="pdfExtractedText">النص المستخرج القابل للتعديل</label>
         <textarea id="pdfExtractedText" class="pdf-extracted-text" rows="9" placeholder="سيظهر النص المستخرج من ملف PDF هنا، ويمكنك تعديله..." aria-label="النص المستخرج من PDF" dir="auto"></textarea>
       </div>
-
-      <div id="lecturesList" class="lectures-list"></div>
     </div>
   </aside>
 
@@ -114,7 +117,6 @@
         <button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">▶ مراجعة</button>
         <button type="button" class="btn btn-ghost" onclick="showAppView('quizzes')">🧠 الاختبارات</button>
         <button type="button" id="themeToggleBtn" class="icon-btn" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع">🌙</button>
-        <button type="button" class="btn btn-ghost" onclick="toggleDrawer()">🌐 المترجم والمحاضرات</button>
       </div>
     </header>
     <div class="workspace-layout">
@@ -122,7 +124,8 @@
         <button type="button" class="main-nav-btn active" data-view="home" onclick="showAppView('home')">🏠 الرئيسية</button>
         <button type="button" class="main-nav-btn" data-view="cards" onclick="showAppView('cards')">🗂️ البطاقات</button>
         <button type="button" class="main-nav-btn" data-view="quizzes" onclick="showAppView('quizzes')">🧠 الاختبارات</button>
-        <button type="button" class="main-nav-btn" onclick="toggleDrawer()">📚 المحاضرات والمترجم</button>
+        <button type="button" class="main-nav-btn" onclick="openDrawerTab('pdf')">📄 استخراج النصوص</button>
+        <button type="button" class="main-nav-btn" onclick="openDrawerTab('trans')">📚 المحاضرات والمترجم</button>
       </nav>
       <main class="workspace-main">
         <div id="homeView" class="app-view active"><section id="reviewSection" class="card-panel review-section" style="display: none;">
