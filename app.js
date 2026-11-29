@@ -1555,7 +1555,7 @@ async function extractPdfText(event) {
   }
 
   if (statusEl) statusEl.textContent = "جارٍ قراءة الملف واستخراج النص...";
-  if (textEl) textEl.value = "";
+  if (textEl) textEl.replaceChildren();
 
   try {
     const buffer = await file.arrayBuffer();
@@ -1648,7 +1648,17 @@ async function extractPdfText(event) {
       throw new Error("لم يُعثر على نص داخل الملف. قد يكون PDF عبارة عن صور ممسوحة ضوئياً.");
     }
 
-    if (textEl) textEl.value = extractedText;
+    if (textEl) {
+      textEl.replaceChildren();
+      extractedText.split("\\n").forEach(lineText => {
+        const lineElement = document.createElement("div");
+        const isArabic = /[\\u0600-\\u06FF]/.test(lineText);
+        lineElement.dir = isArabic ? "rtl" : "ltr";
+        lineElement.style.textAlign = isArabic ? "right" : "left";
+        lineElement.textContent = lineText || "\\u00A0";
+        textEl.appendChild(lineElement);
+      });
+    }
     if (statusEl) {
       statusEl.textContent = "تم استخراج النص بنجاح من " + pdf.numPages + " صفحة. يمكنك مراجعته وتعديله أدناه.";
     }
