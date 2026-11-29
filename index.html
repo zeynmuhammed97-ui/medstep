@@ -132,6 +132,34 @@
       <div id="quizGeneratedQuestions" class="quiz-generated-questions" aria-live="polite" hidden></div>
     </section>
 
+    <section id="manualQuizPanel" class="card-panel manual-quiz-panel">
+      <div class="section-head"><div><h2>✍️ إنشاء اختبار يدوي</h2><p class="stats-subtitle">أنشئ اختباراتك واحفظ كل اختبار ضمن مادته</p></div></div>
+      <div class="quiz-setup-grid">
+        <div class="field-group"><label for="manualQuizTitle">اسم الاختبار</label><input id="manualQuizTitle" placeholder="مثال: اختبار محاضرة الخلية"></div>
+        <div class="field-group"><label for="manualQuizSubject">المادة</label><select id="manualQuizSubject"><option>تشريح 1</option><option>تشريح 2</option><option>فيزيولوجيا</option><option>نسج</option><option>كيمياء حيوية</option><option>باثولوجيا</option><option>فارماكولوجيا</option><option>عام</option></select></div>
+      </div>
+      <div class="manual-question-editor">
+        <h3 id="manualQuestionEditorTitle">السؤال الأول</h3>
+        <div class="field-group"><label for="manualQuestionText">نص السؤال</label><textarea id="manualQuestionText" rows="2" placeholder="اكتب السؤال هنا..."></textarea></div>
+        <div class="manual-options-grid">
+          <div class="field-group"><label for="manualOptionA">الخيار A</label><input id="manualOptionA" placeholder="الخيار الأول"></div>
+          <div class="field-group"><label for="manualOptionB">الخيار B</label><input id="manualOptionB" placeholder="الخيار الثاني"></div>
+          <div class="field-group"><label for="manualOptionC">الخيار C</label><input id="manualOptionC" placeholder="الخيار الثالث"></div>
+          <div class="field-group"><label for="manualOptionD">الخيار D</label><input id="manualOptionD" placeholder="الخيار الرابع"></div>
+        </div>
+        <div class="quiz-setup-grid">
+          <div class="field-group"><label for="manualCorrectOption">الإجابة الصحيحة</label><select id="manualCorrectOption"><option value="a">A</option><option value="b">B</option><option value="c">C</option><option value="d">D</option></select></div>
+          <div class="field-group"><label for="manualExplanation">تفسير الإجابة (اختياري)</label><input id="manualExplanation" placeholder="شرح مختصر"></div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="addManualQuestion()">＋ إضافة السؤال للاختبار</button>
+        <p id="manualQuizStatus" class="quiz-settings-status" aria-live="polite"></p>
+        <div id="manualDraftQuestions" class="manual-draft-list"></div>
+        <button type="button" class="btn btn-primary full-width" onclick="saveManualQuiz()">💾 حفظ الاختبار</button>
+      </div>
+      <div class="manual-saved-area"><div class="section-head"><h3>📚 اختباراتي المحفوظة</h3><select id="manualQuizFilter" onchange="renderManualQuizzes()"><option value="الكل">كل المواد</option></select></div><div id="manualQuizList" class="manual-quiz-list"></div></div>
+      <div id="manualQuizRunner" class="manual-quiz-runner" hidden></div>
+    </section>
+
     <!-- لوحة إحصائيات المراجعة -->
     <section id="statsSection" class="card-panel stats-section">
       <div class="section-head">
