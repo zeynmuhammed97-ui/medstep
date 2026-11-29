@@ -1729,6 +1729,7 @@ function handleLectureUpload(event) {
       id,
       name: file.name,
       type: file.type || "application/pdf",
+      subject: document.getElementById("lectureSubjectInput")?.value || "عام",
       sizeKB: Math.max(
         1,
         Math.round(file.size / 1024)
@@ -1825,102 +1826,63 @@ function openLecture(id) {
 
 function renderLectures() {
   const listEl = document.getElementById("lecturesList");
-
   if (!listEl) return;
 
-  if (!lectures.length) {
-    listEl.innerHTML = `
-      <p style="
-        color:var(--text-muted);
-        font-size:13px;
-        text-align:center;
-      ">
-        لا توجد ملفات.
-      </p>
-    `;
+  const searchQuery = (
+    document.getElementById("lectureSearchInput")?.value || ""
+  ).trim().toLocaleLowerCase("ar");
+  const selectedSubject =
+    document.getElementById("lectureFilterSelect")?.value || "الكل";
 
+  const filteredLectures = lectures.filter(lec => {
+    const subject = lec.subject || "غير مصنف";
+    const matchesSubject =
+      selectedSubject === "الكل" || subject === selectedSubject;
+    const matchesSearch =
+      !searchQuery ||
+      String(lec.name || "").toLocaleLowerCase("ar").includes(searchQuery);
+    return matchesSubject && matchesSearch;
+  });
+
+  if (!filteredLectures.length) {
+    listEl.innerHTML = `
+      <div class="lecture-empty-state">
+        <span>📂</span>
+        <strong>${lectures.length ? "لا توجد محاضرات مطابقة للبحث." : "مكتبة المحاضرات فارغة."}</strong>
+        <p>${lectures.length ? "جرّب كلمة بحث أخرى أو اختر كل المواد." : "ارفع ملفاتك واختر المادة التي تنتمي إليها."}</p>
+      </div>
+    `;
     return;
   }
 
-  listEl.innerHTML = lectures.map(lec => `
-    <div style="
-      display:flex;
-      justify-content:space-between;
-      align-items:center;
-      gap:10px;
-      padding:10px;
-      background:var(--bg-soft);
-      border:1px solid var(--panel-border);
-      border-radius:10px;
-      margin-bottom:8px;
-      min-width:0;
-    ">
+  const groups = {};
+  filteredLectures.forEach(lec => {
+    const subject = lec.subject || "غير مصنف";
+    if (!groups[subject]) groups[subject] = [];
+    groups[subject].push(lec);
+  });
 
-      <div style="
-        min-width:0;
-        flex:1;
-        text-align:right;
-      ">
-
-        <div style="
-          font-weight:700;
-          overflow:hidden;
-          text-overflow:ellipsis;
-          white-space:nowrap;
-        ">
-          📄 ${escapeHTML(lec.name)}
-        </div>
-
-        <div style="
-          font-size:11px;
-          color:var(--text-muted);
-        ">
-          ${escapeHTML(lec.sizeKB)} KB
-        </div>
-
+  listEl.innerHTML = Object.entries(groups).map(([subject, items]) => `
+    <section class="lecture-subject-group">
+      <div class="lecture-group-heading">
+        <h4>📚 ${escapeHTML(subject)}</h4>
+        <span>${items.length} محاضرة</span>
       </div>
-
-      <div style="
-        display:flex;
-        align-items:center;
-        gap:6px;
-        flex-shrink:0;
-      ">
-
-        <button
-          type="button"
-          onclick="openLecture('${escapeAttr(lec.id)}')"
-          style="
-            display:inline-flex !important;
-            visibility:visible !important;
-            opacity:1 !important;
-            align-items:center;
-            justify-content:center;
-            background:linear-gradient(135deg,#a855f7,#ec4899) !important;
-            color:#ffffff !important;
-            border:1px solid #c084fc !important;
-            border-radius:8px;
-            padding:6px 13px;
-            min-width:54px;
-            font-size:13px;
-            font-weight:700;
-            line-height:1.4;
-            cursor:pointer;
-          "
-        >
-          فتح
-        </button>
-
-        <button
-          type="button"
-          class="delete-btn"
-          onclick="deleteLecture('${escapeAttr(lec.id)}')"
-        >
-          حذف
-        </button>
-
+      <div class="lecture-group-items">
+        ${items.map(lec => `
+          <article class="lecture-file-card">
+            <div class="lecture-file-info">
+              <div class="lecture-file-name" title="${escapeAttr(lec.name)}">📄 ${escapeHTML(lec.name)}</div>
+              <div class="lecture-file-meta">${escapeHTML(lec.sizeKB)} KB</div>
+            </div>
+            <div class="lecture-file-actions">
+              <button type="button" class="lecture-open-btn" onclick="openLecture('${escapeAttr(lec.id)}')">فتح</button>
+              <button type="button" class="delete-btn" onclick="deleteLecture('${escapeAttr(lec.id)}')">حذف</button>
+            </div>
+          </article>
+        `).join("")}
       </div>
-    </div>
+    </section>
   `).join("");
 }
 
