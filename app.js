@@ -27,7 +27,95 @@ let seconds = 25 * 60;
 let targetEndTime = null;
 let pendingCardImageData = "";
 const sessionLectureUrls = new Map();
+// ===============================
+// FSRS - نظام جدولة المراجعة الذكية
+// ===============================
 
+let fsrsSchedulerPromise = null;
+let reviewReviewedCount = 0;
+let reviewSessionStartedAt = null;
+
+function getFsrsScheduler() {
+  if (!fsrsSchedulerPromise) {
+    fsrsSchedulerPromise = import(
+      "https://esm.sh/ts-fsrs@6.0.1"
+    ).then(async (module) => {
+      const scheduler = await module.DefaultScheduler();
+      return {
+        scheduler,
+        Rating: module.Rating
+      };
+    }).catch((error) => {
+      fsrsSchedulerPromise = null;
+      console.error("FSRS loading error:", error);
+      throw error;
+    });
+  }
+
+  return fsrsSchedulerPromise;
+}
+
+// تحويل بيانات البطاقة المحفوظة إلى الصيغة التي تفهمها الخوارزمية
+function deserializeFsrsCard(savedCard) {
+  if (!savedCard) return null;
+
+  return {
+    ...savedCard,
+    dueAt: new Date(savedCard.dueAt),
+    lastReviewAt: savedCard.lastReviewAt
+      ? new Date(savedCard.lastReviewAt)
+      : null
+  };
+}
+
+// تحويل التواريخ إلى نصوص حتى يمكن حفظها في localStorage
+function serializeFsrsCard(fsrsCard) {
+  return {
+    ...fsrsCard,
+    dueAt: fsrsCard.dueAt instanceof Date
+      ? fsrsCard.dueAt.toISOString()
+      : fsrsCard.dueAt,
+    lastReviewAt: fsrsCard.lastReviewAt instanceof Date
+      ? fsrsCard.lastReviewAt.toISOString()
+      : fsrsCard.lastReviewAt
+        ? new Date(fsrsCard.lastReviewAt).toISOString()
+        : null
+  };
+}
+
+// إنشاء حالة FSRS للبطاقات القديمة التي لم تُراجع سابقاً
+async function getCardFsrsState(card, scheduler) {
+  if (card.fsrs) {
+    return deserializeFsrsCard(card.fsrs);
+  }
+
+  return scheduler.newCard({
+    now: new Date(),
+    cardId: String(card.id)
+  });
+}
+
+// تحديد ما إذا كانت البطاقة جديدة أو مستحقة
+function isCardDue(card, now = new Date()) {
+  if (!card.fsrs) return true;
+
+  const dueDate = new Date(card.fsrs.dueAt);
+
+  return !Number.isNaN(dueDate.getTime()) &&
+    dueDate.getTime() <= now.getTime();
+}
+
+// تنسيق موعد المراجعة
+function formatReviewDue(dateValue) {
+  const date = new Date(dateValue);
+
+  if (Number.isNaN(date.getTime())) return "غير محدد";
+
+  return date.toLocaleString("ar", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  });
+}
 const medicalDictionary = {
   "dyspnea": { ar: "زلة تنفسية / ضيق في التنفس", root: "Dys- (صعب/مضطرب) + -pnea (تنفس)" },
   "tachycardia": { ar: "تسرّع القلب", root: "Tachy- (سريع) + cardi- (قلب) + -ia (حالة)" },
