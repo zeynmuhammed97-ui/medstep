@@ -76,92 +76,27 @@
       </div>
 
       <div class="header-actions">
-        <button type="button" class="btn btn-review" onclick="startReview()">▶ مراجعة</button>
-        <button type="button" class="btn btn-ghost" onclick="openQuizSetup()">🧠 الاختبارات</button>
+        <button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">▶ مراجعة</button>
+        <button type="button" class="btn btn-ghost" onclick="showAppView('quizzes')">🧠 الاختبارات</button>
         <button type="button" id="themeToggleBtn" class="icon-btn" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع">🌙</button>
         <button type="button" class="btn btn-ghost" onclick="toggleDrawer()">🌐 المترجم والمحاضرات</button>
       </div>
     </header>
-
-    <section id="reviewSection" class="card-panel review-section" style="display: none;">
+    <div class="workspace-layout">
+      <nav class="main-navigation" aria-label="التنقل الرئيسي">
+        <button type="button" class="main-nav-btn active" data-view="home" onclick="showAppView('home')">🏠 الرئيسية</button>
+        <button type="button" class="main-nav-btn" data-view="cards" onclick="showAppView('cards')">🗂️ البطاقات</button>
+        <button type="button" class="main-nav-btn" data-view="quizzes" onclick="showAppView('quizzes')">🧠 الاختبارات</button>
+        <button type="button" class="main-nav-btn" onclick="toggleDrawer()">📚 المحاضرات والمترجم</button>
+      </nav>
+      <main class="workspace-main">
+        <div id="homeView" class="app-view active"><section id="reviewSection" class="card-panel review-section" style="display: none;">
       <div class="section-head">
         <h2>🎯 جلسة المراجعة</h2>
         <button type="button" class="btn-small-ghost" onclick="endReview()">إنهاء الجلسة</button>
       </div>
       <div id="reviewBox"></div>
-    </section>
-
-    <section id="quizSetupSection" class="card-panel quiz-setup-section">
-      <div class="section-head">
-        <div>
-          <h2>🧠 الاختبارات الذكية</h2>
-          <p class="stats-subtitle">اختبارات اختيار من متعدد مبنية على بطاقاتك</p>
-        </div>
-        <span class="quiz-type-badge">MCQ</span>
-      </div>
-      <div class="quiz-setup-grid">
-        <div class="field-group">
-          <label for="quizSubjectSelect">المادة</label>
-          <select id="quizSubjectSelect" onchange="updateQuizSetupSummary()">
-            <option value="الكل">كل المواد</option>
-          </select>
-        </div>
-        <div class="field-group">
-          <label for="quizQuestionCount">عدد الأسئلة</label>
-          <select id="quizQuestionCount" onchange="updateQuizSetupSummary()">
-            <option value="5">5 أسئلة</option>
-            <option value="10">10 أسئلة</option>
-            <option value="15">15 سؤالاً</option>
-            <option value="20">20 سؤالاً</option>
-            <option value="0">كل البطاقات المتاحة</option>
-          </select>
-        </div>
-      </div>
-      <div id="quizSetupSummary" class="quiz-setup-summary" aria-live="polite">
-        جارٍ حساب البطاقات المتاحة...
-      </div>
-      <div class="quiz-setup-note">
-        <strong>طريقة إعداد الأسئلة:</strong>
-        سيقترح الذكاء الاصطناعي خيارات خاطئة، وستراجعها وتعتمدها قبل بدء الاختبار.
-      </div>
-      <div class="quiz-setup-actions">
-        <button type="button" class="btn btn-primary" onclick="saveQuizSettings()">حفظ إعدادات الاختبار</button>
-        <button type="button" id="quizGenerateBtn" class="btn btn-primary" onclick="generateSmartQuiz()">🧠 توليد أسئلة الاختبار</button>
-      </div>
-      <p id="quizSettingsStatus" class="quiz-settings-status" aria-live="polite"></p>
-      <div id="quizGeneratedQuestions" class="quiz-generated-questions" aria-live="polite" hidden></div>
-    </section>
-
-    <section id="manualQuizPanel" class="card-panel manual-quiz-panel">
-      <div class="section-head"><div><h2>✍️ إنشاء اختبار يدوي</h2><p class="stats-subtitle">أنشئ اختباراتك واحفظ كل اختبار ضمن مادته</p></div></div>
-      <div class="quiz-setup-grid">
-        <div class="field-group"><label for="manualQuizTitle">اسم الاختبار</label><input id="manualQuizTitle" placeholder="مثال: اختبار محاضرة الخلية"></div>
-        <div class="field-group"><label for="manualQuizSubject">المادة</label><select id="manualQuizSubject"><option>تشريح 1</option><option>تشريح 2</option><option>فيزيولوجيا</option><option>نسج</option><option>كيمياء حيوية</option><option>باثولوجيا</option><option>فارماكولوجيا</option><option>عام</option></select></div>
-      </div>
-      <div class="manual-question-editor">
-        <h3 id="manualQuestionEditorTitle">السؤال الأول</h3>
-        <div class="field-group"><label for="manualQuestionText">نص السؤال</label><textarea id="manualQuestionText" rows="2" placeholder="اكتب السؤال هنا..."></textarea></div>
-        <div class="manual-options-grid">
-          <div class="field-group"><label for="manualOptionA">الخيار A</label><input id="manualOptionA" placeholder="الخيار الأول"></div>
-          <div class="field-group"><label for="manualOptionB">الخيار B</label><input id="manualOptionB" placeholder="الخيار الثاني"></div>
-          <div class="field-group"><label for="manualOptionC">الخيار C</label><input id="manualOptionC" placeholder="الخيار الثالث"></div>
-          <div class="field-group"><label for="manualOptionD">الخيار D</label><input id="manualOptionD" placeholder="الخيار الرابع"></div>
-        </div>
-        <div class="quiz-setup-grid">
-          <div class="field-group"><label for="manualCorrectOption">الإجابة الصحيحة</label><select id="manualCorrectOption"><option value="a">A</option><option value="b">B</option><option value="c">C</option><option value="d">D</option></select></div>
-          <div class="field-group"><label for="manualExplanation">تفسير الإجابة (اختياري)</label><input id="manualExplanation" placeholder="شرح مختصر"></div>
-        </div>
-        <button type="button" class="btn btn-primary" onclick="addManualQuestion()">＋ إضافة السؤال للاختبار</button>
-        <p id="manualQuizStatus" class="quiz-settings-status" aria-live="polite"></p>
-        <div id="manualDraftQuestions" class="manual-draft-list"></div>
-        <button type="button" class="btn btn-primary full-width" onclick="saveManualQuiz()">💾 حفظ الاختبار</button>
-      </div>
-      <div class="manual-saved-area"><div class="section-head"><h3>📚 اختباراتي المحفوظة</h3><select id="manualQuizFilter" onchange="renderManualQuizzes()"><option value="الكل">كل المواد</option></select></div><div id="manualQuizList" class="manual-quiz-list"></div></div>
-      <div id="manualQuizRunner" class="manual-quiz-runner" hidden></div>
-    </section>
-
-    <!-- لوحة إحصائيات المراجعة -->
-    <section id="statsSection" class="card-panel stats-section">
+    </section><section id="statsSection" class="card-panel stats-section">
       <div class="section-head">
         <div>
           <h2>📊 إحصائيات الدراسة</h2>
@@ -234,9 +169,7 @@
           </div>
         </div>
       </div>
-    </section>
-
-    <section class="card-panel">
+    </section><section class="card-panel">
       <div class="section-head">
         <h2>🗂️ المواد</h2>
         <div class="backup-actions">
@@ -248,9 +181,8 @@
         </div>
       </div>
       <div id="subjectsSlider" class="subjects-slider"></div>
-    </section>
-
-    <section class="card-panel">
+    </section></div>
+        <div id="cardsView" class="app-view"><section class="card-panel">
       <h2>📝 إضافة بطاقة جديدة</h2>
 
       <div class="field-group">
@@ -290,9 +222,7 @@
       </div>
 
       <button type="button" class="btn btn-primary full-width" onclick="saveCard()">حفظ البطاقة</button>
-    </section>
-
-    <section class="card-panel">
+    </section><section class="card-panel">
       <div class="section-head cards-head">
         <h2>🃏 بطاقاتي (<span id="cardsCount">0</span>)</h2>
         <input
@@ -304,8 +234,75 @@
         />
       </div>
       <div id="cards" class="cards-grid"></div>
-    </section>
-  </div>
+    </section></div>
+        <div id="quizzesView" class="app-view"><section id="quizSetupSection" class="card-panel quiz-setup-section">
+      <div class="section-head">
+        <div>
+          <h2>🧠 الاختبارات الذكية</h2>
+          <p class="stats-subtitle">اختبارات اختيار من متعدد مبنية على بطاقاتك</p>
+        </div>
+        <span class="quiz-type-badge">MCQ</span>
+      </div>
+      <div class="quiz-setup-grid">
+        <div class="field-group">
+          <label for="quizSubjectSelect">المادة</label>
+          <select id="quizSubjectSelect" onchange="updateQuizSetupSummary()">
+            <option value="الكل">كل المواد</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="quizQuestionCount">عدد الأسئلة</label>
+          <select id="quizQuestionCount" onchange="updateQuizSetupSummary()">
+            <option value="5">5 أسئلة</option>
+            <option value="10">10 أسئلة</option>
+            <option value="15">15 سؤالاً</option>
+            <option value="20">20 سؤالاً</option>
+            <option value="0">كل البطاقات المتاحة</option>
+          </select>
+        </div>
+      </div>
+      <div id="quizSetupSummary" class="quiz-setup-summary" aria-live="polite">
+        جارٍ حساب البطاقات المتاحة...
+      </div>
+      <div class="quiz-setup-note">
+        <strong>طريقة إعداد الأسئلة:</strong>
+        سيقترح الذكاء الاصطناعي خيارات خاطئة، وستراجعها وتعتمدها قبل بدء الاختبار.
+      </div>
+      <div class="quiz-setup-actions">
+        <button type="button" class="btn btn-primary" onclick="saveQuizSettings()">حفظ إعدادات الاختبار</button>
+        <button type="button" id="quizGenerateBtn" class="btn btn-primary" onclick="generateSmartQuiz()">🧠 توليد أسئلة الاختبار</button>
+      </div>
+      <p id="quizSettingsStatus" class="quiz-settings-status" aria-live="polite"></p>
+      <div id="quizGeneratedQuestions" class="quiz-generated-questions" aria-live="polite" hidden></div>
+    </section><section id="manualQuizPanel" class="card-panel manual-quiz-panel">
+      <div class="section-head"><div><h2>✍️ إنشاء اختبار يدوي</h2><p class="stats-subtitle">أنشئ اختباراتك واحفظ كل اختبار ضمن مادته</p></div></div>
+      <div class="quiz-setup-grid">
+        <div class="field-group"><label for="manualQuizTitle">اسم الاختبار</label><input id="manualQuizTitle" placeholder="مثال: اختبار محاضرة الخلية"></div>
+        <div class="field-group"><label for="manualQuizSubject">المادة</label><select id="manualQuizSubject"><option>تشريح 1</option><option>تشريح 2</option><option>فيزيولوجيا</option><option>نسج</option><option>كيمياء حيوية</option><option>باثولوجيا</option><option>فارماكولوجيا</option><option>عام</option></select></div>
+      </div>
+      <div class="manual-question-editor">
+        <h3 id="manualQuestionEditorTitle">السؤال الأول</h3>
+        <div class="field-group"><label for="manualQuestionText">نص السؤال</label><textarea id="manualQuestionText" rows="2" placeholder="اكتب السؤال هنا..."></textarea></div>
+        <div class="manual-options-grid">
+          <div class="field-group"><label for="manualOptionA">الخيار A</label><input id="manualOptionA" placeholder="الخيار الأول"></div>
+          <div class="field-group"><label for="manualOptionB">الخيار B</label><input id="manualOptionB" placeholder="الخيار الثاني"></div>
+          <div class="field-group"><label for="manualOptionC">الخيار C</label><input id="manualOptionC" placeholder="الخيار الثالث"></div>
+          <div class="field-group"><label for="manualOptionD">الخيار D</label><input id="manualOptionD" placeholder="الخيار الرابع"></div>
+        </div>
+        <div class="quiz-setup-grid">
+          <div class="field-group"><label for="manualCorrectOption">الإجابة الصحيحة</label><select id="manualCorrectOption"><option value="a">A</option><option value="b">B</option><option value="c">C</option><option value="d">D</option></select></div>
+          <div class="field-group"><label for="manualExplanation">تفسير الإجابة (اختياري)</label><input id="manualExplanation" placeholder="شرح مختصر"></div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="addManualQuestion()">＋ إضافة السؤال للاختبار</button>
+        <p id="manualQuizStatus" class="quiz-settings-status" aria-live="polite"></p>
+        <div id="manualDraftQuestions" class="manual-draft-list"></div>
+        <button type="button" class="btn btn-primary full-width" onclick="saveManualQuiz()">💾 حفظ الاختبار</button>
+      </div>
+      <div class="manual-saved-area"><div class="section-head"><h3>📚 اختباراتي المحفوظة</h3><select id="manualQuizFilter" onchange="renderManualQuizzes()"><option value="الكل">كل المواد</option></select></div><div id="manualQuizList" class="manual-quiz-list"></div></div>
+      <div id="manualQuizRunner" class="manual-quiz-runner" hidden></div>
+    </section></div>
+      </main>
+    </div></div>
 
   <div id="floatingTimerModal" class="floating-timer" aria-label="مؤقت التركيز">
     <div class="timer-header">
