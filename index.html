@@ -49,6 +49,16 @@
         <span>➕ إضافة ملفات محاضرات (PDF, PPT, DOC, صور...)</span>
         <input type="file" id="lectureFileInput" multiple onchange="handleLectureUpload(event)" hidden />
       </label>
+
+      <div class="pdf-import-panel">
+        <h4>📄 استخراج النص من PDF</h4>
+        <p>اختر ملف PDF نصياً لاستخراج محتواه ومراجعته قبل تحويله إلى بطاقات.</p>
+        <label for="pdfTextFileInput" class="btn-small-ghost pdf-select-label">اختيار ملف PDF</label>
+        <input type="file" id="pdfTextFileInput" accept="application/pdf,.pdf" onchange="extractPdfText(event)" hidden />
+        <p id="pdfExtractStatus" class="pdf-extract-status" aria-live="polite">لم يتم اختيار ملف بعد.</p>
+        <textarea id="pdfExtractedText" class="pdf-extracted-text" rows="9" placeholder="سيظهر النص المستخرج من ملف PDF هنا، ويمكنك تعديله..." aria-label="النص المستخرج من PDF"></textarea>
+      </div>
+
       <div id="lecturesList" class="lectures-list"></div>
     </div>
   </aside>
@@ -282,6 +292,13 @@
     </div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+  </script>
   <script src="app.js"></script>
 </body>
 </html>
