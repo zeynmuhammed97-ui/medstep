@@ -1607,7 +1607,7 @@ async function extractPdfText(event) {
         const rtlLine = rtlCount > ltrCount;
 
         line.items.sort((a, b) => rtlLine ? b.x - a.x : a.x - b.x);
-        return line.items.map(item => item.str).join(" ").replace(/\\s+/g, " ").trim();
+        return line.items.map(item => item.str).join(" ").replace(/\s+/g, " ").trim();
       }).filter(Boolean).join("\n");
 
       pageTexts.push("— الصفحة " + pageNumber + " —\n" + pageText);
