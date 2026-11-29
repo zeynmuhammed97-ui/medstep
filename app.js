@@ -207,6 +207,7 @@ function saveToStorage() {
 // إحصائيات البطاقات
 // =====================================
 
+
 function updateCardStats() {
   const now = new Date();
 
@@ -285,10 +286,7 @@ function updateCardStats() {
       : `<p class="stats-empty">لا توجد بطاقات بعد.</p>`;
   }
 
-  // =====================================
   // جمع سجلات المراجعة
-  // =====================================
-
   const allReviews = [];
 
   cards.forEach(card => {
@@ -297,19 +295,20 @@ function updateCardStats() {
     card.fsrsReviews.forEach(review => {
       if (!review) return;
 
-     const reviewDate = new Date(review.reviewTime);
+      // دعم الحقل الحالي والسجلات القديمة
+      const dateValue = review.reviewTime || review.review;
+      const reviewDate = new Date(dateValue);
 
-if (Number.isNaN(reviewDate.getTime())) return;
+      if (Number.isNaN(reviewDate.getTime())) return;
 
-allReviews.push({
-  date: reviewDate,
-  rating: Number(review.rating)
-});
+      allReviews.push({
+        date: reviewDate,
+        rating: Number(review.rating)
+      });
+    });
+  });
 
-  // =====================================
   // نشاط المراجعة خلال آخر 7 أيام
-  // =====================================
-
   const activityEl = document.getElementById("reviewActivityStats");
 
   if (activityEl) {
@@ -377,10 +376,7 @@ allReviews.push({
     `;
   }
 
-  // =====================================
   // نتائج المراجعة ونسبة التذكر
-  // =====================================
-
   const performanceEl = document.getElementById(
     "reviewPerformanceStats"
   );
@@ -433,6 +429,7 @@ allReviews.push({
       `;
   }
 }
+
 function saveLecturesToStorage() {
   try {
     localStorage.setItem(
