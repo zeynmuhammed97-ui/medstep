@@ -2798,3 +2798,45 @@ body.pdf-modal-open { overflow: hidden; }
   .pdf-extractor-header { padding: 11px 13px; }
   .pdf-extractor-body { padding: 8px 12px 16px; }
 }
+
+
+/* Final alignment pass for lecture subject controls */
+#tabLect .lecture-subject-edit-row {
+  display: flex;
+  align-items: stretch;
+  gap: 9px;
+  width: 100%;
+}
+#tabLect .lecture-subject-edit-row > select {
+  flex: 1 1 150px;
+  width: auto;
+  min-width: 0;
+}
+#tabLect .lecture-subject-edit-row > .subject-action-buttons {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 0;
+}
+#tabLect .lecture-subject-edit-row .subject-action-buttons button {
+  flex: 1 1 auto;
+  min-width: 105px;
+  min-height: 38px;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  #tabLect .lecture-subject-edit-row { flex-direction: column; }
+  #tabLect .lecture-subject-edit-row > select { width: 100%; }
+  #tabLect .lecture-subject-edit-row > .subject-action-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  #tabLect .lecture-subject-edit-row .subject-action-buttons button {
+    min-width: 0;
+    width: 100%;
+    white-space: normal;
+  }
+}
