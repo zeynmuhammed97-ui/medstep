@@ -2271,9 +2271,13 @@ function getSelectedQuizMode() {
 
 function startFocusQuiz(quiz, source) {
   if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) return;
-  const validQuestions = quiz.questions.filter(q =>
+  const normalizedQuestions = quiz.questions.map(q => ({
+    ...q,
+    correctOption: String(q?.correctOption || "").toLowerCase()
+  }));
+  const validQuestions = normalizedQuestions.filter(q =>
     q && q.prompt && q.options && ["a","b","c","d"].every(k => q.options[k] !== undefined)
-    && ["a","b","c","d"].includes(String(q.correctOption || "").toLowerCase())
+    && ["a","b","c","d"].includes(q.correctOption)
   );
   if (!validQuestions.length) {
     alert("لا توجد أسئلة صالحة لبدء الاختبار.");
@@ -2336,7 +2340,6 @@ function renderFocusQuizQuestion() {
             : (focusQuizIndex === focusQuiz.questions.length - 1
                 ? '<button type="button" class="btn btn-primary" onclick="finishFocusQuiz()">إنهاء وعرض النتيجة</button>'
                 : '<button type="button" class="btn btn-primary" onclick="moveFocusQuiz(1)">السؤال التالي</button>')}
-          ${mode === "exam" && focusQuizIndex < focusQuiz.questions.length - 1 && confirmed ? '<button type="button" class="btn-small-ghost" onclick="moveFocusQuiz(1)">التالي</button>' : ""}
         </div>
       </main>
       <p class="focus-quiz-hint">${mode === "exam" ? "لن تظهر الإجابات الصحيحة إلا بعد إنهاء الاختبار." : "ستظهر صحة إجابتك وتفسيرها بعد التأكيد."}</p>
