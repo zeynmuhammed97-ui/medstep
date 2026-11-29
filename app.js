@@ -718,6 +718,108 @@ function filterSubject(sub) {
 // إضافة وحذف البطاقات
 // =====================================
 
+const SUBJECTS_STORAGE_KEY = "medstep_subject_names";
+const DEFAULT_SUBJECT_NAMES = [
+  "تشريح 1", "تشريح 2", "فيزيولوجيا", "نسج",
+  "كيمياء حيوية", "باثولوجيا", "فارماكولوجيا", "عام"
+];
+
+function loadSubjectNames() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SUBJECTS_STORAGE_KEY));
+    const names = Array.isArray(saved) ? saved : DEFAULT_SUBJECT_NAMES;
+    return [...new Set([
+      ...names.filter(name => typeof name === "string" && name.trim()),
+      ...cards.map(card => String(card.subject || "عام").trim()).filter(Boolean)
+    ])];
+  } catch (error) {
+    return [...DEFAULT_SUBJECT_NAMES];
+  }
+}
+
+let subjectNames = loadSubjectNames();
+
+function renderCardSubjectOptions(selectedValue) {
+  const select = document.getElementById("subject");
+  if (!select) return;
+
+  const selected = selectedValue || select.value || subjectNames[0] || "عام";
+  select.innerHTML = subjectNames.map(name =>
+    `<option value="${escapeAttr(name)}">${escapeHTML(name)}</option>`
+  ).join("");
+
+  if (!subjectNames.includes(selected)) {
+    subjectNames.push(selected);
+    select.innerHTML += `<option value="${escapeAttr(selected)}">${escapeHTML(selected)}</option>`;
+  }
+  select.value = selected;
+}
+
+function renameSelectedSubject() {
+  const select = document.getElementById("subject");
+  if (!select) return;
+
+  const oldName = select.value;
+  const newName = prompt("اكتب الاسم الجديد للمادة:", oldName);
+  if (newName === null) return;
+
+  const cleanName = newName.trim();
+  if (!cleanName) {
+    alert("اسم المادة لا يمكن أن يكون فارغاً.");
+    return;
+  }
+  if (cleanName === oldName) return;
+  if (subjectNames.includes(cleanName)) {
+    alert("يوجد مادة بهذا الاسم بالفعل.");
+    return;
+  }
+
+  const previousCards = cards;
+  const previousNames = [...subjectNames];
+  cards = cards.map(card =>
+    card.subject === oldName ? { ...card, subject: cleanName } : card
+  );
+  subjectNames = subjectNames.map(name => name === oldName ? cleanName : name);
+
+  if (typeof manualQuizzes !== "undefined") {
+    manualQuizzes = manualQuizzes.map(quiz =>
+      quiz.subject === oldName ? { ...quiz, subject: cleanName } : quiz
+    );
+    if (typeof persistManualQuizzes === "function") persistManualQuizzes();
+  }
+
+  if (quizSettings.subject === oldName) {
+    quizSettings = { ...quizSettings, subject: cleanName };
+    try {
+      localStorage.setItem(STORAGE_KEYS.quizSettings, JSON.stringify(quizSettings));
+    } catch (error) {}
+  }
+
+  try {
+    localStorage.setItem(SUBJECTS_STORAGE_KEY, JSON.stringify(subjectNames));
+  } catch (error) {
+    cards = previousCards;
+    subjectNames = previousNames;
+    alert("تعذّر حفظ أسماء المواد في هذا المتصفح.");
+    return;
+  }
+
+  if (!saveToStorage()) {
+    cards = previousCards;
+    subjectNames = previousNames;
+    try { localStorage.setItem(SUBJECTS_STORAGE_KEY, JSON.stringify(subjectNames)); } catch (error) {}
+    return;
+  }
+
+  if (currentFilter === oldName) currentFilter = cleanName;
+  renderCardSubjectOptions(cleanName);
+  renderSubjects();
+  renderCards();
+  initQuizSetup();
+  if (typeof renderManualQuizzes === "function") renderManualQuizzes();
+  alert("تم تعديل اسم المادة بنجاح.");
+}
+
 function saveCard() {
   const qEl = document.getElementById("question");
   const aEl = document.getElementById("answer");
@@ -2392,6 +2494,7 @@ async function generateSmartQuiz() {
 // =====================================
 
 updateTimerDisplay();
+renderCardSubjectOptions();
 initQuizSetup();
 updateCardStats();
 renderSubjects();
