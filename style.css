@@ -1,3 +1,4 @@
+
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
 
 body {
@@ -10,6 +11,7 @@ textarea,
 select {
     font-family: 'Cairo', sans-serif !important;
 }
+
 :root {
   --bg-gradient: radial-gradient(circle at top right, #2e1065 0%, #140826 48%, #090412 100%);
   --panel-bg: rgba(24, 11, 43, 0.82);
@@ -598,6 +600,7 @@ body.light-mode .btn-easy {
   color: #fff;
   border: none;
 }
+
 /* =====================================
    MEDSTEP - FULLSCREEN REVIEW MODE
 ===================================== */
@@ -958,7 +961,404 @@ body.light-mode .fsrs-rating.easy {
   }
 }
 
+/* =====================================
+   MEDSTEP - STUDY STATISTICS
+===================================== */
+
+.stats-section {
+  overflow: hidden;
+}
+
+.stats-subtitle {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  margin-top: 3px;
+}
+
+/* بطاقات الأرقام الرئيسية */
+
+.stats-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.stat-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 17px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--panel-border);
+  background: var(--bg-soft);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+}
+
+.stat-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  font-size: 1.25rem;
+}
+
+.stat-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stat-label {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.stat-info strong {
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ألوان البطاقات */
+
+.stat-total .stat-icon {
+  background: rgba(168, 85, 247, 0.16);
+}
+
+.stat-total .stat-info strong {
+  color: #c084fc;
+}
+
+.stat-new .stat-icon {
+  background: rgba(236, 72, 153, 0.14);
+}
+
+.stat-new .stat-info strong {
+  color: #f472b6;
+}
+
+.stat-due .stat-icon {
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.stat-due .stat-info strong {
+  color: #60a5fa;
+}
+
+.stat-future .stat-icon {
+  background: rgba(74, 222, 128, 0.14);
+}
+
+.stat-future .stat-info strong {
+  color: #4ade80;
+}
+
+/* الأقسام الداخلية للإحصائيات */
+
+.stats-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.stats-panel {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid var(--panel-border);
+  border-radius: 15px;
+  background: var(--bg-soft);
+}
+
+.stats-panel h3 {
+  font-size: 0.95rem;
+  font-weight: 800;
+  margin-bottom: 15px;
+}
+
+/* حالة عدم وجود بيانات */
+
+.stats-empty {
+  padding: 15px 8px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  text-align: center;
+  line-height: 1.8;
+}
+
+/* توزيع حالات البطاقات */
+
+.card-status-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.status-stat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.status-stat-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.status-stat-info span:first-child {
+  color: var(--text-muted);
+}
+
+.status-stat-info strong {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-stat-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 20px;
+  background: var(--bg-soft);
+  overflow: hidden;
+}
+
+.status-stat-fill {
+  height: 100%;
+  min-width: 0;
+  border-radius: 20px;
+  transition: width 0.4s ease;
+}
+
+.status-stat-fill.new {
+  background: #ec4899;
+}
+
+.status-stat-fill.learning {
+  background: #f59e0b;
+}
+
+.status-stat-fill.review {
+  background: #a855f7;
+}
+
+.status-stat-fill.relearning {
+  background: #f87171;
+}
+
+/* إحصائيات المواد */
+
+.subject-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.subject-stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.subject-stat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.subject-stat-head span {
+  color: var(--text-main);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.subject-stat-head strong {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.subject-stat-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 20px;
+  background: var(--bg-soft);
+  overflow: hidden;
+}
+
+.subject-stat-fill {
+  height: 100%;
+  border-radius: 20px;
+  background: var(--accent-gradient);
+  transition: width 0.4s ease;
+}
+
+/* نشاط المراجعة */
+
+.review-activity-stats {
+  min-height: 100px;
+}
+
+.review-activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-activity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--bg-soft);
+  font-size: 0.82rem;
+}
+
+.review-activity-row span {
+  color: var(--text-muted);
+}
+
+.review-activity-row strong {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* نتائج المراجعة */
+
+.review-performance-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.performance-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px;
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+
+.performance-main span {
+  color: var(--text-muted);
+  font-size: 0.83rem;
+}
+
+.performance-main strong {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: #4ade80;
+  font-variant-numeric: tabular-nums;
+}
+
+.performance-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.performance-detail {
+  padding: 11px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  text-align: center;
+}
+
+.performance-detail span,
+.performance-detail strong {
+  display: block;
+}
+
+.performance-detail span {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.performance-detail strong {
+  margin-top: 4px;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+/* تحسين ظهور الإحصائيات في الوضع الفاتح */
+
+body.light-mode .stat-total .stat-info strong {
+  color: #9333ea;
+}
+
+body.light-mode .stat-new .stat-info strong {
+  color: #db2777;
+}
+
+body.light-mode .stat-due .stat-info strong {
+  color: #2563eb;
+}
+
+body.light-mode .stat-future .stat-info strong {
+  color: #15803d;
+}
+
+body.light-mode .performance-main strong {
+  color: #15803d;
+}
+
 /* الهواتف */
+
+@media (max-width: 700px) {
+  .stats-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .stat-card {
+    padding: 13px 10px;
+    gap: 9px;
+  }
+
+  .stat-icon {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+    font-size: 1.1rem;
+  }
+
+  .stat-info strong {
+    font-size: 1.35rem;
+  }
+
+  .stat-label {
+    font-size: 0.7rem;
+  }
+
+  .stats-details-grid {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .stats-panel {
+    padding: 14px;
+  }
+}
 
 @media (max-width: 600px) {
   body.review-mode #reviewSection {
@@ -1004,5 +1404,16 @@ body.light-mode .fsrs-rating.easy {
     bottom: 10px;
     left: 10px;
     width: 190px;
+  }
+}
+
+@media (max-width: 380px) {
+  .stat-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .stat-info strong {
+    font-size: 1.25rem;
   }
 }
