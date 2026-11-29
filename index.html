@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
-  <link rel="stylesheet" href="style.css?v=20261130-9" />
+  <link rel="stylesheet" href="style.css?v=20261130-10" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -127,6 +127,7 @@
         <button type="button" class="main-nav-btn active" data-view="home" onclick="showAppView('home')">🏠 الرئيسية</button>
         <button type="button" class="main-nav-btn" data-view="cards" onclick="showAppView('cards')">🗂️ البطاقات</button>
         <button type="button" class="main-nav-btn" data-view="quizzes" onclick="showAppView('quizzes')">🧠 الاختبارات</button>
+        <button type="button" class="main-nav-btn" data-view="planner" onclick="showAppView('planner')">🗓️ مخطط الدراسة</button>
         <button type="button" class="main-nav-btn" onclick="openDrawerTab('pdf')">📄 استخراج النصوص</button>
         <button type="button" class="main-nav-btn" onclick="openDrawerTab('trans')">📚 المحاضرات والمترجم</button>
       </nav>
@@ -354,6 +355,65 @@
       <div class="manual-saved-area"><div class="section-head"><h3>📚 اختباراتي المحفوظة</h3><select id="manualQuizFilter" onchange="renderManualQuizzes()"><option value="الكل">كل المواد</option></select></div><div id="manualQuizList" class="manual-quiz-list"></div></div>
       <div id="manualQuizRunner" class="manual-quiz-runner" hidden></div>
     </section></div>
+
+        <div id="plannerView" class="app-view">
+          <section class="card-panel study-planner-intro">
+            <div class="section-head">
+              <div>
+                <h2>🗓️ مخطط الدراسة الذكي</h2>
+                <p class="stats-subtitle">نظّم محاضراتك ومهامك، وتابع إنجازك اليومي والأسبوعي.</p>
+              </div>
+              <span class="planner-pill">خطتك الدراسية</span>
+            </div>
+            <div class="planner-overview">
+              <div class="planner-stat"><span>إجمالي المهام</span><strong id="plannerTotal">0</strong></div>
+              <div class="planner-stat"><span>المهام المنجزة</span><strong id="plannerCompleted">0</strong></div>
+              <div class="planner-stat"><span>المتبقية</span><strong id="plannerRemaining">0</strong></div>
+              <div class="planner-stat"><span>وقت الدراسة المتبقي</span><strong id="plannerHours">0 س</strong></div>
+            </div>
+            <div class="planner-progress-track"><div id="plannerProgressBar" class="planner-progress-fill"></div></div>
+            <p id="plannerProgressText" class="planner-progress-text">لم تبدأ خطتك بعد.</p>
+          </section>
+
+          <section class="card-panel">
+            <div class="section-head"><h2>➕ إضافة مهمة دراسية</h2></div>
+            <div class="planner-form-grid">
+              <div class="field-group planner-field-wide">
+                <label for="studyTaskTitle">المهمة أو المحاضرة</label>
+                <input id="studyTaskTitle" type="text" maxlength="120" placeholder="مثال: مراجعة محاضرة الدوران الدموي">
+              </div>
+              <div class="field-group">
+                <label for="studyTaskSubject">المادة</label>
+                <input id="studyTaskSubject" type="text" list="studyPlannerSubjects" maxlength="60" placeholder="مثال: باثولوجيا">
+                <datalist id="studyPlannerSubjects"></datalist>
+              </div>
+              <div class="field-group">
+                <label for="studyTaskDate">موعد الإنجاز</label>
+                <input id="studyTaskDate" type="date">
+              </div>
+              <div class="field-group">
+                <label for="studyTaskDuration">المدة المتوقعة (دقيقة)</label>
+                <input id="studyTaskDuration" type="number" min="5" max="1440" step="5" value="45">
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary full-width" onclick="addStudyTask()">حفظ المهمة في المخطط</button>
+            <p id="studyPlannerStatus" class="quiz-settings-status" aria-live="polite"></p>
+          </section>
+
+          <section class="card-panel">
+            <div class="section-head planner-list-head">
+              <div><h2>📚 مهامي الدراسية</h2><p class="stats-subtitle">رتّب يومك وأنجز المهام خطوة بخطوة.</p></div>
+              <select id="studyPlannerFilter" aria-label="تصفية المهام" onchange="renderStudyPlanner()">
+                <option value="all">كل المهام</option>
+                <option value="today">مهام اليوم</option>
+                <option value="week">هذا الأسبوع</option>
+                <option value="pending">غير المنجزة</option>
+                <option value="completed">المنجزة</option>
+              </select>
+            </div>
+            <div id="studyPlannerList" class="study-planner-list"></div>
+          </section>
+        </div>
       </main>
     </div></div>
 
@@ -381,6 +441,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261130-11"></script>
+  <script src="app.js?v=20261130-12"></script>
 </body>
 </html>
