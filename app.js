@@ -1950,6 +1950,167 @@ function resetTimer() {
   updateTimerDisplay();
 }
 
+const QUIZ_BANK_KEY = "medstep_quiz_bank";
+const QUIZ_API_URL_KEY = "medstep_quiz_api_url";
+let quizDrafts = [];
+
+function loadQuizBank() {
+  try { const value = JSON.parse(localStorage.getItem(QUIZ_BANK_KEY)); return Array.isArray(value) ? value : []; }
+  catch (error) { return []; }
+}
+function saveQuizBank(bank) { localStorage.setItem(QUIZ_BANK_KEY, JSON.stringify(bank)); }
+function initQuizGenerator() {
+  const input = document.getElementById("quizApiUrl");
+  if (input) input.value = localStorage.getItem(QUIZ_API_URL_KEY) || "";
+}
+function saveQuizApiUrl() {
+  const input = document.getElementById("quizApiUrl");
+  const status = document.getElementById("quizGeneratorStatus");
+  if (!input || !status) return;
+  const value = input.value.trim().replace(/\/+$/, "");
+  if (value && !/^https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/.*)?$/i.test(value)) {
+    status.textContent = "أدخل رابط Worker صحيحاً يبدأ بـ https://";
+    status.className = "quiz-settings-status is-warning"; return;
+  }
+  try {
+    localStorage.setItem(QUIZ_API_URL_KEY, value);
+    status.textContent = value ? "تم حفظ رابط خدمة التوليد على هذا الجهاز." : "تم حذف رابط الخدمة المحفوظ.";
+    status.className = "quiz-settings-status is-success";
+  } catch (error) {
+    status.textContent = "تعذّر حفظ الرابط في هذا المتصفح.";
+    status.className = "quiz-settings-status is-warning";
+  }
+}
+function getQuizApiUrl() { return (localStorage.getItem(QUIZ_API_URL_KEY) || "").trim().replace(/\/+$/, ""); }
+function shuffleQuizItems(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1)); [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+function normalizeGeneratedQuestion(item, sourceCard) {
+  const keys = ["a", "b", "c", "d"];
+  const options = keys.map(key => String((item.options || {})[key] || "").trim());
+  const correctIndex = keys.indexOf(String(item.correctOption || "").toLowerCase());
+  if (!item.prompt || options.some(option => !option) || new Set(options).size !== 4 || correctIndex < 0) throw new Error("وصل سؤال بخيارات غير مكتملة أو مكررة.");
+  return {
+    id: "draft-" + Date.now() + "-" + Math.random().toString(36).slice(2, 9),
+    cardId: sourceCard.id, subject: String(sourceCard.subject || "عام"),
+    prompt: String(item.prompt).trim(), options, correctIndex,
+    explanation: String(item.explanation || "").trim(),
+    sourceCard: { id: sourceCard.id, subject: String(sourceCard.subject || "عام"), question: String(sourceCard.question || ""), answer: String(sourceCard.answer || "") }
+  };
+}
+async function requestQuizQuestions(sourceCards) {
+  const endpoint = getQuizApiUrl();
+  if (!endpoint) throw new Error("أضف رابط Cloudflare Worker واحفظه أولاً.");
+  const response = await fetch(endpoint + "/generate", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cards: sourceCards.map(card => ({
+      id: String(card.id), subject: String(card.subject || "عام"),
+      question: String(card.question || ""), answer: String(card.answer || "")
+    })) })
+  });
+  let payload;
+  try { payload = await response.json(); } catch (error) { throw new Error("استجابة الخدمة ليست بصيغة JSON."); }
+  if (!response.ok) throw new Error(payload.error || ("تعذّر التوليد (HTTP " + response.status + ")."));
+  if (!Array.isArray(payload.questions)) throw new Error("لم تُرجع الخدمة قائمة أسئلة صحيحة.");
+  return payload.questions;
+}
+async function generateQuizDrafts() {
+  const status = document.getElementById("quizGeneratorStatus");
+  const button = document.getElementById("generateQuizBtn");
+  const reviewArea = document.getElementById("quizDraftReview");
+  if (!status || !button || !reviewArea) return;
+  const available = getQuizCandidateCards().filter(card => String(card.question || "").trim() && String(card.answer || "").trim());
+  const requested = Number(document.getElementById("quizQuestionCount")?.value || 5);
+  const count = requested === 0 ? available.length : Math.min(requested, available.length);
+  if (!count) { status.textContent = "لا توجد بطاقات تحتوي على سؤال وإجابة يمكن تحويلهما إلى اختبار."; status.className = "quiz-settings-status is-warning"; return; }
+  if (!getQuizApiUrl()) { status.textContent = "احفظ رابط Cloudflare Worker أولاً."; status.className = "quiz-settings-status is-warning"; return; }
+  button.disabled = true; button.textContent = "جارٍ توليد الأسئلة...";
+  status.textContent = "يجري إعداد الأسئلة. قد يستغرق ذلك بعض الوقت."; status.className = "quiz-settings-status";
+  reviewArea.innerHTML = "";
+  try {
+    const chosen = shuffleQuizItems(available).slice(0, count);
+    const generated = [];
+    for (let offset = 0; offset < chosen.length; offset += 10) {
+      const batch = chosen.slice(offset, offset + 10);
+      const result = await requestQuizQuestions(batch);
+      const byId = new Map(batch.map(card => [String(card.id), card]));
+      result.forEach(item => { const source = byId.get(String(item.cardId)); if (source) generated.push(normalizeGeneratedQuestion(item, source)); });
+    }
+    quizDrafts = generated; renderQuizDrafts();
+    status.textContent = generated.length ? "تم توليد " + generated.length + " سؤالاً. راجع كل سؤال واعتمده قبل إضافته إلى بنك الاختبارات." : "لم يصل أي سؤال صالح. تحقق من البطاقات وإعدادات الخدمة ثم أعد المحاولة.";
+    status.className = generated.length ? "quiz-settings-status is-success" : "quiz-settings-status is-warning";
+  } catch (error) { status.textContent = error.message || "حدث خطأ أثناء توليد الأسئلة."; status.className = "quiz-settings-status is-warning"; }
+  finally { button.disabled = false; button.textContent = "توليد أسئلة للمراجعة"; }
+}
+function renderQuizDrafts() {
+  const area = document.getElementById("quizDraftReview");
+  if (!area) return;
+  if (!quizDrafts.length) { area.innerHTML = '<p class="quiz-empty-state">لا توجد أسئلة بانتظار المراجعة حالياً.</p>'; return; }
+  area.innerHTML = quizDrafts.map((draft, index) => {
+    const optionsHtml = draft.options.map((option, optionIndex) =>
+      '<label class="quiz-option-editor"><input type="radio" name="quizCorrect' + index + '" value="' + optionIndex + '"' +
+      (optionIndex === draft.correctIndex ? " checked" : "") + '><span class="quiz-option-letter">' +
+      String.fromCharCode(65 + optionIndex) + '</span><input type="text" class="quiz-draft-option" value="' +
+      escapeAttr(option) + '" aria-label="الخيار ' + (optionIndex + 1) + '"></label>').join("");
+    return '<article class="quiz-draft-card" data-draft-index="' + index + '">' +
+      '<div class="quiz-draft-head"><strong>السؤال ' + (index + 1) + '</strong><span>' + escapeHTML(draft.subject) + '</span></div>' +
+      '<label class="quiz-editor-label" for="quizDraftPrompt' + index + '">نص السؤال</label>' +
+      '<textarea id="quizDraftPrompt' + index + '" class="quiz-draft-prompt" rows="3">' + escapeHTML(draft.prompt) + '</textarea>' +
+      '<div class="quiz-options-editor">' + optionsHtml + '</div>' +
+      '<label class="quiz-editor-label" for="quizDraftExplanation' + index + '">تفسير الإجابة (اختياري)</label>' +
+      '<textarea id="quizDraftExplanation' + index + '" class="quiz-draft-explanation" rows="2">' + escapeHTML(draft.explanation) + '</textarea>' +
+      '<div class="quiz-draft-actions"><button type="button" class="btn btn-primary" onclick="approveQuizDraft(' + index + ')">اعتماد السؤال</button>' +
+      '<button type="button" class="btn btn-ghost" onclick="regenerateQuizDraft(' + index + ')">إعادة التوليد</button>' +
+      '<button type="button" class="btn-small-ghost" onclick="rejectQuizDraft(' + index + ')">رفض</button></div></article>';
+  }).join("");
+}
+function readQuizDraftFromEditor(index) {
+  const card = document.querySelector('[data-draft-index="' + index + '"]');
+  if (!card) throw new Error("تعذّر العثور على السؤال.");
+  const prompt = card.querySelector(".quiz-draft-prompt")?.value.trim() || "";
+  const options = [...card.querySelectorAll(".quiz-draft-option")].map(input => input.value.trim());
+  const correctIndex = Number(card.querySelector('input[name="quizCorrect' + index + '"]:checked')?.value);
+  const explanation = card.querySelector(".quiz-draft-explanation")?.value.trim() || "";
+  if (!prompt || options.length !== 4 || options.some(option => !option)) throw new Error("أكمل نص السؤال والخيارات الأربعة أولاً.");
+  if (new Set(options).size !== 4) throw new Error("يجب أن تكون الخيارات الأربعة مختلفة.");
+  if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3) throw new Error("حدد الإجابة الصحيحة.");
+  return { prompt, options, correctIndex, explanation };
+}
+function approveQuizDraft(index) {
+  const status = document.getElementById("quizGeneratorStatus");
+  try {
+    const draft = quizDrafts[index]; if (!draft) return;
+    const edited = readQuizDraftFromEditor(index);
+    const bank = loadQuizBank();
+    bank.push({ id: "mcq-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+      cardId: draft.cardId, subject: draft.subject, prompt: edited.prompt, options: edited.options,
+      correctIndex: edited.correctIndex, explanation: edited.explanation, createdAt: new Date().toISOString() });
+    saveQuizBank(bank); quizDrafts.splice(index, 1); renderQuizDrafts();
+    if (status) { status.textContent = "تم اعتماد السؤال وحفظه محلياً في بنك الاختبارات."; status.className = "quiz-settings-status is-success"; }
+  } catch (error) { if (status) { status.textContent = error.message; status.className = "quiz-settings-status is-warning"; } }
+}
+function rejectQuizDraft(index) {
+  quizDrafts.splice(index, 1); renderQuizDrafts();
+  const status = document.getElementById("quizGeneratorStatus");
+  if (status) status.textContent = "تم رفض السؤال وحذفه من قائمة المراجعة.";
+}
+async function regenerateQuizDraft(index) {
+  const status = document.getElementById("quizGeneratorStatus");
+  const draft = quizDrafts[index]; if (!draft) return;
+  try {
+    if (status) status.textContent = "جارٍ إعادة توليد السؤال " + (index + 1) + "...";
+    const result = await requestQuizQuestions([draft.sourceCard]);
+    if (!result.length) throw new Error("لم يصل سؤال جديد من الخدمة.");
+    quizDrafts[index] = normalizeGeneratedQuestion(result[0], draft.sourceCard); renderQuizDrafts();
+    if (status) { status.textContent = "تم إنشاء بديل جديد. راجعه قبل الاعتماد."; status.className = "quiz-settings-status is-success"; }
+  } catch (error) { if (status) { status.textContent = error.message || "تعذرت إعادة التوليد."; status.className = "quiz-settings-status is-warning"; } }
+}
+// =====================================
+
 // =====================================
 // تشغيل الموقع عند تحميل الصفحة
 // =====================================
@@ -2043,6 +2204,7 @@ function saveQuizSettings() {
 
 updateTimerDisplay();
 initQuizSetup();
+initQuizGenerator();
 updateCardStats();
 renderSubjects();
 renderCards();
