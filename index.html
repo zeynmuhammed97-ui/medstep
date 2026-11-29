@@ -116,6 +116,21 @@
         <button type="button" class="btn btn-primary" onclick="saveQuizSettings()">حفظ إعدادات الاختبار</button>
       </div>
       <p id="quizSettingsStatus" class="quiz-settings-status" aria-live="polite"></p>
+      <div class="quiz-api-setup">
+        <label for="quizApiUrl">رابط خدمة التوليد (Cloudflare Worker)</label>
+        <div class="quiz-api-row">
+          <input id="quizApiUrl" type="url" placeholder="https://اسم-الخدمة.اسم-الحساب.workers.dev" autocomplete="url">
+          <button type="button" class="btn btn-ghost" onclick="saveQuizApiUrl()">حفظ الرابط</button>
+        </div>
+        <p class="quiz-api-help">هذا الرابط ليس مفتاحاً سرياً. لا تضع مفتاح OpenAI هنا؛ يُحفظ المفتاح داخل إعدادات Cloudflare السرية.</p>
+      </div>
+      <div class="quiz-generator-actions">
+        <button type="button" id="generateQuizBtn" class="btn btn-primary" onclick="generateQuizDrafts()">توليد أسئلة للمراجعة</button>
+      </div>
+      <p id="quizGeneratorStatus" class="quiz-settings-status" aria-live="polite"></p>
+      <div id="quizDraftReview" class="quiz-draft-review" aria-live="polite">
+        <p class="quiz-empty-state">بعد إعداد رابط الخدمة، يمكنك توليد الأسئلة ومراجعتها هنا.</p>
+      </div>
     </section>
 
     <!-- لوحة إحصائيات المراجعة -->
