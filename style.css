@@ -1569,13 +1569,21 @@ body.light-mode .performance-main strong {
   font-weight: 700;
 }
 .pdf-page-preview {
-  display: flex;
+  display: flex !important;
   flex-direction: column;
   gap: 14px;
+  width: 100%;
+  min-width: 0;
   margin: 12px 0;
+  visibility: visible !important;
+  opacity: 1 !important;
 }
 .pdf-page-preview:empty {
-  display: none;
+  display: none !important;
+}
+.pdf-page-preview:not(:empty) {
+  display: flex !important;
+  min-height: 40px;
 }
 .pdf-page-preview .pdf-page {
   padding: 8px;
