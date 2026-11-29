@@ -291,6 +291,13 @@
           </select>
         </div>
       </div>
+      <div class="field-group quiz-mode-picker">
+        <label for="quizRunMode">نمط أداء الاختبار (ينطبق على الذكي واليدوي)</label>
+        <select id="quizRunMode">
+          <option value="training">تدريبي — إظهار صحة الإجابة بعد كل سؤال</option>
+          <option value="exam">امتحاني — إظهار النتيجة بعد النهاية فقط</option>
+        </select>
+      </div>
       <div id="quizSetupSummary" class="quiz-setup-summary" aria-live="polite">
         جارٍ حساب البطاقات المتاحة...
       </div>
@@ -333,6 +340,8 @@
     </section></div>
       </main>
     </div></div>
+
+  <div id="quizFocusOverlay" class="quiz-focus-overlay" hidden aria-live="polite"></div>
 
   <div id="floatingTimerModal" class="floating-timer" aria-label="مؤقت التركيز">
     <div class="timer-header">
