@@ -2575,3 +2575,20 @@ body.light-mode textarea {
   color: #171717 !important;
   color-scheme: light;
 }
+
+
+/* Lecture subject editor */
+.lecture-subject-edit-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.lecture-subject-edit-row select { flex: 1 1 auto; min-width: 0; }
+.lecture-subject-edit-row button { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 520px) {
+  .lecture-subject-edit-row { flex-direction: column; }
+  .lecture-subject-edit-row button { width: 100%; }
+}
+
+/* Darker neutral MED wordmark in daytime mode */
+body.light-mode .medstep-name { color: #171717 !important; }
