@@ -598,3 +598,411 @@ body.light-mode .btn-easy {
   color: #fff;
   border: none;
 }
+/* =====================================
+   MEDSTEP - FULLSCREEN REVIEW MODE
+===================================== */
+
+body.review-mode {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+body.review-mode .app-container {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  gap: 0;
+}
+
+body.review-mode .app-container > *:not(#reviewSection) {
+  display: none !important;
+}
+
+body.review-mode #reviewSection {
+  display: block !important;
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 28px 20px 120px;
+  border: 0;
+  border-radius: 0;
+  overflow-y: auto;
+  background: var(--bg-gradient);
+  backdrop-filter: none;
+}
+
+body.review-mode #reviewSection > .section-head {
+  max-width: 900px;
+  margin: 0 auto 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+body.review-mode #reviewSection > .section-head h2 {
+  font-size: 1.3rem;
+}
+
+body.review-mode .drawer-backdrop,
+body.review-mode .study-drawer {
+  display: none !important;
+}
+
+/* المؤقت فوق شاشة المراجعة */
+
+body.review-mode .floating-timer {
+  z-index: 130;
+  bottom: 14px;
+  left: 14px;
+}
+
+/* محتوى البطاقة */
+
+.review-main {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 26px;
+  border: 1px solid var(--panel-border);
+  border-radius: 22px;
+  background: var(--panel-bg);
+  box-shadow: var(--shadow);
+}
+
+.review-top-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.review-subject {
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.review-counter {
+  padding: 5px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 20px;
+  background: var(--bg-soft);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.review-progress-track {
+  width: 100%;
+  height: 7px;
+  margin-bottom: 35px;
+  border-radius: 20px;
+  background: var(--bg-soft);
+  overflow: hidden;
+}
+
+.review-progress-fill {
+  height: 100%;
+  border-radius: 20px;
+  background: var(--accent-gradient);
+  transition: width 0.3s ease;
+}
+
+.review-question-area {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 12px;
+  text-align: center;
+}
+
+.review-label {
+  display: block;
+  margin-bottom: 18px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.review-question {
+  width: 100%;
+  font-size: clamp(1.25rem, 3vw, 1.9rem);
+  line-height: 1.9;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.review-image-wrap {
+  margin-bottom: 22px;
+  max-width: 100%;
+}
+
+.review-image-wrap img {
+  display: block;
+  max-width: 100%;
+  max-height: 280px;
+  border-radius: 14px;
+  object-fit: contain;
+}
+
+/* إظهار الإجابة */
+
+.review-answer-area {
+  margin-top: 20px;
+  padding: 22px;
+  border: 1px solid rgba(74, 222, 128, 0.3);
+  border-radius: 16px;
+  background: rgba(74, 222, 128, 0.08);
+  text-align: center;
+}
+
+.review-answer {
+  font-size: 1.1rem;
+  line-height: 1.9;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.review-reveal-btn {
+  display: block;
+  min-width: 190px;
+  margin: 15px auto 5px;
+  padding: 13px 25px;
+  font-size: 1rem;
+}
+
+/* خيارات تقييم FSRS */
+
+.review-rating-area {
+  margin-top: 26px;
+  text-align: center;
+}
+
+.review-rating-area h3 {
+  font-size: 1.05rem;
+  margin-bottom: 5px;
+}
+
+.review-rating-area > p {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin-bottom: 18px;
+}
+
+.fsrs-rating-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fsrs-rating {
+  min-height: 76px;
+  padding: 12px 8px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+  font-family: inherit;
+}
+
+.fsrs-rating:hover {
+  transform: translateY(-3px);
+}
+
+.fsrs-rating:disabled {
+  opacity: 0.5;
+  cursor: wait;
+  transform: none;
+}
+
+.fsrs-rating strong {
+  font-size: 0.95rem;
+}
+
+.fsrs-rating span {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.fsrs-rating.again {
+  background: rgba(248, 113, 113, 0.15);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
+}
+
+.fsrs-rating.hard {
+  background: rgba(251, 146, 60, 0.15);
+  border-color: rgba(251, 146, 60, 0.35);
+  color: #fdba74;
+}
+
+.fsrs-rating.good {
+  background: rgba(59, 130, 246, 0.15);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: #93c5fd;
+}
+
+.fsrs-rating.easy {
+  background: rgba(74, 222, 128, 0.15);
+  border-color: rgba(74, 222, 128, 0.35);
+  color: #86efac;
+}
+
+body.light-mode .fsrs-rating.again {
+  color: #991b1b;
+}
+
+body.light-mode .fsrs-rating.hard {
+  color: #9a3412;
+}
+
+body.light-mode .fsrs-rating.good {
+  color: #1d4ed8;
+}
+
+body.light-mode .fsrs-rating.easy {
+  color: #166534;
+}
+
+/* نهاية الجلسة */
+
+.review-finished {
+  max-width: 650px;
+  margin: 45px auto;
+  padding: 35px 24px;
+  border: 1px solid var(--panel-border);
+  border-radius: 22px;
+  background: var(--panel-bg);
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+
+.review-finished-icon {
+  font-size: 3.5rem;
+  margin-bottom: 12px;
+}
+
+.review-finished h2 {
+  margin-bottom: 12px;
+}
+
+.review-finished > p {
+  margin: 20px 0;
+  color: var(--text-muted);
+}
+
+.review-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 25px;
+}
+
+.review-stats > div {
+  padding: 18px 10px;
+  border-radius: 13px;
+  background: var(--bg-soft);
+  border: 1px solid var(--panel-border);
+}
+
+.review-stats strong,
+.review-stats span {
+  display: block;
+}
+
+.review-stats strong {
+  font-size: 1.8rem;
+  color: var(--accent-purple);
+}
+
+.review-stats span {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* تحميل FSRS */
+
+.review-loading {
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.review-loader {
+  width: 38px;
+  height: 38px;
+  border: 4px solid var(--panel-border);
+  border-top-color: var(--accent-pink);
+  border-radius: 50%;
+  animation: reviewSpin 0.8s linear infinite;
+}
+
+@keyframes reviewSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* الهواتف */
+
+@media (max-width: 600px) {
+  body.review-mode #reviewSection {
+    padding: 16px 12px 115px;
+  }
+
+  body.review-mode #reviewSection > .section-head {
+    margin-bottom: 15px;
+  }
+
+  .review-main {
+    padding: 18px 13px;
+    border-radius: 16px;
+  }
+
+  .review-question-area {
+    min-height: 180px;
+    padding: 15px 5px;
+  }
+
+  .review-question {
+    font-size: 1.2rem;
+  }
+
+  .review-answer-area {
+    padding: 16px 12px;
+  }
+
+  .fsrs-rating-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .fsrs-rating {
+    min-height: 65px;
+  }
+
+  .review-stats {
+    gap: 8px;
+  }
+
+  body.review-mode .floating-timer {
+    bottom: 10px;
+    left: 10px;
+    width: 190px;
+  }
+}
