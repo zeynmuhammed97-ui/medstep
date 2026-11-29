@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
-  <link rel="stylesheet" href="style.css?v=20261130-4" />
+  <link rel="stylesheet" href="style.css?v=20261130-6" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -53,16 +53,10 @@
       <div class="lecture-library-tools">
         <div class="field-group">
           <label for="lectureSubjectInput">إضافة الملفات إلى مادة</label>
-          <select id="lectureSubjectInput">
-            <option value="تشريح 1">تشريح 1</option>
-            <option value="تشريح 2">تشريح 2</option>
-            <option value="فيزيولوجيا">فيزيولوجيا</option>
-            <option value="نسج">نسج</option>
-            <option value="كيمياء حيوية">كيمياء حيوية</option>
-            <option value="باثولوجيا">باثولوجيا</option>
-            <option value="فارماكولوجيا">فارماكولوجيا</option>
-            <option value="عام">عام</option>
-          </select>
+          <div class="lecture-subject-edit-row">
+            <select id="lectureSubjectInput"></select>
+            <button type="button" class="btn-small-ghost" onclick="renameLectureSubject()">✏️ تعديل اسم المادة</button>
+          </div>
         </div>
         <div class="field-group">
           <label for="lectureSearchInput">البحث في المحاضرات</label>
@@ -372,6 +366,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261130-5"></script>
+  <script src="app.js?v=20261130-6"></script>
 </body>
 </html>
