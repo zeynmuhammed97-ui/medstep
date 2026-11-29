@@ -56,7 +56,7 @@
         <label for="pdfTextFileInput" class="btn-small-ghost pdf-select-label">اختيار ملف PDF</label>
         <input type="file" id="pdfTextFileInput" accept="application/pdf,.pdf" onchange="extractPdfText(event)" hidden />
         <p id="pdfExtractStatus" class="pdf-extract-status" aria-live="polite">لم يتم اختيار ملف بعد.</p>
-        <textarea id="pdfExtractedText" class="pdf-extracted-text" rows="9" placeholder="سيظهر النص المستخرج من ملف PDF هنا، ويمكنك تعديله..." aria-label="النص المستخرج من PDF"></textarea>
+        <div id="pdfExtractedText" class="pdf-extracted-text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="النص المستخرج من PDF" data-placeholder="سيظهر النص المستخرج من ملف PDF هنا، ويمكنك تعديله..."></div>
       </div>
 
       <div id="lecturesList" class="lectures-list"></div>
