@@ -60,6 +60,33 @@ function renderLectureSubjectOptions() {
   }
 }
 
+function addLectureSubject() {
+  const select = document.getElementById("lectureSubjectInput");
+  if (!select) return;
+  const entered = prompt("اكتب اسم مادة المحاضرات الجديدة:");
+  if (entered === null) return;
+  const name = entered.trim();
+  if (!name) { alert("اسم المادة لا يمكن أن يكون فارغاً."); return; }
+  const existing = [...new Set([...lectureSubjectNames, ...lectures.map(item => item.subject || "غير مصنف")])]
+    .find(item => item.toLocaleLowerCase("ar") === name.toLocaleLowerCase("ar"));
+  if (existing) {
+    alert("هذه المادة موجودة بالفعل.");
+    renderLectureSubjectOptions();
+    select.value = existing;
+    return;
+  }
+  const previousNames = [...lectureSubjectNames];
+  lectureSubjectNames.push(name);
+  try { localStorage.setItem("medstep_lecture_subject_names", JSON.stringify(lectureSubjectNames)); }
+  catch (error) {
+    lectureSubjectNames = previousNames;
+    alert("تعذّر حفظ المادة. تحقق من مساحة التخزين في المتصفح.");
+    return;
+  }
+  renderLectureSubjectOptions();
+  select.value = name;
+}
+
 function renameLectureSubject() {
   const select = document.getElementById("lectureSubjectInput");
   if (!select) return;
@@ -857,6 +884,36 @@ function renderManualQuizSubjectOptions(selectedValue) {
     select.insertAdjacentHTML("beforeend", `<option value="${escapeAttr(selected)}">${escapeHTML(selected)}</option>`);
   }
   select.value = selected;
+}
+
+function addSubjectFromSelect(selectId) {
+  const select = document.getElementById(selectId);
+  if (!select) return;
+  const entered = prompt("اكتب اسم المادة الجديدة:");
+  if (entered === null) return;
+  const name = entered.trim();
+  if (!name) { alert("اسم المادة لا يمكن أن يكون فارغاً."); return; }
+  const existing = subjectNames.find(item => item.toLocaleLowerCase("ar") === name.toLocaleLowerCase("ar"));
+  if (existing) {
+    alert("هذه المادة موجودة بالفعل.");
+    renderCardSubjectOptions(existing);
+    renderManualQuizSubjectOptions(existing);
+    return;
+  }
+  const previousNames = [...subjectNames];
+  subjectNames.push(name);
+  try { localStorage.setItem(SUBJECTS_STORAGE_KEY, JSON.stringify(subjectNames)); }
+  catch (error) {
+    subjectNames = previousNames;
+    alert("تعذّر حفظ المادة. تحقق من مساحة التخزين في المتصفح.");
+    return;
+  }
+  renderCardSubjectOptions(name);
+  renderManualQuizSubjectOptions(name);
+  renderSubjects();
+  if (typeof initQuizSetup === "function") initQuizSetup();
+  const target = document.getElementById(selectId);
+  if (target) target.value = name;
 }
 
 function renameSubjectFromSelect(selectId) {
