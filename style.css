@@ -2212,3 +2212,27 @@ body.quiz-mode .timer-controls {
   background: #F2C900 !important;
   color: #171717 !important;
 }
+
+
+/* الشعار الرسمي الجديد */
+.brand-title {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.brand-logo-image {
+  display: block;
+  width: clamp(210px, 28vw, 310px);
+  height: 92px;
+  object-fit: contain;
+  object-position: left center;
+}
+@media (max-width: 600px) {
+  .brand-logo-image {
+    width: min(230px, 58vw);
+    height: 72px;
+  }
+  .top-header {
+    align-items: center;
+  }
+}
