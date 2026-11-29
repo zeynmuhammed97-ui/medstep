@@ -313,6 +313,13 @@
       <div id="quizGeneratedQuestions" class="quiz-generated-questions" aria-live="polite" hidden></div>
     </section><section id="manualQuizPanel" class="card-panel manual-quiz-panel">
       <div class="section-head"><div><h2>✍️ إنشاء اختبار يدوي</h2><p class="stats-subtitle">أنشئ اختباراتك واحفظ كل اختبار ضمن مادته</p></div></div>
+      <div class="field-group quiz-mode-picker manual-quiz-mode-picker">
+        <label for="manualQuizRunMode">نمط الاختبار اليدوي</label>
+        <select id="manualQuizRunMode">
+          <option value="training">تدريبي — إظهار صحة الإجابة بعد كل سؤال</option>
+          <option value="exam">امتحاني — إظهار النتيجة بعد النهاية فقط</option>
+        </select>
+      </div>
       <div class="quiz-setup-grid">
         <div class="field-group"><label for="manualQuizTitle">اسم الاختبار</label><input id="manualQuizTitle" placeholder="مثال: اختبار محاضرة الخلية"></div>
         <div class="field-group"><label for="manualQuizSubject">المادة</label><select id="manualQuizSubject"><option>تشريح 1</option><option>تشريح 2</option><option>فيزيولوجيا</option><option>نسج</option><option>كيمياء حيوية</option><option>باثولوجيا</option><option>فارماكولوجيا</option><option>عام</option></select></div>
@@ -365,6 +372,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261129-2"></script>
+  <script src="app.js?v=20261130-1"></script>
 </body>
 </html>
