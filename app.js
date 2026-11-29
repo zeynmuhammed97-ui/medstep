@@ -1730,7 +1730,7 @@ function findDictionaryMatch(term, dir) {
   return null;
 }
 
-async async function translateMedicalTerm() {
+async function translateMedicalTerm() {
   const inputEl = document.getElementById("medicalTermInput");
   const resultEl = document.getElementById("translationResult");
   const dirEl = document.getElementById("translateDirection");
@@ -1835,7 +1835,7 @@ async async function translateMedicalTerm() {
 // استخراج النص من ملفات PDF
 // =====================================
 
-async async function extractPdfText(event) {
+async function extractPdfText(event) {
   const file = event.target?.files?.[0];
   const statusEl = document.getElementById("pdfExtractStatus");
   const textEl = document.getElementById("pdfExtractedText");
@@ -2256,6 +2256,7 @@ function renderLectures() {
               <button type="button" class="lecture-folder-delete" onclick="event.stopPropagation();deleteLecture('${escapeAttr(lec.id)}')">حذف المحاضرة</button>
             </div>
           </article>
+        `).join("")}
       </div>
     </section>
   `).join("");
