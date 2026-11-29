@@ -1570,10 +1570,45 @@ async function extractPdfText(event) {
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
-      const pageText = content.items
-        .filter(item => typeof item.str === "string")
-        .map(item => item.str)
-        .join(" ");
+
+      // Rebuild reading lines from their page coordinates instead of
+      // relying on the internal order in which PDF.js returns text items.
+      const items = content.items
+        .filter(item => typeof item.str === "string" && item.str.trim())
+        .map(item => ({
+          str: item.str.trim(),
+          x: item.transform?.[4] ?? 0,
+          y: item.transform?.[5] ?? 0,
+          height: Math.abs(item.transform?.[3] ?? 0) || item.height || 10,
+          dir: item.dir || "ltr"
+        }));
+
+      const lines = [];
+      items.sort((a, b) => b.y - a.y);
+
+      for (const item of items) {
+        const tolerance = Math.max(2, Math.min(5, item.height * 0.3));
+        let line = lines.find(candidate => Math.abs(candidate.y - item.y) <= tolerance);
+
+        if (!line) {
+          line = { y: item.y, items: [] };
+          lines.push(line);
+        }
+
+        line.items.push(item);
+        line.y = line.items.reduce((sum, part) => sum + part.y, 0) / line.items.length;
+      }
+
+      lines.sort((a, b) => b.y - a.y);
+
+      const pageText = lines.map(line => {
+        const rtlCount = line.items.filter(item => item.dir === "rtl").length;
+        const ltrCount = line.items.filter(item => item.dir !== "rtl").length;
+        const rtlLine = rtlCount > ltrCount;
+
+        line.items.sort((a, b) => rtlLine ? b.x - a.x : a.x - b.x);
+        return line.items.map(item => item.str).join(" ").replace(/\\s+/g, " ").trim();
+      }).filter(Boolean).join("\n");
 
       pageTexts.push("— الصفحة " + pageNumber + " —\n" + pageText);
     }
