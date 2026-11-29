@@ -2272,3 +2272,123 @@ body.quiz-mode .timer-controls {
     height: 64px;
   }
 }
+
+
+/* =====================================
+   REAL DARK / LIGHT THEME SUPPORT
+   The theme button toggles body.light-mode.
+===================================== */
+body:not(.light-mode) {
+  background: linear-gradient(145deg, #071F1B 0%, #0B3028 55%, #102D27 100%) !important;
+  color: #F7F3E8 !important;
+}
+body:not(.light-mode) .card-panel,
+body:not(.light-mode) .review-main,
+body:not(.light-mode) .review-finished,
+body:not(.light-mode) .study-drawer,
+body:not(.light-mode) .floating-timer,
+body:not(.light-mode) .manual-quiz-runner,
+body:not(.light-mode) .manual-question-editor,
+body:not(.light-mode) .stat-card,
+body:not(.light-mode) .review-card-box {
+  background: #103B32 !important;
+  color: #F7F3E8 !important;
+  border-color: rgba(255,214,10,.18) !important;
+  box-shadow: 0 10px 28px rgba(0,0,0,.22) !important;
+}
+body:not(.light-mode) .top-header,
+body:not(.light-mode) .main-header,
+body:not(.light-mode) .main-navigation,
+body:not(.light-mode) .main-nav,
+body:not(.light-mode) .app-header,
+body:not(.light-mode) .drawer-header {
+  background: #075B4A !important;
+  color: #FFFFFF !important;
+}
+body:not(.light-mode) h1,
+body:not(.light-mode) h2,
+body:not(.light-mode) h3,
+body:not(.light-mode) p,
+body:not(.light-mode) label,
+body:not(.light-mode) .field-group label,
+body:not(.light-mode) .text-muted,
+body:not(.light-mode) .brand-subtitle {
+  color: #F7F3E8;
+}
+body:not(.light-mode) input,
+body:not(.light-mode) select,
+body:not(.light-mode) textarea {
+  background: #092B25 !important;
+  color: #F7F3E8 !important;
+  border-color: rgba(255,214,10,.28) !important;
+}
+body:not(.light-mode) select option {
+  background: #103B32 !important;
+  color: #F7F3E8 !important;
+}
+body:not(.light-mode) .btn-ghost,
+body:not(.light-mode) .btn-small-ghost,
+body:not(.light-mode) .icon-btn,
+body:not(.light-mode) .timer-btn,
+body:not(.light-mode) .drawer-tab-btn,
+body:not(.light-mode) .main-nav-btn,
+body:not(.light-mode) .subject-chip {
+  color: #F7F3E8 !important;
+  background: rgba(255,255,255,.08) !important;
+  border-color: rgba(255,214,10,.20) !important;
+}
+body:not(.light-mode) .main-nav-btn.active,
+body:not(.light-mode) .drawer-tab-btn.active {
+  color: #171717 !important;
+  background: #FFD60A !important;
+}
+body:not(.light-mode) .timer-display,
+body:not(.light-mode) .stat-info strong,
+body:not(.light-mode) .review-stats strong {
+  color: #FFD60A !important;
+}
+body.light-mode {
+  background: linear-gradient(145deg, #F7F6F1 0%, #F3EDDF 100%) !important;
+  color: #171717 !important;
+}
+body.light-mode .card-panel,
+body.light-mode .review-main,
+body.light-mode .review-finished,
+body.light-mode .study-drawer,
+body.light-mode .floating-timer,
+body.light-mode .manual-quiz-runner,
+body.light-mode .manual-question-editor,
+body.light-mode .stat-card,
+body.light-mode .review-card-box {
+  background: rgba(255,255,255,.96) !important;
+  color: #171717 !important;
+  border-color: rgba(7,91,74,.16) !important;
+}
+body.light-mode .top-header,
+body.light-mode .main-header,
+body.light-mode .main-navigation,
+body.light-mode .main-nav,
+body.light-mode .app-header,
+body.light-mode .drawer-header {
+  background: #075B4A !important;
+  color: #FFFFFF !important;
+}
+body.light-mode h1,
+body.light-mode h2,
+body.light-mode h3,
+body.light-mode p,
+body.light-mode label,
+body.light-mode .field-group label,
+body.light-mode .brand-subtitle {
+  color: #171717;
+}
+body.light-mode .main-navigation h2,
+body.light-mode .main-navigation .main-nav-btn:not(.active) {
+  color: #FFFFFF !important;
+}
+body.light-mode input,
+body.light-mode select,
+body.light-mode textarea {
+  background: #FFFFFF !important;
+  color: #171717 !important;
+}
