@@ -90,51 +90,72 @@ function addLectureSubject() {
 function renameLectureSubject() {
   const select = document.getElementById("lectureSubjectInput");
   if (!select) return;
-  const oldName = select.value;
-  const newName = prompt("اكتب الاسم الجديد للمادة:", oldName);
-  if (newName === null) return;
 
-  const cleanName = newName.trim();
+  const oldName = select.value;
+  if (!oldName) {
+    alert("اختر مادة أولاً.");
+    return;
+  }
+
+  const entered = prompt("اكتب الاسم الجديد للمادة:", oldName);
+  if (entered === null) return;
+
+  const cleanName = entered.trim();
   if (!cleanName) {
     alert("اسم المادة لا يمكن أن يكون فارغاً.");
     return;
   }
   if (cleanName === oldName) return;
-  if (lectureSubjectNames.includes(cleanName) || lectures.some(item => (item.subject || "غير مصنف") === cleanName)) {
+
+  const normalized = cleanName.toLocaleLowerCase("ar");
+  const duplicate = [...lectureSubjectNames, ...lectures.map(item => item.subject || "غير مصنف")]
+    .some(name => name !== oldName && String(name).toLocaleLowerCase("ar") === normalized);
+  if (duplicate) {
     alert("يوجد مادة بهذا الاسم بالفعل.");
     return;
   }
 
   const previousNames = [...lectureSubjectNames];
-  const previousLectures = lectures.map(item => ({...item}));
+  const previousLectures = lectures;
+  const namesKey = "medstep_lecture_subject_names";
+  const lecturesKey = STORAGE_KEYS.lectures;
+  const previousNamesStorage = localStorage.getItem(namesKey);
+  const previousLecturesStorage = localStorage.getItem(lecturesKey);
   const filterSelect = document.getElementById("lectureFilterSelect");
   const wasFiltered = filterSelect?.value === oldName;
 
-  lectureSubjectNames = lectureSubjectNames.map(name => name === oldName ? cleanName : name);
-  try {
-    localStorage.setItem("medstep_lecture_subject_names", JSON.stringify(lectureSubjectNames));
-  } catch (e) {
-    lectureSubjectNames = previousNames;
-    alert("تعذّر حفظ أسماء المواد في المتصفح.");
-    return;
-  }
-  lectures = lectures.map(item => ({
+  const nextNames = lectureSubjectNames.map(name => name === oldName ? cleanName : name);
+  const nextLectures = lectures.map(item => ({
     ...item,
     subject: (item.subject || "غير مصنف") === oldName ? cleanName : item.subject
   }));
 
-  if (!saveLecturesToStorage()) {
-    lectureSubjectNames = previousNames;
-    lectures = previousLectures;
+  try {
+    // Prepare serialization before touching the live state.
+    const namesJSON = JSON.stringify(nextNames);
+    const lecturesJSON = JSON.stringify(nextLectures);
+    localStorage.setItem(lecturesKey, lecturesJSON);
+    localStorage.setItem(namesKey, namesJSON);
+  } catch (error) {
+    // Restore both keys if either write failed.
+    try {
+      if (previousLecturesStorage === null) localStorage.removeItem(lecturesKey);
+      else localStorage.setItem(lecturesKey, previousLecturesStorage);
+      if (previousNamesStorage === null) localStorage.removeItem(namesKey);
+      else localStorage.setItem(namesKey, previousNamesStorage);
+    } catch (restoreError) {}
+    alert("تعذّر حفظ التعديل. لم يتم تغيير بيانات المحاضرات.");
     return;
   }
 
+  lectureSubjectNames = nextNames;
+  lectures = nextLectures;
+
   renderLectureSubjectOptions();
-  if (select) select.value = cleanName;
+  select.value = cleanName;
   if (wasFiltered && filterSelect) filterSelect.value = cleanName;
   renderLectures();
 }
-
 function loadQuizSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.quizSettings));
@@ -1607,24 +1628,23 @@ function endReview() {
 // القائمة الجانبية
 // =====================================
 
-function toggleDrawer() {
+function toggleDrawer(forceOpen) {
   const drawer = document.getElementById("studyDrawer");
   const backdrop = document.getElementById("studyDrawerBackdrop");
+  if (!drawer || !backdrop) return;
 
-  if (drawer) {
-    drawer.classList.toggle("open");
-  }
+  const shouldOpen = typeof forceOpen === "boolean"
+    ? forceOpen
+    : !drawer.classList.contains("open");
 
-  if (backdrop) {
-    backdrop.classList.toggle("open");
-  }
+  drawer.classList.toggle("open", shouldOpen);
+  backdrop.classList.toggle("open", shouldOpen);
 }
 
 function switchTab(tab) {
   const tabs = {
     trans: { panel: "tabTrans", index: 0 },
-    lect: { panel: "tabLect", index: 1 },
-    pdf: { panel: "tabPdf", index: null }
+    lect: { panel: "tabLect", index: 1 }
   };
   const selected = tabs[tab] || tabs.trans;
 
@@ -1641,13 +1661,40 @@ function switchTab(tab) {
 }
 
 function openDrawerTab(tab) {
+  if (tab === "pdf") {
+    openPdfExtractor();
+    return;
+  }
+
   const drawer = document.getElementById("studyDrawer");
   const backdrop = document.getElementById("studyDrawerBackdrop");
+  if (!drawer || !backdrop) return;
 
   switchTab(tab);
-  drawer?.classList.add("open");
-  backdrop?.classList.add("open");
+  drawer.classList.add("open");
+  backdrop.classList.add("open");
 }
+
+function openPdfExtractor() {
+  const modal = document.getElementById("pdfExtractorModal");
+  if (!modal) return;
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  document.body.classList.add("pdf-modal-open");
+  modal.querySelector(".pdf-extractor-close")?.focus();
+}
+
+function closePdfExtractor() {
+  const modal = document.getElementById("pdfExtractorModal");
+  if (!modal) return;
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("pdf-modal-open");
+}
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closePdfExtractor();
+});
 
 // =====================================
 // الترجمة الطبية
@@ -1683,7 +1730,7 @@ function findDictionaryMatch(term, dir) {
   return null;
 }
 
-async function translateMedicalTerm() {
+async async function translateMedicalTerm() {
   const inputEl = document.getElementById("medicalTermInput");
   const resultEl = document.getElementById("translationResult");
   const dirEl = document.getElementById("translateDirection");
@@ -1788,7 +1835,7 @@ async function translateMedicalTerm() {
 // استخراج النص من ملفات PDF
 // =====================================
 
-async function extractPdfText(event) {
+async async function extractPdfText(event) {
   const file = event.target?.files?.[0];
   const statusEl = document.getElementById("pdfExtractStatus");
   const textEl = document.getElementById("pdfExtractedText");
@@ -2043,7 +2090,6 @@ function handleLectureUpload(event) {
     }
 
     renderLectures();
-renderManualQuizzes();
 
     if (event.target) {
       event.target.value = "";
@@ -2690,7 +2736,6 @@ function updateQuizSetupSummary() {
 }
 
 function saveQuizSettings() {
-  return;
   const subjectSelect = document.getElementById("quizSubjectSelect");
   const countSelect = document.getElementById("quizQuestionCount");
   const status = document.getElementById("quizSettingsStatus");
