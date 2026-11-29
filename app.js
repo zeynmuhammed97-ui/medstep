@@ -2261,12 +2261,14 @@ function startManualQuiz(id) {
 let smartQuizQuestions = [];
 let focusQuiz = null;
 let focusQuizSource = null;
+let focusQuizMode = "training";
 let focusQuizIndex = 0;
 let focusQuizAnswers = [];
 let focusQuizConfirmed = [];
 
-function getSelectedQuizMode() {
-  return document.getElementById("quizRunMode")?.value === "exam" ? "exam" : "training";
+function getSelectedQuizMode(source = focusQuizSource) {
+  const selectorId = source === "manual" ? "manualQuizRunMode" : "quizRunMode";
+  return document.getElementById(selectorId)?.value === "exam" ? "exam" : "training";
 }
 
 function startFocusQuiz(quiz, source) {
@@ -2286,6 +2288,7 @@ function startFocusQuiz(quiz, source) {
 
   focusQuiz = { ...quiz, questions: validQuestions };
   focusQuizSource = source;
+  focusQuizMode = getSelectedQuizMode(source);
   focusQuizIndex = 0;
   focusQuizAnswers = Array(validQuestions.length).fill(null);
   focusQuizConfirmed = Array(validQuestions.length).fill(false);
@@ -2302,7 +2305,7 @@ function renderFocusQuizQuestion() {
   const q = focusQuiz.questions[focusQuizIndex];
   if (!q) return;
 
-  const mode = getSelectedQuizMode();
+  const mode = focusQuizMode;
   const selected = focusQuizAnswers[focusQuizIndex];
   const confirmed = focusQuizConfirmed[focusQuizIndex];
   const options = ["a","b","c","d"].map(key => {
@@ -2363,7 +2366,7 @@ function moveFocusQuiz(direction) {
   if (!focusQuiz) return;
   const next = focusQuizIndex + direction;
   if (next < 0 || next >= focusQuiz.questions.length) return;
-  if (getSelectedQuizMode() === "training" && direction > 0 && !focusQuizConfirmed[focusQuizIndex]) return;
+  if (focusQuizMode === "training" && direction > 0 && !focusQuizConfirmed[focusQuizIndex]) return;
   focusQuizIndex = next;
   renderFocusQuizQuestion();
 }
@@ -2399,6 +2402,7 @@ function closeFocusQuiz(askConfirm) {
   if (overlay) { overlay.hidden = true; overlay.innerHTML = ""; }
   focusQuiz = null;
   focusQuizSource = null;
+  focusQuizMode = "training";
   focusQuizIndex = 0;
   focusQuizAnswers = [];
   focusQuizConfirmed = [];
