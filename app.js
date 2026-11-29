@@ -1146,6 +1146,7 @@ async function rateCard(ratingValue) {
     }
 updateCardStats();
     // الانتقال إلى البطاقة التالية
+    updateCardStats();
     reviewQueue.shift();
 
     reviewReviewedCount++;
