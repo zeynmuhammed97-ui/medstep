@@ -617,9 +617,7 @@ body.review-mode .app-container {
   gap: 0;
 }
 
-body.review-mode .app-container > *:not(#reviewSection) {
-  display: none !important;
-}
+/* شاشة المراجعة عنصر متداخل داخل الصفحة الرئيسية؛ تبقى الحاويات الأم ظاهرة */
 
 body.review-mode #reviewSection {
   display: block !important;
