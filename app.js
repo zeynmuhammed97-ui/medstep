@@ -1624,7 +1624,7 @@ async function extractPdfText(event) {
 
           const threshold = Math.max(
             1,
-            Math.max(previous.height, item.height) * 0.18
+            Math.max(previous.height, item.height) * 0.08
           );
 
           const startsWithPunctuation = "،؛:,.!?؟)»".includes(item.str[0] || "");
