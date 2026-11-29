@@ -114,8 +114,10 @@
       </div>
       <div class="quiz-setup-actions">
         <button type="button" class="btn btn-primary" onclick="saveQuizSettings()">حفظ إعدادات الاختبار</button>
+        <button type="button" id="quizGenerateBtn" class="btn btn-primary" onclick="generateSmartQuiz()">🧠 توليد أسئلة الاختبار</button>
       </div>
       <p id="quizSettingsStatus" class="quiz-settings-status" aria-live="polite"></p>
+      <div id="quizGeneratedQuestions" class="quiz-generated-questions" aria-live="polite" hidden></div>
     </section>
 
     <!-- لوحة إحصائيات المراجعة -->
