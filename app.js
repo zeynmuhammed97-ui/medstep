@@ -2253,26 +2253,159 @@ function renderManualQuizzes() {
 }
 function deleteManualQuiz(id) { if(!confirm("هل تريد حذف هذا الاختبار؟"))return;const old=manualQuizzes;manualQuizzes=manualQuizzes.filter(q=>String(q.id)!==String(id));if(!persistManualQuizzes())manualQuizzes=old;renderManualQuizzes(); }
 function startManualQuiz(id) {
-  const quiz=manualQuizzes.find(q=>String(q.id)===String(id));if(!quiz||!quiz.questions.length)return;
-  activeManualQuiz=quiz;activeManualIndex=0;activeManualAnswers=[];renderManualQuizQuestion();document.getElementById("manualQuizRunner").scrollIntoView({behavior:"smooth",block:"start"});
+  const quiz = manualQuizzes.find(item => String(item.id) === String(id));
+  if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) return;
+  startFocusQuiz(quiz, "manual");
 }
-function renderManualQuizQuestion() {
-  const box=document.getElementById("manualQuizRunner"),q=activeManualQuiz?.questions[activeManualIndex];if(!box||!activeManualQuiz)return;
-  if(!q){const score=activeManualAnswers.filter((a,i)=>a===activeManualQuiz.questions[i].correctOption).length;box.innerHTML='<div class="manual-quiz-result"><h3>انتهى الاختبار 🎉</h3><strong>'+score+' / '+activeManualQuiz.questions.length+'</strong><p>إجابات صحيحة</p><button class="btn btn-primary" onclick="closeManualQuiz()">العودة للاختبارات</button></div>';box.hidden=false;return;}
-  manualAnswerLocked=false;
-  const opts=["a","b","c","d"].map(k=>'<button type="button" class="manual-answer-option" data-option="'+k+'" onclick="chooseManualAnswer(\''+k+'\')"><strong>'+k.toUpperCase()+'.</strong> '+escapeHTML(q.options[k])+'</button>').join("");
-  box.innerHTML='<div class="manual-run-head"><span>'+escapeHTML(activeManualQuiz.subject)+' · '+escapeHTML(activeManualQuiz.title)+'</span><span>السؤال '+(activeManualIndex+1)+' / '+activeManualQuiz.questions.length+'</span></div><div class="manual-run-progress"><span style="width:'+((activeManualIndex+1)/activeManualQuiz.questions.length*100)+'%"></span></div><h3>'+escapeHTML(q.prompt)+'</h3><div class="manual-run-options">'+opts+'</div><div id="manualAnswerFeedback" class="manual-answer-feedback" hidden></div><button id="manualNextBtn" type="button" class="btn btn-primary" onclick="nextManualQuestion()" disabled>تأكيد الإجابة</button> <button type="button" class="btn-small-ghost" onclick="closeManualQuiz()">إنهاء الاختبار</button>';
-  box.hidden=false;
+
+let smartQuizQuestions = [];
+let focusQuiz = null;
+let focusQuizSource = null;
+let focusQuizIndex = 0;
+let focusQuizAnswers = [];
+let focusQuizConfirmed = [];
+
+function getSelectedQuizMode() {
+  return document.getElementById("quizRunMode")?.value === "exam" ? "exam" : "training";
 }
-function chooseManualAnswer(key) { if(manualAnswerLocked)return;document.querySelectorAll(".manual-answer-option").forEach(b=>b.classList.toggle("selected",b.dataset.option===key));document.getElementById("manualNextBtn").disabled=false;activeManualAnswers[activeManualIndex]=key; }
-function nextManualQuestion() {
-  if(manualAnswerLocked||!activeManualAnswers[activeManualIndex])return;manualAnswerLocked=true;
-  const q=activeManualQuiz.questions[activeManualIndex],chosen=activeManualAnswers[activeManualIndex];
-  document.querySelectorAll(".manual-answer-option").forEach(b=>{b.disabled=true;if(b.dataset.option===q.correctOption)b.classList.add("correct");else if(b.dataset.option===chosen)b.classList.add("incorrect");});
-  const feedback=document.getElementById("manualAnswerFeedback");feedback.hidden=false;feedback.innerHTML='<strong>'+(chosen===q.correctOption?'إجابة صحيحة ✓':'الإجابة الصحيحة: '+q.correctOption.toUpperCase())+'</strong>'+(q.explanation?'<p>'+escapeHTML(q.explanation)+'</p>':'');
-  const btn=document.getElementById("manualNextBtn");btn.textContent=activeManualIndex===activeManualQuiz.questions.length-1?"عرض النتيجة":"السؤال التالي";btn.onclick=()=>{activeManualIndex++;renderManualQuizQuestion();};btn.disabled=false;
+
+function startFocusQuiz(quiz, source) {
+  if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) return;
+  const validQuestions = quiz.questions.filter(q =>
+    q && q.prompt && q.options && ["a","b","c","d"].every(k => q.options[k] !== undefined)
+    && ["a","b","c","d"].includes(String(q.correctOption || "").toLowerCase())
+  );
+  if (!validQuestions.length) {
+    alert("لا توجد أسئلة صالحة لبدء الاختبار.");
+    return;
+  }
+
+  focusQuiz = { ...quiz, questions: validQuestions };
+  focusQuizSource = source;
+  focusQuizIndex = 0;
+  focusQuizAnswers = Array(validQuestions.length).fill(null);
+  focusQuizConfirmed = Array(validQuestions.length).fill(false);
+  document.body.classList.add("quiz-mode");
+  const overlay = document.getElementById("quizFocusOverlay");
+  if (!overlay) return;
+  overlay.hidden = false;
+  renderFocusQuizQuestion();
 }
-function closeManualQuiz() { activeManualQuiz=null;const box=document.getElementById("manualQuizRunner");box.hidden=true;box.innerHTML=""; }
+
+function renderFocusQuizQuestion() {
+  const overlay = document.getElementById("quizFocusOverlay");
+  if (!overlay || !focusQuiz) return;
+  const q = focusQuiz.questions[focusQuizIndex];
+  if (!q) return;
+
+  const mode = getSelectedQuizMode();
+  const selected = focusQuizAnswers[focusQuizIndex];
+  const confirmed = focusQuizConfirmed[focusQuizIndex];
+  const options = ["a","b","c","d"].map(key => {
+    const classes = ["focus-answer-option"];
+    if (selected === key) classes.push("selected");
+    if (confirmed && mode === "training" && key === q.correctOption) classes.push("correct");
+    if (confirmed && mode === "training" && selected === key && key !== q.correctOption) classes.push("incorrect");
+    return `<button type="button" class="${classes.join(" ")}" ${confirmed && mode === "training" ? "disabled" : ""} onclick="selectFocusQuizAnswer('${key}')"><strong>${key.toUpperCase()}.</strong> ${escapeHTML(q.options[key])}</button>`;
+  }).join("");
+
+  const answeredCount = focusQuizAnswers.filter(Boolean).length;
+  const feedback = confirmed
+    ? (mode === "training"
+        ? `<div class="focus-feedback"><strong>${selected === q.correctOption ? "إجابة صحيحة ✓" : "الإجابة الصحيحة: " + q.correctOption.toUpperCase()}</strong>${q.explanation ? "<p>" + escapeHTML(q.explanation) + "</p>" : ""}</div>`
+        : '<div class="focus-feedback">تم تثبيت إجابتك. ستظهر النتيجة بعد إنهاء الاختبار.</div>')
+    : "";
+
+  overlay.innerHTML = `
+    <div class="focus-quiz-shell">
+      <header class="focus-quiz-header">
+        <div><span class="focus-quiz-eyebrow">${mode === "exam" ? "وضع امتحاني" : "وضع تدريبي"}</span><h2>${escapeHTML(focusQuiz.title || "اختبار MedStep")}</h2><p>${escapeHTML(focusQuiz.subject || "اختبار ذكي")}</p></div>
+        <button type="button" class="btn-small-ghost" onclick="closeFocusQuiz(true)">✕ إنهاء</button>
+      </header>
+      <div class="focus-quiz-progress-meta"><span>السؤال ${focusQuizIndex + 1} من ${focusQuiz.questions.length}</span><span>${answeredCount} إجابة منجزة</span></div>
+      <div class="focus-quiz-progress"><span style="width:${((focusQuizIndex + 1) / focusQuiz.questions.length) * 100}%"></span></div>
+      <main class="focus-quiz-question">
+        <span class="focus-question-number">السؤال ${focusQuizIndex + 1}</span>
+        <h3>${escapeHTML(q.prompt)}</h3>
+        <div class="focus-quiz-options">${options}</div>
+        ${feedback}
+        <div class="focus-quiz-controls">
+          <button type="button" class="btn-small-ghost" onclick="moveFocusQuiz(-1)" ${focusQuizIndex === 0 ? "disabled" : ""}>السابق</button>
+          ${!confirmed
+            ? '<button type="button" class="btn btn-primary" onclick="confirmFocusQuizAnswer()" ' + (!selected ? "disabled" : "") + '>تأكيد الإجابة</button>'
+            : (focusQuizIndex === focusQuiz.questions.length - 1
+                ? '<button type="button" class="btn btn-primary" onclick="finishFocusQuiz()">إنهاء وعرض النتيجة</button>'
+                : '<button type="button" class="btn btn-primary" onclick="moveFocusQuiz(1)">السؤال التالي</button>')}
+          ${mode === "exam" && focusQuizIndex < focusQuiz.questions.length - 1 && confirmed ? '<button type="button" class="btn-small-ghost" onclick="moveFocusQuiz(1)">التالي</button>' : ""}
+        </div>
+      </main>
+      <p class="focus-quiz-hint">${mode === "exam" ? "لن تظهر الإجابات الصحيحة إلا بعد إنهاء الاختبار." : "ستظهر صحة إجابتك وتفسيرها بعد التأكيد."}</p>
+    </div>`;
+}
+
+function selectFocusQuizAnswer(key) {
+  if (!focusQuiz || focusQuizConfirmed[focusQuizIndex]) return;
+  if (!["a","b","c","d"].includes(key)) return;
+  focusQuizAnswers[focusQuizIndex] = key;
+  renderFocusQuizQuestion();
+}
+
+function confirmFocusQuizAnswer() {
+  if (!focusQuiz || !focusQuizAnswers[focusQuizIndex]) return;
+  focusQuizConfirmed[focusQuizIndex] = true;
+  renderFocusQuizQuestion();
+}
+
+function moveFocusQuiz(direction) {
+  if (!focusQuiz) return;
+  const next = focusQuizIndex + direction;
+  if (next < 0 || next >= focusQuiz.questions.length) return;
+  if (getSelectedQuizMode() === "training" && direction > 0 && !focusQuizConfirmed[focusQuizIndex]) return;
+  focusQuizIndex = next;
+  renderFocusQuizQuestion();
+}
+
+function finishFocusQuiz() {
+  if (!focusQuiz) return;
+  const overlay = document.getElementById("quizFocusOverlay");
+  const total = focusQuiz.questions.length;
+  const score = focusQuiz.questions.reduce((sum, q, i) => sum + (focusQuizAnswers[i] === q.correctOption ? 1 : 0), 0);
+  const details = focusQuiz.questions.map((q, i) => {
+    const chosen = focusQuizAnswers[i];
+    const correct = q.correctOption;
+    return `<article class="focus-review-item ${chosen === correct ? "is-correct" : "is-incorrect"}">
+      <h4>${i + 1}. ${escapeHTML(q.prompt)}</h4>
+      <p>إجابتك: <strong>${chosen ? chosen.toUpperCase() + " — " + escapeHTML(q.options[chosen]) : "لم تتم الإجابة"}</strong></p>
+      <p>الإجابة الصحيحة: <strong>${correct.toUpperCase()} — ${escapeHTML(q.options[correct])}</strong></p>
+      ${q.explanation ? "<p class=\"focus-review-explanation\">" + escapeHTML(q.explanation) + "</p>" : ""}
+    </article>`;
+  }).join("");
+
+  overlay.innerHTML = `<div class="focus-quiz-shell focus-result-shell">
+    <div class="focus-result-heading"><span>اكتمل الاختبار</span><h2>نتيجتك</h2><strong>${score} / ${total}</strong><p>${Math.round(score / total * 100)}% إجابات صحيحة</p></div>
+    <div class="focus-review-list"><h3>مراجعة الإجابات</h3>${details}</div>
+    <button type="button" class="btn btn-primary full-width" onclick="closeFocusQuiz(false)">العودة إلى صفحة الاختبارات</button>
+  </div>`;
+}
+
+function closeFocusQuiz(askConfirm) {
+  if (!focusQuiz) return;
+  if (askConfirm && !confirm("هل تريد إنهاء الاختبار والعودة؟ لن تُعرض النتيجة إلا إذا أنهيت الاختبار من زر عرض النتيجة.")) return;
+  document.body.classList.remove("quiz-mode");
+  const overlay = document.getElementById("quizFocusOverlay");
+  if (overlay) { overlay.hidden = true; overlay.innerHTML = ""; }
+  focusQuiz = null;
+  focusQuizSource = null;
+  focusQuizIndex = 0;
+  focusQuizAnswers = [];
+  focusQuizConfirmed = [];
+}
+
+function closeManualQuiz() {
+  if (focusQuizSource === "manual") closeFocusQuiz(false);
+  const box = document.getElementById("manualQuizRunner");
+  if (box) { box.hidden = true; box.innerHTML = ""; }
+}
 
 // إعداد الاختبارات الذكية - المرحلة الأولى
 // =====================================
@@ -2408,6 +2541,17 @@ function renderGeneratedQuizQuestions(questions) {
       </article>`;
   }).join("");
   output.hidden = false;
+  output.insertAdjacentHTML("beforeend", '<div class="smart-quiz-start-row"><button type="button" class="btn btn-primary" onclick="startSmartQuizFocus()">▶ ابدأ الاختبار بوضع التركيز</button></div>');
+}
+
+function startSmartQuizFocus() {
+  if (!smartQuizQuestions.length) return;
+  const subject = document.getElementById("quizSubjectSelect")?.value || "الكل";
+  startFocusQuiz({
+    title: "الاختبار الذكي",
+    subject: subject === "الكل" ? "كل المواد" : subject,
+    questions: smartQuizQuestions
+  }, "smart");
 }
 
 async function generateSmartQuiz() {
@@ -2477,8 +2621,9 @@ async function generateSmartQuiz() {
       throw new Error("لم يتمكن النموذج من إنشاء أسئلة صالحة. جرّب بطاقات أخرى.");
     }
 
+    smartQuizQuestions = allQuestions;
     renderGeneratedQuizQuestions(allQuestions);
-    status.textContent = `تم إنشاء ${allQuestions.length} سؤالاً. راجع الإجابات والتفسيرات قبل اعتمادها.`;
+    status.textContent = `تم إنشاء ${allQuestions.length} سؤالاً. راجع الأسئلة ثم ابدأ الاختبار بوضع التركيز.`;
     status.className = "quiz-settings-status is-success";
   } catch (error) {
     status.textContent = error.message || "حدث خطأ أثناء توليد الاختبار.";
