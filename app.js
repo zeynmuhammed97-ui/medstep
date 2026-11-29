@@ -33,6 +33,25 @@ let lectureSubjectNames = (() => {
   }
 })();
 
+let lectureSubjectAliases = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem("medstep_lecture_subject_aliases"));
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  } catch (e) {
+    return {};
+  }
+})();
+
+function resolveLectureSubject(name, aliases = lectureSubjectAliases) {
+  let current = String(name || "غير مصنف");
+  const visited = new Set();
+  while (aliases[current] && !visited.has(current)) {
+    visited.add(current);
+    current = String(aliases[current]);
+  }
+  return current;
+}
+
 function renderLectureSubjectOptions() {
   const uploadSelect = document.getElementById("lectureSubjectInput");
   const filterSelect = document.getElementById("lectureFilterSelect");
@@ -40,7 +59,7 @@ function renderLectureSubjectOptions() {
   const currentFilter = filterSelect?.value || "الكل";
   const subjects = [...new Set([
     ...lectureSubjectNames,
-    ...lectures.map(item => item.subject || "غير مصنف")
+    ...lectures.map(item => resolveLectureSubject(item.subject || "غير مصنف"))
   ])];
 
   if (uploadSelect) {
@@ -108,48 +127,50 @@ function renameLectureSubject() {
   if (cleanName === oldName) return;
 
   const normalized = cleanName.toLocaleLowerCase("ar");
-  const duplicate = [...lectureSubjectNames, ...lectures.map(item => item.subject || "غير مصنف")]
-    .some(name => name !== oldName && String(name).toLocaleLowerCase("ar") === normalized);
+  const existingNames = [
+    ...lectureSubjectNames,
+    ...lectures.map(item => resolveLectureSubject(item.subject || "غير مصنف"))
+  ];
+  const duplicate = existingNames.some(name =>
+    name !== oldName && String(name).toLocaleLowerCase("ar") === normalized
+  );
   if (duplicate) {
     alert("يوجد مادة بهذا الاسم بالفعل.");
     return;
   }
 
-  const previousNames = [...lectureSubjectNames];
-  const previousLectures = lectures;
   const namesKey = "medstep_lecture_subject_names";
-  const lecturesKey = STORAGE_KEYS.lectures;
+  const aliasesKey = "medstep_lecture_subject_aliases";
   const previousNamesStorage = localStorage.getItem(namesKey);
-  const previousLecturesStorage = localStorage.getItem(lecturesKey);
+  const previousAliasesStorage = localStorage.getItem(aliasesKey);
   const filterSelect = document.getElementById("lectureFilterSelect");
   const wasFiltered = filterSelect?.value === oldName;
 
   const nextNames = lectureSubjectNames.map(name => name === oldName ? cleanName : name);
-  const nextLectures = lectures.map(item => ({
-    ...item,
-    subject: (item.subject || "غير مصنف") === oldName ? cleanName : item.subject
-  }));
+  const nextAliases = { ...lectureSubjectAliases };
+  Object.keys(nextAliases).forEach(baseName => {
+    if (resolveLectureSubject(baseName, lectureSubjectAliases) === oldName) {
+      nextAliases[baseName] = cleanName;
+    }
+  });
+  nextAliases[oldName] = cleanName;
 
   try {
-    // Prepare serialization before touching the live state.
-    const namesJSON = JSON.stringify(nextNames);
-    const lecturesJSON = JSON.stringify(nextLectures);
-    localStorage.setItem(lecturesKey, lecturesJSON);
-    localStorage.setItem(namesKey, namesJSON);
+    localStorage.setItem(namesKey, JSON.stringify(nextNames));
+    localStorage.setItem(aliasesKey, JSON.stringify(nextAliases));
   } catch (error) {
-    // Restore both keys if either write failed.
     try {
-      if (previousLecturesStorage === null) localStorage.removeItem(lecturesKey);
-      else localStorage.setItem(lecturesKey, previousLecturesStorage);
       if (previousNamesStorage === null) localStorage.removeItem(namesKey);
       else localStorage.setItem(namesKey, previousNamesStorage);
+      if (previousAliasesStorage === null) localStorage.removeItem(aliasesKey);
+      else localStorage.setItem(aliasesKey, previousAliasesStorage);
     } catch (restoreError) {}
-    alert("تعذّر حفظ التعديل. لم يتم تغيير بيانات المحاضرات.");
+    alert("تعذّر حفظ اسم المادة. لم يتم تغيير البيانات.");
     return;
   }
 
   lectureSubjectNames = nextNames;
-  lectures = nextLectures;
+  lectureSubjectAliases = nextAliases;
 
   renderLectureSubjectOptions();
   select.value = cleanName;
@@ -2191,7 +2212,7 @@ function renderLectures() {
     document.getElementById("lectureFilterSelect")?.value || "الكل";
 
   const filteredLectures = lectures.filter(lec => {
-    const subject = lec.subject || "غير مصنف";
+    const subject = resolveLectureSubject(lec.subject || "غير مصنف");
     const matchesSubject =
       selectedSubject === "الكل" || subject === selectedSubject;
     const matchesSearch =
@@ -2213,7 +2234,7 @@ function renderLectures() {
 
   const groups = {};
   filteredLectures.forEach(lec => {
-    const subject = lec.subject || "غير مصنف";
+    const subject = resolveLectureSubject(lec.subject || "غير مصنف");
     if (!groups[subject]) groups[subject] = [];
     groups[subject].push(lec);
   });
