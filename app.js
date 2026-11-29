@@ -2802,7 +2802,6 @@ function renderGeneratedQuizQuestions(questions) {
 }
 
 function startSmartQuizFocus() {
-  return;
   if (!smartQuizQuestions.length) return;
   const subject = document.getElementById("quizSubjectSelect")?.value || "الكل";
   startFocusQuiz({
@@ -2813,7 +2812,6 @@ function startSmartQuizFocus() {
 }
 
 async function generateSmartQuiz() {
-  return;
   const status = document.getElementById("quizSettingsStatus");
   const button = document.getElementById("quizGenerateBtn");
   const output = document.getElementById("quizGeneratedQuestions");
