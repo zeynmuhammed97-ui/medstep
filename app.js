@@ -284,6 +284,156 @@ function updateCardStats() {
         `).join("")
       : `<p class="stats-empty">لا توجد بطاقات بعد.</p>`;
   }
+
+  // =====================================
+  // جمع سجلات المراجعة
+  // =====================================
+
+  const allReviews = [];
+
+  cards.forEach(card => {
+    if (!Array.isArray(card.fsrsReviews)) return;
+
+    card.fsrsReviews.forEach(review => {
+      if (!review) return;
+
+      const reviewDate = new Date(review.review);
+
+      if (Number.isNaN(reviewDate.getTime())) return;
+
+      allReviews.push({
+        date: reviewDate,
+        rating: Number(review.rating)
+      });
+    });
+  });
+
+  // =====================================
+  // نشاط المراجعة خلال آخر 7 أيام
+  // =====================================
+
+  const activityEl = document.getElementById("reviewActivityStats");
+
+  if (activityEl) {
+    const dailyActivity = [];
+
+    for (let i = 6; i >= 0; i--) {
+      const day = new Date(now);
+      day.setHours(0, 0, 0, 0);
+      day.setDate(day.getDate() - i);
+
+      const nextDay = new Date(day);
+      nextDay.setDate(nextDay.getDate() + 1);
+
+      const count = allReviews.filter(review =>
+        review.date >= day && review.date < nextDay
+      ).length;
+
+      dailyActivity.push({
+        label: day.toLocaleDateString("ar", {
+          weekday: "short"
+        }),
+        count
+      });
+    }
+
+    const maxCount = Math.max(
+      1,
+      ...dailyActivity.map(day => day.count)
+    );
+
+    const weeklyTotal = dailyActivity.reduce(
+      (sum, day) => sum + day.count,
+      0
+    );
+
+    activityEl.innerHTML = `
+      <div class="stats-row">
+        <span>📅 مجموع مراجعات آخر 7 أيام</span>
+        <strong>${weeklyTotal}</strong>
+      </div>
+
+      ${dailyActivity.map(day => `
+        <div style="margin:12px 0;">
+          <div class="stats-row">
+            <span>${day.label}</span>
+            <strong>${day.count}</strong>
+          </div>
+
+          <div style="
+            width:100%;
+            height:8px;
+            background:var(--bg-soft);
+            border-radius:10px;
+            overflow:hidden;
+          ">
+            <div style="
+              width:${(day.count / maxCount) * 100}%;
+              height:100%;
+              background:var(--primary);
+              border-radius:10px;
+            "></div>
+          </div>
+        </div>
+      `).join("")}
+    `;
+  }
+
+  // =====================================
+  // نتائج المراجعة ونسبة التذكر
+  // =====================================
+
+  const performanceEl = document.getElementById(
+    "reviewPerformanceStats"
+  );
+
+  if (performanceEl) {
+    const ratedReviews = allReviews.filter(review =>
+      [1, 2, 3, 4].includes(review.rating)
+    );
+
+    const totalReviews = ratedReviews.length;
+
+    const successfulReviews = ratedReviews.filter(review =>
+      review.rating === 3 || review.rating === 4
+    ).length;
+
+    const difficultReviews = ratedReviews.filter(review =>
+      review.rating === 1 || review.rating === 2
+    ).length;
+
+    const successRate = totalReviews
+      ? Math.round((successfulReviews / totalReviews) * 100)
+      : 0;
+
+    performanceEl.innerHTML = totalReviews
+      ? `
+        <div class="stats-row">
+          <span>📝 إجمالي التقييمات</span>
+          <strong>${totalReviews}</strong>
+        </div>
+
+        <div class="stats-row">
+          <span>✅ تذكر جيد أو سهل</span>
+          <strong>${successfulReviews}</strong>
+        </div>
+
+        <div class="stats-row">
+          <span>🔄 احتاجت إلى إعادة أو كانت صعبة</span>
+          <strong>${difficultReviews}</strong>
+        </div>
+
+        <div class="stats-row">
+          <span>🎯 نسبة التذكر الجيد</span>
+          <strong>${successRate}%</strong>
+        </div>
+      `
+      : `
+        <p class="stats-empty">
+          ستظهر نتائجك بعد إجراء أول مراجعة.
+        </p>
+      `;
+  }
 }
 function saveLecturesToStorage() {
   try {
