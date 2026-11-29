@@ -1565,8 +1565,6 @@ body.light-mode .performance-main strong {
   display: block;
   width: 100%;
   min-height: 180px;
-  max-height: 520px;
-  overflow: auto;
   padding: 12px;
   border: 1px solid var(--panel-border);
   border-radius: 10px;
@@ -1575,12 +1573,6 @@ body.light-mode .performance-main strong {
   font: inherit;
   font-size: 0.84rem;
   line-height: 1.9;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  outline: none;
-}
-.pdf-extracted-text:empty::before {
-  content: attr(data-placeholder);
-  color: var(--text-muted);
-  pointer-events: none;
+  resize: vertical;
+  direction: auto;
 }
