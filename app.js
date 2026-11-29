@@ -2030,36 +2030,35 @@ function deleteLecture(id) {
 
 function syncThemeIcon() {
   const btn = document.getElementById("themeToggleBtn");
-
   if (!btn) return;
 
   const isLight = document.body.classList.contains("light-mode");
-
-  btn.textContent = isLight ? "☀️" : "🌙";
+  btn.textContent = isLight ? "🌙" : "☀️";
+  btn.title = isLight ? "تفعيل الوضع الليلي" : "تفعيل الوضع النهاري";
+  btn.setAttribute("aria-label", btn.title);
 }
 
-function toggleDarkMode() {
-  const isLight = document.body.classList.toggle("light-mode");
-
+function setMedStepTheme(theme) {
+  const isLight = theme === "light";
+  document.body.classList.toggle("light-mode", isLight);
+  document.documentElement.style.colorScheme = isLight ? "light" : "dark";
   syncThemeIcon();
-
   try {
-    localStorage.setItem(
-      STORAGE_KEYS.theme,
-      isLight ? "light" : "dark"
-    );
+    localStorage.setItem(STORAGE_KEYS.theme, isLight ? "light" : "dark");
   } catch (e) {}
 }
 
-try {
-  if (
-    localStorage.getItem(STORAGE_KEYS.theme) === "light"
-  ) {
-    document.body.classList.add("light-mode");
-  }
-} catch (e) {}
+function toggleDarkMode() {
+  const currentlyLight = document.body.classList.contains("light-mode");
+  setMedStepTheme(currentlyLight ? "dark" : "light");
+}
 
-syncThemeIcon();
+try {
+  const savedTheme = localStorage.getItem(STORAGE_KEYS.theme);
+  setMedStepTheme(savedTheme === "light" ? "light" : "dark");
+} catch (e) {
+  setMedStepTheme("dark");
+}
 
 // =====================================
 // مؤقت التركيز Pomodoro
