@@ -609,9 +609,14 @@ function updateCardStats() {
 
 function saveLecturesToStorage() {
   try {
+    const savedLectures = lectures.map(lecture => {
+      const { sessionUrl, ...savedLecture } = lecture;
+      return savedLecture;
+    });
+
     localStorage.setItem(
       STORAGE_KEYS.lectures,
-      JSON.stringify(lectures)
+      JSON.stringify(savedLectures)
     );
 
     return true;
@@ -2070,6 +2075,7 @@ function handleLectureUpload(event) {
       subject: document.getElementById("lectureSubjectInput")?.value || "عام",
       sizeKB: Math.max(1, Math.round(file.size / 1024)),
       dataUrl: "",
+      sessionUrl: objectUrl,
       openError: objectUrlError
     };
 
@@ -2137,6 +2143,7 @@ function openLecture(id) {
   if (!lec) return;
 
   const targetUrl =
+    lec.sessionUrl ||
     sessionLectureUrls.get(String(lec.id)) ||
     lec.dataUrl;
 
@@ -2153,15 +2160,19 @@ function openLecture(id) {
     return;
   }
 
-  // استخدام رابط مباشر على عنصر <a> لتجنب فتح تبويب فارغ.
-  const link = document.createElement("a");
-  link.href = targetUrl;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.style.display = "none";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+  // حجز التبويب أثناء نقرة المستخدم ثم توجيهه إلى الملف.
+  const viewer = window.open("about:blank", "_blank");
+  if (!viewer) {
+    alert("المتصفح منع فتح تبويب جديد. اسمح بالنوافذ المنبثقة لموقع MedStep ثم أعد المحاولة.");
+    return;
+  }
+
+  try {
+    viewer.location.href = targetUrl;
+  } catch (error) {
+    viewer.close();
+    alert("تعذّر توجيه التبويب إلى الملف: " + (error?.message || error));
+  }
 }
 
 // =====================================
