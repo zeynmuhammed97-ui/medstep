@@ -2037,6 +2037,118 @@ function saveQuizSettings() {
   updateQuizSetupSummary();
 }
 
+
+const QUIZ_WORKER_URL = "https://medstep.zeynmuhammed97.workers.dev/generate";
+const QUIZ_APPROVED_STORAGE_KEY = "medstep_approved_quiz_questions";
+
+function renderGeneratedQuizQuestions(questions) {
+  const output = document.getElementById("quizGeneratedQuestions");
+  if (!output) return;
+
+  output.innerHTML = questions.map((item, index) => {
+    const options = ["a", "b", "c", "d"].map(key => {
+      const isCorrect = key === item.correctOption;
+      return `
+        <li class="quiz-option ${isCorrect ? "is-correct" : ""}">
+          <strong>${key.toUpperCase()}.</strong>
+          <span>${escapeHTML(item.options[key])}</span>
+          ${isCorrect ? '<span class="quiz-correct-label">الإجابة الصحيحة</span>' : ""}
+        </li>`;
+    }).join("");
+
+    return `
+      <article class="quiz-generated-card">
+        <h3>السؤال ${index + 1}</h3>
+        <p class="quiz-generated-prompt">${escapeHTML(item.prompt)}</p>
+        <ol class="quiz-generated-options" type="a">${options}</ol>
+        <div class="quiz-generated-explanation">
+          <strong>التفسير:</strong>
+          <p>${escapeHTML(item.explanation)}</p>
+        </div>
+      </article>`;
+  }).join("");
+  output.hidden = false;
+}
+
+async function generateSmartQuiz() {
+  const status = document.getElementById("quizSettingsStatus");
+  const button = document.getElementById("quizGenerateBtn");
+  const output = document.getElementById("quizGeneratedQuestions");
+  const candidates = getQuizCandidateCards();
+
+  if (!status || !button || !output) return;
+
+  const requested = Number(document.getElementById("quizQuestionCount")?.value || 0);
+  const count = requested === 0 ? candidates.length : Math.min(requested, candidates.length);
+
+  if (!count) {
+    status.textContent = "لا توجد بطاقات مناسبة لتوليد الاختبار.";
+    status.className = "quiz-settings-status is-warning";
+    return;
+  }
+
+  const selected = [...candidates]
+    .sort(() => Math.random() - 0.5)
+    .slice(0, count);
+
+  button.disabled = true;
+  button.textContent = "جارٍ توليد الأسئلة...";
+  status.textContent = "يتصل MedStep بخدمة Cloudflare AI. قد يستغرق ذلك بعض الوقت.";
+  status.className = "quiz-settings-status";
+  output.hidden = true;
+  output.innerHTML = "";
+
+  try {
+    const allQuestions = [];
+
+    for (let i = 0; i < selected.length; i += 10) {
+      const batch = selected.slice(i, i + 10).map(card => ({
+        id: String(card.id),
+        subject: String(card.subject || "عام"),
+        question: String(card.question || ""),
+        answer: String(card.answer || "")
+      }));
+
+      const response = await fetch(QUIZ_WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cards: batch })
+      });
+
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        throw new Error("وصل رد غير مفهوم من خادم الاختبارات.");
+      }
+
+      if (!response.ok) {
+        throw new Error(data.error || `فشل الطلب (HTTP ${response.status}).`);
+      }
+
+      if (!Array.isArray(data.questions)) {
+        throw new Error("صيغة الأسئلة المستلمة غير صحيحة.");
+      }
+
+      allQuestions.push(...data.questions);
+    }
+
+    if (!allQuestions.length) {
+      throw new Error("لم يتمكن النموذج من إنشاء أسئلة صالحة. جرّب بطاقات أخرى.");
+    }
+
+    renderGeneratedQuizQuestions(allQuestions);
+    status.textContent = `تم إنشاء ${allQuestions.length} سؤالاً. راجع الإجابات والتفسيرات قبل اعتمادها.`;
+    status.className = "quiz-settings-status is-success";
+  } catch (error) {
+    status.textContent = error.message || "حدث خطأ أثناء توليد الاختبار.";
+    status.className = "quiz-settings-status is-warning";
+  } finally {
+    button.disabled = false;
+    button.textContent = "🧠 توليد أسئلة الاختبار";
+  }
+}
+
 // =====================================
 // تشغيل الموقع عند تحميل الصفحة
 // =====================================
