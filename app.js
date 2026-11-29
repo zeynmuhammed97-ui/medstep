@@ -1533,6 +1533,7 @@ async function extractPdfText(event) {
   const file = event.target?.files?.[0];
   const statusEl = document.getElementById("pdfExtractStatus");
   const textEl = document.getElementById("pdfExtractedText");
+  const previewEl = document.getElementById("pdfPagePreview");
 
   if (!file) return;
 
@@ -1554,25 +1555,60 @@ async function extractPdfText(event) {
     return;
   }
 
-  if (statusEl) statusEl.textContent = "جارٍ قراءة الملف واستخراج النص...";
+  if (statusEl) statusEl.textContent = "جارٍ قراءة الملف وعرض الصفحات...";
   if (textEl) textEl.value = "";
+  if (previewEl) previewEl.replaceChildren();
 
   try {
     const buffer = await file.arrayBuffer();
     const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
 
     if (pdf.numPages > 50) {
-      throw new Error("النسخة الأولى تدعم ملفات حتى 50 صفحة. قسّم الملف ثم أعد المحاولة.");
+      throw new Error("النسخة الحالية تدعم ملفات حتى 50 صفحة. قسّم الملف ثم أعد المحاولة.");
     }
 
     const pageTexts = [];
+    let renderedPages = 0;
 
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
+
+      // Render the original page so photos, diagrams and their exact positions
+      // remain visible even when the extracted text is edited separately.
+      if (previewEl) {
+        const baseViewport = page.getViewport({ scale: 1 });
+        const scale = Math.min(1.35, 900 / baseViewport.width);
+        const viewport = page.getViewport({ scale });
+        const pageWrap = document.createElement("section");
+        pageWrap.className = "pdf-page";
+
+        const pageTitle = document.createElement("p");
+        pageTitle.className = "pdf-page-title";
+        pageTitle.textContent = "الصفحة " + pageNumber;
+
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+
+        canvas.width = Math.floor(viewport.width * pixelRatio);
+        canvas.height = Math.floor(viewport.height * pixelRatio);
+        canvas.style.width = "100%";
+        canvas.style.height = "auto";
+
+        pageWrap.append(pageTitle, canvas);
+        previewEl.appendChild(pageWrap);
+
+        await page.render({
+          canvasContext: context,
+          viewport,
+          transform: pixelRatio === 1 ? null : [pixelRatio, 0, 0, pixelRatio, 0, 0]
+        }).promise;
+
+        renderedPages++;
+      }
+
       const content = await page.getTextContent();
 
-      // Rebuild reading lines from their page coordinates instead of
-      // relying on the internal order in which PDF.js returns text items.
       const items = content.items
         .filter(item => typeof item.str === "string" && item.str.trim())
         .map(item => ({
@@ -1639,18 +1675,21 @@ async function extractPdfText(event) {
         }, "").replace(/\s+/g, " ").trim();
       }).filter(Boolean).join("\n");
 
-      pageTexts.push("— الصفحة " + pageNumber + " —\n" + pageText);
+      if (pageText) {
+        pageTexts.push("— الصفحة " + pageNumber + " —\n" + pageText);
+      }
     }
 
     const extractedText = pageTexts.join("\n\n").trim();
 
-    if (!extractedText) {
-      throw new Error("لم يُعثر على نص داخل الملف. قد يكون PDF عبارة عن صور ممسوحة ضوئياً.");
-    }
-
     if (textEl) textEl.value = extractedText;
+
     if (statusEl) {
-      statusEl.textContent = "تم استخراج النص بنجاح من " + pdf.numPages + " صفحة. يمكنك مراجعته وتعديله أدناه.";
+      if (extractedText) {
+        statusEl.textContent = "تم عرض " + renderedPages + " صفحة واستخراج النص منها. الصور والرسومات ظاهرة في المعاينة، والنص قابل للتعديل أدناه.";
+      } else {
+        statusEl.textContent = "تم عرض " + renderedPages + " صفحة. لم يُعثر على نص قابل للاستخراج؛ قد يكون الملف ممسوحاً ضوئياً، لكن الصور والصفحات ظاهرة أعلاه.";
+      }
     }
   } catch (error) {
     console.error("PDF extraction error:", error);
