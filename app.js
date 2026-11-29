@@ -2405,3 +2405,4 @@ updateCardStats();
 renderSubjects();
 renderCards();
 renderLectures();
+renderManualQuizzes();
