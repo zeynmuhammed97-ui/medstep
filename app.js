@@ -1,3 +1,4 @@
+
 const STORAGE_KEYS = {
   cards: "medstep_cards",
   lectures: "medstep_lectures",
@@ -16,31 +17,43 @@ function safeLoadArray(key) {
 let cards = safeLoadArray(STORAGE_KEYS.cards);
 let lectures = safeLoadArray(STORAGE_KEYS.lectures);
 let currentFilter = "الكل";
+
 let reviewQueue = [];
 let reviewTotal = 0;
 let showReviewAnswer = false;
+let reviewReviewedCount = 0;
+let reviewSessionStartedAt = null;
+let fsrsSchedulerPromise = null;
+let isRatingCard = false;
 
 let timerInterval = null;
 let timerRunning = false;
 let isBreakMode = false;
 let seconds = 25 * 60;
 let targetEndTime = null;
+
 let pendingCardImageData = "";
 const sessionLectureUrls = new Map();
-// ===============================
-// FSRS - نظام جدولة المراجعة الذكية
-// ===============================
 
-let fsrsSchedulerPromise = null;
-let reviewReviewedCount = 0;
-let reviewSessionStartedAt = null;
+// =====================================
+// FSRS - نظام جدولة المراجعة الذكية
+// =====================================
 
 function getFsrsScheduler() {
   if (!fsrsSchedulerPromise) {
     fsrsSchedulerPromise = import(
       "https://esm.sh/ts-fsrs@6.0.1"
     ).then(async (module) => {
-      const scheduler = await module.DefaultScheduler();
+      const scheduler = await module.DefaultScheduler({
+        version: "FSRS-7",
+        desiredRetention: 0.9,
+        enableShortTerm: true,
+        learningSteps: ["1m", "10m"],
+        relearningSteps: ["10m"],
+        enableFuzz: false,
+        maximumInterval: 36500
+      });
+
       return {
         scheduler,
         Rating: module.Rating
@@ -55,9 +68,11 @@ function getFsrsScheduler() {
   return fsrsSchedulerPromise;
 }
 
-// تحويل بيانات البطاقة المحفوظة إلى الصيغة التي تفهمها الخوارزمية
+// تحويل البطاقة المحفوظة إلى صيغة FSRS
 function deserializeFsrsCard(savedCard) {
-  if (!savedCard) return null;
+  if (!savedCard || typeof savedCard !== "object") {
+    return null;
+  }
 
   return {
     ...savedCard,
@@ -68,13 +83,14 @@ function deserializeFsrsCard(savedCard) {
   };
 }
 
-// تحويل التواريخ إلى نصوص حتى يمكن حفظها في localStorage
+// تحويل بطاقة FSRS إلى صيغة قابلة للحفظ
 function serializeFsrsCard(fsrsCard) {
   return {
     ...fsrsCard,
     dueAt: fsrsCard.dueAt instanceof Date
       ? fsrsCard.dueAt.toISOString()
       : fsrsCard.dueAt,
+
     lastReviewAt: fsrsCard.lastReviewAt instanceof Date
       ? fsrsCard.lastReviewAt.toISOString()
       : fsrsCard.lastReviewAt
@@ -83,7 +99,7 @@ function serializeFsrsCard(fsrsCard) {
   };
 }
 
-// إنشاء حالة FSRS للبطاقات القديمة التي لم تُراجع سابقاً
+// الحصول على حالة البطاقة أو إنشاء بطاقة جديدة
 async function getCardFsrsState(card, scheduler) {
   if (card.fsrs) {
     return deserializeFsrsCard(card.fsrs);
@@ -95,34 +111,65 @@ async function getCardFsrsState(card, scheduler) {
   });
 }
 
-// تحديد ما إذا كانت البطاقة جديدة أو مستحقة
+// تحديد البطاقات الجديدة والمستحقة
 function isCardDue(card, now = new Date()) {
-  if (!card.fsrs) return true;
+  if (!card.fsrs) {
+    return true;
+  }
 
   const dueDate = new Date(card.fsrs.dueAt);
 
-  return !Number.isNaN(dueDate.getTime()) &&
-    dueDate.getTime() <= now.getTime();
+  if (Number.isNaN(dueDate.getTime())) {
+    return true;
+  }
+
+  return dueDate.getTime() <= now.getTime();
 }
 
 // تنسيق موعد المراجعة
 function formatReviewDue(dateValue) {
   const date = new Date(dateValue);
 
-  if (Number.isNaN(date.getTime())) return "غير محدد";
+  if (Number.isNaN(date.getTime())) {
+    return "غير محدد";
+  }
 
   return date.toLocaleString("ar", {
     dateStyle: "medium",
     timeStyle: "short"
   });
 }
+
+// =====================================
+// القاموس الطبي
+// =====================================
+
 const medicalDictionary = {
-  "dyspnea": { ar: "زلة تنفسية / ضيق في التنفس", root: "Dys- (صعب/مضطرب) + -pnea (تنفس)" },
-  "tachycardia": { ar: "تسرّع القلب", root: "Tachy- (سريع) + cardi- (قلب) + -ia (حالة)" },
-  "bradycardia": { ar: "بطء القلب", root: "Brady- (بطيء) + cardi- (قلب) + -ia (حالة)" },
-  "hypertension": { ar: "فرط ضغط الدم", root: "Hyper- (مفرط) + tension (ضغط)" },
-  "hypotension": { ar: "انخفاض ضغط الدم", root: "Hypo- (منخفض) + tension (ضغط)" }
+  "dyspnea": {
+    ar: "زلة تنفسية / ضيق في التنفس",
+    root: "Dys- (صعب/مضطرب) + -pnea (تنفس)"
+  },
+  "tachycardia": {
+    ar: "تسرّع القلب",
+    root: "Tachy- (سريع) + cardi- (قلب) + -ia (حالة)"
+  },
+  "bradycardia": {
+    ar: "بطء القلب",
+    root: "Brady- (بطيء) + cardi- (قلب) + -ia (حالة)"
+  },
+  "hypertension": {
+    ar: "فرط ضغط الدم",
+    root: "Hyper- (مفرط) + tension (ضغط)"
+  },
+  "hypotension": {
+    ar: "انخفاض ضغط الدم",
+    root: "Hypo- (منخفض) + tension (ضغط)"
+  }
 };
+
+// =====================================
+// أدوات عامة
+// =====================================
 
 function generateUniqueId() {
   return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -135,22 +182,35 @@ function escapeHTML(str) {
 }
 
 function escapeAttr(str) {
-  return escapeHTML(str).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
+  return escapeHTML(str)
+    .replace(/'/g, "&#39;")
+    .replace(/"/g, "&quot;");
 }
 
 function saveToStorage() {
   try {
-    localStorage.setItem(STORAGE_KEYS.cards, JSON.stringify(cards));
+    localStorage.setItem(
+      STORAGE_KEYS.cards,
+      JSON.stringify(cards)
+    );
+
     return true;
   } catch (e) {
-    alert("تعذّر حفظ البطاقات: قد تكون مساحة التخزين المحلية ممتلئة (خصوصاً بسبب الصور).");
+    alert(
+      "تعذّر حفظ البطاقات: قد تكون مساحة التخزين المحلية ممتلئة (خصوصاً بسبب الصور)."
+    );
+
     return false;
   }
 }
 
 function saveLecturesToStorage() {
   try {
-    localStorage.setItem(STORAGE_KEYS.lectures, JSON.stringify(lectures));
+    localStorage.setItem(
+      STORAGE_KEYS.lectures,
+      JSON.stringify(lectures)
+    );
+
     return true;
   } catch (e) {
     alert("تعذّر حفظ قائمة المحاضرات بسبب امتلاء مساحة التخزين.");
@@ -158,8 +218,13 @@ function saveLecturesToStorage() {
   }
 }
 
+// =====================================
+// صور البطاقات
+// =====================================
+
 function handleCardImageSelect(event) {
   const file = event.target?.files?.[0];
+
   if (!file) return;
 
   if (!file.type.startsWith("image/")) {
@@ -169,8 +234,10 @@ function handleCardImageSelect(event) {
   }
 
   const reader = new FileReader();
+
   reader.onload = function (e) {
     const img = new Image();
+
     img.onload = function () {
       const maxDim = 700;
       let { width, height } = img;
@@ -188,24 +255,37 @@ function handleCardImageSelect(event) {
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
+
       const ctx = canvas.getContext("2d");
       ctx.drawImage(img, 0, 0, width, height);
 
-      pendingCardImageData = canvas.toDataURL("image/jpeg", 0.78);
+      pendingCardImageData = canvas.toDataURL(
+        "image/jpeg",
+        0.78
+      );
+
       updateImagePreviewUI();
     };
+
     img.onerror = function () {
       alert("تعذّر قراءة الصورة المختارة.");
     };
+
     img.src = e.target.result;
   };
+
   reader.readAsDataURL(file);
 }
 
 function clearCardImage() {
   pendingCardImageData = "";
+
   const input = document.getElementById("cardImageInput");
-  if (input) input.value = "";
+
+  if (input) {
+    input.value = "";
+  }
+
   updateImagePreviewUI();
 }
 
@@ -223,78 +303,164 @@ function updateImagePreviewUI() {
   } else {
     if (wrap) wrap.style.display = "none";
     if (img) img.src = "";
-    if (statusText) statusText.textContent = "لم يتم اختيار صورة";
+    if (statusText) {
+      statusText.textContent = "لم يتم اختيار صورة";
+    }
     if (clearBtn) clearBtn.style.display = "none";
   }
 }
 
+// =====================================
+// عرض البطاقات
+// =====================================
+
 function renderCards() {
   const box = document.getElementById("cards");
   const countEl = document.getElementById("cardsCount");
-  const searchQuery = (document.getElementById("cardSearchInput")?.value || "").trim().toLowerCase();
+
+  const searchQuery = (
+    document.getElementById("cardSearchInput")?.value || ""
+  ).trim().toLowerCase();
+
   if (!box) return;
 
   const filteredCards = cards.filter(c => {
-    const matchesSubject = currentFilter === "الكل" || c.subject === currentFilter;
-    const matchesSearch = !searchQuery ||
+    const matchesSubject =
+      currentFilter === "الكل" ||
+      c.subject === currentFilter;
+
+    const matchesSearch =
+      !searchQuery ||
       String(c.question || "").toLowerCase().includes(searchQuery) ||
       String(c.answer || "").toLowerCase().includes(searchQuery) ||
       String(c.subject || "").toLowerCase().includes(searchQuery);
+
     return matchesSubject && matchesSearch;
   });
 
-  if (countEl) countEl.textContent = filteredCards.length;
+  if (countEl) {
+    countEl.textContent = filteredCards.length;
+  }
+
   box.innerHTML = "";
 
   if (filteredCards.length === 0) {
-    box.innerHTML = `<p style="text-align:center; color:var(--text-muted); grid-column: 1/-1;">لا توجد بطاقات.</p>`;
+    box.innerHTML = `
+      <p style="
+        text-align:center;
+        color:var(--text-muted);
+        grid-column:1/-1;
+      ">
+        لا توجد بطاقات.
+      </p>
+    `;
+
     return;
   }
 
   filteredCards.forEach(card => {
     const imgHtml = card.image
-      ? `<img src="${escapeAttr(card.image)}" style="max-width: 100%; max-height: 85px; border-radius: 8px; margin-bottom: 6px; object-fit: contain;" alt="صورة البطاقة">`
+      ? `
+        <img
+          src="${escapeAttr(card.image)}"
+          style="
+            max-width:100%;
+            max-height:85px;
+            border-radius:8px;
+            margin-bottom:6px;
+            object-fit:contain;
+          "
+          alt="صورة البطاقة"
+        >
+      `
       : "";
 
     box.innerHTML += `
-      <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div
+        class="flip-card"
+        onclick="this.classList.toggle('flipped')"
+      >
         <div class="flip-card-inner">
+
           <div class="flip-card-front">
             <div class="card-top">
-              <span class="card-subject">📚 ${escapeHTML(card.subject)}</span>
+              <span class="card-subject">
+                📚 ${escapeHTML(card.subject)}
+              </span>
               <span>👆 اضغط للقلب</span>
             </div>
-            <div class="card-question">${imgHtml}${escapeHTML(card.question)}</div>
-            <div class="card-top" style="justify-content: flex-end;">
-              <button type="button" class="delete-btn" onclick="event.stopPropagation(); deleteCard('${escapeAttr(card.id)}')">حذف</button>
+
+            <div class="card-question">
+              ${imgHtml}
+              ${escapeHTML(card.question)}
+            </div>
+
+            <div class="card-top" style="justify-content:flex-end;">
+              <button
+                type="button"
+                class="delete-btn"
+                onclick="
+                  event.stopPropagation();
+                  deleteCard('${escapeAttr(card.id)}')
+                "
+              >
+                حذف
+              </button>
             </div>
           </div>
+
           <div class="flip-card-back">
             <div class="card-top">
               <span>💡 الجواب</span>
               <span>👆 اضغط للعودة</span>
             </div>
-            <div class="card-answer">${escapeHTML(card.answer)}</div>
+
+            <div class="card-answer">
+              ${escapeHTML(card.answer)}
+            </div>
           </div>
+
         </div>
-      </div>`;
+      </div>
+    `;
   });
 }
 
 function renderSubjects() {
   const slider = document.getElementById("subjectsSlider");
+
   if (!slider) return;
 
-  const uniqueSubjects = [...new Set(cards.map(c => c.subject).filter(Boolean))];
-  if (currentFilter !== "الكل" && !uniqueSubjects.includes(currentFilter)) {
+  const uniqueSubjects = [
+    ...new Set(cards.map(c => c.subject).filter(Boolean))
+  ];
+
+  if (
+    currentFilter !== "الكل" &&
+    !uniqueSubjects.includes(currentFilter)
+  ) {
     currentFilter = "الكل";
   }
 
   const subjects = ["الكل", ...uniqueSubjects];
+
   slider.innerHTML = subjects.map(sub => {
-    const count = sub === "الكل" ? cards.length : cards.filter(c => c.subject === sub).length;
-    const safeSub = String(sub).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-    return `<div class="subject-chip ${currentFilter === sub ? "active" : ""}" onclick="filterSubject('${safeSub}')">${escapeHTML(sub)} (${count})</div>`;
+    const count = sub === "الكل"
+      ? cards.length
+      : cards.filter(c => c.subject === sub).length;
+
+    const safeSub = String(sub)
+      .replace(/\\/g, "\\\\")
+      .replace(/'/g, "\\'");
+
+    return `
+      <div
+        class="subject-chip ${currentFilter === sub ? "active" : ""}"
+        onclick="filterSubject('${safeSub}')"
+      >
+        ${escapeHTML(sub)} (${count})
+      </div>
+    `;
   }).join("");
 }
 
@@ -304,10 +470,15 @@ function filterSubject(sub) {
   renderCards();
 }
 
+// =====================================
+// إضافة وحذف البطاقات
+// =====================================
+
 function saveCard() {
   const qEl = document.getElementById("question");
   const aEl = document.getElementById("answer");
   const sEl = document.getElementById("subject");
+
   if (!qEl || !aEl || !sEl) return;
 
   const q = qEl.value.trim();
@@ -324,10 +495,15 @@ function saveCard() {
     subject: s,
     question: q,
     answer: a,
-    image: pendingCardImageData
+    image: pendingCardImageData,
+
+    // البطاقة الجديدة تبدأ دون سجل FSRS
+    fsrs: null,
+    fsrsReviews: []
   };
 
   cards.unshift(newCard);
+
   if (!saveToStorage()) {
     cards.shift();
     return;
@@ -335,70 +511,111 @@ function saveCard() {
 
   renderSubjects();
   renderCards();
+
   clearCardImage();
+
   qEl.value = "";
   aEl.value = "";
 }
 
 function deleteCard(id) {
   if (!confirm("تأكيد الحذف؟")) return;
+
   const previousCards = [...cards];
-  cards = cards.filter(c => String(c.id) !== String(id));
+
+  cards = cards.filter(
+    c => String(c.id) !== String(id)
+  );
+
   if (!saveToStorage()) {
     cards = previousCards;
     return;
   }
+
   renderSubjects();
   renderCards();
 }
 
+// =====================================
+// النسخ الاحتياطي والاستيراد
+// =====================================
+
 function exportCardsJSON() {
-  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), cards }, null, 2);
-  const blob = new Blob([payload], { type: "application/json" });
+  const payload = JSON.stringify({
+    exportedAt: new Date().toISOString(),
+    cards
+  }, null, 2);
+
+  const blob = new Blob(
+    [payload],
+    { type: "application/json" }
+  );
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
+
   a.href = url;
   a.download = "medstep-cards-backup.json";
   a.click();
+
   URL.revokeObjectURL(url);
 }
 
 function importCardsJSON(event) {
   const file = event.target?.files?.[0];
+
   if (!file) return;
 
   const reader = new FileReader();
+
   reader.onload = function (e) {
     try {
       const parsed = JSON.parse(e.target.result);
-      const imported = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.cards) ? parsed.cards : null);
+
+      const imported = Array.isArray(parsed)
+        ? parsed
+        : (
+          Array.isArray(parsed?.cards)
+            ? parsed.cards
+            : null
+        );
+
       if (!imported) {
         alert("ملف النسخة الاحتياطية غير صالح.");
         return;
       }
 
       const normalized = imported
-        .filter(item => item && item.question && item.answer)
+        .filter(item =>
+          item &&
+          item.question &&
+          item.answer
+        )
         .map(item => ({
-  id: String(item.id || generateUniqueId()),
-  subject: String(item.subject || "عام"),
-  question: String(item.question),
-  answer: String(item.answer),
-  image: typeof item.image === "string" ? item.image : "",
+          id: String(item.id || generateUniqueId()),
+          subject: String(item.subject || "عام"),
+          question: String(item.question),
+          answer: String(item.answer),
 
-  // الاحتفاظ ببيانات جدولة FSRS عند الاستيراد
-  fsrs: item.fsrs && typeof item.fsrs === "object"
-    ? item.fsrs
-    : null,
+          image: typeof item.image === "string"
+            ? item.image
+            : "",
 
-  // الاحتفاظ بسجل المراجعات
-  fsrsReviews: Array.isArray(item.fsrsReviews)
-    ? item.fsrsReviews
-    : []
-}));
+          // الحفاظ على بيانات FSRS
+          fsrs: item.fsrs &&
+            typeof item.fsrs === "object"
+              ? item.fsrs
+              : null,
+
+          fsrsReviews: Array.isArray(item.fsrsReviews)
+            ? item.fsrsReviews
+            : []
+        }));
 
       const previousCards = [...cards];
+
       cards = [...normalized, ...cards];
+
       if (!saveToStorage()) {
         cards = previousCards;
         return;
@@ -406,25 +623,36 @@ function importCardsJSON(event) {
 
       renderSubjects();
       renderCards();
-      alert(`تم استيراد ${normalized.length} بطاقة بنجاح.`);
+
+      alert(
+        `تم استيراد ${normalized.length} بطاقة بنجاح.`
+      );
+
     } catch (err) {
+      console.error(err);
       alert("تعذّر قراءة ملف JSON.");
     } finally {
       event.target.value = "";
     }
   };
+
   reader.readAsText(file);
 }
 
-// ===============================
+// =====================================
 // جلسة المراجعة الذكية
-// ===============================
+// =====================================
 
 async function startReview() {
   const reviewSection = document.getElementById("reviewSection");
   const box = document.getElementById("reviewBox");
 
   if (!reviewSection || !box) return;
+
+  if (cards.length === 0) {
+    alert("لا توجد بطاقات للمراجعة. أضف بعض البطاقات أولاً.");
+    return;
+  }
 
   try {
     box.innerHTML = `
@@ -441,95 +669,169 @@ async function startReview() {
 
     const pool = currentFilter === "الكل"
       ? [...cards]
-      : cards.filter(card => card.subject === currentFilter);
+      : cards.filter(
+          card => card.subject === currentFilter
+        );
 
     const now = new Date();
 
-    // البطاقات الجديدة والبطاقات التي حان موعدها فقط
-    reviewQueue = pool.filter(card => isCardDue(card, now));
+    // البطاقات الجديدة والمستحقة فقط
+    reviewQueue = pool.filter(
+      card => isCardDue(card, now)
+    );
 
-    // خلط البطاقات المستحقة
-    for (let i = reviewQueue.length - 1; i > 0; i--) {
+    // خلط البطاقات
+    for (
+      let i = reviewQueue.length - 1;
+      i > 0;
+      i--
+    ) {
       const j = Math.floor(Math.random() * (i + 1));
-      [reviewQueue[i], reviewQueue[j]] =
-        [reviewQueue[j], reviewQueue[i]];
+
+      [
+        reviewQueue[i],
+        reviewQueue[j]
+      ] = [
+        reviewQueue[j],
+        reviewQueue[i]
+      ];
     }
 
     reviewTotal = reviewQueue.length;
     reviewReviewedCount = 0;
     reviewSessionStartedAt = Date.now();
     showReviewAnswer = false;
+    isRatingCard = false;
 
     renderReviewCard();
 
   } catch (error) {
-    console.error(error);
+    console.error("Review start error:", error);
 
     box.innerHTML = `
       <div class="review-card-box">
         <h3>تعذّر تشغيل نظام المراجعة</h3>
-        <p>تحقق من اتصال الإنترنت ثم حاول مجدداً.</p>
-        <button class="btn" onclick="endReview()">إغلاق</button>
+        <p>
+          تحقق من اتصال الإنترنت ثم حاول مجدداً.
+        </p>
+        <button
+          class="btn"
+          onclick="endReview()"
+        >
+          إغلاق
+        </button>
       </div>
     `;
   }
 }
 
+// =====================================
+// عرض بطاقة المراجعة
+// =====================================
+
 function renderReviewCard() {
   const box = document.getElementById("reviewBox");
+
   if (!box) return;
 
   const current = reviewQueue[0];
 
+  // انتهت البطاقات
   if (!current) {
+    const now = new Date();
+
     const remaining = cards.filter(card => {
       const matchesSubject =
-        currentFilter === "الكل" || card.subject === currentFilter;
+        currentFilter === "الكل" ||
+        card.subject === currentFilter;
 
-      return matchesSubject && !isCardDue(card);
+      return (
+        matchesSubject &&
+        !isCardDue(card, now)
+      );
     }).length;
+
+    const sessionDuration = reviewSessionStartedAt
+      ? Math.max(
+          0,
+          Math.round(
+            (Date.now() - reviewSessionStartedAt) / 60000
+          )
+        )
+      : 0;
 
     box.innerHTML = `
       <div class="review-finished">
-        <div class="review-finished-icon">🎉</div>
+
+        <div class="review-finished-icon">
+          🎉
+        </div>
+
         <h2>أحسنت! انتهت المراجعة</h2>
 
         <div class="review-stats">
+
           <div>
             <strong>${reviewReviewedCount}</strong>
             <span>بطاقة تمت مراجعتها</span>
           </div>
+
           <div>
             <strong>${remaining}</strong>
             <span>بطاقة موعدها لاحق</span>
           </div>
+
+          <div>
+            <strong>${sessionDuration}</strong>
+            <span>مدة الجلسة بالدقائق</span>
+          </div>
+
+          <div>
+            <strong>${cards.length}</strong>
+            <span>إجمالي البطاقات</span>
+          </div>
+
         </div>
 
-        <p>تم تحديث مواعيد المراجعة وحفظ تقدمك.</p>
+        <p>
+          تم تحديث مواعيد المراجعة وحفظ تقدمك.
+        </p>
 
-        <button class="btn" onclick="endReview()">
+        <button
+          class="btn"
+          onclick="endReview()"
+        >
           العودة إلى الصفحة الرئيسية
         </button>
+
       </div>
     `;
+
     return;
   }
 
   const progress = reviewTotal
-    ? Math.round((reviewReviewedCount / reviewTotal) * 100)
+    ? Math.round(
+        (reviewReviewedCount / reviewTotal) * 100
+      )
     : 0;
 
   const imgHtml = current.image
-    ? `<div class="review-image-wrap">
-         <img src="${escapeAttr(current.image)}"
-              alt="صورة البطاقة">
-       </div>`
+    ? `
+      <div class="review-image-wrap">
+        <img
+          src="${escapeAttr(current.image)}"
+          alt="صورة البطاقة"
+        >
+      </div>
+    `
     : "";
 
   box.innerHTML = `
     <div class="review-main">
 
       <div class="review-top-info">
+
         <span class="review-subject">
           📚 ${escapeHTML(current.subject)}
         </span>
@@ -537,90 +839,134 @@ function renderReviewCard() {
         <span class="review-counter">
           ${reviewReviewedCount + 1} / ${reviewTotal}
         </span>
+
       </div>
 
       <div class="review-progress-track">
-        <div class="review-progress-fill"
-             style="width:${progress}%"></div>
+        <div
+          class="review-progress-fill"
+          style="width:${progress}%"
+        ></div>
       </div>
 
       <div class="review-question-area">
-        <span class="review-label">السؤال</span>
+
+        <span class="review-label">
+          السؤال
+        </span>
 
         ${imgHtml}
 
         <div class="review-question">
           ${escapeHTML(current.question)}
         </div>
+
       </div>
 
-      ${showReviewAnswer
-        ? `
-          <div class="review-answer-area">
-            <span class="review-label">الإجابة</span>
-            <div class="review-answer">
-              ${escapeHTML(current.answer)}
-            </div>
-          </div>
+      ${
+        showReviewAnswer
+          ? `
+            <div class="review-answer-area">
 
-          <div class="review-rating-area">
-            <h3>كيف كان تذكّرك للإجابة؟</h3>
-            <p>اختر التقييم الأقرب إلى أدائك</p>
+              <span class="review-label">
+                الإجابة
+              </span>
 
-            <div class="fsrs-rating-grid">
-
-              <button class="fsrs-rating again"
-                      onclick="rateCard(1)">
-                <strong>مرة أخرى</strong>
-                <span>Again</span>
-              </button>
-
-              <button class="fsrs-rating hard"
-                      onclick="rateCard(2)">
-                <strong>صعبة</strong>
-                <span>Hard</span>
-              </button>
-
-              <button class="fsrs-rating good"
-                      onclick="rateCard(3)">
-                <strong>جيدة</strong>
-                <span>Good</span>
-              </button>
-
-              <button class="fsrs-rating easy"
-                      onclick="rateCard(4)">
-                <strong>سهلة</strong>
-                <span>Easy</span>
-              </button>
+              <div class="review-answer">
+                ${escapeHTML(current.answer)}
+              </div>
 
             </div>
-          </div>
-        `
-        : `
-          <button class="btn review-reveal-btn"
-                  onclick="revealReviewAnswer()">
-            إظهار الإجابة
-          </button>
-        `
+
+            <div class="review-rating-area">
+
+              <h3>
+                كيف كان تذكّرك للإجابة؟
+              </h3>
+
+              <p>
+                اختر التقييم الأقرب إلى أدائك
+              </p>
+
+              <div class="fsrs-rating-grid">
+
+                <button
+                  class="fsrs-rating again"
+                  onclick="rateCard(1)"
+                >
+                  <strong>مرة أخرى</strong>
+                  <span>Again</span>
+                </button>
+
+                <button
+                  class="fsrs-rating hard"
+                  onclick="rateCard(2)"
+                >
+                  <strong>صعبة</strong>
+                  <span>Hard</span>
+                </button>
+
+                <button
+                  class="fsrs-rating good"
+                  onclick="rateCard(3)"
+                >
+                  <strong>جيدة</strong>
+                  <span>Good</span>
+                </button>
+
+                <button
+                  class="fsrs-rating easy"
+                  onclick="rateCard(4)"
+                >
+                  <strong>سهلة</strong>
+                  <span>Easy</span>
+                </button>
+
+              </div>
+
+            </div>
+          `
+          : `
+            <button
+              class="btn review-reveal-btn"
+              onclick="revealReviewAnswer()"
+            >
+              إظهار الإجابة
+            </button>
+          `
       }
 
     </div>
   `;
 }
 
+// =====================================
+// إظهار الإجابة
+// =====================================
+
 function revealReviewAnswer() {
+  if (!reviewQueue.length) return;
+
   showReviewAnswer = true;
   renderReviewCard();
 }
 
-// التقييم وفق FSRS:
+// =====================================
+// تقييم البطاقة وفق FSRS
 // 1 = Again
 // 2 = Hard
 // 3 = Good
 // 4 = Easy
+// =====================================
 
 async function rateCard(ratingValue) {
-  if (!showReviewAnswer || !reviewQueue.length) return;
+  if (
+    !showReviewAnswer ||
+    !reviewQueue.length ||
+    isRatingCard
+  ) {
+    return;
+  }
 
   const current = reviewQueue[0];
 
@@ -631,80 +977,119 @@ async function rateCard(ratingValue) {
     4: "Easy"
   };
 
+  const ratingClassMap = {
+    1: "again",
+    2: "hard",
+    3: "good",
+    4: "easy"
+  };
+
   const ratingName = ratingMap[ratingValue];
 
   if (!ratingName) return;
 
   const ratingButton = document.querySelector(
-    `.fsrs-rating.${{
-      1: "again",
-      2: "hard",
-      3: "good",
-      4: "easy"
-    }[ratingValue]}`
+    `.fsrs-rating.${ratingClassMap[ratingValue]}`
   );
 
-  if (ratingButton) {
-    ratingButton.disabled = true;
-  }
+  isRatingCard = true;
+
+  // منع الضغط المتكرر
+  document.querySelectorAll(".fsrs-rating").forEach(btn => {
+    btn.disabled = true;
+  });
 
   try {
     const { scheduler, Rating } = await getFsrsScheduler();
 
     const cardIndex = cards.findIndex(
-      card => String(card.id) === String(current.id)
+      card =>
+        String(card.id) === String(current.id)
     );
 
     if (cardIndex === -1) {
       reviewQueue.shift();
       showReviewAnswer = false;
+      isRatingCard = false;
       renderReviewCard();
       return;
     }
 
-    const oldCard = { ...cards[cardIndex] };
+    const oldCard = cards[cardIndex];
 
+    // الحصول على حالة البطاقة
     const fsrsCard = await getCardFsrsState(
-      current,
+      oldCard,
       scheduler
     );
 
+    // تنفيذ تقييم FSRS الحقيقي
     const result = scheduler.review({
       card: fsrsCard,
       grade: Rating[ratingName],
       now: new Date()
     });
 
-    // تحديث حالة البطاقة وفق نتيجة FSRS
-    cards[cardIndex] = {
-      ...cards[cardIndex],
+    // حفظ البطاقة الجديدة وسجل المراجعة
+    const updatedCard = {
+      ...oldCard,
+
       fsrs: serializeFsrsCard(result.card),
+
       fsrsReviews: [
-        ...(cards[cardIndex].fsrsReviews || []),
+        ...(Array.isArray(oldCard.fsrsReviews)
+          ? oldCard.fsrsReviews
+          : []),
+
         result.revlog
       ]
     };
 
+    cards[cardIndex] = updatedCard;
+
+    // حفظ التغييرات
     if (!saveToStorage()) {
       cards[cardIndex] = oldCard;
-      if (ratingButton) ratingButton.disabled = false;
+      isRatingCard = false;
+
+      if (ratingButton) {
+        ratingButton.disabled = false;
+      }
+
+      document.querySelectorAll(".fsrs-rating").forEach(btn => {
+        btn.disabled = false;
+      });
+
       return;
     }
 
+    // الانتقال إلى البطاقة التالية
     reviewQueue.shift();
+
     reviewReviewedCount++;
     showReviewAnswer = false;
+    isRatingCard = false;
 
     renderReviewCard();
 
   } catch (error) {
     console.error("FSRS rating error:", error);
 
-    alert("حدث خطأ أثناء تحديث موعد البطاقة. لم يتم اعتماد التقييم.");
+    isRatingCard = false;
 
-    if (ratingButton) ratingButton.disabled = false;
+    alert(
+      "حدث خطأ أثناء تحديث موعد البطاقة. لم يتم اعتماد التقييم."
+    );
+
+    document.querySelectorAll(".fsrs-rating").forEach(btn => {
+      btn.disabled = false;
+    });
   }
 }
+
+// =====================================
+// إنهاء جلسة المراجعة
+// =====================================
 
 function endReview() {
   const reviewSection = document.getElementById("reviewSection");
@@ -720,41 +1105,77 @@ function endReview() {
   reviewReviewedCount = 0;
   showReviewAnswer = false;
   reviewSessionStartedAt = null;
+  isRatingCard = false;
 }
+
+// =====================================
+// القائمة الجانبية
+// =====================================
 
 function toggleDrawer() {
   const drawer = document.getElementById("studyDrawer");
   const backdrop = document.getElementById("studyDrawerBackdrop");
-  if (drawer) drawer.classList.toggle("open");
-  if (backdrop) backdrop.classList.toggle("open");
+
+  if (drawer) {
+    drawer.classList.toggle("open");
+  }
+
+  if (backdrop) {
+    backdrop.classList.toggle("open");
+  }
 }
 
 function switchTab(tab) {
-  document.querySelectorAll(".drawer-tab-panel").forEach(p => p.classList.remove("active"));
-  document.querySelectorAll(".drawer-tab-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".drawer-tab-panel")
+    .forEach(p => p.classList.remove("active"));
+
+  document.querySelectorAll(".drawer-tab-btn")
+    .forEach(b => b.classList.remove("active"));
 
   if (tab === "trans") {
     document.getElementById("tabTrans")?.classList.add("active");
-    document.querySelectorAll(".drawer-tab-btn")[0]?.classList.add("active");
+
+    document.querySelectorAll(".drawer-tab-btn")[0]
+      ?.classList.add("active");
   } else {
     document.getElementById("tabLect")?.classList.add("active");
-    document.querySelectorAll(".drawer-tab-btn")[1]?.classList.add("active");
+
+    document.querySelectorAll(".drawer-tab-btn")[1]
+      ?.classList.add("active");
   }
 }
 
+// =====================================
+// الترجمة الطبية
+// =====================================
+
 function findDictionaryMatch(term, dir) {
   const normalized = term.toLowerCase().trim();
-  if (dir === "en|ar" && medicalDictionary[normalized]) {
-    return { term, ...medicalDictionary[normalized] };
+
+  if (
+    dir === "en|ar" &&
+    medicalDictionary[normalized]
+  ) {
+    return {
+      term,
+      ...medicalDictionary[normalized]
+    };
   }
+
   if (dir === "ar|en") {
-    const entry = Object.entries(medicalDictionary).find(([, val]) =>
-      val.ar.toLowerCase().includes(normalized)
-    );
+    const entry = Object.entries(medicalDictionary)
+      .find(([, val]) =>
+        val.ar.toLowerCase().includes(normalized)
+      );
+
     if (entry) {
-      return { term: entry[0], ...entry[1] };
+      return {
+        term: entry[0],
+        ...entry[1]
+      };
     }
   }
+
   return null;
 }
 
@@ -762,64 +1183,135 @@ async function translateMedicalTerm() {
   const inputEl = document.getElementById("medicalTermInput");
   const resultEl = document.getElementById("translationResult");
   const dirEl = document.getElementById("translateDirection");
+
   if (!inputEl || !resultEl || !dirEl) return;
 
   const term = inputEl.value.trim();
   const dir = dirEl.value;
 
   if (!term) {
-    resultEl.innerHTML = `<span style="color:#f87171;">أدخل مصطلحاً.</span>`;
+    resultEl.innerHTML = `
+      <span style="color:#f87171;">
+        أدخل مصطلحاً.
+      </span>
+    `;
+
     return;
   }
 
   const dictMatch = findDictionaryMatch(term, dir);
+
   if (dictMatch) {
     resultEl.innerHTML = `
-      <div><strong>المصطلح:</strong> ${escapeHTML(dictMatch.term)}</div>
-      <div><strong>الترجمة:</strong> <span style="color:#c084fc;">${escapeHTML(dictMatch.ar)}</span></div>
-      <div style="font-size:12px; color:var(--text-muted); margin-top:4px;"><strong>التحليل:</strong> ${escapeHTML(dictMatch.root)}</div>`;
+      <div>
+        <strong>المصطلح:</strong>
+        ${escapeHTML(dictMatch.term)}
+      </div>
+
+      <div>
+        <strong>الترجمة:</strong>
+        <span style="color:#c084fc;">
+          ${escapeHTML(dictMatch.ar)}
+        </span>
+      </div>
+
+      <div style="
+        font-size:12px;
+        color:var(--text-muted);
+        margin-top:4px;
+      ">
+        <strong>التحليل:</strong>
+        ${escapeHTML(dictMatch.root)}
+      </div>
+    `;
+
     return;
   }
 
-  resultEl.innerHTML = `<span style="color:var(--text-muted);">جاري الترجمة...</span>`;
+  resultEl.innerHTML = `
+    <span style="color:var(--text-muted);">
+      جاري الترجمة...
+    </span>
+  `;
+
   try {
     const [fromLang, toLang] = dir.split("|");
-    const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(term)}&langpair=${encodeURIComponent(fromLang)}|${encodeURIComponent(toLang)}`);
-    if (!res.ok) throw new Error("Network response error");
+
+    const res = await fetch(
+      `https://api.mymemory.translated.net/get?q=${encodeURIComponent(term)}&langpair=${encodeURIComponent(fromLang)}|${encodeURIComponent(toLang)}`
+    );
+
+    if (!res.ok) {
+      throw new Error("Network response error");
+    }
+
     const data = await res.json();
+
     const translated = data?.responseData?.translatedText;
 
     if (translated) {
       resultEl.innerHTML = `
-        <div><strong>الأصلي:</strong> ${escapeHTML(term)}</div>
-        <div><strong>الترجمة:</strong> <span style="color:#c084fc;">${escapeHTML(translated)}</span></div>`;
+        <div>
+          <strong>الأصلي:</strong>
+          ${escapeHTML(term)}
+        </div>
+
+        <div>
+          <strong>الترجمة:</strong>
+          <span style="color:#c084fc;">
+            ${escapeHTML(translated)}
+          </span>
+        </div>
+      `;
     } else {
-      resultEl.innerHTML = `<span style="color:#f87171;">تعذرت الترجمة.</span>`;
+      resultEl.innerHTML = `
+        <span style="color:#f87171;">
+          تعذرت الترجمة.
+        </span>
+      `;
     }
+
   } catch (e) {
-    resultEl.innerHTML = `<span style="color:#f87171;">لا يوجد اتصال أو تعذّر الوصول لخدمة الترجمة.</span>`;
+    resultEl.innerHTML = `
+      <span style="color:#f87171;">
+        لا يوجد اتصال أو تعذّر الوصول لخدمة الترجمة.
+      </span>
+    `;
   }
 }
 
+// =====================================
+// رفع ملفات المحاضرات
+// =====================================
+
 function handleLectureUpload(event) {
   const files = Array.from(event.target?.files || []);
+
   if (!files.length) return;
 
   const maxLocalBytes = 1.5 * 1024 * 1024;
+
   let processed = 0;
   const newItems = [];
 
   files.forEach(file => {
     const id = generateUniqueId();
+
     try {
-      sessionLectureUrls.set(id, URL.createObjectURL(file));
+      sessionLectureUrls.set(
+        id,
+        URL.createObjectURL(file)
+      );
     } catch (e) {}
 
     const baseItem = {
       id,
       name: file.name,
       type: file.type || "application/pdf",
-      sizeKB: Math.max(1, Math.round(file.size / 1024)),
+      sizeKB: Math.max(
+        1,
+        Math.round(file.size / 1024)
+      ),
       dataUrl: ""
     };
 
@@ -831,58 +1323,100 @@ function handleLectureUpload(event) {
     }
 
     const reader = new FileReader();
+
     reader.onload = function (e) {
-      baseItem.dataUrl = typeof e.target?.result === "string" ? e.target.result : "";
+      baseItem.dataUrl =
+        typeof e.target?.result === "string"
+          ? e.target.result
+          : "";
+
       newItems.push(baseItem);
       processed++;
+
       finalizeUpload();
     };
+
     reader.onerror = function () {
       newItems.push(baseItem);
       processed++;
+
       finalizeUpload();
     };
+
     reader.readAsDataURL(file);
   });
 
   function finalizeUpload() {
     if (processed < files.length) return;
+
     const previousLectures = [...lectures];
-    lectures = [...newItems, ...lectures];
+
+    lectures = [
+      ...newItems,
+      ...lectures
+    ];
+
     if (!saveLecturesToStorage()) {
       lectures = previousLectures;
       return;
     }
+
     renderLectures();
-    if (event.target) event.target.value = "";
+
+    if (event.target) {
+      event.target.value = "";
+    }
   }
 }
 
 function openLecture(id) {
-  const lec = lectures.find(l => String(l.id) === String(id));
+  const lec = lectures.find(
+    l => String(l.id) === String(id)
+  );
+
   if (!lec) return;
 
-  const targetUrl = sessionLectureUrls.get(String(lec.id)) || lec.dataUrl;
+  const targetUrl =
+    sessionLectureUrls.get(String(lec.id)) ||
+    lec.dataUrl;
+
   if (!targetUrl) {
-    alert("هذا الملف كبير (" + lec.sizeKB + " KB) ولا يُحفظ محتواه بعد إعادة تحميل الصفحة. اضغط (+ تحميل ملف محاضرة) واختر الملف من جهازك لفتحه فوراً.");
+    alert(
+      "هذا الملف كبير (" +
+      lec.sizeKB +
+      " KB) ولا يُحفظ محتواه بعد إعادة تحميل الصفحة. اضغط (+ تحميل ملف محاضرة) واختر الملف من جهازك لفتحه فوراً."
+    );
+
     return;
   }
 
-  window.open(targetUrl, "_blank", "noopener,noreferrer");
+  window.open(
+    targetUrl,
+    "_blank",
+    "noopener,noreferrer"
+  );
 }
 
-
+// =====================================
+// عرض المحاضرات
+// =====================================
 
 function renderLectures() {
-  console.log("renderLectures تعمل");
   const listEl = document.getElementById("lecturesList");
+
   if (!listEl) return;
 
   if (!lectures.length) {
     listEl.innerHTML = `
-      <p style="color:var(--text-muted);font-size:13px;text-align:center;">
+      <p style="
+        color:var(--text-muted);
+        font-size:13px;
+        text-align:center;
+      ">
         لا توجد ملفات.
-      </p>`;
+      </p>
+    `;
+
     return;
   }
 
@@ -899,7 +1433,13 @@ function renderLectures() {
       margin-bottom:8px;
       min-width:0;
     ">
-      <div style="min-width:0;flex:1;text-align:right;">
+
+      <div style="
+        min-width:0;
+        flex:1;
+        text-align:right;
+      ">
+
         <div style="
           font-weight:700;
           overflow:hidden;
@@ -909,12 +1449,21 @@ function renderLectures() {
           📄 ${escapeHTML(lec.name)}
         </div>
 
-        <div style="font-size:11px;color:var(--text-muted);">
+        <div style="
+          font-size:11px;
+          color:var(--text-muted);
+        ">
           ${escapeHTML(lec.sizeKB)} KB
         </div>
+
       </div>
 
-      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+      <div style="
+        display:flex;
+        align-items:center;
+        gap:6px;
+        flex-shrink:0;
+      ">
 
         <button
           type="button"
@@ -936,13 +1485,17 @@ function renderLectures() {
             line-height:1.4;
             cursor:pointer;
           "
-        >فتح</button>
+        >
+          فتح
+        </button>
 
         <button
           type="button"
           class="delete-btn"
           onclick="deleteLecture('${escapeAttr(lec.id)}')"
-        >حذف</button>
+        >
+          حذف
+        </button>
 
       </div>
     </div>
@@ -950,7 +1503,9 @@ function renderLectures() {
 }
 
 function deleteLecture(id) {
-  if (!confirm("هل أنت متأكد من حذف هذا الملف؟")) return;
+  if (!confirm("هل أنت متأكد من حذف هذا الملف؟")) {
+    return;
+  }
 
   const previousLectures = [...lectures];
 
@@ -973,40 +1528,75 @@ function deleteLecture(id) {
   renderLectures();
 }
 
+// =====================================
+// الوضع الليلي والنهاري
+// =====================================
+
 function syncThemeIcon() {
   const btn = document.getElementById("themeToggleBtn");
+
   if (!btn) return;
+
   const isLight = document.body.classList.contains("light-mode");
+
   btn.textContent = isLight ? "☀️" : "🌙";
 }
 
 function toggleDarkMode() {
   const isLight = document.body.classList.toggle("light-mode");
+
   syncThemeIcon();
+
   try {
-    localStorage.setItem(STORAGE_KEYS.theme, isLight ? "light" : "dark");
+    localStorage.setItem(
+      STORAGE_KEYS.theme,
+      isLight ? "light" : "dark"
+    );
   } catch (e) {}
 }
 
-if (localStorage.getItem(STORAGE_KEYS.theme) === "light") {
-  document.body.classList.add("light-mode");
-}
+try {
+  if (
+    localStorage.getItem(STORAGE_KEYS.theme) === "light"
+  ) {
+    document.body.classList.add("light-mode");
+  }
+} catch (e) {}
+
 syncThemeIcon();
+
+// =====================================
+// مؤقت التركيز Pomodoro
+// =====================================
 
 function toggleMinimizeTimer() {
   const timerBox = document.getElementById("floatingTimerModal");
   const btn = document.getElementById("timerCollapseBtn");
+
   if (!timerBox) return;
+
   const isMinimized = timerBox.classList.toggle("minimized");
-  if (btn) btn.textContent = isMinimized ? "+" : "_";
+
+  if (btn) {
+    btn.textContent = isMinimized ? "+" : "_";
+  }
 }
 
 function updateTimerDisplay() {
   const display = document.getElementById("timerDisplay");
+
   if (!display) return;
+
   const safeSeconds = Math.max(0, seconds);
-  const m = Math.floor(safeSeconds / 60).toString().padStart(2, "0");
-  const s = (safeSeconds % 60).toString().padStart(2, "0");
+
+  const m = Math.floor(safeSeconds / 60)
+    .toString()
+    .padStart(2, "0");
+
+  const s = (safeSeconds % 60)
+    .toString()
+    .padStart(2, "0");
+
   display.textContent = `${m}:${s}`;
 }
 
@@ -1015,19 +1605,31 @@ function stopTimerInterval() {
     clearInterval(timerInterval);
     timerInterval = null;
   }
+
   timerRunning = false;
   targetEndTime = null;
+
   const toggleBtn = document.getElementById("timerToggleBtn");
-  if (toggleBtn) toggleBtn.textContent = "ابدأ";
+
+  if (toggleBtn) {
+    toggleBtn.textContent = "ابدأ";
+  }
 }
 
 function toggleTimer() {
   if (timerRunning) {
     if (targetEndTime) {
-      seconds = Math.max(0, Math.ceil((targetEndTime - Date.now()) / 1000));
+      seconds = Math.max(
+        0,
+        Math.ceil(
+          (targetEndTime - Date.now()) / 1000
+        )
+      );
     }
+
     stopTimerInterval();
     updateTimerDisplay();
+
     return;
   }
 
@@ -1036,39 +1638,76 @@ function toggleTimer() {
   }
 
   timerRunning = true;
-  targetEndTime = Date.now() + seconds * 1000;
-  const toggleBtn = document.getElementById("timerToggleBtn");
-  if (toggleBtn) toggleBtn.textContent = "إيقاف";
 
-  if (timerInterval) clearInterval(timerInterval);
+  targetEndTime =
+    Date.now() + seconds * 1000;
+
+  const toggleBtn = document.getElementById("timerToggleBtn");
+
+  if (toggleBtn) {
+    toggleBtn.textContent = "إيقاف";
+  }
+
+  if (timerInterval) {
+    clearInterval(timerInterval);
+  }
+
   timerInterval = setInterval(() => {
-    seconds = Math.max(0, Math.ceil((targetEndTime - Date.now()) / 1000));
+    seconds = Math.max(
+      0,
+      Math.ceil(
+        (targetEndTime - Date.now()) / 1000
+      )
+    );
+
     updateTimerDisplay();
 
     if (seconds <= 0) {
       const finishedBreak = isBreakMode;
+
       stopTimerInterval();
+
       seconds = (isBreakMode ? 5 : 25) * 60;
+
       updateTimerDisplay();
-      alert(finishedBreak ? "☕ انتهت الراحة!" : "⏰ انتهت الجلسة!");
+
+      alert(
+        finishedBreak
+          ? "☕ انتهت الراحة!"
+          : "⏰ انتهت الجلسة!"
+      );
     }
   }, 250);
 }
 
 function switchPomodoroMode() {
   stopTimerInterval();
+
   isBreakMode = !isBreakMode;
+
   seconds = (isBreakMode ? 5 : 25) * 60;
+
   const modeBtn = document.getElementById("timerModeBtn");
-  if (modeBtn) modeBtn.style.borderColor = isBreakMode ? "#22c55e" : "";
+
+  if (modeBtn) {
+    modeBtn.style.borderColor =
+      isBreakMode ? "#22c55e" : "";
+  }
+
   updateTimerDisplay();
 }
 
 function resetTimer() {
   stopTimerInterval();
+
   seconds = (isBreakMode ? 5 : 25) * 60;
+
   updateTimerDisplay();
 }
+
+// =====================================
+// تشغيل الموقع عند تحميل الصفحة
+// =====================================
 
 updateTimerDisplay();
 renderSubjects();
