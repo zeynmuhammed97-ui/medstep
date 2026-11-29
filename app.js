@@ -1371,23 +1371,30 @@ function toggleDrawer() {
 }
 
 function switchTab(tab) {
+  const tabs = {
+    trans: { panel: "tabTrans", index: 0 },
+    lect: { panel: "tabLect", index: 1 },
+    pdf: { panel: "tabPdf", index: 2 }
+  };
+  const selected = tabs[tab] || tabs.trans;
+
   document.querySelectorAll(".drawer-tab-panel")
-    .forEach(p => p.classList.remove("active"));
-
+    .forEach(panel => panel.classList.remove("active"));
   document.querySelectorAll(".drawer-tab-btn")
-    .forEach(b => b.classList.remove("active"));
+    .forEach(button => button.classList.remove("active"));
 
-  if (tab === "trans") {
-    document.getElementById("tabTrans")?.classList.add("active");
+  document.getElementById(selected.panel)?.classList.add("active");
+  document.querySelectorAll(".drawer-tab-btn")[selected.index]
+    ?.classList.add("active");
+}
 
-    document.querySelectorAll(".drawer-tab-btn")[0]
-      ?.classList.add("active");
-  } else {
-    document.getElementById("tabLect")?.classList.add("active");
+function openDrawerTab(tab) {
+  const drawer = document.getElementById("studyDrawer");
+  const backdrop = document.getElementById("studyDrawerBackdrop");
 
-    document.querySelectorAll(".drawer-tab-btn")[1]
-      ?.classList.add("active");
-  }
+  switchTab(tab);
+  drawer?.classList.add("open");
+  backdrop?.classList.add("open");
 }
 
 // =====================================
