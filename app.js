@@ -2209,7 +2209,28 @@ function getQuizCandidateCards() {
   return selectedSubject === "الكل" ? [...cards] : cards.filter(card => card.subject === selectedSubject);
 }
 
+
+function showAppView(viewName) {
+  const views = {
+    home: document.getElementById("homeView"),
+    cards: document.getElementById("cardsView"),
+    quizzes: document.getElementById("quizzesView")
+  };
+  if (!views[viewName]) return;
+  Object.entries(views).forEach(([name, element]) => {
+    if (element) element.classList.toggle("active", name === viewName);
+  });
+  document.querySelectorAll(".main-nav-btn[data-view]").forEach(button => {
+    const active = button.dataset.view === viewName;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 function openQuizSetup() {
+  showAppView("quizzes");
   const section = document.getElementById("quizSetupSection");
   if (!section) return;
   section.scrollIntoView({ behavior: "smooth", block: "start" });
