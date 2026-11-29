@@ -3,7 +3,8 @@ const STORAGE_KEYS = {
   cards: "medstep_cards",
   lectures: "medstep_lectures",
   theme: "medstep_theme",
-  quizSettings: "medstep_quiz_settings"
+  quizSettings: "medstep_quiz_settings",
+  studyPlan: "medstep_study_plan"
 };
 
 function safeLoadArray(key) {
@@ -17,6 +18,7 @@ function safeLoadArray(key) {
 
 let cards = safeLoadArray(STORAGE_KEYS.cards);
 let lectures = safeLoadArray(STORAGE_KEYS.lectures);
+let studyPlan = safeLoadArray(STORAGE_KEYS.studyPlan);
 
 const DEFAULT_LECTURE_SUBJECTS = [
   "تشريح 1", "تشريح 2", "فيزيولوجيا", "نسج",
@@ -2723,11 +2725,211 @@ function getQuizCandidateCards() {
 }
 
 
+
+// =====================================
+// مخطط الدراسة الذكي
+// =====================================
+
+function getLocalDateString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function saveStudyPlan() {
+  try {
+    localStorage.setItem(STORAGE_KEYS.studyPlan, JSON.stringify(studyPlan));
+    return true;
+  } catch (error) {
+    alert("تعذّر حفظ مخطط الدراسة في هذا المتصفح. لم يتم اعتماد التغيير.");
+    return false;
+  }
+}
+
+function initStudyPlanner() {
+  const dateInput = document.getElementById("studyTaskDate");
+  if (dateInput && !dateInput.value) dateInput.value = getLocalDateString();
+
+  const list = document.getElementById("studyPlannerSubjects");
+  if (list) {
+    const subjects = [...new Set([
+      ...subjectNames,
+      ...lectureSubjectNames,
+      ...cards.map(card => String(card.subject || "عام")),
+      ...lectures.map(item => String(item.subject || "عام"))
+    ])].filter(Boolean).sort((a, b) => a.localeCompare(b, "ar"));
+    list.innerHTML = subjects.map(name =>
+      `<option value="${escapeAttr(name)}"></option>`
+    ).join("");
+  }
+  renderStudyPlanner();
+}
+
+function addStudyTask() {
+  const titleInput = document.getElementById("studyTaskTitle");
+  const subjectInput = document.getElementById("studyTaskSubject");
+  const dateInput = document.getElementById("studyTaskDate");
+  const durationInput = document.getElementById("studyTaskDuration");
+  const status = document.getElementById("studyPlannerStatus");
+  if (!titleInput || !dateInput || !durationInput) return;
+
+  const title = titleInput.value.trim();
+  const date = dateInput.value;
+  const duration = Number(durationInput.value);
+
+  if (!title) {
+    if (status) status.textContent = "اكتب اسم المهمة أولاً.";
+    titleInput.focus();
+    return;
+  }
+  if (!date || Number.isNaN(Date.parse(date + "T00:00:00"))) {
+    if (status) status.textContent = "حدد موعد إنجاز صحيحاً.";
+    dateInput.focus();
+    return;
+  }
+  if (!Number.isFinite(duration) || duration < 5 || duration > 1440) {
+    if (status) status.textContent = "المدة يجب أن تكون بين 5 و1440 دقيقة.";
+    durationInput.focus();
+    return;
+  }
+
+  const task = {
+    id: generateUniqueId(),
+    title,
+    subject: subjectInput?.value.trim() || "عام",
+    date,
+    duration,
+    completed: false,
+    createdAt: new Date().toISOString()
+  };
+
+  studyPlan.unshift(task);
+  if (!saveStudyPlan()) {
+    studyPlan.shift();
+    return;
+  }
+
+  titleInput.value = "";
+  durationInput.value = "45";
+  if (status) status.textContent = "تمت إضافة المهمة إلى مخططك.";
+  renderStudyPlanner();
+  titleInput.focus();
+}
+
+function toggleStudyTask(id) {
+  const index = studyPlan.findIndex(task => String(task.id) === String(id));
+  if (index < 0) return;
+  const previous = studyPlan[index].completed;
+  studyPlan[index].completed = !previous;
+  if (!saveStudyPlan()) {
+    studyPlan[index].completed = previous;
+    return;
+  }
+  renderStudyPlanner();
+}
+
+function deleteStudyTask(id) {
+  const index = studyPlan.findIndex(task => String(task.id) === String(id));
+  if (index < 0) return;
+  const removed = studyPlan.splice(index, 1)[0];
+  if (!saveStudyPlan()) {
+    studyPlan.splice(index, 0, removed);
+    return;
+  }
+  renderStudyPlanner();
+}
+
+function getStudyWeekBounds(date = new Date()) {
+  const start = new Date(date);
+  start.setHours(0, 0, 0, 0);
+  const day = (start.getDay() + 6) % 7;
+  start.setDate(start.getDate() - day);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 7);
+  return { start: getLocalDateString(start), end: getLocalDateString(end) };
+}
+
+function renderStudyPlanner() {
+  const list = document.getElementById("studyPlannerList");
+  if (!list) return;
+
+  const today = getLocalDateString();
+  const week = getStudyWeekBounds();
+  const total = studyPlan.length;
+  const completed = studyPlan.filter(task => task.completed).length;
+  const pending = studyPlan.filter(task => !task.completed);
+  const remainingMinutes = pending.reduce((sum, task) => sum + (Number(task.duration) || 0), 0);
+  const progress = total ? Math.round((completed / total) * 100) : 0;
+
+  const totalEl = document.getElementById("plannerTotal");
+  const completedEl = document.getElementById("plannerCompleted");
+  const remainingEl = document.getElementById("plannerRemaining");
+  const hoursEl = document.getElementById("plannerHours");
+  const bar = document.getElementById("plannerProgressBar");
+  const progressText = document.getElementById("plannerProgressText");
+  if (totalEl) totalEl.textContent = total;
+  if (completedEl) completedEl.textContent = completed;
+  if (remainingEl) remainingEl.textContent = pending.length;
+  if (hoursEl) hoursEl.textContent = remainingMinutes >= 60
+    ? `${(remainingMinutes / 60).toFixed(1)} س`
+    : `${remainingMinutes} د`;
+  if (bar) bar.style.width = progress + "%";
+  if (progressText) progressText.textContent = total
+    ? `أنجزت ${progress}% من مهامك المسجلة.`
+    : "أضف أول مهمة لتبدأ بتنظيم دراستك.";
+
+  const filter = document.getElementById("studyPlannerFilter")?.value || "all";
+  let visible = [...studyPlan];
+  if (filter === "today") visible = visible.filter(task => task.date === today);
+  if (filter === "week") visible = visible.filter(task => task.date >= week.start && task.date < week.end);
+  if (filter === "pending") visible = visible.filter(task => !task.completed);
+  if (filter === "completed") visible = visible.filter(task => task.completed);
+
+  visible.sort((a, b) =>
+    String(a.date || "").localeCompare(String(b.date || "")) ||
+    Number(a.completed) - Number(b.completed) ||
+    String(a.title || "").localeCompare(String(b.title || ""), "ar")
+  );
+
+  if (!visible.length) {
+    list.innerHTML = '<div class="planner-empty"><span>🗓️</span><strong>لا توجد مهام في هذا العرض</strong><p>أضف مهمة جديدة أو اختر تصفية مختلفة.</p></div>';
+    return;
+  }
+
+  list.innerHTML = visible.map(task => {
+    const safeId = escapeAttr(task.id);
+    const taskDate = String(task.date || "");
+    const dateLabel = taskDate === today
+      ? "اليوم"
+      : taskDate
+        ? new Date(taskDate + "T00:00:00").toLocaleDateString("ar", { weekday: "long", day: "numeric", month: "short" })
+        : "موعد غير محدد";
+    const overdue = !task.completed && taskDate && taskDate < today;
+    return `
+      <article class="planner-task ${task.completed ? "is-completed" : ""} ${overdue ? "is-overdue" : ""}">
+        <button type="button" class="planner-task-check" onclick="toggleStudyTask('${safeId}')" aria-label="${task.completed ? "إلغاء الإنجاز" : "تحديد كمكتملة"}">${task.completed ? "✓" : ""}</button>
+        <div class="planner-task-content">
+          <strong>${escapeHTML(task.title || "مهمة دراسية")}</strong>
+          <div class="planner-task-meta">
+            <span>📚 ${escapeHTML(task.subject || "عام")}</span>
+            <span>📅 ${escapeHTML(dateLabel)}</span>
+            <span>⏱️ ${Math.max(0, Number(task.duration) || 0)} دقيقة</span>
+            ${overdue ? '<span class="planner-overdue-label">متأخرة</span>' : ""}
+          </div>
+        </div>
+        <button type="button" class="planner-task-delete" onclick="deleteStudyTask('${safeId}')" aria-label="حذف المهمة" title="حذف المهمة">حذف</button>
+      </article>
+    `;
+  }).join("");
+}
+
 function showAppView(viewName) {
   const views = {
     home: document.getElementById("homeView"),
     cards: document.getElementById("cardsView"),
-    quizzes: document.getElementById("quizzesView")
+    quizzes: document.getElementById("quizzesView"),
+    planner: document.getElementById("plannerView")
   };
   if (!views[viewName]) return;
   Object.entries(views).forEach(([name, element]) => {
@@ -2946,6 +3148,7 @@ async function generateSmartQuiz() {
 // =====================================
 
 updateTimerDisplay();
+initStudyPlanner();
 renderCardSubjectOptions();
 renderManualQuizSubjectOptions();
 initQuizSetup();
