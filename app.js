@@ -22,7 +22,16 @@ const DEFAULT_LECTURE_SUBJECTS = [
   "تشريح 1", "تشريح 2", "فيزيولوجيا", "نسج",
   "كيمياء حيوية", "باثولوجيا", "فارماكولوجيا", "عام"
 ];
-let lectureSubjectNames = [...DEFAULT_LECTURE_SUBJECTS];
+let lectureSubjectNames = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem("medstep_lecture_subject_names"));
+    return Array.isArray(saved) && saved.length
+      ? [...new Set([...DEFAULT_LECTURE_SUBJECTS, ...saved.filter(x => typeof x === "string" && x.trim())])]
+      : [...DEFAULT_LECTURE_SUBJECTS];
+  } catch (e) {
+    return [...DEFAULT_LECTURE_SUBJECTS];
+  }
+})();
 
 function renderLectureSubjectOptions() {
   const uploadSelect = document.getElementById("lectureSubjectInput");
@@ -75,6 +84,13 @@ function renameLectureSubject() {
   const wasFiltered = filterSelect?.value === oldName;
 
   lectureSubjectNames = lectureSubjectNames.map(name => name === oldName ? cleanName : name);
+  try {
+    localStorage.setItem("medstep_lecture_subject_names", JSON.stringify(lectureSubjectNames));
+  } catch (e) {
+    lectureSubjectNames = previousNames;
+    alert("تعذّر حفظ أسماء المواد في المتصفح.");
+    return;
+  }
   lectures = lectures.map(item => ({
     ...item,
     subject: (item.subject || "غير مصنف") === oldName ? cleanName : item.subject
