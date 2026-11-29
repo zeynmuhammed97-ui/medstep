@@ -1144,7 +1144,7 @@ async function rateCard(ratingValue) {
 
       return;
     }
-
+updateCardStats();
     // الانتقال إلى البطاقة التالية
     reviewQueue.shift();
 
@@ -1791,7 +1791,12 @@ function resetTimer() {
 // تشغيل الموقع عند تحميل الصفحة
 // =====================================
 
+// =====================================
+// تشغيل الموقع عند تحميل الصفحة
+// =====================================
+
 updateTimerDisplay();
+updateCardStats();
 renderSubjects();
 renderCards();
 renderLectures();
