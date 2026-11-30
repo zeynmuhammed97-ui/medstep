@@ -3361,3 +3361,73 @@ body:not(.light-mode) .planner-task-check { color: #FFD60A; }
 @media (max-width: 380px) {
   #statsSection .stat-card { flex-direction: row; align-items: center; }
 }
+
+
+/* Interactive lecture progress details */
+.lecture-progress-metric-button {
+  width: 100%;
+  color: var(--text-main);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.lecture-progress-metric-button:hover,
+.lecture-progress-metric-button:focus-visible,
+.lecture-progress-metric-button[aria-expanded="true"] {
+  border-color: var(--accent-purple);
+  outline: none;
+  background: var(--bg-soft);
+}
+.lecture-progress-details {
+  margin-top: 9px;
+  padding: 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--panel-bg);
+}
+.lecture-progress-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: .8rem;
+}
+.lecture-progress-close {
+  border: 1px solid var(--panel-border);
+  border-radius: 7px;
+  padding: 4px 8px;
+  color: var(--text-muted);
+  background: var(--bg-soft);
+  font: inherit;
+  font-size: .7rem;
+  cursor: pointer;
+}
+.lecture-progress-details-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+.lecture-progress-detail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 9px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  min-width: 0;
+}
+.lecture-progress-detail-row strong {
+  font-size: .77rem;
+  overflow-wrap: anywhere;
+}
+.lecture-progress-detail-row span {
+  color: var(--text-muted);
+  font-size: .68rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
