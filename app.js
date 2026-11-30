@@ -4052,72 +4052,32 @@ function openQuizSetup() {
 }
 
 function initQuizSetup() {
-  const subjectSelect = document.getElementById("quizSubjectSelect");
+  const lectureSelect = document.getElementById("quizLectureSelect");
   const countSelect = document.getElementById("quizQuestionCount");
-  if (!subjectSelect || !countSelect) return;
-
-  const subjects = [...new Set(cards.map(card => String(card.subject || "عام")))]
-    .sort((a, b) => a.localeCompare(b, "ar"));
-
-  subjectSelect.innerHTML = [
-    '<option value="الكل">كل المواد</option>',
-    ...subjects.map(subject => `<option value="${escapeAttr(subject)}">${escapeHTML(subject)}</option>`)
-  ].join("");
-
-  subjectSelect.value = subjects.includes(quizSettings.subject) ? quizSettings.subject : "الكل";
-  countSelect.value = String(quizSettings.questionCount);
+  if (!lectureSelect || !countSelect) return;
+  const previous = lectureSelect.value || quizSettings.lectureId || "";
+  const available = [...lectures].sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ar"));
+  lectureSelect.innerHTML = ['<option value="">اختر محاضرة من مكتبتك</option>', ...available.map(item=>'<option value="'+escapeAttr(item.id)+'">'+escapeHTML(item.name||"محاضرة بلا عنوان")+' — '+escapeHTML(resolveLectureSubject(item.subject||"عام"))+'</option>')].join("");
+  lectureSelect.value = available.some(item=>String(item.id)===String(previous)) ? String(previous) : "";
+  countSelect.value = ["5","10","15"].includes(String(quizSettings.questionCount)) ? String(quizSettings.questionCount) : "5";
+  const difficulty=document.getElementById("quizDifficulty");
+  if(difficulty) difficulty.value=["سهل","متوسط","صعب"].includes(quizSettings.difficulty)?quizSettings.difficulty:"متوسط";
   updateQuizSetupSummary();
 }
-
 function updateQuizSetupSummary() {
-  const summary = document.getElementById("quizSetupSummary");
-  const countSelect = document.getElementById("quizQuestionCount");
-  if (!summary || !countSelect) return;
-
-  const available = getQuizCandidateCards().length;
-  const requested = Number(countSelect.value);
-  const planned = requested === 0 ? available : Math.min(requested, available);
-
-  summary.innerHTML = `
-    <div class="quiz-summary-item"><span>البطاقات المتاحة</span><strong>${available}</strong></div>
-    <div class="quiz-summary-item"><span>عدد أسئلة الاختبار</span><strong>${planned}</strong></div>
-  `;
-
-  const status = document.getElementById("quizSettingsStatus");
-  if (status) status.textContent = "";
+  const summary=document.getElementById("quizSetupSummary"), select=document.getElementById("quizLectureSelect"), count=document.getElementById("quizQuestionCount");
+  if(!summary||!select||!count)return;
+  const lecture=lectures.find(item=>String(item.id)===String(select.value));
+  summary.innerHTML=lecture?'<div class="quiz-summary-item"><span>المحاضرة المختارة</span><strong>'+escapeHTML(lecture.name||"محاضرة")+'</strong></div><div class="quiz-summary-item"><span>عدد الأسئلة</span><strong>'+Number(count.value)+'</strong></div>':'<p>اختر محاضرة أولاً لتوليد أسئلة من محتوى ملف PDF.</p>';
+  const status=document.getElementById("quizSettingsStatus"); if(status)status.textContent="";
 }
-
 function saveQuizSettings() {
-  const subjectSelect = document.getElementById("quizSubjectSelect");
-  const countSelect = document.getElementById("quizQuestionCount");
-  const status = document.getElementById("quizSettingsStatus");
-  if (!subjectSelect || !countSelect || !status) return;
-
-  const available = getQuizCandidateCards().length;
-  if (available === 0) {
-    status.textContent = "لا توجد بطاقات ضمن المادة المحددة. أضف بطاقات أولاً.";
-    status.className = "quiz-settings-status is-warning";
-    return;
-  }
-
-  const requested = Number(countSelect.value);
-  quizSettings = {
-    subject: subjectSelect.value,
-    questionCount: requested === 0 ? available : Math.min(requested, available)
-  };
-
-  try {
-    localStorage.setItem(STORAGE_KEYS.quizSettings, JSON.stringify(quizSettings));
-    status.textContent = `تم حفظ الإعدادات: ${quizSettings.questionCount} سؤالاً من ${quizSettings.subject === "الكل" ? "كل المواد" : quizSettings.subject}.`;
-    status.className = "quiz-settings-status is-success";
-  } catch (error) {
-    status.textContent = "تعذّر حفظ الإعدادات في هذا المتصفح.";
-    status.className = "quiz-settings-status is-warning";
-  }
-
-  updateQuizSetupSummary();
+  const lectureId=document.getElementById("quizLectureSelect")?.value||"", count=Number(document.getElementById("quizQuestionCount")?.value||5), difficulty=document.getElementById("quizDifficulty")?.value||"متوسط", status=document.getElementById("quizSettingsStatus");
+  if(!lectureId){if(status){status.textContent="اختر محاضرة أولاً.";status.className="quiz-settings-status is-warning";}return;}
+  quizSettings={lectureId,questionCount:count,difficulty};
+  try{localStorage.setItem(STORAGE_KEYS.quizSettings,JSON.stringify(quizSettings));if(status){status.textContent="تم حفظ إعدادات التوليد.";status.className="quiz-settings-status is-success";}}
+  catch(error){if(status){status.textContent="تعذّر حفظ الإعدادات في هذا المتصفح.";status.className="quiz-settings-status is-warning";}}
 }
-
 
 const QUIZ_WORKER_URL = "https://medstep.zeynmuhammed97.workers.dev/generate";
 const QUIZ_APPROVED_STORAGE_KEY = "medstep_approved_quiz_questions";
