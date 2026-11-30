@@ -446,8 +446,15 @@
               </div>
               <div class="field-group">
                 <label for="studyTaskSubject">المادة</label>
-                <input id="studyTaskSubject" type="text" list="studyPlannerSubjects" maxlength="60" placeholder="مثال: باثولوجيا">
+                <input id="studyTaskSubject" type="text" list="studyPlannerSubjects" maxlength="60" placeholder="مثال: باثولوجيا" oninput="renderStudyTaskLectureOptions()">
                 <datalist id="studyPlannerSubjects"></datalist>
+              </div>
+              <div class="field-group planner-lecture-link-field">
+                <label for="studyTaskLecture">المحاضرة المرتبطة <span class="optional-field-label">اختياري</span></label>
+                <select id="studyTaskLecture" onchange="syncStudyTaskSubjectFromLecture()">
+                  <option value="">بدون ربط بمحاضرة</option>
+                </select>
+                <small id="studyTaskLectureHint" class="field-hint">اختر المادة أولاً لعرض محاضراتها.</small>
               </div>
               <div class="field-group">
                 <label for="studyTaskDate">موعد الإنجاز</label>
