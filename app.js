@@ -3488,8 +3488,15 @@ function finishFocusQuiz() {
   overlay.innerHTML = `<div class="focus-quiz-shell focus-result-shell">
     <div class="focus-result-heading"><span>اكتمل الاختبار</span><h2>نتيجتك</h2><strong>${score} / ${total}</strong><p>${Math.round(score / total * 100)}% إجابات صحيحة</p></div>
     <div class="focus-review-list"><h3>مراجعة الإجابات</h3>${details}</div>
-    <button type="button" class="btn btn-primary full-width" onclick="closeFocusQuiz(false); if (completedQuiz.lectureId) { const lecture = lectures.find(item => String(item.id) === String(completedQuiz.lectureId)); if (lecture) openLectureDetails(lecture.id); }">العودة إلى المحاضرة</button>
+    <button type="button" class="btn btn-primary full-width" onclick="closeFocusQuiz(false); returnToLectureAfterQuiz(&quot;${escapeAttr(completedQuiz.lectureId || "")}&quot;)">العودة إلى المحاضرة</button>
   </div>`;
+}
+
+function returnToLectureAfterQuiz(lectureId) {
+  if (!lectureId) { showAppView("quizzes"); return; }
+  const lecture = lectures.find(item => String(item.id) === String(lectureId));
+  if (lecture) openLectureDetails(lecture.id);
+  else showAppView("quizzes");
 }
 
 function closeFocusQuiz(askConfirm) {
