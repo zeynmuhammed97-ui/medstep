@@ -2354,6 +2354,7 @@ function handleLectureTileClick(event, id) {
 
 function renderLectures() {
   renderLectureSubjectOptions();
+  renderCardLectureOptions();
   const listEl = document.getElementById("lecturesList");
   if (!listEl) return;
 
