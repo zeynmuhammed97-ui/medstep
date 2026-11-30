@@ -2732,6 +2732,34 @@ function toggleLectureStudyStep(lectureId, step) {
   }
 }
 
+function getLectureQuizResults() {
+  try {
+    const data = JSON.parse(localStorage.getItem("medstep_lecture_quiz_results") || "[]");
+    return Array.isArray(data) ? data : [];
+  } catch (error) { return []; }
+}
+
+function saveLectureQuizResult(quiz, questions, answers, score) {
+  if (!quiz || !quiz.lectureId) return;
+  try {
+    const results = getLectureQuizResults();
+    results.unshift({
+      id: generateUniqueId(),
+      quizId: String(quiz.id || ""),
+      lectureId: String(quiz.lectureId),
+      title: String(quiz.title || "اختبار"),
+      subject: String(quiz.subject || ""),
+      score,
+      total: questions.length,
+      percentage: Math.round(score / questions.length * 100),
+      completedAt: new Date().toISOString()
+    });
+    localStorage.setItem("medstep_lecture_quiz_results", JSON.stringify(results.slice(0, 200)));
+  } catch (error) {
+    console.warn("Could not save lecture quiz result:", error);
+  }
+}
+
 function renderLectureDetails() {
   const panel = document.getElementById("lectureDetailsPanel");
   if (!panel || !activeLectureDetailsId) return;
@@ -2748,6 +2776,8 @@ function renderLectureDetails() {
   const fileAvailable = Boolean(lecture.sessionUrl || sessionLectureUrls.get(String(lecture.id)) || lecture.dataUrl);
 
   const savedSummary = getLectureSummaries()[String(lecture.id)] || null;
+  const lectureQuizResults = getLectureQuizResults().filter(result => String(result.lectureId) === String(lecture.id));
+  const latestQuizResult = lectureQuizResults[0] || null;
   const studySteps = getLectureStudySteps()[String(lecture.id)] || {};
   const studyStepItems = [
     ["read", "قراءة ملف المحاضرة", "أنهيت قراءة المحتوى الأساسي"],
@@ -2777,6 +2807,16 @@ function renderLectureDetails() {
       <div class="lecture-details-resource-stats"><span><strong>${linkedCards.length}</strong> بطاقة مراجعة</span><span><strong>${linkedQuizzes.length}</strong> اختبار</span><span><strong>${linkedTasks.length}</strong> مهمة</span></div>
       <div class="planner-progress-track"><div class="planner-progress-fill" style="width:${progress}%"></div></div>
       <p class="lecture-details-muted">${linkedTasks.length ? "إنجاز المهام المرتبطة: " + progress + "%" : "أضف مهاماً للمحاضرة لتتابع نسبة إنجازها."}</p>
+    </section>
+    <section class="lecture-details-section lecture-quiz-results">
+      <div class="lecture-details-section-head"><h4>📈 نتائج اختبارات المحاضرة</h4><span class="lecture-details-count">${lectureQuizResults.length} محاولة</span></div>
+      ${latestQuizResult ? `<div class="lecture-quiz-latest-result">
+        <div><small>آخر نتيجة · ${escapeHTML(new Date(latestQuizResult.completedAt).toLocaleString("ar"))}</small><strong>${latestQuizResult.score} / ${latestQuizResult.total}</strong></div>
+        <div class="lecture-quiz-result-percent">${latestQuizResult.percentage}%</div>
+      </div>
+      <p class="lecture-details-muted">${latestQuizResult.percentage >= 85 ? "أداء ممتاز، واصل المراجعة للمحافظة على مستواك." : latestQuizResult.percentage >= 60 ? "مستوى جيد. راجع الأسئلة التي أخطأت فيها وثبّت المعلومات." : "ننصحك بمراجعة الملخص والبطاقات المرتبطة ثم إعادة الاختبار."}</p>
+      <div class="lecture-quiz-history">${lectureQuizResults.slice(0,5).map(result => `<div><span>${escapeHTML(new Date(result.completedAt).toLocaleDateString("ar"))}</span><strong>${result.score}/${result.total} · ${result.percentage}%</strong></div>`).join("")}</div>`
+      : '<p class="lecture-details-empty">لم تُسجّل نتائج لهذه المحاضرة بعد. أجرِ اختباراً مرتبطاً بها لتظهر نتائجك هنا.</p>'}
     </section>
     <section class="lecture-details-section lecture-summary-editor">
       <div class="lecture-details-section-head"><h4>📝 ملخص المحاضرة</h4><span class="lecture-details-count" id="lectureSummaryStatus">قابل للتحرير</span></div>
@@ -3424,12 +3464,16 @@ function moveFocusQuiz(direction) {
 }
 
 function finishFocusQuiz() {
+  const completedQuiz = focusQuiz;
+  const completedQuestions = focusQuiz.questions;
+  const completedAnswers = [...focusQuizAnswers];
   if (!focusQuiz) return;
   stopTimerInterval();
   restoreTimerControls();
   const overlay = document.getElementById("quizFocusOverlay");
   const total = focusQuiz.questions.length;
   const score = focusQuiz.questions.reduce((sum, q, i) => sum + (focusQuizAnswers[i] === q.correctOption ? 1 : 0), 0);
+  if (focusQuizSource === "manual") saveLectureQuizResult(completedQuiz, completedQuestions, completedAnswers, score);
   const details = focusQuiz.questions.map((q, i) => {
     const chosen = focusQuizAnswers[i];
     const correct = q.correctOption;
@@ -3444,7 +3488,7 @@ function finishFocusQuiz() {
   overlay.innerHTML = `<div class="focus-quiz-shell focus-result-shell">
     <div class="focus-result-heading"><span>اكتمل الاختبار</span><h2>نتيجتك</h2><strong>${score} / ${total}</strong><p>${Math.round(score / total * 100)}% إجابات صحيحة</p></div>
     <div class="focus-review-list"><h3>مراجعة الإجابات</h3>${details}</div>
-    <button type="button" class="btn btn-primary full-width" onclick="closeFocusQuiz(false)">العودة إلى صفحة الاختبارات</button>
+    <button type="button" class="btn btn-primary full-width" onclick="closeFocusQuiz(false); if (completedQuiz.lectureId) { const lecture = lectures.find(item => String(item.id) === String(completedQuiz.lectureId)); if (lecture) openLectureDetails(lecture.id); }">العودة إلى المحاضرة</button>
   </div>`;
 }
 
