@@ -3120,3 +3120,15 @@ body:not(.light-mode) .planner-task-check { color: #FFD60A; }
   .card-library-row-title { font-size: .78rem; }
   .card-library-row-count { font-size: .68rem; }
 }
+
+
+/* Compact hierarchical manual quiz library */
+#manualQuizPanel .manual-saved-area { margin-top: 20px; }
+#manualQuizPanel .manual-quiz-list { display: flex; flex-direction: column; gap: 9px; }
+#manualQuizPanel .manual-quiz-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 13px; }
+#manualQuizPanel .manual-quiz-card h4 { margin: 3px 0; font-size: .9rem; }
+#manualQuizPanel .manual-quiz-card p { margin: 3px 0 0; font-size: .74rem; color: var(--text-muted); }
+@media (max-width: 520px) {
+  #manualQuizPanel .manual-quiz-card { align-items: flex-start; flex-direction: column; }
+  #manualQuizPanel .manual-quiz-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 7px; }
+}
