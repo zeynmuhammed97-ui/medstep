@@ -249,10 +249,10 @@
 
       <div class="field-group card-lecture-field">
         <label for="cardLecture">المحاضرة <span class="optional-field-label">اختياري</span></label>
-        <select id="cardLecture" aria-describedby="cardLectureHint">
+        <select id="cardLecture" aria-describedby="cardLectureHint" onchange="syncCardSubjectWithLecture()">
           <option value="">بدون ربط بمحاضرة</option>
         </select>
-        <small id="cardLectureHint" class="field-hint">ستظهر محاضرات المادة المختارة فقط.</small>
+        <small id="cardLectureHint" class="field-hint">اختر المحاضرة مباشرة؛ وسيتم ضبط المادة تلقائياً حسب تصنيفها.</small>
       </div>
 
       <div class="field-group">
