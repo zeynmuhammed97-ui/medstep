@@ -612,6 +612,33 @@ function updateCardStats() {
         </p>
       `;
   }
+  renderLectureProgressStats();
+}
+
+function renderLectureProgressStats() {
+  const box = document.getElementById("lectureProgressStats");
+  if (!box) return;
+
+  const validLectureIds = new Set(lectures.map(lecture => String(lecture.id)));
+  const linkedCards = cards.filter(card => card.lectureId && validLectureIds.has(String(card.lectureId)));
+  const linkedQuizzes = manualQuizzes.filter(quiz => quiz.lectureId && validLectureIds.has(String(quiz.lectureId)));
+  const linkedTasks = studyPlan.filter(task => task.lectureId && validLectureIds.has(String(task.lectureId)));
+  const completedTasks = linkedTasks.filter(task => task.completed).length;
+  const taskProgress = linkedTasks.length ? Math.round(completedTasks / linkedTasks.length * 100) : 0;
+
+  box.innerHTML = `
+    <div class="lecture-progress-metrics">
+      <div class="lecture-progress-metric"><strong>${lectures.length}</strong><span>محاضرة</span></div>
+      <div class="lecture-progress-metric"><strong>${linkedQuizzes.length}</strong><span>اختبار مرتبط</span></div>
+      <div class="lecture-progress-metric"><strong>${linkedCards.length}</strong><span>بطاقة مرتبطة</span></div>
+      <div class="lecture-progress-metric"><strong>${completedTasks}<small> / ${linkedTasks.length}</small></strong><span>مهام منجزة</span></div>
+    </div>
+    <div class="lecture-progress-task">
+      <div class="lecture-progress-task-head"><span>إنجاز المهام المرتبطة بالمحاضرات</span><strong>${linkedTasks.length ? taskProgress + "%" : "—"}</strong></div>
+      <div class="lecture-progress-track"><span style="width:${taskProgress}%"></span></div>
+      <p>${linkedTasks.length ? `أنجزت ${completedTasks} من أصل ${linkedTasks.length} مهمة مرتبطة.` : "اربط مهامك بالمحاضرات لتظهر نسبة الإنجاز هنا."}</p>
+    </div>
+  `;
 }
 
 function saveLecturesToStorage() {
@@ -2586,6 +2613,7 @@ function handleLectureTileClick(event, id) {
 }
 
 function renderLectures() {
+  renderLectureProgressStats();
   renderLectureSubjectOptions();
   renderCardLectureOptions();
   const listEl = document.getElementById("lecturesList");
@@ -2936,6 +2964,7 @@ function renderManualQuizLibraryNavigation() {
 }
 
 function renderManualQuizzes() {
+  renderLectureProgressStats();
   const box = document.getElementById("manualQuizList");
   if (!box) return;
   renderManualQuizLibraryNavigation();
@@ -3526,6 +3555,7 @@ function renderStudyPlannerWeek() {
 }
 
 function renderStudyPlanner() {
+  renderLectureProgressStats();
   const list = document.getElementById("studyPlannerList");
   if (!list) return;
   renderStudyPlannerWeek();
