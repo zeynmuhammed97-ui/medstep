@@ -2664,6 +2664,8 @@ function closeLectureDetails() {
 }
 
 function openLectureDetails(id) {
+  try { localStorage.setItem('medstep_last_lecture_id', String(id)); } catch (error) {}
+  renderHomeDashboard();
   const lecture = lectures.find(item => String(item.id) === String(id));
   if (!lecture) return;
   activeLectureDetailsId = String(lecture.id);
@@ -3750,6 +3752,7 @@ function renderStudyPlannerWeek() {
 }
 
 function renderStudyPlanner() {
+  renderHomeDashboard();
   renderLectureProgressStats();
   renderStudyAnalyticsDashboard();
   const list = document.getElementById("studyPlannerList");
@@ -3828,6 +3831,67 @@ function renderStudyPlanner() {
       </article>
     `;
   }).join("");
+}
+
+function renderHomeDashboard() {
+  const dateEl = document.getElementById("homeWelcomeDate");
+  if (!dateEl) return;
+  const now = new Date();
+  const today = getLocalDateString(now);
+  dateEl.textContent = now.toLocaleDateString("ar", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+  const dueCount = cards.filter(card => isCardDue(card, now)).length;
+  const todayTasks = studyPlan.filter(task => task.date === today || task.scheduledDate === today);
+  const uniqueTodayTasks = [...new Map(todayTasks.map(task => [String(task.id), task])).values()];
+  const completedToday = uniqueTodayTasks.filter(task => task.completed).length;
+  const pendingToday = uniqueTodayTasks.filter(task => !task.completed);
+  const progress = uniqueTodayTasks.length ? Math.round(completedToday / uniqueTodayTasks.length * 100) : 0;
+
+  const dueEl = document.getElementById("homeDueCards");
+  const dueHint = document.getElementById("homeDueHint");
+  const tasksEl = document.getElementById("homeTasksCount");
+  const tasksHint = document.getElementById("homeTasksHint");
+  const lecturesEl = document.getElementById("homeLecturesCount");
+  const percentEl = document.getElementById("homeProgressPercent");
+  const barEl = document.getElementById("homeProgressBar");
+  const captionEl = document.getElementById("homeProgressCaption");
+  if (dueEl) dueEl.textContent = dueCount;
+  if (dueHint) dueHint.textContent = dueCount ? "بطاقات جديدة أو مستحقة الآن" : (cards.length ? "أحسنت، لا توجد مراجعات مستحقة" : "أضف بطاقاتك لتبدأ المراجعة");
+  if (tasksEl) tasksEl.textContent = pendingToday.length;
+  if (tasksHint) tasksHint.textContent = uniqueTodayTasks.length ? completedToday + " من " + uniqueTodayTasks.length + " مهام مكتملة" : "لم تخطط لمهام اليوم بعد";
+  if (lecturesEl) lecturesEl.textContent = lectures.length;
+  if (percentEl) percentEl.textContent = progress + "%";
+  if (barEl) barEl.style.width = progress + "%";
+  if (captionEl) captionEl.textContent = uniqueTodayTasks.length
+    ? (completedToday === uniqueTodayTasks.length ? "رائع! أنجزت كل مهام اليوم." : "أنجزت " + completedToday + " من " + uniqueTodayTasks.length + " مهام اليوم.")
+    : "أضف مهاماً إلى خطة الدراسة لتتابع تقدمك اليومي.";
+
+  const tasksBox = document.getElementById("homeTodayTasks");
+  if (tasksBox) {
+    tasksBox.innerHTML = pendingToday.length
+      ? pendingToday.slice(0, 4).map(task => {
+          const safeId = escapeAttr(task.id);
+          return '<div class="home-task-row"><button type="button" class="home-task-check" onclick="toggleStudyTask(\'' + safeId + '\')" aria-label="إنجاز المهمة"></button><div class="home-task-copy"><strong>' + escapeHTML(task.title || "مهمة دراسية") + '</strong><span>' + escapeHTML(task.subject || "عام") + ' · ' + Math.max(0, Number(task.duration) || 0) + ' دقيقة</span></div></div>';
+        }).join("")
+      : '<div class="home-empty-state"><span>✦</span><strong>' + (uniqueTodayTasks.length ? "أنجزت مهام اليوم كلها!" : "يومك يبدأ بخطوة") + '</strong><p>' + (uniqueTodayTasks.length ? "يمكنك الآن متابعة المراجعة أو قراءة محاضرة." : "أضف مهمة دراسية وحدد لها وقتاً من مخطط الدراسة.") + '</p><button type="button" onclick="showAppView(\'planner\')">تنظيم مهامي ←</button></div>';
+  }
+
+  const recentBox = document.getElementById("homeRecentLecture");
+  if (recentBox) {
+    let lastId = "";
+    try { lastId = localStorage.getItem("medstep_last_lecture_id") || ""; } catch (error) {}
+    const recent = lectures.find(lecture => String(lecture.id) === String(lastId)) || lectures[lectures.length - 1];
+    if (recent) {
+      recentBox.innerHTML = '<div class="home-recent-file"><span class="home-file-icon">▤</span><div><strong>' + escapeHTML(recent.name || "محاضرة بدون عنوان") + '</strong><span>' + escapeHTML(resolveLectureSubject(recent.subject || "غير مصنف")) + '</span></div></div><button type="button" class="home-resume-button" onclick="resumeHomeLecture(\'' + escapeAttr(recent.id) + '\')">متابعة المحاضرة ←</button>';
+    } else {
+      recentBox.innerHTML = '<div class="home-empty-state"><span>▤</span><strong>مكتبتك بانتظار أول محاضرة</strong><p>أضف ملفات محاضراتك لتجمع دراستك في مكان واحد.</p><button type="button" onclick="openDrawerTab(\'lect\')">إضافة محاضرة ←</button></div>';
+    }
+  }
+}
+
+function resumeHomeLecture(id) {
+  openDrawerTab("lect");
+  openLectureDetails(id);
 }
 
 function showAppView(viewName) {
@@ -4063,5 +4127,6 @@ initQuizSetup();
 updateCardStats();
 renderSubjects();
 renderCards();
+renderHomeDashboard();
 renderLectures();
 renderManualQuizzes();
