@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
-  <link rel="stylesheet" href="style.css?v=20261130-22" />
+  <link rel="stylesheet" href="style.css?v=20261130-23" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -126,6 +126,7 @@
     <div class="workspace-layout">
       <nav class="main-navigation" aria-label="التنقل الرئيسي">
         <button type="button" class="main-nav-btn active" data-view="home" onclick="showAppView('home')">🏠 الرئيسية</button>
+        <button type="button" class="main-nav-btn" data-view="stats" onclick="showAppView('stats')">📊 الإحصائيات</button>
         <button type="button" class="main-nav-btn" data-view="cards" onclick="showAppView('cards')">🗂️ البطاقات</button>
         <button type="button" class="main-nav-btn" data-view="quizzes" onclick="showAppView('quizzes')">🧠 الاختبارات</button>
         <button type="button" class="main-nav-btn" data-view="planner" onclick="showAppView('planner')">🗓️ مخطط الدراسة</button>
@@ -139,7 +140,46 @@
         <button type="button" class="btn-small-ghost" onclick="endReview()">إنهاء الجلسة</button>
       </div>
       <div id="reviewBox"></div>
-    </section><section id="statsSection" class="card-panel stats-section">
+    </section><section class="card-panel medstep-backup-panel">
+      <div class="section-head">
+        <div><h2>🛡️ حماية تقدمك الدراسي</h2><p class="stats-subtitle">احفظ نسخة من بياناتك واستعدها عند الحاجة، حتى أثناء تطوير الموقع.</p></div>
+      </div>
+      <div class="medstep-backup-info">
+        <strong>النسخة تشمل:</strong>
+        <span>المحاضرات والبطاقات وسجل المراجعة والإعدادات ومخطط الدراسة والمواد.</span>
+      </div>
+      <div class="medstep-backup-actions">
+        <button type="button" class="btn btn-primary" onclick="exportFullMedStepBackup()">⬇ تنزيل نسخة احتياطية كاملة</button>
+        <label class="btn btn-ghost medstep-restore-label">⬆ استعادة نسخة احتياطية
+          <input type="file" accept=".json,application/json" onchange="importFullMedStepBackup(event)" hidden>
+        </label>
+      </div>
+      <p id="medstepBackupStatus" class="quiz-settings-status" aria-live="polite">ننصحك بتنزيل نسخة احتياطية بعد كل جلسة دراسة مهمة.</p>
+    </section>
+    <section class="card-panel">
+      <div class="section-head">
+        <h2>🗂️ المواد</h2>
+      </div>
+      <div id="subjectsSlider" class="subjects-slider"></div>
+    </section></div>
+        <div id="statsView" class="app-view"><section id="statsSection" class="card-panel stats-section">
+      <div class="analytics-hero">
+        <div class="analytics-hero-heading">
+          <div><span class="analytics-eyebrow">MEDSTEP · STUDY INSIGHTS</span><h2>لوحة الأداء الدراسي</h2><p>نظرة شاملة على نشاطك وتقدمك في الدراسة.</p></div>
+          <time id="analyticsDate"></time>
+        </div>
+        <div class="analytics-kpis">
+          <div class="analytics-kpi"><span class="analytics-kpi-icon">📚</span><span>المحاضرات</span><strong id="analyticsTotalLectures">0</strong></div>
+          <div class="analytics-kpi"><span class="analytics-kpi-icon">🎯</span><span>إنجاز المهام</span><strong id="analyticsTaskRate">—</strong></div>
+          <div class="analytics-kpi"><span class="analytics-kpi-icon">🧠</span><span>مراجعات آخر 7 أيام</span><strong id="analyticsWeeklyReviews">0</strong></div>
+        </div>
+      </div>
+      <div class="analytics-grid">
+        <section class="analytics-panel analytics-chart-panel"><div class="analytics-panel-heading"><div><h3>نشاط المراجعة الأسبوعي</h3><p>عدد المراجعات المسجلة يومياً</p></div><span class="analytics-panel-tag">7 أيام</span></div><div id="analyticsWeeklyChart" class="analytics-week-chart"></div></section>
+        <section class="analytics-panel"><div class="analytics-panel-heading"><div><h3>إنجاز مخطط الدراسة</h3><p>المهام المكتملة مقارنة بالمتبقية</p></div></div><div id="analyticsTaskSummary" class="analytics-task-summary"></div></section>
+        <section class="analytics-panel"><div class="analytics-panel-heading"><div><h3>توزيع البطاقات حسب المادة</h3><p>أكثر المواد التي أنشأت لها بطاقات</p></div></div><div id="analyticsSubjects" class="analytics-subjects"></div></section>
+        <section class="analytics-panel"><div class="analytics-panel-heading"><div><h3>حالات المراجعة الذكية</h3><p>توزيع البطاقات وفق حالة FSRS</p></div></div><div id="analyticsFsrsSummary" class="analytics-fsrs-summary"></div></section>
+      </div>
       <div class="section-head">
         <div>
           <h2>إحصائيات الدراسة</h2>
@@ -210,27 +250,6 @@
           </div>
         </div>
       </div>
-    </section><section class="card-panel medstep-backup-panel">
-      <div class="section-head">
-        <div><h2>🛡️ حماية تقدمك الدراسي</h2><p class="stats-subtitle">احفظ نسخة من بياناتك واستعدها عند الحاجة، حتى أثناء تطوير الموقع.</p></div>
-      </div>
-      <div class="medstep-backup-info">
-        <strong>النسخة تشمل:</strong>
-        <span>المحاضرات والبطاقات وسجل المراجعة والإعدادات ومخطط الدراسة والمواد.</span>
-      </div>
-      <div class="medstep-backup-actions">
-        <button type="button" class="btn btn-primary" onclick="exportFullMedStepBackup()">⬇ تنزيل نسخة احتياطية كاملة</button>
-        <label class="btn btn-ghost medstep-restore-label">⬆ استعادة نسخة احتياطية
-          <input type="file" accept=".json,application/json" onchange="importFullMedStepBackup(event)" hidden>
-        </label>
-      </div>
-      <p id="medstepBackupStatus" class="quiz-settings-status" aria-live="polite">ننصحك بتنزيل نسخة احتياطية بعد كل جلسة دراسة مهمة.</p>
-    </section>
-    <section class="card-panel">
-      <div class="section-head">
-        <h2>🗂️ المواد</h2>
-      </div>
-      <div id="subjectsSlider" class="subjects-slider"></div>
     </section></div>
         <div id="cardsView" class="app-view"><section class="card-panel">
       <h2>📝 إضافة بطاقة جديدة</h2>
@@ -510,6 +529,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261130-27"></script>
+  <script src="app.js?v=20261130-28"></script>
 </body>
 </html>
