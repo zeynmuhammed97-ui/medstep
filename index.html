@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
-  <link rel="stylesheet" href="style.css?v=20261130-10" />
+  <link rel="stylesheet" href="style.css?v=20261130-11" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -375,6 +375,36 @@
             <p id="plannerProgressText" class="planner-progress-text">لم تبدأ خطتك بعد.</p>
           </section>
 
+          <section class="card-panel planner-auto-section">
+            <div class="section-head">
+              <div><h2>⚙️ إعداد الجدول الأسبوعي</h2><p class="stats-subtitle">حدد وقتك المتاح وأيام الدراسة، وسنوزّع المهام تلقائياً.</p></div>
+            </div>
+            <div class="planner-settings-grid">
+              <div class="field-group">
+                <label for="plannerDailyHours">ساعات الدراسة المتاحة يومياً</label>
+                <input id="plannerDailyHours" type="number" min="0.25" max="24" step="0.25" value="4">
+                <small>اكتب أي عدد يناسبك، ويمكنك تغييره متى شئت.</small>
+              </div>
+              <div class="field-group">
+                <label>أيام الدراسة</label>
+                <div class="planner-days">
+                  <label><input type="checkbox" name="plannerDay" value="1" checked> الإثنين</label>
+                  <label><input type="checkbox" name="plannerDay" value="2" checked> الثلاثاء</label>
+                  <label><input type="checkbox" name="plannerDay" value="3" checked> الأربعاء</label>
+                  <label><input type="checkbox" name="plannerDay" value="4" checked> الخميس</label>
+                  <label><input type="checkbox" name="plannerDay" value="5" checked> الجمعة</label>
+                  <label><input type="checkbox" name="plannerDay" value="6"> السبت</label>
+                  <label><input type="checkbox" name="plannerDay" value="0"> الأحد</label>
+                </div>
+              </div>
+            </div>
+            <div class="planner-auto-actions">
+              <button type="button" class="btn btn-primary" onclick="generateStudySchedule()">وزّع المهام تلقائياً</button>
+              <button type="button" class="btn btn-ghost" onclick="saveStudyPlannerSettings()">حفظ الإعدادات فقط</button>
+            </div>
+            <p id="plannerScheduleStatus" class="quiz-settings-status" aria-live="polite"></p>
+          </section>
+
           <section class="card-panel">
             <div class="section-head"><h2>➕ إضافة مهمة دراسية</h2></div>
             <div class="planner-form-grid">
@@ -407,6 +437,7 @@
                 <option value="all">كل المهام</option>
                 <option value="today">مهام اليوم</option>
                 <option value="week">هذا الأسبوع</option>
+                <option value="scheduled">المجدولة فقط</option>
                 <option value="pending">غير المنجزة</option>
                 <option value="completed">المنجزة</option>
               </select>
@@ -441,6 +472,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261130-12"></script>
+  <script src="app.js?v=20261130-13"></script>
 </body>
 </html>
