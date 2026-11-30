@@ -4040,6 +4040,7 @@ function showAppView(viewName) {
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   });
+  if (viewName === "quizzes" && typeof initQuizSetup === "function") initQuizSetup();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
