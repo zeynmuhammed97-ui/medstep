@@ -3166,3 +3166,9 @@ body:not(.light-mode) .planner-task-check { color: #FFD60A; }
 .lecture-details-card { padding:10px; border:1px solid var(--panel-border); border-radius:10px; background:var(--bg-soft); }
 .lecture-details-card p { margin:6px 0 0; color:var(--text-muted); font-size:.8rem; line-height:1.7; white-space:pre-wrap; }
 @media(max-width:520px){.lecture-details-hero{align-items:flex-start}.lecture-details-hero>.btn{width:100%}.lecture-details-row{align-items:flex-start}.lecture-details-row button{flex:0 0 auto}}
+
+
+/* Respect hidden state while switching between lecture library and details */
+#tabLect .lecture-library-tools[hidden],
+#tabLect #lecturesList[hidden],
+#tabLect .lecture-details-panel[hidden] { display: none !important; }
