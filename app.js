@@ -553,7 +553,6 @@ function renderQuizPerformanceAnalytics() {
       (item.average < 70 ? ' · تحتاج مراجعة' : '') + '</small></div>'
     ).join("");
   }
-  renderQuizPerformanceAnalytics();
 }
 
 function updateCardStats() {
@@ -2814,13 +2813,13 @@ function getLectureQuizResults() {
 }
 
 function saveLectureQuizResult(quiz, questions, answers, score) {
-  if (!quiz || !quiz.lectureId) return;
+  if (!quiz || !Array.isArray(questions) || !questions.length) return;
   try {
     const results = getLectureQuizResults();
     results.unshift({
       id: generateUniqueId(),
       quizId: String(quiz.id || ""),
-      lectureId: String(quiz.lectureId),
+      lectureId: quiz.lectureId ? String(quiz.lectureId) : "",
       title: String(quiz.title || "اختبار"),
       subject: String(quiz.subject || ""),
       score,
@@ -3554,7 +3553,10 @@ function finishFocusQuiz() {
   const overlay = document.getElementById("quizFocusOverlay");
   const total = focusQuiz.questions.length;
   const score = focusQuiz.questions.reduce((sum, q, i) => sum + (focusQuizAnswers[i] === q.correctOption ? 1 : 0), 0);
-  if (focusQuizSource === "manual" || focusQuizSource === "smart") saveLectureQuizResult(completedQuiz, completedQuestions, completedAnswers, score);
+  if (focusQuizSource === "manual" || focusQuizSource === "smart") {
+    saveLectureQuizResult(completedQuiz, completedQuestions, completedAnswers, score);
+    renderQuizPerformanceAnalytics();
+  }
   const details = focusQuiz.questions.map((q, i) => {
     const chosen = focusQuizAnswers[i];
     const correct = q.correctOption;
@@ -4249,5 +4251,6 @@ updateCardStats();
 renderSubjects();
 renderCards();
 renderHomeDashboard();
+renderQuizPerformanceAnalytics();
 renderLectures();
 renderManualQuizzes();
