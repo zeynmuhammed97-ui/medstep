@@ -768,7 +768,7 @@ function renderCardLibraryNavigation(searchQuery = "") {
 
   const lecture = lectures.find(item => String(item.id) === cardLibraryLectureId);
   nav.innerHTML = `
-    <button type="button" class="card-library-back" onclick="backCardLibrary()">← المواد</button>
+    <button type="button" class="card-library-back" onclick="backCardLibrary()">← ${cardLibraryLectureId ? "المحاضرات" : "المواد"}</button>
     <span class="card-library-separator">/</span>
     <button type="button" class="card-library-crumb" onclick="openCardSubject('${escapeAttr(cardLibrarySubject)}')">${escapeHTML(cardLibrarySubject)}</button>
     ${lecture ? `<span class="card-library-separator">/</span><span class="card-library-path is-current">${escapeHTML(lecture.name || "محاضرة بلا عنوان")}</span>` : ""}
