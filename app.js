@@ -2467,6 +2467,22 @@ function openLectureDetails(id) {
   panel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
+function renderLectureDetailsGroup(title, count, content, emptyText) {
+  const body = count ? content : `<p class="lecture-details-empty">${emptyText}</p>`;
+  if (count > 2) {
+    return `<details class="lecture-details-section lecture-details-collapsible">
+      <summary class="lecture-details-section-head">
+        <h4>${title}</h4><span class="lecture-details-group-meta"><span class="lecture-details-count">${count}</span><span class="lecture-details-arrow" aria-hidden="true">⌄</span></span>
+      </summary>
+      <div class="lecture-details-group-content">${body}</div>
+    </details>`;
+  }
+  return `<section class="lecture-details-section">
+    <div class="lecture-details-section-head"><h4>${title}</h4><span class="lecture-details-count">${count}</span></div>
+    ${body}
+  </section>`;
+}
+
 function renderLectureDetails() {
   const panel = document.getElementById("lectureDetailsPanel");
   if (!panel || !activeLectureDetailsId) return;
@@ -2505,18 +2521,9 @@ function renderLectureDetails() {
       <div class="lecture-details-section-head"><h4>📝 ملخص المحاضرة</h4><span class="lecture-details-count">قريباً</span></div>
       <div class="lecture-details-placeholder">سيُضاف هنا عرض الملخص وحفظه وتعديله بعد تطوير أداة التلخيص وربطها بمحتوى المحاضرة.</div>
     </section>
-    <section class="lecture-details-section">
-      <div class="lecture-details-section-head"><h4>🧠 الاختبارات المرتبطة</h4><span class="lecture-details-count">${linkedQuizzes.length}</span></div>
-      ${linkedQuizzes.length ? linkedQuizzes.map(quiz => `<article class="lecture-details-row"><div><strong>${escapeHTML(quiz.title || "اختبار بلا عنوان")}</strong><small>${Array.isArray(quiz.questions) ? quiz.questions.length : 0} سؤال</small></div><button type="button" class="btn-small-ghost" onclick="startManualQuiz('${escapeAttr(quiz.id)}')">ابدأ</button></article>`).join("") : '<p class="lecture-details-empty">لا توجد اختبارات مرتبطة بهذه المحاضرة.</p>'}
-    </section>
-    <section class="lecture-details-section">
-      <div class="lecture-details-section-head"><h4>🗂️ البطاقات المرتبطة</h4><span class="lecture-details-count">${linkedCards.length}</span></div>
-      ${linkedCards.length ? linkedCards.map((card,index) => `<article class="lecture-details-card"><strong>${index+1}. ${escapeHTML(card.question || "بطاقة بلا سؤال")}</strong><p>${escapeHTML(card.answer || "")}</p></article>`).join("") : '<p class="lecture-details-empty">لا توجد بطاقات مرتبطة بهذه المحاضرة.</p>'}
-    </section>
-    <section class="lecture-details-section">
-      <div class="lecture-details-section-head"><h4>🗓️ مهام الدراسة</h4><span class="lecture-details-count">${linkedTasks.length}</span></div>
-      ${linkedTasks.length ? linkedTasks.map(task => `<article class="lecture-details-row ${task.completed ? "is-completed" : ""}"><div><strong>${escapeHTML(task.title || "مهمة دراسية")}</strong><small>${Math.max(0, Number(task.duration) || 0)} دقيقة · الموعد: ${escapeHTML(task.date || "غير محدد")}</small></div><button type="button" class="btn-small-ghost" onclick="toggleStudyTask('${escapeAttr(task.id)}');renderLectureDetails()">${task.completed ? "إلغاء الإنجاز" : "تم الإنجاز"}</button></article>`).join("") : '<p class="lecture-details-empty">لا توجد مهام مرتبطة بهذه المحاضرة.</p>'}
-    </section>
+    ${renderLectureDetailsGroup("🧠 الاختبارات المرتبطة", linkedQuizzes.length, linkedQuizzes.map(quiz => `<article class="lecture-details-row"><div><strong>${escapeHTML(quiz.title || "اختبار بلا عنوان")}</strong><small>${Array.isArray(quiz.questions) ? quiz.questions.length : 0} سؤال</small></div><button type="button" class="btn-small-ghost" onclick="startManualQuiz('${escapeAttr(quiz.id)}')">ابدأ</button></article>`).join(""), "لا توجد اختبارات مرتبطة بهذه المحاضرة.")}
+    ${renderLectureDetailsGroup("🗂️ البطاقات المرتبطة", linkedCards.length, linkedCards.map((card,index) => `<article class="lecture-details-card"><strong>${index+1}. ${escapeHTML(card.question || "بطاقة بلا سؤال")}</strong><p>${escapeHTML(card.answer || "")}</p></article>`).join(""), "لا توجد بطاقات مرتبطة بهذه المحاضرة.")}
+    ${renderLectureDetailsGroup("🗓️ مهام الدراسة", linkedTasks.length, linkedTasks.map(task => `<article class="lecture-details-row ${task.completed ? "is-completed" : ""}"><div><strong>${escapeHTML(task.title || "مهمة دراسية")}</strong><small>${Math.max(0, Number(task.duration) || 0)} دقيقة · الموعد: ${escapeHTML(task.date || "غير محدد")}</small></div><button type="button" class="btn-small-ghost" onclick="toggleStudyTask('${escapeAttr(task.id)}');renderLectureDetails()">${task.completed ? "إلغاء الإنجاز" : "تم الإنجاز"}</button></article>`).join(""), "لا توجد مهام مرتبطة بهذه المحاضرة.")}
   `;
 }
 
