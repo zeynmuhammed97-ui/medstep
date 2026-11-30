@@ -923,6 +923,30 @@ function renderCardSubjectOptions(selectedValue) {
     select.innerHTML += `<option value="${escapeAttr(selected)}">${escapeHTML(selected)}</option>`;
   }
   select.value = selected;
+  renderCardLectureOptions();
+}
+
+function renderCardLectureOptions(selectedValue) {
+  const select = document.getElementById("cardLecture");
+  const subjectSelect = document.getElementById("subject");
+  if (!select || !subjectSelect) return;
+
+  const selectedSubject = resolveLectureSubject(subjectSelect.value || "عام");
+  const previousSelection = selectedValue !== undefined ? String(selectedValue) : select.value;
+  const matchingLectures = lectures.filter(lecture =>
+    resolveLectureSubject(lecture.subject || "غير مصنف") === selectedSubject
+  );
+
+  select.innerHTML = [
+    '<option value="">بدون ربط بمحاضرة</option>',
+    ...matchingLectures.map(lecture =>
+      `<option value="${escapeAttr(lecture.id)}">${escapeHTML(lecture.name || "محاضرة بلا عنوان")}</option>`
+    )
+  ].join("");
+
+  select.value = matchingLectures.some(lecture => String(lecture.id) === previousSelection)
+    ? previousSelection
+    : "";
 }
 
 function renderManualQuizSubjectOptions(selectedValue) {
@@ -1030,6 +1054,17 @@ function saveCard() {
   const q = qEl.value.trim();
   const a = aEl.value.trim();
   const s = sEl.value.trim() || "عام";
+  const lectureSelect = document.getElementById("cardLecture");
+  const selectedLectureId = lectureSelect?.value || "";
+  const selectedLecture = selectedLectureId
+    ? lectures.find(lecture => String(lecture.id) === String(selectedLectureId))
+    : null;
+
+  if (selectedLecture && resolveLectureSubject(selectedLecture.subject || "غير مصنف") !== resolveLectureSubject(s)) {
+    alert("المحاضرة المختارة لا تتبع المادة المحددة. اختر المحاضرة من القائمة مجدداً.");
+    renderCardLectureOptions();
+    return;
+  }
 
   if (!q || !a) {
     alert("املأ السؤال والجواب!");
@@ -1039,6 +1074,7 @@ function saveCard() {
   const newCard = {
     id: generateUniqueId(),
     subject: s,
+    lectureId: selectedLecture ? String(selectedLecture.id) : null,
     question: q,
     answer: a,
     image: pendingCardImageData,
@@ -1062,6 +1098,7 @@ function saveCard() {
 
   qEl.value = "";
   aEl.value = "";
+  if (lectureSelect) lectureSelect.value = "";
 }
 
 function deleteCard(id) {
@@ -3408,6 +3445,7 @@ async function generateSmartQuiz() {
 updateTimerDisplay();
 initStudyPlanner();
 renderCardSubjectOptions();
+renderCardLectureOptions();
 renderManualQuizSubjectOptions();
 initQuizSetup();
 updateCardStats();
