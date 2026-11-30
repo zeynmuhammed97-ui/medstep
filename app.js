@@ -928,25 +928,42 @@ function renderCardSubjectOptions(selectedValue) {
 
 function renderCardLectureOptions(selectedValue) {
   const select = document.getElementById("cardLecture");
-  const subjectSelect = document.getElementById("subject");
-  if (!select || !subjectSelect) return;
+  if (!select) return;
 
-  const selectedSubject = resolveLectureSubject(subjectSelect.value || "عام");
   const previousSelection = selectedValue !== undefined ? String(selectedValue) : select.value;
-  const matchingLectures = lectures.filter(lecture =>
-    resolveLectureSubject(lecture.subject || "غير مصنف") === selectedSubject
+  const availableLectures = [...lectures].sort((a, b) =>
+    String(a.name || "").localeCompare(String(b.name || ""), "ar")
   );
 
   select.innerHTML = [
     '<option value="">بدون ربط بمحاضرة</option>',
-    ...matchingLectures.map(lecture =>
-      `<option value="${escapeAttr(lecture.id)}">${escapeHTML(lecture.name || "محاضرة بلا عنوان")}</option>`
-    )
+    ...availableLectures.map(lecture => {
+      const lectureSubject = resolveLectureSubject(lecture.subject || "غير مصنف");
+      const label = (lecture.name || "محاضرة بلا عنوان") + " — " + lectureSubject;
+      return `<option value="${escapeAttr(lecture.id)}">${escapeHTML(label)}</option>`;
+    })
   ].join("");
 
-  select.value = matchingLectures.some(lecture => String(lecture.id) === previousSelection)
+  select.value = availableLectures.some(lecture => String(lecture.id) === previousSelection)
     ? previousSelection
     : "";
+}
+
+function syncCardSubjectWithLecture() {
+  const lectureSelect = document.getElementById("cardLecture");
+  if (!lectureSelect?.value) return;
+
+  const lecture = lectures.find(item => String(item.id) === String(lectureSelect.value));
+  if (!lecture) return;
+
+  const lectureSubject = resolveLectureSubject(lecture.subject || "عام");
+  renderCardSubjectOptions(lectureSubject);
+
+  try {
+    localStorage.setItem(SUBJECTS_STORAGE_KEY, JSON.stringify(subjectNames));
+  } catch (error) {
+    console.warn("Could not persist lecture subject in card subjects:", error);
+  }
 }
 
 function renderManualQuizSubjectOptions(selectedValue) {
