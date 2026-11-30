@@ -392,6 +392,95 @@ function saveToStorage() {
 // =====================================
 
 
+function renderStudyAnalyticsDashboard() {
+  const dateEl = document.getElementById("analyticsDate");
+  const totalLecturesEl = document.getElementById("analyticsTotalLectures");
+  const taskRateEl = document.getElementById("analyticsTaskRate");
+  const weeklyReviewsEl = document.getElementById("analyticsWeeklyReviews");
+  const weeklyChartEl = document.getElementById("analyticsWeeklyChart");
+  const subjectsEl = document.getElementById("analyticsSubjects");
+  const taskSummaryEl = document.getElementById("analyticsTaskSummary");
+  const fsrsSummaryEl = document.getElementById("analyticsFsrsSummary");
+  if (!dateEl && !totalLecturesEl && !weeklyChartEl) return;
+
+  const now = new Date();
+  if (dateEl) dateEl.textContent = now.toLocaleDateString("ar", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const totalTasks = studyPlan.length;
+  const completedTasks = studyPlan.filter(task => task.completed).length;
+  const taskRate = totalTasks ? Math.round(completedTasks / totalTasks * 100) : 0;
+  if (totalLecturesEl) totalLecturesEl.textContent = lectures.length;
+  if (taskRateEl) taskRateEl.textContent = totalTasks ? taskRate + "%" : "—";
+
+  const allReviews = cards.flatMap(card => Array.isArray(card.fsrsReviews) ? card.fsrsReviews : [])
+    .map(review => new Date(review?.reviewTime || review?.review))
+    .filter(date => !Number.isNaN(date.getTime()));
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const day = new Date(now);
+    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() - i);
+    const next = new Date(day);
+    next.setDate(next.getDate() + 1);
+    days.push({ label: day.toLocaleDateString("ar", { weekday: "short" }), count: allReviews.filter(date => date >= day && date < next).length });
+  }
+  const weeklyTotal = days.reduce((sum, day) => sum + day.count, 0);
+  if (weeklyReviewsEl) weeklyReviewsEl.textContent = weeklyTotal;
+  if (weeklyChartEl) {
+    const max = Math.max(1, ...days.map(day => day.count));
+    weeklyChartEl.innerHTML = days.map(day =>
+      '<div class="analytics-day"><span class="analytics-day-count">' + day.count +
+      '</span><div class="analytics-bar-track"><span style="height:' +
+      Math.max(day.count ? 8 : 3, day.count / max * 100) +
+      '%"></span></div><small>' + day.label + '</small></div>'
+    ).join("");
+  }
+
+  if (subjectsEl) {
+    const subjectMap = new Map();
+    cards.forEach(card => {
+      const subject = String(card.subject || "عام");
+      subjectMap.set(subject, (subjectMap.get(subject) || 0) + 1);
+    });
+    const subjects = [...subjectMap.entries()].sort((a,b) => b[1] - a[1]).slice(0, 6);
+    const max = Math.max(1, ...subjects.map(item => item[1]));
+    subjectsEl.innerHTML = subjects.length ? subjects.map(([subject,count]) =>
+      '<div class="analytics-subject-row"><div><span>' + escapeHTML(subject) +
+      '</span><strong>' + count +
+      '</strong></div><div class="analytics-subject-track"><span style="width:' +
+      (count / max * 100) + '%"></span></div></div>'
+    ).join("") : '<p class="stats-empty">أضف بطاقات لتظهر إحصائيات المواد.</p>';
+  }
+
+  if (taskSummaryEl) {
+    const pending = totalTasks - completedTasks;
+    taskSummaryEl.innerHTML =
+      '<div class="analytics-task-ring" style="--progress:' + (taskRate * 3.6) +
+      'deg"><div><strong>' + taskRate +
+      '%</strong><small>الإنجاز</small></div></div><div class="analytics-task-legend">' +
+      '<div><span class="analytics-dot is-done"></span><span>منجزة</span><strong>' + completedTasks +
+      '</strong></div><div><span class="analytics-dot is-pending"></span><span>متبقية</span><strong>' + pending +
+      '</strong></div><div><span class="analytics-dot"></span><span>الإجمالي</span><strong>' + totalTasks +
+      '</strong></div></div>';
+  }
+
+  if (fsrsSummaryEl) {
+    const statuses = [
+      { key: "new", label: "جديدة" },
+      { key: "learning", label: "قيد التعلم" },
+      { key: "due", label: "مستحقة" },
+      { key: "review", label: "مجدولة للمستقبل" }
+    ];
+    const counts = statuses.map(status => ({...status, count: cards.filter(card => getLectureCardFsrsStatus(card, now) === status.key).length}));
+    const max = Math.max(1, cards.length);
+    fsrsSummaryEl.innerHTML = counts.map(item =>
+      '<div class="analytics-fsrs-row"><div><span>' + item.label +
+      '</span><strong>' + item.count +
+      '</strong></div><div class="analytics-subject-track"><span style="width:' +
+      (item.count / max * 100) + '%"></span></div></div>'
+    ).join("");
+  }
+}
+
 function updateCardStats() {
   const now = new Date();
 
@@ -613,6 +702,7 @@ function updateCardStats() {
       `;
   }
   renderLectureProgressStats();
+  renderStudyAnalyticsDashboard();
 }
 
 let lectureProgressExpanded = "";
@@ -3643,6 +3733,7 @@ function renderStudyPlannerWeek() {
 
 function renderStudyPlanner() {
   renderLectureProgressStats();
+  renderStudyAnalyticsDashboard();
   const list = document.getElementById("studyPlannerList");
   if (!list) return;
   renderStudyPlannerWeek();
@@ -3724,6 +3815,7 @@ function renderStudyPlanner() {
 function showAppView(viewName) {
   const views = {
     home: document.getElementById("homeView"),
+    stats: document.getElementById("statsView"),
     cards: document.getElementById("cardsView"),
     quizzes: document.getElementById("quizzesView"),
     planner: document.getElementById("plannerView")
