@@ -847,15 +847,6 @@ function renderCardLibraryFolders(box) {
     `);
   }
 
-  rows.unshift(`
-    <button type="button" class="card-library-row card-library-all" onclick="openCardLecture('__all__')">
-      <span class="card-library-row-icon">🗃️</span>
-      <span class="card-library-row-title">كل بطاقات المادة</span>
-      <span class="card-library-row-count">${subjectCards.length} بطاقة</span>
-      <span class="card-library-chevron">‹</span>
-    </button>
-  `);
-
   box.className = "card-library-list";
   box.innerHTML = rows.join("") || '<p class="card-library-empty">لا توجد محاضرات أو بطاقات في هذه المادة.</p>';
 }
