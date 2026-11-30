@@ -1022,7 +1022,7 @@ function renderCardLectureOptions(selectedValue) {
   const select = document.getElementById("cardLecture");
   if (!select) return;
 
-  const previousSelection = selectedValue !== undefined ? String(selectedValue) : select.value;
+  const previousSelection = selectedValue !== undefined ? String(selectedValue) : (select.value || localStorage.getItem("medstep_last_card_lecture_id") || "");
   const availableLectures = [...lectures].sort((a, b) =>
     String(a.name || "").localeCompare(String(b.name || ""), "ar")
   );
@@ -1043,7 +1043,9 @@ function renderCardLectureOptions(selectedValue) {
 
 function syncCardSubjectWithLecture() {
   const lectureSelect = document.getElementById("cardLecture");
-  if (!lectureSelect?.value) return;
+  if (!lectureSelect) return;
+  try { localStorage.setItem("medstep_last_card_lecture_id", lectureSelect.value || ""); } catch (error) {}
+  if (!lectureSelect.value) return;
 
   const lecture = lectures.find(item => String(item.id) === String(lectureSelect.value));
   if (!lecture) return;
@@ -1079,7 +1081,7 @@ function renderManualQuizLectureOptions(selectedValue) {
   const subjectSelect = document.getElementById("manualQuizSubject");
   if (!select || !subjectSelect) return;
   const subject = resolveLectureSubject(subjectSelect.value || "عام");
-  const previous = selectedValue !== undefined ? String(selectedValue) : String(select.value || "");
+  const previous = selectedValue !== undefined ? String(selectedValue) : String(select.value || localStorage.getItem("medstep_last_manual_quiz_lecture_id") || "");
   const available = lectures.filter(lecture =>
     resolveLectureSubject(lecture.subject || "غير مصنف") === subject
   ).sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ar"));
@@ -1093,12 +1095,15 @@ function renderManualQuizLectureOptions(selectedValue) {
 }
 
 function syncManualQuizLectureSubject() {
+  try { localStorage.setItem("medstep_last_manual_quiz_lecture_id", ""); } catch (error) {}
   renderManualQuizLectureOptions("");
 }
 
 function syncManualQuizSubjectFromLecture() {
   const lectureSelect = document.getElementById("manualQuizLecture");
-  if (!lectureSelect?.value) return;
+  if (!lectureSelect) return;
+  try { localStorage.setItem("medstep_last_manual_quiz_lecture_id", lectureSelect.value || ""); } catch (error) {}
+  if (!lectureSelect.value) return;
   const lecture = lectures.find(item => String(item.id) === String(lectureSelect.value));
   if (!lecture) return;
   renderManualQuizSubjectOptions(resolveLectureSubject(lecture.subject || "غير مصنف"));
@@ -1239,7 +1244,6 @@ function saveCard() {
 
   qEl.value = "";
   aEl.value = "";
-  if (lectureSelect) lectureSelect.value = "";
 }
 
 function deleteCard(id) {
@@ -2887,6 +2891,7 @@ function saveManualQuiz() {
   const title=document.getElementById("manualQuizTitle").value.trim(), subject=document.getElementById("manualQuizSubject").value, lectureId=document.getElementById("manualQuizLecture")?.value || null, status=document.getElementById("manualQuizStatus");
   const durationMinutes = Math.min(300, Math.max(1, Number(document.getElementById("manualQuizDuration")?.value) || 25));
   if(!title||!manualQuizDraft.length){status.textContent="أدخل اسم الاختبار وأضف سؤالاً واحداً على الأقل.";status.className="quiz-settings-status is-warning";return;}
+  try { localStorage.setItem("medstep_last_manual_quiz_lecture_id", lectureId || ""); } catch (error) {}
   manualQuizzes.unshift({id:generateUniqueId(),title,subject,lectureId,durationMinutes,questions:manualQuizDraft.map(q=>({...q})),createdAt:new Date().toISOString()});
   if(!persistManualQuizzes()){manualQuizzes.shift();return;}
   manualQuizDraft=[]; document.getElementById("manualQuizTitle").value=""; document.getElementById("manualQuestionEditorTitle").textContent="السؤال الأول";
