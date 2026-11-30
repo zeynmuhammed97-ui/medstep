@@ -743,11 +743,21 @@ function renderCards() {
       currentFilter === "الكل" ||
       c.subject === currentFilter;
 
+    const linkedLecture = lectures.find(
+      lecture => String(lecture.id) === String(c.lectureId || "")
+    );
+    const lectureName = String(linkedLecture?.name || "");
+    const lectureSubject = String(
+      linkedLecture ? resolveLectureSubject(linkedLecture.subject || "غير مصنف") : ""
+    );
+
     const matchesSearch =
       !searchQuery ||
       String(c.question || "").toLowerCase().includes(searchQuery) ||
       String(c.answer || "").toLowerCase().includes(searchQuery) ||
-      String(c.subject || "").toLowerCase().includes(searchQuery);
+      String(c.subject || "").toLowerCase().includes(searchQuery) ||
+      lectureName.toLowerCase().includes(searchQuery) ||
+      lectureSubject.toLowerCase().includes(searchQuery);
 
     return matchesSubject && matchesSearch;
   });
@@ -773,6 +783,13 @@ function renderCards() {
   }
 
   filteredCards.forEach(card => {
+    const linkedLecture = lectures.find(
+      lecture => String(lecture.id) === String(card.lectureId || "")
+    );
+    const lectureTagHtml = linkedLecture
+      ? `<div class="card-lecture-tag" title="${escapeAttr(linkedLecture.name || "محاضرة بلا عنوان")}">📖 ${escapeHTML(linkedLecture.name || "محاضرة بلا عنوان")}</div>`
+      : "";
+
     const imgHtml = card.image
       ? `
         <img
@@ -802,6 +819,7 @@ function renderCards() {
                 📚 ${escapeHTML(card.subject)}
               </span>
               <span>👆 اضغط للقلب</span>
+            ${lectureTagHtml}
             </div>
 
             <div class="card-question">
