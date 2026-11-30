@@ -433,15 +433,15 @@ function updateCardStats() {
   if (statusEl) {
     statusEl.innerHTML = `
       <div class="stats-row">
-        <span>✨ بطاقات جديدة</span>
+        <span>بطاقات جديدة</span>
         <strong>${newCards}</strong>
       </div>
       <div class="stats-row">
-        <span>⏰ بطاقات مستحقة</span>
+        <span>بطاقات مستحقة</span>
         <strong>${dueCards}</strong>
       </div>
       <div class="stats-row">
-        <span>📅 بطاقات مؤجلة</span>
+        <span>بطاقات مؤجلة</span>
         <strong>${futureCards}</strong>
       </div>
     `;
@@ -463,7 +463,7 @@ function updateCardStats() {
     subjectEl.innerHTML = entries.length
       ? entries.map(([subject, count]) => `
           <div class="stats-row">
-            <span>📚 ${escapeHTML(subject)}</span>
+            <span>${escapeHTML(subject)}</span>
             <strong>${count}</strong>
           </div>
         `).join("")
@@ -530,7 +530,7 @@ function updateCardStats() {
 
     activityEl.innerHTML = `
       <div class="stats-row">
-        <span>📅 مجموع مراجعات آخر 7 أيام</span>
+        <span>مجموع مراجعات آخر 7 أيام</span>
         <strong>${weeklyTotal}</strong>
       </div>
 
@@ -587,22 +587,22 @@ function updateCardStats() {
     performanceEl.innerHTML = totalReviews
       ? `
         <div class="stats-row">
-          <span>📝 إجمالي التقييمات</span>
+          <span>إجمالي التقييمات</span>
           <strong>${totalReviews}</strong>
         </div>
 
         <div class="stats-row">
-          <span>✅ تذكر جيد أو سهل</span>
+          <span>تذكر جيد أو سهل</span>
           <strong>${successfulReviews}</strong>
         </div>
 
         <div class="stats-row">
-          <span>🔄 احتاجت إلى إعادة أو كانت صعبة</span>
+          <span>احتاجت إلى إعادة أو كانت صعبة</span>
           <strong>${difficultReviews}</strong>
         </div>
 
         <div class="stats-row">
-          <span>🎯 نسبة التذكر الجيد</span>
+          <span>نسبة التذكر الجيد</span>
           <strong>${successRate}%</strong>
         </div>
       `
