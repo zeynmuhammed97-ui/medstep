@@ -3463,6 +3463,13 @@ function moveFocusQuiz(direction) {
   renderFocusQuizQuestion();
 }
 
+function restartCompletedFocusQuiz() {
+  if (!focusQuiz) return;
+  const quizToRestart = focusQuiz;
+  const sourceToRestart = focusQuizSource;
+  startFocusQuiz(quizToRestart, sourceToRestart);
+}
+
 function finishFocusQuiz() {
   const completedQuiz = focusQuiz;
   const completedQuestions = focusQuiz.questions;
@@ -3488,7 +3495,7 @@ function finishFocusQuiz() {
   overlay.innerHTML = `<div class="focus-quiz-shell focus-result-shell">
     <div class="focus-result-heading"><span>اكتمل الاختبار</span><h2>نتيجتك</h2><strong>${score} / ${total}</strong><p>${Math.round(score / total * 100)}% إجابات صحيحة</p></div>
     <div class="focus-review-list"><h3>مراجعة الإجابات</h3>${details}</div>
-    <button type="button" class="btn btn-primary full-width" onclick="closeFocusQuiz(false); returnToLectureAfterQuiz(&quot;${escapeAttr(completedQuiz.lectureId || "")}&quot;)">العودة إلى المحاضرة</button>
+    <div class="focus-result-actions"><button type="button" class="btn" onclick="restartCompletedFocusQuiz()">↻ إعادة الاختبار</button><button type="button" class="btn btn-primary" onclick="closeFocusQuiz(false); returnToLectureAfterQuiz(&quot;${escapeAttr(completedQuiz.lectureId || "")}&quot;)">العودة إلى المحاضرة</button></div>
   </div>`;
 }
 
