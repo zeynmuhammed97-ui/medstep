@@ -2942,3 +2942,44 @@ body:not(.light-mode) .planner-task-check { color: #FFD60A; }
 @media (max-width: 620px) {
   .planner-settings-grid { grid-template-columns: minmax(0,1fr); }
 }
+
+
+/* Weekly study planner calendar */
+.planner-week-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.planner-week-range { margin: -4px 0 12px; color: var(--text-muted); font-size: .82rem; font-weight: 700; }
+.planner-week-grid {
+  display: grid; grid-template-columns: repeat(7, minmax(190px, 1fr));
+  gap: 10px; overflow-x: auto; padding: 2px 2px 12px;
+  scroll-snap-type: x proximity;
+}
+.planner-day-card {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  min-height: 190px; padding: 11px;
+  border: 1px solid var(--panel-border); border-radius: 13px;
+  background: var(--bg-soft); scroll-snap-align: start;
+}
+.planner-day-card.is-today { border-color: #D6AC00; box-shadow: inset 0 0 0 1px rgba(214,172,0,.16); }
+.planner-day-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.planner-day-heading > div { display: flex; flex-direction: column; gap: 2px; }
+.planner-day-heading strong { font-size: .86rem; }
+.planner-day-heading span, .planner-day-heading small { color: var(--text-muted); font-size: .7rem; }
+.planner-day-heading small { text-align: end; }
+.planner-day-tasks { display: flex; flex-direction: column; gap: 7px; flex: 1; }
+.planner-week-task {
+  display: flex; align-items: center; gap: 7px; min-width: 0;
+  padding: 7px; border: 1px solid var(--panel-border);
+  border-radius: 9px; background: var(--panel-bg);
+}
+.planner-week-task .planner-task-check { flex-basis: 23px; width: 23px; height: 23px; border-radius: 7px; }
+.planner-week-task-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.planner-week-task-copy strong { font-size: .75rem; overflow-wrap: anywhere; }
+.planner-week-task-copy span { color: var(--text-muted); font-size: .66rem; }
+.planner-week-task.is-completed .planner-week-task-copy strong { text-decoration: line-through; opacity: .6; }
+.planner-week-empty { margin: 8px 0; color: var(--text-muted); font-size: .72rem; text-align: center; }
+.planner-day-card footer { padding-top: 7px; border-top: 1px solid var(--panel-border); color: var(--text-muted); font-size: .68rem; }
+@media (max-width: 620px) {
+  .planner-week-head { align-items: flex-start; flex-direction: column; }
+  .planner-week-nav { width: 100%; }
+  .planner-week-nav button { flex: 1 1 auto; }
+  .planner-week-grid { grid-template-columns: repeat(7, minmax(175px, 1fr)); }
+}
