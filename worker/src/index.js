@@ -117,7 +117,10 @@ ${lectureText}
             }
           ],
           max_completion_tokens: 3000,
-          temperature: 0.2
+          temperature: 0.2,
+          chat_template_kwargs: {
+            enable_thinking: false
+          }
         }
       );
 
