@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
-  <link rel="stylesheet" href="style.css?v=20261130-30" />
+  <link rel="stylesheet" href="style.css?v=20261130-31" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -119,7 +119,7 @@
       </div>
 
       <div class="header-actions">
-        <button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">▶ مراجعة</button>
+        <button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">▶ مراجعة البطاقات</button>
         <label class="palette-switch" for="paletteSelect"><span>الهوية</span><select id="paletteSelect" aria-label="اختيار الهوية اللونية" onchange="setMedStepPalette(this.value)"><option value="professional">الأزرق الطبي</option><option value="elegant">التوتي الطبي</option></select></label>
         <button type="button" id="themeToggleBtn" class="icon-btn" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع">🌙</button>
       </div>
@@ -133,7 +133,25 @@
         <button type="button" class="main-nav-btn" data-view="planner" onclick="showAppView('planner')">🗓️ مخطط الدراسة</button>
         <button type="button" class="main-nav-btn" onclick="openDrawerTab('pdf')">📄 استخراج النصوص</button>
         <button type="button" class="main-nav-btn" onclick="openDrawerTab('trans')">📚 المحاضرات والمترجم</button>
-      </nav>
+      
+        <details class="nav-backup-item">
+          <summary>🛡️ حماية التقدم الدراسي</summary>
+          <div class="nav-backup-content">
+            <p>احفظ نسخة من بياناتك واستعدها عند الحاجة.</p>
+            <div class="medstep-backup-info">
+              <strong>النسخة تشمل:</strong>
+              <span>المحاضرات والبطاقات وسجل المراجعة والإعدادات ومخطط الدراسة والمواد.</span>
+            </div>
+            <div class="medstep-backup-actions">
+              <button type="button" class="btn btn-primary" onclick="exportFullMedStepBackup()">⬇ تنزيل نسخة احتياطية كاملة</button>
+              <label class="btn btn-ghost medstep-restore-label">⬆ استعادة نسخة احتياطية
+                <input type="file" accept=".json,application/json" onchange="importFullMedStepBackup(event)" hidden>
+              </label>
+            </div>
+            <p id="medstepBackupStatus" class="quiz-settings-status" aria-live="polite">ننصحك بتنزيل نسخة احتياطية بعد كل جلسة دراسة مهمة.</p>
+          </div>
+        </details>
+</nav>
       <main class="workspace-main">
         <div id="homeView" class="app-view active"><section id="reviewSection" class="card-panel review-section" style="display: none;">
       <div class="section-head">
@@ -141,21 +159,6 @@
         <button type="button" class="btn-small-ghost" onclick="endReview()">إنهاء الجلسة</button>
       </div>
       <div id="reviewBox"></div>
-    </section><section class="card-panel medstep-backup-panel">
-      <div class="section-head">
-        <div><h2>🛡️ حماية تقدمك الدراسي</h2><p class="stats-subtitle">احفظ نسخة من بياناتك واستعدها عند الحاجة، حتى أثناء تطوير الموقع.</p></div>
-      </div>
-      <div class="medstep-backup-info">
-        <strong>النسخة تشمل:</strong>
-        <span>المحاضرات والبطاقات وسجل المراجعة والإعدادات ومخطط الدراسة والمواد.</span>
-      </div>
-      <div class="medstep-backup-actions">
-        <button type="button" class="btn btn-primary" onclick="exportFullMedStepBackup()">⬇ تنزيل نسخة احتياطية كاملة</button>
-        <label class="btn btn-ghost medstep-restore-label">⬆ استعادة نسخة احتياطية
-          <input type="file" accept=".json,application/json" onchange="importFullMedStepBackup(event)" hidden>
-        </label>
-      </div>
-      <p id="medstepBackupStatus" class="quiz-settings-status" aria-live="polite">ننصحك بتنزيل نسخة احتياطية بعد كل جلسة دراسة مهمة.</p>
     </section>
     <section class="card-panel">
       <div class="section-head">
@@ -530,6 +533,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261130-29"></script>
+  <script src="app.js?v=20261130-30"></script>
 </body>
 </html>
