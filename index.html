@@ -350,7 +350,7 @@
       <div class="quiz-setup-grid">
         <div class="field-group"><label for="manualQuizTitle">اسم الاختبار</label><input id="manualQuizTitle" placeholder="مثال: اختبار محاضرة الخلية"></div>
         <div class="field-group"><label for="manualQuizSubject">المادة</label><div class="subject-edit-row"><select id="manualQuizSubject" onchange="syncManualQuizLectureSubject()"></select><div class="subject-action-buttons"><button type="button" class="btn-small-ghost" onclick="addSubjectFromSelect('manualQuizSubject')">➕ إضافة مادة</button><button type="button" class="btn-small-ghost" onclick="renameManualQuizSubject()">✏️ تعديل الاسم</button></div></div></div>
-        <div class="field-group"><label for="manualQuizLecture">المحاضرة <span class="optional-field-label">اختياري</span></label><select id="manualQuizLecture"><option value="">بدون ربط بمحاضرة</option></select></div>
+        <div class="field-group"><label for="manualQuizLecture">المحاضرة <span class="optional-field-label">اختياري</span></label><select id="manualQuizLecture" onchange="syncManualQuizSubjectFromLecture()"><option value="">بدون ربط بمحاضرة</option></select></div>
         <div class="field-group"><label for="manualQuizDuration">مدة الاختبار (بالدقائق)</label><input id="manualQuizDuration" type="number" min="1" max="300" step="1" value="25" inputmode="numeric"><small class="stats-subtitle">يبدأ العدّ تلقائياً عند بدء الاختبار، وينتهي الاختبار عند انتهاء الوقت.</small></div>
       </div>
       <div class="manual-question-editor">
@@ -371,7 +371,7 @@
         <div id="manualDraftQuestions" class="manual-draft-list"></div>
         <button type="button" class="btn btn-primary full-width" onclick="saveManualQuiz()">💾 حفظ الاختبار</button>
       </div>
-      <div class="manual-saved-area"><div class="section-head"><h3>📚 اختباراتي المحفوظة</h3><select id="manualQuizFilter" onchange="renderManualQuizzes()"><option value="الكل">كل المواد</option></select></div><div id="manualQuizList" class="manual-quiz-list"></div></div>
+      <div class="manual-saved-area"><div class="section-head"><h3>📚 اختباراتي المحفوظة</h3></div><div id="manualQuizLibraryNav" class="card-library-nav"></div><div id="manualQuizList" class="card-library-list"></div></div>
       <div id="manualQuizRunner" class="manual-quiz-runner" hidden></div>
     </section></div>
 
@@ -504,6 +504,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261130-20"></script>
+  <script src="app.js?v=20261130-21"></script>
 </body>
 </html>
