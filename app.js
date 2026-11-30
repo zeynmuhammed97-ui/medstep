@@ -1069,6 +1069,29 @@ function renderManualQuizSubjectOptions(selectedValue) {
     select.insertAdjacentHTML("beforeend", `<option value="${escapeAttr(selected)}">${escapeHTML(selected)}</option>`);
   }
   select.value = selected;
+  renderManualQuizLectureOptions();
+}
+
+function renderManualQuizLectureOptions(selectedValue) {
+  const select = document.getElementById("manualQuizLecture");
+  const subjectSelect = document.getElementById("manualQuizSubject");
+  if (!select || !subjectSelect) return;
+  const subject = subjectSelect.value;
+  const previous = selectedValue !== undefined ? String(selectedValue) : String(select.value || "");
+  const available = lectures.filter(lecture =>
+    resolveLectureSubject(lecture.subject || "عام") === resolveLectureSubject(subject || "عام")
+  ).sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ar"));
+  select.innerHTML = [
+    '<option value="">بدون ربط بمحاضرة</option>',
+    ...available.map(lecture =>
+      `<option value="${escapeAttr(lecture.id)}">${escapeHTML(lecture.name || "محاضرة بلا عنوان")}</option>`
+    )
+  ].join("");
+  select.value = available.some(lecture => String(lecture.id) === previous) ? previous : "";
+}
+
+function syncManualQuizLectureSubject() {
+  renderManualQuizLectureOptions("");
 }
 
 function addSubjectFromSelect(selectId) {
@@ -2763,10 +2786,10 @@ function renderManualDraft() {
 }
 function removeManualDraftQuestion(i) { manualQuizDraft.splice(i,1); document.getElementById("manualQuestionEditorTitle").textContent="السؤال "+(manualQuizDraft.length+1); renderManualDraft(); }
 function saveManualQuiz() {
-  const title=document.getElementById("manualQuizTitle").value.trim(), subject=document.getElementById("manualQuizSubject").value, status=document.getElementById("manualQuizStatus");
+  const title=document.getElementById("manualQuizTitle").value.trim(), subject=document.getElementById("manualQuizSubject").value, lectureId=document.getElementById("manualQuizLecture")?.value || null, status=document.getElementById("manualQuizStatus");
   const durationMinutes = Math.min(300, Math.max(1, Number(document.getElementById("manualQuizDuration")?.value) || 25));
   if(!title||!manualQuizDraft.length){status.textContent="أدخل اسم الاختبار وأضف سؤالاً واحداً على الأقل.";status.className="quiz-settings-status is-warning";return;}
-  manualQuizzes.unshift({id:generateUniqueId(),title,subject,durationMinutes,questions:manualQuizDraft.map(q=>({...q})),createdAt:new Date().toISOString()});
+  manualQuizzes.unshift({id:generateUniqueId(),title,subject,lectureId,durationMinutes,questions:manualQuizDraft.map(q=>({...q})),createdAt:new Date().toISOString()});
   if(!persistManualQuizzes()){manualQuizzes.shift();return;}
   manualQuizDraft=[]; document.getElementById("manualQuizTitle").value=""; document.getElementById("manualQuestionEditorTitle").textContent="السؤال الأول";
   status.textContent="تم حفظ الاختبار بنجاح.";status.className="quiz-settings-status is-success";renderManualDraft();renderManualQuizzes();
@@ -2777,7 +2800,11 @@ function renderManualQuizzes() {
   filter.innerHTML='<option value="الكل">كل المواد</option>'+subjects.map(s=>'<option value="'+escapeAttr(s)+'">'+escapeHTML(s)+'</option>').join("");
   filter.value=subjects.includes(previous)||previous==="الكل"?previous:"الكل";
   const visible=manualQuizzes.filter(q=>filter.value==="الكل"||q.subject===filter.value);
-  box.innerHTML=visible.length?visible.map(q=>'<article class="manual-quiz-card"><div><span class="manual-quiz-subject">'+escapeHTML(q.subject)+'</span><h4>'+escapeHTML(q.title)+'</h4><p>'+q.questions.length+' سؤال</p></div><div class="manual-quiz-actions"><button type="button" class="btn btn-primary" onclick="startManualQuiz(\''+escapeAttr(q.id)+'\')">ابدأ الاختبار</button><button type="button" class="btn-small-ghost" onclick="deleteManualQuiz(\''+escapeAttr(q.id)+'\')">حذف</button></div></article>').join(""):'<p class="stats-empty">لا توجد اختبارات محفوظة لهذه المادة بعد.</p>';
+  box.innerHTML=visible.length?visible.map(q=>{
+    const linkedLecture = q.lectureId ? lectures.find(item => String(item.id) === String(q.lectureId)) : null;
+    const lectureLabel = linkedLecture ? '<p class="card-lecture-tag">📖 '+escapeHTML(linkedLecture.name || "محاضرة بلا عنوان")+'</p>' : '';
+    return '<article class="manual-quiz-card"><div><span class="manual-quiz-subject">'+escapeHTML(q.subject)+'</span><h4>'+escapeHTML(q.title)+'</h4>'+lectureLabel+'<p>'+q.questions.length+' سؤال</p></div><div class="manual-quiz-actions"><button type="button" class="btn btn-primary" onclick="startManualQuiz(\\''+escapeAttr(q.id)+'\\')">ابدأ الاختبار</button><button type="button" class="btn-small-ghost" onclick="deleteManualQuiz(\\''+escapeAttr(q.id)+'\\')">حذف</button></div></article>';
+  }).join(""):'<p class="stats-empty">لا توجد اختبارات محفوظة لهذه المادة بعد.</p>';
 }
 function deleteManualQuiz(id) { if(!confirm("هل تريد حذف هذا الاختبار؟"))return;const old=manualQuizzes;manualQuizzes=manualQuizzes.filter(q=>String(q.id)!==String(id));if(!persistManualQuizzes())manualQuizzes=old;renderManualQuizzes(); }
 function startManualQuiz(id) {
