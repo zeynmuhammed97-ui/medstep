@@ -3868,3 +3868,15 @@ body.review-mode #reviewBox { width: 100%; }
 .lecture-study-step.is-done{border-color:color-mix(in srgb,var(--accent-purple) 40%,var(--panel-border));background:color-mix(in srgb,var(--accent-purple) 7%,var(--panel-bg))}
 .lecture-study-step.is-done .lecture-study-step-status{color:var(--accent-purple)}
 @media(max-width:480px){.lecture-study-step{gap:8px;padding:10px}.lecture-study-step-status{font-size:.62rem}}
+
+
+/* Lecture quiz result history */
+.lecture-quiz-latest-result{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:15px;border:1px solid var(--panel-border);border-radius:13px;background:var(--bg-soft)}
+.lecture-quiz-latest-result>div:first-child{display:grid;gap:5px}
+.lecture-quiz-latest-result small{color:var(--text-muted);font-size:.7rem}
+.lecture-quiz-latest-result strong{color:var(--text-main);font-size:1.35rem}
+.lecture-quiz-result-percent{color:var(--accent-purple);font-size:1.65rem;font-weight:900;font-variant-numeric:tabular-nums}
+.lecture-quiz-history{display:grid;gap:7px;margin-top:12px}
+.lecture-quiz-history>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:9px;background:var(--bg-soft);font-size:.75rem}
+.lecture-quiz-history span{color:var(--text-muted)}
+.lecture-quiz-history strong{color:var(--text-main)}
