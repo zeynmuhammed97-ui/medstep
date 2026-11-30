@@ -2999,3 +2999,24 @@ body:not(.light-mode) .planner-task-check { color: #FFD60A; }
   .medstep-backup-actions { flex-direction: column; }
   .medstep-backup-actions > * { width: 100%; }
 }
+
+
+/* Optional lecture link in the card form: quiet, compact and secondary */
+.card-lecture-field { margin-top: -2px; }
+.optional-field-label {
+  display: inline-block;
+  margin-inline-start: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--text-muted);
+  border: 1px solid var(--panel-border);
+  font-size: .7rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.field-hint {
+  color: var(--text-muted);
+  font-size: .76rem;
+  line-height: 1.5;
+}
