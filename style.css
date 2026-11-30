@@ -3172,3 +3172,15 @@ body:not(.light-mode) .planner-task-check { color: #FFD60A; }
 #tabLect .lecture-library-tools[hidden],
 #tabLect #lecturesList[hidden],
 #tabLect .lecture-details-panel[hidden] { display: none !important; }
+
+
+/* Collapsible groups in lecture details */
+.lecture-details-collapsible { padding:0; overflow:hidden; gap:0; }
+.lecture-details-collapsible > summary { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px; cursor:pointer; list-style:none; }
+.lecture-details-collapsible > summary::-webkit-details-marker { display:none; }
+.lecture-details-collapsible > summary h4 { margin:0; }
+.lecture-details-group-meta { display:inline-flex; align-items:center; gap:12px; }
+.lecture-details-arrow { display:inline-block; color:var(--text-muted); font-size:1.2rem; line-height:1; transition:transform .18s ease; }
+.lecture-details-collapsible[open] > summary .lecture-details-arrow { transform:rotate(180deg); }
+.lecture-details-group-content { display:flex; flex-direction:column; gap:9px; padding:0 13px 13px; }
+.lecture-details-collapsible:not([open]) > summary { padding-bottom:13px; }
