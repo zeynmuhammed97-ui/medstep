@@ -3120,8 +3120,58 @@ function initStudyPlanner() {
       `<option value="${escapeAttr(name)}"></option>`
     ).join("");
   }
+  renderStudyTaskLectureOptions();
   loadStudyPlannerSettings();
   renderStudyPlanner();
+}
+
+function renderStudyTaskLectureOptions(selectedId) {
+  const select = document.getElementById("studyTaskLecture");
+  const subjectInput = document.getElementById("studyTaskSubject");
+  if (!select) return;
+  const currentId = selectedId !== undefined ? String(selectedId || "") : select.value;
+  const enteredSubject = String(subjectInput?.value || "").trim();
+  const resolvedSubject = enteredSubject ? resolveLectureSubject(enteredSubject) : "";
+  const matchingLectures = resolvedSubject
+    ? lectures.filter(lecture =>
+        resolveLectureSubject(lecture.subject || "غير مصنف") === resolvedSubject
+      )
+    : [];
+  select.innerHTML = [
+    '<option value="">بدون ربط بمحاضرة</option>',
+    ...matchingLectures.map(lecture =>
+      `<option value="${escapeAttr(lecture.id)}">${escapeHTML(lecture.name || "محاضرة بدون اسم")}</option>`
+    )
+  ].join("");
+  if (matchingLectures.some(lecture => String(lecture.id) === currentId)) {
+    select.value = currentId;
+  } else {
+    select.value = "";
+  }
+  select.disabled = !resolvedSubject || matchingLectures.length === 0;
+  const hint = document.getElementById("studyTaskLectureHint");
+  if (hint) {
+    hint.textContent = !resolvedSubject
+      ? "اختر المادة أولاً لعرض محاضراتها."
+      : matchingLectures.length
+        ? "يمكنك ترك هذا الحقل دون اختيار."
+        : "لا توجد محاضرات محفوظة لهذه المادة حالياً.";
+  }
+}
+
+function syncStudyTaskSubjectFromLecture() {
+  const select = document.getElementById("studyTaskLecture");
+  const subjectInput = document.getElementById("studyTaskSubject");
+  const lecture = lectures.find(item => String(item.id) === String(select?.value || ""));
+  if (!lecture || !subjectInput) return;
+  subjectInput.value = resolveLectureSubject(lecture.subject || "غير مصنف");
+  renderStudyTaskLectureOptions(lecture.id);
+}
+
+function getStudyTaskLectureName(task) {
+  if (!task?.lectureId) return "";
+  const lecture = lectures.find(item => String(item.id) === String(task.lectureId));
+  return lecture ? String(lecture.name || "محاضرة بدون اسم") : "";
 }
 
 function addStudyTask() {
@@ -3129,6 +3179,7 @@ function addStudyTask() {
   const subjectInput = document.getElementById("studyTaskSubject");
   const dateInput = document.getElementById("studyTaskDate");
   const durationInput = document.getElementById("studyTaskDuration");
+  const lectureInput = document.getElementById("studyTaskLecture");
   const status = document.getElementById("studyPlannerStatus");
   if (!titleInput || !dateInput || !durationInput) return;
 
@@ -3156,6 +3207,7 @@ function addStudyTask() {
     id: generateUniqueId(),
     title,
     subject: subjectInput?.value.trim() || "عام",
+    lectureId: lectureInput?.value || null,
     date,
     duration,
     completed: false,
@@ -3170,6 +3222,7 @@ function addStudyTask() {
 
   titleInput.value = "";
   durationInput.value = "45";
+  if (lectureInput) lectureInput.value = "";
   if (status) status.textContent = "تمت إضافة المهمة إلى مخططك.";
   renderStudyPlanner();
   titleInput.focus();
@@ -3359,6 +3412,7 @@ function renderStudyPlannerWeek() {
         <div class="planner-week-task-copy">
           <strong>${escapeHTML(task.title || "مهمة دراسية")}</strong>
           <span>${escapeHTML(task.subject || "عام")} · ${Math.max(0, Number(task.duration) || 0)} د</span>
+          ${getStudyTaskLectureName(task) ? `<span class="planner-week-lecture">📖 ${escapeHTML(getStudyTaskLectureName(task))}</span>` : ""}
         </div>
       </article>`;
     }).join("") : '<p class="planner-week-empty">لا توجد مهام مجدولة</p>';
@@ -3443,6 +3497,7 @@ function renderStudyPlanner() {
           <strong>${escapeHTML(task.title || "مهمة دراسية")}</strong>
           <div class="planner-task-meta">
             <span>📚 ${escapeHTML(task.subject || "عام")}</span>
+            ${getStudyTaskLectureName(task) ? `<span class="planner-task-lecture">📖 ${escapeHTML(getStudyTaskLectureName(task))}</span>` : ""}
             <span>📅 الموعد النهائي: ${escapeHTML(dateLabel)}</span>
             ${scheduledLabel ? `<span>🗓️ الجدول: ${escapeHTML(scheduledLabel)}</span>` : ""}
             <span>⏱️ ${Math.max(0, Number(task.duration) || 0)} دقيقة</span>
