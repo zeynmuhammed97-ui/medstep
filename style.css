@@ -3037,3 +3037,86 @@ body:not(.light-mode) .planner-task-check { color: #FFD60A; }
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+
+
+/* Compact hierarchical card library */
+.card-library-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 28px;
+  margin: 2px 0 12px;
+  color: var(--text-muted);
+  font-size: .8rem;
+}
+.card-library-back,
+.card-library-crumb {
+  border: 0;
+  padding: 3px 0;
+  background: transparent;
+  color: var(--accent-purple);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.card-library-path { color: var(--text-muted); font-weight: 700; }
+.card-library-path.is-current { color: var(--text-main); }
+.card-library-separator { opacity: .55; }
+.card-library-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.card-library-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0,1fr) auto 14px;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 43px;
+  padding: 7px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  color: var(--text-main);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.card-library-row:hover,
+.card-library-row:focus-visible {
+  border-color: var(--accent-purple);
+  background: var(--panel-bg);
+  outline: none;
+}
+.card-library-row-icon { font-size: 1rem; text-align: center; }
+.card-library-row-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .83rem;
+  font-weight: 750;
+}
+.card-library-row-count {
+  color: var(--text-muted);
+  font-size: .72rem;
+  white-space: nowrap;
+}
+.card-library-chevron { color: var(--text-muted); font-size: 1.1rem; }
+.card-library-all { border-style: dashed; }
+.card-library-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 24px 10px;
+  color: var(--text-muted);
+  text-align: center;
+  font-size: .84rem;
+}
+@media (max-width: 520px) {
+  .card-library-row { min-height: 41px; padding: 7px 8px; gap: 7px; }
+  .card-library-row-title { font-size: .78rem; }
+  .card-library-row-count { font-size: .68rem; }
+}
