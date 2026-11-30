@@ -239,12 +239,20 @@
       <div class="field-group">
         <label for="subject">المادة</label>
         <div class="subject-edit-row">
-          <select id="subject"></select>
+          <select id="subject" onchange="renderCardLectureOptions()"></select>
           <div class="subject-action-buttons">
             <button type="button" class="btn-small-ghost" onclick="addSubjectFromSelect('subject')">➕ إضافة مادة</button>
             <button type="button" class="btn-small-ghost" onclick="renameSelectedSubject()">✏️ تعديل الاسم</button>
           </div>
         </div>
+      </div>
+
+      <div class="field-group card-lecture-field">
+        <label for="cardLecture">المحاضرة <span class="optional-field-label">اختياري</span></label>
+        <select id="cardLecture" aria-describedby="cardLectureHint">
+          <option value="">بدون ربط بمحاضرة</option>
+        </select>
+        <small id="cardLectureHint" class="field-hint">ستظهر محاضرات المادة المختارة فقط.</small>
       </div>
 
       <div class="field-group">
