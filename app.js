@@ -198,6 +198,8 @@ function loadQuizSettings() {
 
 let quizSettings = loadQuizSettings();
 let currentFilter = "الكل";
+let cardLibrarySubject = "";
+let cardLibraryLectureId = "";
 
 let reviewQueue = [];
 let reviewTotal = 0;
@@ -727,131 +729,211 @@ function updateImagePreviewUI() {
 // عرض البطاقات
 // =====================================
 
+function openCardSubject(subject) {
+  cardLibrarySubject = String(subject || "");
+  cardLibraryLectureId = "";
+  renderCards();
+}
+
+function openCardLecture(lectureId) {
+  cardLibraryLectureId = String(lectureId || "");
+  renderCards();
+}
+
+function backCardLibrary() {
+  if (cardLibraryLectureId) {
+    cardLibraryLectureId = "";
+  } else {
+    cardLibrarySubject = "";
+  }
+  renderCards();
+}
+
+function renderCardLibraryNavigation(searchQuery = "") {
+  const nav = document.getElementById("cardLibraryNav");
+  if (!nav) return;
+
+  if (searchQuery) {
+    nav.innerHTML = `
+      <button type="button" class="card-library-back" onclick="clearCardLibrarySearch()">← المكتبة</button>
+      <span class="card-library-path">نتائج البحث</span>
+    `;
+    return;
+  }
+
+  if (!cardLibrarySubject) {
+    nav.innerHTML = '<span class="card-library-path is-current">المواد</span>';
+    return;
+  }
+
+  const lecture = lectures.find(item => String(item.id) === cardLibraryLectureId);
+  nav.innerHTML = `
+    <button type="button" class="card-library-back" onclick="backCardLibrary()">← المواد</button>
+    <span class="card-library-separator">/</span>
+    <button type="button" class="card-library-crumb" onclick="openCardSubject('${escapeAttr(cardLibrarySubject)}')">${escapeHTML(cardLibrarySubject)}</button>
+    ${lecture ? `<span class="card-library-separator">/</span><span class="card-library-path is-current">${escapeHTML(lecture.name || "محاضرة بلا عنوان")}</span>` : ""}
+    ${cardLibraryLectureId === "__all__" ? '<span class="card-library-separator">/</span><span class="card-library-path is-current">كل بطاقات المادة</span>' : ""}
+  `;
+}
+
+function clearCardLibrarySearch() {
+  const input = document.getElementById("cardSearchInput");
+  if (input) input.value = "";
+  cardLibrarySubject = "";
+  cardLibraryLectureId = "";
+  currentFilter = "الكل";
+  renderSubjects();
+  renderCards();
+}
+
+function renderCardLibraryFolders(box) {
+  const subjectNamesInCards = [...new Set(cards.map(card => String(card.subject || "عام")))]
+    .sort((a, b) => a.localeCompare(b, "ar"));
+
+  if (!cardLibrarySubject) {
+    if (!subjectNamesInCards.length) {
+      box.innerHTML = '<p class="card-library-empty">لا توجد بطاقات بعد. أضف بطاقة لتظهر المواد هنا.</p>';
+      return;
+    }
+
+    box.className = "card-library-list";
+    box.innerHTML = subjectNamesInCards.map(subject => {
+      const count = cards.filter(card => String(card.subject || "عام") === subject).length;
+      return `
+        <button type="button" class="card-library-row card-library-subject" onclick="openCardSubject('${escapeAttr(subject)}')">
+          <span class="card-library-row-icon">📁</span>
+          <span class="card-library-row-title">${escapeHTML(subject)}</span>
+          <span class="card-library-row-count">${count} بطاقة</span>
+          <span class="card-library-chevron">‹</span>
+        </button>
+      `;
+    }).join("");
+    return;
+  }
+
+  const subjectCards = cards.filter(card => String(card.subject || "عام") === cardLibrarySubject);
+  const groups = new Map();
+  subjectCards.forEach(card => {
+    const lecture = lectures.find(item => String(item.id) === String(card.lectureId || ""));
+    const key = lecture ? String(lecture.id) : "__unlinked__";
+    if (!groups.has(key)) groups.set(key, { lecture, cards: [] });
+    groups.get(key).cards.push(card);
+  });
+
+  const rows = [];
+  [...groups.entries()]
+    .filter(([key]) => key !== "__unlinked__")
+    .sort((a, b) => String(a[1].lecture?.name || "").localeCompare(String(b[1].lecture?.name || ""), "ar"))
+    .forEach(([key, group]) => {
+      rows.push(`
+        <button type="button" class="card-library-row" onclick="openCardLecture('${escapeAttr(key)}')">
+          <span class="card-library-row-icon">📄</span>
+          <span class="card-library-row-title">${escapeHTML(group.lecture?.name || "محاضرة بلا عنوان")}</span>
+          <span class="card-library-row-count">${group.cards.length} بطاقة</span>
+          <span class="card-library-chevron">‹</span>
+        </button>
+      `);
+    });
+
+  const unlinked = groups.get("__unlinked__");
+  if (unlinked?.cards.length) {
+    rows.push(`
+      <button type="button" class="card-library-row" onclick="openCardLecture('__unlinked__')">
+        <span class="card-library-row-icon">📂</span>
+        <span class="card-library-row-title">بطاقات غير مرتبطة بمحاضرة</span>
+        <span class="card-library-row-count">${unlinked.cards.length} بطاقة</span>
+        <span class="card-library-chevron">‹</span>
+      </button>
+    `);
+  }
+
+  rows.unshift(`
+    <button type="button" class="card-library-row card-library-all" onclick="openCardLecture('__all__')">
+      <span class="card-library-row-icon">🗃️</span>
+      <span class="card-library-row-title">كل بطاقات المادة</span>
+      <span class="card-library-row-count">${subjectCards.length} بطاقة</span>
+      <span class="card-library-chevron">‹</span>
+    </button>
+  `);
+
+  box.className = "card-library-list";
+  box.innerHTML = rows.join("") || '<p class="card-library-empty">لا توجد محاضرات أو بطاقات في هذه المادة.</p>';
+}
+
 function renderCards() {
   updateCardStats();
   const box = document.getElementById("cards");
   const countEl = document.getElementById("cardsCount");
-
-  const searchQuery = (
-    document.getElementById("cardSearchInput")?.value || ""
-  ).trim().toLowerCase();
-
+  const searchQuery = (document.getElementById("cardSearchInput")?.value || "").trim().toLowerCase();
   if (!box) return;
 
-  const filteredCards = cards.filter(c => {
-    const matchesSubject =
-      currentFilter === "الكل" ||
-      c.subject === currentFilter;
+  renderCardLibraryNavigation(searchQuery);
 
-    const linkedLecture = lectures.find(
-      lecture => String(lecture.id) === String(c.lectureId || "")
-    );
-    const lectureName = String(linkedLecture?.name || "");
-    const lectureSubject = String(
-      linkedLecture ? resolveLectureSubject(linkedLecture.subject || "غير مصنف") : ""
-    );
-
-    const matchesSearch =
-      !searchQuery ||
-      String(c.question || "").toLowerCase().includes(searchQuery) ||
-      String(c.answer || "").toLowerCase().includes(searchQuery) ||
-      String(c.subject || "").toLowerCase().includes(searchQuery) ||
-      lectureName.toLowerCase().includes(searchQuery) ||
-      lectureSubject.toLowerCase().includes(searchQuery);
-
-    return matchesSubject && matchesSearch;
-  });
-
-  if (countEl) {
-    countEl.textContent = filteredCards.length;
+  if (!searchQuery && (!cardLibrarySubject || !cardLibraryLectureId)) {
+    renderCardLibraryFolders(box);
+    const subjectCards = cardLibrarySubject
+      ? cards.filter(card => String(card.subject || "عام") === cardLibrarySubject)
+      : cards;
+    if (countEl) countEl.textContent = subjectCards.length;
+    return;
   }
 
-  box.innerHTML = "";
+  const filteredCards = cards.filter(card => {
+    const linkedLecture = lectures.find(item => String(item.id) === String(card.lectureId || ""));
+    const lectureName = String(linkedLecture?.name || "");
+    const lectureSubject = String(linkedLecture ? resolveLectureSubject(linkedLecture.subject || "غير مصنف") : "");
+    const matchesSubject = searchQuery
+      ? (currentFilter === "الكل" || card.subject === currentFilter)
+      : String(card.subject || "عام") === cardLibrarySubject;
+    const matchesLecture = searchQuery || cardLibraryLectureId === "__all__"
+      ? true
+      : cardLibraryLectureId === "__unlinked__"
+        ? !linkedLecture
+        : String(card.lectureId || "") === cardLibraryLectureId;
+    const matchesSearch = !searchQuery ||
+      String(card.question || "").toLowerCase().includes(searchQuery) ||
+      String(card.answer || "").toLowerCase().includes(searchQuery) ||
+      String(card.subject || "").toLowerCase().includes(searchQuery) ||
+      lectureName.toLowerCase().includes(searchQuery) ||
+      lectureSubject.toLowerCase().includes(searchQuery);
+    return matchesSubject && matchesLecture && matchesSearch;
+  });
 
-  if (filteredCards.length === 0) {
-    box.innerHTML = `
-      <p style="
-        text-align:center;
-        color:var(--text-muted);
-        grid-column:1/-1;
-      ">
-        لا توجد بطاقات.
-      </p>
-    `;
+  if (countEl) countEl.textContent = filteredCards.length;
+  box.className = "cards-grid";
 
+  if (!filteredCards.length) {
+    box.innerHTML = '<p class="card-library-empty">لا توجد بطاقات مطابقة.</p>';
     return;
   }
 
   filteredCards.forEach(card => {
-    const linkedLecture = lectures.find(
-      lecture => String(lecture.id) === String(card.lectureId || "")
-    );
+    const linkedLecture = lectures.find(lecture => String(lecture.id) === String(card.lectureId || ""));
     const lectureTagHtml = linkedLecture
       ? `<div class="card-lecture-tag" title="${escapeAttr(linkedLecture.name || "محاضرة بلا عنوان")}">📖 ${escapeHTML(linkedLecture.name || "محاضرة بلا عنوان")}</div>`
       : "";
-
     const imgHtml = card.image
-      ? `
-        <img
-          src="${escapeAttr(card.image)}"
-          style="
-            max-width:100%;
-            max-height:85px;
-            border-radius:8px;
-            margin-bottom:6px;
-            object-fit:contain;
-          "
-          alt="صورة البطاقة"
-        >
-      `
+      ? `<img src="${escapeAttr(card.image)}" style="max-width:100%;max-height:85px;border-radius:8px;margin-bottom:6px;object-fit:contain;" alt="صورة البطاقة">`
       : "";
 
     box.innerHTML += `
-      <div
-        class="flip-card"
-        onclick="this.classList.toggle('flipped')"
-      >
+      <div class="flip-card" onclick="this.classList.toggle('flipped')">
         <div class="flip-card-inner">
-
           <div class="flip-card-front">
             <div class="card-top">
-              <span class="card-subject">
-                📚 ${escapeHTML(card.subject)}
-              </span>
+              <span class="card-subject">📚 ${escapeHTML(card.subject)}</span>
               <span>👆 اضغط للقلب</span>
+            </div>
             ${lectureTagHtml}
-            </div>
-
-            <div class="card-question">
-              ${imgHtml}
-              ${escapeHTML(card.question)}
-            </div>
-
+            <div class="card-question">${imgHtml}${escapeHTML(card.question)}</div>
             <div class="card-top" style="justify-content:flex-end;">
-              <button
-                type="button"
-                class="delete-btn"
-                onclick="
-                  event.stopPropagation();
-                  deleteCard('${escapeAttr(card.id)}')
-                "
-              >
-                حذف
-              </button>
+              <button type="button" class="delete-btn" onclick="event.stopPropagation();deleteCard('${escapeAttr(card.id)}')">حذف</button>
             </div>
           </div>
-
           <div class="flip-card-back">
-            <div class="card-top">
-              <span>💡 الجواب</span>
-              <span>👆 اضغط للعودة</span>
-            </div>
-
-            <div class="card-answer">
-              ${escapeHTML(card.answer)}
-            </div>
+            <div class="card-top"><span>💡 الجواب</span><span>👆 اضغط للعودة</span></div>
+            <div class="card-answer">${escapeHTML(card.answer)}</div>
           </div>
-
         </div>
       </div>
     `;
