@@ -615,29 +615,116 @@ function updateCardStats() {
   renderLectureProgressStats();
 }
 
+let lectureProgressExpanded = "";
+
+function getLectureCardFsrsStatus(card, now = new Date()) {
+  if (!card?.fsrs) return "new";
+  const state = card.fsrs.state;
+  const stateName = String(state).toLowerCase();
+  const dueAt = new Date(card.fsrs.dueAt);
+  if (state === 2 || stateName === "review") {
+    return !Number.isNaN(dueAt.getTime()) && dueAt > now ? "review" : "due";
+  }
+  if (state === 1 || state === 3 || stateName === "learning" || stateName === "relearning") return "learning";
+  return "new";
+}
+
+function isLectureCardCompleted(card, now = new Date()) {
+  return getLectureCardFsrsStatus(card, now) === "review";
+}
+
+function toggleLectureProgressDetails(type) {
+  lectureProgressExpanded = lectureProgressExpanded === type ? "" : type;
+  renderLectureProgressStats();
+}
+
+function renderLectureProgressDetails(type, data) {
+  if (!type) return "";
+  if (type === "lectures") {
+    return data.completedLectures.length
+      ? data.completedLectures.map(lecture => `<div class="lecture-progress-detail-row"><strong>${escapeHTML(lecture.name || "محاضرة بلا عنوان")}</strong><span>${escapeHTML(resolveLectureSubject(lecture.subject || "غير مصنف"))}</span></div>`).join("")
+      : '<p class="stats-empty">لا توجد محاضرات مكتملة حتى الآن.</p>';
+  }
+  if (type === "quizzes") {
+    return data.linkedQuizzes.length
+      ? data.linkedQuizzes.map(quiz => {
+          const lecture = lectures.find(item => String(item.id) === String(quiz.lectureId));
+          return `<div class="lecture-progress-detail-row"><strong>${escapeHTML(quiz.title || "اختبار بلا عنوان")}</strong><span>${escapeHTML(quiz.subject || "عام")} · ${escapeHTML(lecture?.name || "محاضرة بلا عنوان")}</span></div>`;
+        }).join("")
+      : '<p class="stats-empty">لا توجد اختبارات مرتبطة بمحاضرات.</p>';
+  }
+  if (type === "cards") {
+    return data.cardSubjectSummary.length
+      ? data.cardSubjectSummary.map(item => `<div class="lecture-progress-detail-row"><strong>${escapeHTML(item.subject)}</strong><span>${item.total} بطاقة · ${item.review} ضمن المراجعة · ${item.due} مستحقة · ${item.learning} قيد التعلم · ${item.newCards} جديدة</span></div>`).join("")
+      : '<p class="stats-empty">لا توجد بطاقات مرتبطة بمحاضرات.</p>';
+  }
+  if (type === "tasks") {
+    return data.pendingTasks.length
+      ? data.pendingTasks.map(task => {
+          const lecture = task.lectureId ? lectures.find(item => String(item.id) === String(task.lectureId)) : null;
+          const date = task.date ? new Date(task.date + "T00:00:00").toLocaleDateString("ar", {day:"numeric",month:"short",year:"numeric"}) : "موعد غير محدد";
+          return `<div class="lecture-progress-detail-row"><strong>${escapeHTML(task.title || "مهمة دراسية")}</strong><span>${escapeHTML(task.subject || "عام")} · ${escapeHTML(lecture?.name || "غير مرتبطة بمحاضرة")} · ${date}</span></div>`;
+        }).join("")
+      : '<p class="stats-empty">لا توجد مهام غير منجزة.</p>';
+  }
+  return "";
+}
+
 function renderLectureProgressStats() {
   const box = document.getElementById("lectureProgressStats");
   if (!box) return;
 
+  const now = new Date();
   const validLectureIds = new Set(lectures.map(lecture => String(lecture.id)));
   const linkedCards = cards.filter(card => card.lectureId && validLectureIds.has(String(card.lectureId)));
   const linkedQuizzes = manualQuizzes.filter(quiz => quiz.lectureId && validLectureIds.has(String(quiz.lectureId)));
   const linkedTasks = studyPlan.filter(task => task.lectureId && validLectureIds.has(String(task.lectureId)));
   const completedTasks = linkedTasks.filter(task => task.completed).length;
   const taskProgress = linkedTasks.length ? Math.round(completedTasks / linkedTasks.length * 100) : 0;
+  const completedLectures = lectures.filter(lecture => {
+    const lectureTasks = linkedTasks.filter(task => String(task.lectureId) === String(lecture.id));
+    const lectureCards = linkedCards.filter(card => String(card.lectureId) === String(lecture.id));
+    const hasRequirements = lectureTasks.length > 0 || lectureCards.length > 0;
+    return hasRequirements &&
+      lectureTasks.every(task => task.completed) &&
+      lectureCards.every(card => isLectureCardCompleted(card, now));
+  });
+
+  const cardSubjectMap = new Map();
+  linkedCards.forEach(card => {
+    const subject = resolveLectureSubject(card.subject || "عام");
+    if (!cardSubjectMap.has(subject)) cardSubjectMap.set(subject, {subject,total:0,review:0,due:0,learning:0,newCards:0});
+    const item = cardSubjectMap.get(subject);
+    item.total++;
+    const status = getLectureCardFsrsStatus(card, now);
+    if (status === "review") item.review++;
+    else if (status === "due") item.due++;
+    else if (status === "learning") item.learning++;
+    else item.newCards++;
+  });
+  const data = {
+    completedLectures,
+    linkedQuizzes,
+    cardSubjectSummary: [...cardSubjectMap.values()].sort((a,b)=>a.subject.localeCompare(b.subject,"ar")),
+    pendingTasks: studyPlan.filter(task => !task.completed)
+  };
+  const open = lectureProgressExpanded;
+  const detailTitle = {lectures:"المحاضرات المنجزة",quizzes:"الاختبارات المرتبطة",cards:"ملخص البطاقات حسب المادة",tasks:"المهام غير المنجزة"}[open] || "";
+  const detail = open ? `<section class="lecture-progress-details" aria-live="polite"><div class="lecture-progress-details-head"><strong>${detailTitle}</strong><button type="button" class="lecture-progress-close" onclick="toggleLectureProgressDetails('')" aria-label="إغلاق التفاصيل">إغلاق</button></div><div class="lecture-progress-details-list">${renderLectureProgressDetails(open,data)}</div></section>` : "";
 
   box.innerHTML = `
     <div class="lecture-progress-metrics">
-      <div class="lecture-progress-metric"><strong>${lectures.length}</strong><span>محاضرة</span></div>
-      <div class="lecture-progress-metric"><strong>${linkedQuizzes.length}</strong><span>اختبار مرتبط</span></div>
-      <div class="lecture-progress-metric"><strong>${linkedCards.length}</strong><span>بطاقة مرتبطة</span></div>
-      <div class="lecture-progress-metric"><strong>${completedTasks}<small> / ${linkedTasks.length}</small></strong><span>مهام منجزة</span></div>
+      <button type="button" class="lecture-progress-metric lecture-progress-metric-button" aria-expanded="${open === "lectures"}" aria-controls="lectureProgressDetails" onclick="toggleLectureProgressDetails('lectures')"><strong>${completedLectures.length}<small> / ${lectures.length}</small></strong><span>محاضرات منجزة</span></button>
+      <button type="button" class="lecture-progress-metric lecture-progress-metric-button" aria-expanded="${open === "quizzes"}" aria-controls="lectureProgressDetails" onclick="toggleLectureProgressDetails('quizzes')"><strong>${linkedQuizzes.length}</strong><span>اختبارات مرتبطة</span></button>
+      <button type="button" class="lecture-progress-metric lecture-progress-metric-button" aria-expanded="${open === "cards"}" aria-controls="lectureProgressDetails" onclick="toggleLectureProgressDetails('cards')"><strong>${linkedCards.length}</strong><span>بطاقات مرتبطة</span></button>
+      <button type="button" class="lecture-progress-metric lecture-progress-metric-button" aria-expanded="${open === "tasks"}" aria-controls="lectureProgressDetails" onclick="toggleLectureProgressDetails('tasks')"><strong>${data.pendingTasks.length}</strong><span>مهام متبقية</span></button>
     </div>
     <div class="lecture-progress-task">
       <div class="lecture-progress-task-head"><span>إنجاز المهام المرتبطة بالمحاضرات</span><strong>${linkedTasks.length ? taskProgress + "%" : "—"}</strong></div>
       <div class="lecture-progress-track"><span style="width:${taskProgress}%"></span></div>
       <p>${linkedTasks.length ? `أنجزت ${completedTasks} من أصل ${linkedTasks.length} مهمة مرتبطة.` : "اربط مهامك بالمحاضرات لتظهر نسبة الإنجاز هنا."}</p>
     </div>
+    ${detail ? detail.replace('class="lecture-progress-details"', 'id="lectureProgressDetails" class="lecture-progress-details"') : ""}
   `;
 }
 
