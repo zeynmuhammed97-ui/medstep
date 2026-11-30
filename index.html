@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
-  <link rel="stylesheet" href="style.css?v=20261130-20" />
+  <link rel="stylesheet" href="style.css?v=20261130-21" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -142,55 +142,53 @@
     </section><section id="statsSection" class="card-panel stats-section">
       <div class="section-head">
         <div>
-          <h2>📊 إحصائيات الدراسة</h2>
-          <p class="stats-subtitle">تابع تقدمك وحالة بطاقاتك</p>
+          <h2>إحصائيات الدراسة</h2>
+          <p class="stats-subtitle">ملخص سريع لنشاطك الدراسي</p>
         </div>
       </div>
 
       <div class="stats-overview">
         <div class="stat-card stat-total">
-          <span class="stat-icon">🗂️</span>
-          <div class="stat-info">
-            <span class="stat-label">إجمالي البطاقات</span>
-            <strong id="statTotalCards">—</strong>
-          </div>
+          <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></span>
+          <div class="stat-info"><span class="stat-label">إجمالي البطاقات</span><strong id="statTotalCards">—</strong></div>
         </div>
-
         <div class="stat-card stat-new">
-          <span class="stat-icon">✨</span>
-          <div class="stat-info">
-            <span class="stat-label">بطاقات جديدة</span>
-            <strong id="statNewCards">—</strong>
-          </div>
+          <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="m5 5 14 14M19 5 5 19"/></svg></span>
+          <div class="stat-info"><span class="stat-label">بطاقات جديدة</span><strong id="statNewCards">—</strong></div>
         </div>
-
         <div class="stat-card stat-due">
-          <span class="stat-icon">⏰</span>
-          <div class="stat-info">
-            <span class="stat-label">مستحقة اليوم</span>
-            <strong id="statDueCards">—</strong>
-          </div>
+          <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span>
+          <div class="stat-info"><span class="stat-label">مستحقة اليوم</span><strong id="statDueCards">—</strong></div>
         </div>
-
         <div class="stat-card stat-future">
-          <span class="stat-icon">📅</span>
-          <div class="stat-info">
-            <span class="stat-label">مؤجلة للمستقبل</span>
-            <strong id="statFutureCards">—</strong>
-          </div>
+          <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 10h17"/></svg></span>
+          <div class="stat-info"><span class="stat-label">مؤجلة للمستقبل</span><strong id="statFutureCards">—</strong></div>
         </div>
       </div>
 
+      <section class="lecture-progress-panel" aria-label="تقدم المحاضرات">
+        <div class="lecture-progress-heading">
+          <div class="lecture-progress-title">
+            <span class="lecture-progress-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 5.5v13A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 10h7"/></svg></span>
+            <div><h3>تقدم المحاضرات</h3><p>ملخص سريع لما أنجزته داخل محاضراتك</p></div>
+          </div>
+          <button type="button" class="lecture-progress-open" onclick="openDrawerTab('lect')">استعراض المحاضرات <span aria-hidden="true">←</span></button>
+        </div>
+        <div id="lectureProgressStats" class="lecture-progress-content" aria-live="polite">
+          <span class="lecture-progress-loading">جارٍ حساب تقدم المحاضرات...</span>
+        </div>
+      </section>
+
       <div class="stats-details-grid">
         <div class="stats-panel">
-          <h3>📌 حالة البطاقات</h3>
+          <h3>حالة البطاقات</h3>
           <div id="cardStatusStats" class="card-status-stats">
             <p class="stats-empty">سيظهر توزيع البطاقات بعد ربط الإحصائيات.</p>
           </div>
         </div>
 
         <div class="stats-panel">
-          <h3>📚 أداء المواد</h3>
+          <h3>أداء المواد</h3>
           <div id="subjectStats" class="subject-stats">
             <p class="stats-empty">ستظهر إحصائيات كل مادة هنا.</p>
           </div>
@@ -199,14 +197,14 @@
 
       <div class="stats-details-grid">
         <div class="stats-panel">
-          <h3>📈 نشاط المراجعة</h3>
+          <h3>نشاط المراجعة</h3>
           <div id="reviewActivityStats" class="review-activity-stats">
             <p class="stats-empty">سيظهر سجل نشاط المراجعة هنا.</p>
           </div>
         </div>
 
         <div class="stats-panel">
-          <h3>🎯 نتائج المراجعة</h3>
+          <h3>نتائج المراجعة</h3>
           <div id="reviewPerformanceStats" class="review-performance-stats">
             <p class="stats-empty">ستظهر نسبة نجاح التذكر بعد توفر سجل المراجعات.</p>
           </div>
@@ -512,6 +510,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261130-25"></script>
+  <script src="app.js?v=20261130-26"></script>
 </body>
 </html>
