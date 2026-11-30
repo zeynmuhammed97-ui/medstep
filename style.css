@@ -3144,3 +3144,25 @@ body:not(.light-mode) .planner-task-check { color: #FFD60A; }
   font-weight: 750;
 }
 .planner-task-lecture { overflow-wrap: anywhere; }
+
+
+/* Lecture details workspace */
+.lecture-details-panel { display:flex; flex-direction:column; gap:12px; margin-top:12px; }
+.lecture-details-top,.lecture-details-section-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.lecture-details-subject,.lecture-details-count { color:var(--text-muted); font-size:.78rem; font-weight:750; }
+.lecture-details-hero { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:14px; border:1px solid var(--panel-border); border-radius:14px; background:var(--bg-soft); }
+.lecture-details-file-icon { display:grid; place-items:center; width:46px; height:46px; border-radius:12px; background:var(--panel-bg); font-size:1.5rem; }
+.lecture-details-title { flex:1 1 180px; min-width:0; }
+.lecture-details-title h3 { margin:0 0 4px; overflow-wrap:anywhere; font-size:1rem; }
+.lecture-details-title p,.lecture-details-muted { margin:0; color:var(--text-muted); font-size:.76rem; }
+.lecture-details-section { display:flex; flex-direction:column; gap:9px; padding:13px; border:1px solid var(--panel-border); border-radius:13px; background:var(--panel-bg); }
+.lecture-details-section h4 { margin:0; font-size:.9rem; }
+.lecture-details-placeholder,.lecture-details-empty { margin:0; padding:12px; border-radius:9px; background:var(--bg-soft); color:var(--text-muted); font-size:.8rem; line-height:1.7; }
+.lecture-details-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 10px; border:1px solid var(--panel-border); border-radius:10px; background:var(--bg-soft); }
+.lecture-details-row > div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.lecture-details-row strong,.lecture-details-card strong { font-size:.82rem; overflow-wrap:anywhere; }
+.lecture-details-row small { color:var(--text-muted); font-size:.72rem; }
+.lecture-details-row.is-completed strong { text-decoration:line-through; opacity:.65; }
+.lecture-details-card { padding:10px; border:1px solid var(--panel-border); border-radius:10px; background:var(--bg-soft); }
+.lecture-details-card p { margin:6px 0 0; color:var(--text-muted); font-size:.8rem; line-height:1.7; white-space:pre-wrap; }
+@media(max-width:520px){.lecture-details-hero{align-items:flex-start}.lecture-details-hero>.btn{width:100%}.lecture-details-row{align-items:flex-start}.lecture-details-row button{flex:0 0 auto}}
