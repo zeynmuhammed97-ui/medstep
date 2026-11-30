@@ -120,6 +120,7 @@
 
       <div class="header-actions">
         <button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">▶ مراجعة</button>
+        <label class="palette-switch" for="paletteSelect"><span>الهوية</span><select id="paletteSelect" aria-label="اختيار الهوية اللونية" onchange="setMedStepPalette(this.value)"><option value="professional">الأزرق الطبي</option><option value="elegant">الموف الطبي</option></select></label>
         <button type="button" id="themeToggleBtn" class="icon-btn" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع">🌙</button>
       </div>
     </header>
