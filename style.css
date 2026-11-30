@@ -3020,3 +3020,20 @@ body:not(.light-mode) .planner-task-check { color: #FFD60A; }
   font-size: .76rem;
   line-height: 1.5;
 }
+
+
+/* Linked lecture label on review cards */
+.card-lecture-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  margin: 5px 0 2px;
+  padding: 4px 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  color: var(--text-muted);
+  font-size: .72rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
