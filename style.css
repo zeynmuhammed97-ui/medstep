@@ -2983,3 +2983,19 @@ body:not(.light-mode) .planner-task-check { color: #FFD60A; }
   .planner-week-nav button { flex: 1 1 auto; }
   .planner-week-grid { grid-template-columns: repeat(7, minmax(175px, 1fr)); }
 }
+
+
+/* Full MedStep backup and restore */
+.medstep-backup-panel { border: 1px solid var(--panel-border); }
+.medstep-backup-info {
+  display: flex; flex-direction: column; gap: 5px; margin: 0 0 14px;
+  padding: 12px 14px; border-radius: 10px; background: var(--bg-soft);
+  color: var(--text-muted); font-size: .84rem;
+}
+.medstep-backup-info strong { color: var(--text-main); }
+.medstep-backup-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.medstep-restore-label { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+@media (max-width: 620px) {
+  .medstep-backup-actions { flex-direction: column; }
+  .medstep-backup-actions > * { width: 100%; }
+}
