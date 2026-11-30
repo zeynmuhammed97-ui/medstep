@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
-  <link rel="stylesheet" href="style.css?v=20261130-11" />
+  <link rel="stylesheet" href="style.css?v=20261130-12" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -406,7 +406,20 @@
           </section>
 
           <section class="card-panel">
-            <div class="section-head"><h2>➕ إضافة مهمة دراسية</h2></div>
+            <section class="card-panel planner-week-section">
+  <div class="section-head planner-week-head">
+    <div><h2>📅 العرض الأسبوعي</h2><p class="stats-subtitle">شاهد مهامك الموزعة والوقت المتبقي لكل يوم.</p></div>
+    <div class="planner-week-nav">
+      <button type="button" class="btn-small-ghost" onclick="changeStudyPlannerWeek(-1)">→ السابق</button>
+      <button type="button" class="btn-small-ghost" onclick="changeStudyPlannerWeek(0)">هذا الأسبوع</button>
+      <button type="button" class="btn-small-ghost" onclick="changeStudyPlannerWeek(1)">التالي ←</button>
+    </div>
+  </div>
+  <p id="plannerWeekRange" class="planner-week-range"></p>
+  <div id="plannerWeekGrid" class="planner-week-grid"></div>
+</section>
+
+<div class="section-head"><h2>➕ إضافة مهمة دراسية</h2></div>
             <div class="planner-form-grid">
               <div class="field-group planner-field-wide">
                 <label for="studyTaskTitle">المهمة أو المحاضرة</label>
@@ -472,6 +485,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261130-13"></script>
+  <script src="app.js?v=20261130-14"></script>
 </body>
 </html>
