@@ -2695,6 +2695,21 @@ function renderLectureDetailsGroup(title, count, content, emptyText) {
   </section>`;
 }
 
+function getLectureSummaries() {
+  try { const data = JSON.parse(localStorage.getItem("medstep_lecture_summaries") || "{}"); return data && typeof data === "object" && !Array.isArray(data) ? data : {}; } catch (error) { return {}; }
+}
+function saveLectureSummary(lectureId) {
+  const input = document.getElementById("lectureSummaryInput"), status = document.getElementById("lectureSummaryStatus"), savedAt = document.getElementById("lectureSummarySavedAt");
+  if (!input || !lectures.some(item => String(item.id) === String(lectureId))) return;
+  try { const summaries = getLectureSummaries(), value = input.value.trim(); if (value) summaries[String(lectureId)] = { text: value, updatedAt: new Date().toISOString() }; else delete summaries[String(lectureId)]; localStorage.setItem("medstep_lecture_summaries", JSON.stringify(summaries)); if (status) status.textContent = "تم الحفظ"; if (savedAt) savedAt.textContent = value ? "آخر حفظ: " + new Date(summaries[String(lectureId)].updatedAt).toLocaleString("ar") : "تم حذف الملخص الفارغ"; } catch (error) { if (status) status.textContent = "تعذر الحفظ"; alert("تعذّر حفظ الملخص. تحقق من مساحة التخزين في المتصفح."); }
+}
+function prepareLectureAction(action, lectureId) {
+  const lecture = lectures.find(item => String(item.id) === String(lectureId)); if (!lecture) return; const subject = resolveLectureSubject(lecture.subject || "غير مصنف");
+  if (action === "card") { showAppView("cards"); const select = document.getElementById("subject"); if (select) select.value = subject; renderCardLectureOptions(String(lecture.id)); const field = document.getElementById("question"); field?.scrollIntoView({ behavior: "smooth", block: "center" }); field?.focus({ preventScroll: true }); return; }
+  if (action === "quiz") { showAppView("quizzes"); const select = document.getElementById("manualQuizSubject"); if (select) select.value = subject; renderManualQuizLectureOptions(String(lecture.id)); const field = document.getElementById("manualQuizTitle"); if (field) field.value = "اختبار: " + (lecture.name || "محاضرة"); field?.scrollIntoView({ behavior: "smooth", block: "center" }); field?.focus({ preventScroll: true }); return; }
+  if (action === "task") { showAppView("planner"); const title = document.getElementById("studyTaskTitle"), subjectInput = document.getElementById("studyTaskSubject"); if (title && !title.value.trim()) title.value = "مراجعة: " + (lecture.name || "محاضرة"); if (subjectInput) subjectInput.value = subject; renderStudyTaskLectureOptions(String(lecture.id)); const select = document.getElementById("studyTaskLecture"); if (select) select.value = String(lecture.id); title?.scrollIntoView({ behavior: "smooth", block: "center" }); title?.focus({ preventScroll: true }); }
+}
+
 function renderLectureDetails() {
   const panel = document.getElementById("lectureDetailsPanel");
   if (!panel || !activeLectureDetailsId) return;
@@ -2709,6 +2724,8 @@ function renderLectureDetails() {
   const sizeLabel = Number.isFinite(Number(lecture.sizeKB)) ? Number(lecture.sizeKB).toLocaleString("ar") + " KB" : "غير محدد";
   const typeLabel = escapeHTML(lecture.type || "ملف محاضرة");
   const fileAvailable = Boolean(lecture.sessionUrl || sessionLectureUrls.get(String(lecture.id)) || lecture.dataUrl);
+
+  const savedSummary = getLectureSummaries()[String(lecture.id)] || null;
 
   panel.hidden = false;
   panel.innerHTML = `
@@ -2725,18 +2742,33 @@ function renderLectureDetails() {
       <button type="button" class="btn btn-primary" onclick="openLecture('${escapeAttr(lecture.id)}')" ${fileAvailable ? "" : "disabled"}>${fileAvailable ? "فتح ملف المحاضرة" : "الملف غير متاح حالياً"}</button>
     </section>
     <section class="lecture-details-section">
-      <div class="lecture-details-section-head"><h4>📊 إنجاز المحاضرة</h4><strong>${completedTasks} / ${linkedTasks.length} مهمة</strong></div>
+      <div class="lecture-details-section-head"><h4>📊 إنجاز المحاضرة</h4><strong>${completedTasks} / ${linkedTasks.length} مهمة مكتملة</strong></div>
+      <div class="lecture-details-resource-stats"><span><strong>${linkedCards.length}</strong> بطاقة مراجعة</span><span><strong>${linkedQuizzes.length}</strong> اختبار</span><span><strong>${linkedTasks.length}</strong> مهمة</span></div>
       <div class="planner-progress-track"><div class="planner-progress-fill" style="width:${progress}%"></div></div>
-      <p class="lecture-details-muted">${linkedTasks.length ? "إنجاز المهام المرتبطة: " + progress + "%" : "لا توجد مهام دراسية مرتبطة بهذه المحاضرة بعد."}</p>
+      <p class="lecture-details-muted">${linkedTasks.length ? "إنجاز المهام المرتبطة: " + progress + "%" : "أضف مهاماً للمحاضرة لتتابع نسبة إنجازها."}</p>
     </section>
-    <section class="lecture-details-section">
-      <div class="lecture-details-section-head"><h4>📝 ملخص المحاضرة</h4><span class="lecture-details-count">قريباً</span></div>
-      <div class="lecture-details-placeholder">سيُضاف هنا عرض الملخص وحفظه وتعديله بعد تطوير أداة التلخيص وربطها بمحتوى المحاضرة.</div>
+    <section class="lecture-details-section lecture-summary-editor">
+      <div class="lecture-details-section-head"><h4>📝 ملخص المحاضرة</h4><span class="lecture-details-count" id="lectureSummaryStatus">قابل للتحرير</span></div>
+      <p class="lecture-details-muted">اكتب أهم الأفكار والنقاط التي تريد تذكرها. يُحفظ الملخص في هذا المتصفح ويمكنك تعديله لاحقاً.</p>
+      <textarea id="lectureSummaryInput" class="lecture-summary-input" rows="7" maxlength="30000" placeholder="اكتب ملخص المحاضرة هنا..."></textarea>
+      <div class="lecture-summary-actions"><span id="lectureSummarySavedAt" class="lecture-details-muted"></span><button type="button" class="btn btn-primary" onclick="saveLectureSummary(&quot;${escapeAttr(lecture.id)}&quot;)">حفظ الملخص</button></div>
+    </section>
+    <section class="lecture-details-section lecture-workflow-section">
+      <div class="lecture-details-section-head"><h4>🚀 تابع دراسة هذه المحاضرة</h4><span class="lecture-details-count">إجراءات سريعة</span></div>
+      <div class="lecture-workflow-actions">
+        <button type="button" onclick="prepareLectureAction(&quot;card&quot;,&quot;${escapeAttr(lecture.id)}&quot;)"><span>＋</span><strong>إضافة بطاقة</strong><small>اربط سؤالاً وجواباً بالمحاضرة</small></button>
+        <button type="button" onclick="prepareLectureAction(&quot;quiz&quot;,&quot;${escapeAttr(lecture.id)}&quot;)"><span>✎</span><strong>إنشاء اختبار</strong><small>جهّز أسئلة خاصة بالمحاضرة</small></button>
+        <button type="button" onclick="prepareLectureAction(&quot;task&quot;,&quot;${escapeAttr(lecture.id)}&quot;)"><span>✓</span><strong>إضافة مهمة</strong><small>أضف خطوة إلى خطتك الدراسية</small></button>
+      </div>
     </section>
     ${renderLectureDetailsGroup("🧠 الاختبارات المرتبطة", linkedQuizzes.length, linkedQuizzes.map(quiz => `<article class="lecture-details-row"><div><strong>${escapeHTML(quiz.title || "اختبار بلا عنوان")}</strong><small>${Array.isArray(quiz.questions) ? quiz.questions.length : 0} سؤال</small></div><button type="button" class="btn-small-ghost" onclick="startManualQuiz('${escapeAttr(quiz.id)}')">ابدأ</button></article>`).join(""), "لا توجد اختبارات مرتبطة بهذه المحاضرة.")}
     ${renderLectureDetailsGroup("🗂️ البطاقات المرتبطة", linkedCards.length, linkedCards.map((card,index) => `<article class="lecture-details-card"><strong>${index+1}. ${escapeHTML(card.question || "بطاقة بلا سؤال")}</strong><p>${escapeHTML(card.answer || "")}</p></article>`).join(""), "لا توجد بطاقات مرتبطة بهذه المحاضرة.")}
     ${renderLectureDetailsGroup("🗓️ مهام الدراسة", linkedTasks.length, linkedTasks.map(task => `<article class="lecture-details-row ${task.completed ? "is-completed" : ""}"><div><strong>${escapeHTML(task.title || "مهمة دراسية")}</strong><small>${Math.max(0, Number(task.duration) || 0)} دقيقة · الموعد: ${escapeHTML(task.date || "غير محدد")}</small></div><button type="button" class="btn-small-ghost" onclick="toggleStudyTask('${escapeAttr(task.id)}');renderLectureDetails()">${task.completed ? "إلغاء الإنجاز" : "تم الإنجاز"}</button></article>`).join(""), "لا توجد مهام مرتبطة بهذه المحاضرة.")}
   `;
+  const summaryInput = document.getElementById("lectureSummaryInput"), summaryStatus = document.getElementById("lectureSummaryStatus"), summarySavedAt = document.getElementById("lectureSummarySavedAt");
+  if (summaryInput) summaryInput.value = savedSummary?.text || "";
+  if (summaryStatus) summaryStatus.textContent = savedSummary ? "محفوظ" : "قابل للتحرير";
+  if (summarySavedAt && savedSummary?.updatedAt) summarySavedAt.textContent = "آخر حفظ: " + new Date(savedSummary.updatedAt).toLocaleString("ar");
 }
 
 // =====================================
