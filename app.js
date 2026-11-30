@@ -4,7 +4,8 @@ const STORAGE_KEYS = {
   lectures: "medstep_lectures",
   theme: "medstep_theme",
   quizSettings: "medstep_quiz_settings",
-  studyPlan: "medstep_study_plan"
+  studyPlan: "medstep_study_plan",
+  studyPlanSettings: "medstep_study_plan_settings"
 };
 
 function safeLoadArray(key) {
@@ -19,6 +20,7 @@ function safeLoadArray(key) {
 let cards = safeLoadArray(STORAGE_KEYS.cards);
 let lectures = safeLoadArray(STORAGE_KEYS.lectures);
 let studyPlan = safeLoadArray(STORAGE_KEYS.studyPlan);
+let studyPlanSettings = (() => { try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.studyPlanSettings)) || {}; } catch (e) { return {}; } })();
 
 const DEFAULT_LECTURE_SUBJECTS = [
   "تشريح 1", "تشريح 2", "فيزيولوجيا", "نسج",
@@ -2763,6 +2765,7 @@ function initStudyPlanner() {
       `<option value="${escapeAttr(name)}"></option>`
     ).join("");
   }
+  loadStudyPlannerSettings();
   renderStudyPlanner();
 }
 
@@ -2850,6 +2853,116 @@ function getStudyWeekBounds(date = new Date()) {
   return { start: getLocalDateString(start), end: getLocalDateString(end) };
 }
 
+
+function getPlannerSettingsFromUI() {
+  const hours = Number(document.getElementById("plannerDailyHours")?.value);
+  const days = [...document.querySelectorAll('input[name="plannerDay"]:checked')]
+    .map(input => Number(input.value));
+  if (!Number.isFinite(hours) || hours < 0.25 || hours > 24) {
+    return { error: "حدد عدد ساعات بين 0.25 و24 ساعة يومياً." };
+  }
+  if (!days.length) return { error: "اختر يوماً واحداً على الأقل للدراسة." };
+  return { dailyHours: hours, days };
+}
+
+function saveStudyPlannerSettings() {
+  const status = document.getElementById("plannerScheduleStatus");
+  const settings = getPlannerSettingsFromUI();
+  if (settings.error) {
+    if (status) status.textContent = settings.error;
+    return false;
+  }
+  const previous = studyPlanSettings;
+  studyPlanSettings = settings;
+  try {
+    localStorage.setItem(STORAGE_KEYS.studyPlanSettings, JSON.stringify(studyPlanSettings));
+    if (status) status.textContent = "تم حفظ ساعات الدراسة وأيامك المفضلة.";
+    return true;
+  } catch (error) {
+    studyPlanSettings = previous;
+    if (status) status.textContent = "تعذّر حفظ الإعدادات في هذا المتصفح.";
+    return false;
+  }
+}
+
+function loadStudyPlannerSettings() {
+  const hours = document.getElementById("plannerDailyHours");
+  if (hours) hours.value = String(studyPlanSettings.dailyHours || 4);
+  const selectedDays = Array.isArray(studyPlanSettings.days)
+    ? studyPlanSettings.days.map(Number)
+    : [1, 2, 3, 4, 5];
+  document.querySelectorAll('input[name="plannerDay"]').forEach(input => {
+    input.checked = selectedDays.includes(Number(input.value));
+  });
+}
+
+function generateStudySchedule() {
+  const status = document.getElementById("plannerScheduleStatus");
+  const settings = getPlannerSettingsFromUI();
+  if (settings.error) {
+    if (status) status.textContent = settings.error;
+    return;
+  }
+  const pending = studyPlan
+    .filter(task => !task.completed)
+    .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) ||
+      String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+  if (!pending.length) {
+    if (status) status.textContent = "لا توجد مهام غير منجزة لتوزيعها.";
+    return;
+  }
+
+  const capacity = settings.dailyHours * 60;
+  const allocations = new Map();
+  const assignments = new Map();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  for (const task of pending) {
+    const duration = Math.max(5, Number(task.duration) || 45);
+    let placed = false;
+    const due = task.date ? new Date(task.date + "T00:00:00") : new Date(today);
+    if (due < today) due.setTime(today.getTime());
+    const cursor = new Date(today);
+
+    while (cursor <= due) {
+      const day = cursor.getDay();
+      const dateKey = getLocalDateString(cursor);
+      const used = allocations.get(dateKey) || 0;
+      if (settings.days.includes(day) && duration <= capacity && used + duration <= capacity) {
+        allocations.set(dateKey, used + duration);
+        assignments.set(String(task.id), dateKey);
+        placed = true;
+        break;
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    if (!placed) assignments.set(String(task.id), "");
+  }
+
+  const previous = studyPlan.map(task => task.scheduledDate);
+  studyPlan.forEach(task => {
+    if (!task.completed && assignments.has(String(task.id))) {
+      task.scheduledDate = assignments.get(String(task.id)) || "";
+    }
+  });
+  if (!saveStudyPlan()) {
+    studyPlan.forEach((task, index) => { task.scheduledDate = previous[index]; });
+    return;
+  }
+  studyPlanSettings = settings;
+  try { localStorage.setItem(STORAGE_KEYS.studyPlanSettings, JSON.stringify(studyPlanSettings)); } catch (e) {}
+
+  const scheduled = [...assignments.values()].filter(Boolean).length;
+  const unscheduled = pending.length - scheduled;
+  if (status) status.textContent = unscheduled
+    ? `تم توزيع ${scheduled} مهمة، وبقيت ${unscheduled} دون موعد مناسب قبل مواعيدها النهائية. جرّب زيادة الساعات أو أيام الدراسة.`
+    : `تم توزيع جميع المهام (${scheduled}) وفق الساعات والأيام التي اخترتها.`;
+  const filter = document.getElementById("studyPlannerFilter");
+  if (filter) filter.value = "scheduled";
+  renderStudyPlanner();
+}
+
 function renderStudyPlanner() {
   const list = document.getElementById("studyPlannerList");
   if (!list) return;
@@ -2883,6 +2996,7 @@ function renderStudyPlanner() {
   let visible = [...studyPlan];
   if (filter === "today") visible = visible.filter(task => task.date === today);
   if (filter === "week") visible = visible.filter(task => task.date >= week.start && task.date < week.end);
+  if (filter === "scheduled") visible = visible.filter(task => Boolean(task.scheduledDate));
   if (filter === "pending") visible = visible.filter(task => !task.completed);
   if (filter === "completed") visible = visible.filter(task => task.completed);
 
@@ -2906,6 +3020,7 @@ function renderStudyPlanner() {
         ? new Date(taskDate + "T00:00:00").toLocaleDateString("ar", { weekday: "long", day: "numeric", month: "short" })
         : "موعد غير محدد";
     const overdue = !task.completed && taskDate && taskDate < today;
+    const scheduledLabel = task.scheduledDate ? new Date(task.scheduledDate + "T00:00:00").toLocaleDateString("ar", { weekday: "long", day: "numeric", month: "short" }) : "";
     return `
       <article class="planner-task ${task.completed ? "is-completed" : ""} ${overdue ? "is-overdue" : ""}">
         <button type="button" class="planner-task-check" onclick="toggleStudyTask('${safeId}')" aria-label="${task.completed ? "إلغاء الإنجاز" : "تحديد كمكتملة"}">${task.completed ? "✓" : ""}</button>
@@ -2913,7 +3028,8 @@ function renderStudyPlanner() {
           <strong>${escapeHTML(task.title || "مهمة دراسية")}</strong>
           <div class="planner-task-meta">
             <span>📚 ${escapeHTML(task.subject || "عام")}</span>
-            <span>📅 ${escapeHTML(dateLabel)}</span>
+            <span>📅 الموعد النهائي: ${escapeHTML(dateLabel)}</span>
+            ${scheduledLabel ? `<span>🗓️ الجدول: ${escapeHTML(scheduledLabel)}</span>` : ""}
             <span>⏱️ ${Math.max(0, Number(task.duration) || 0)} دقيقة</span>
             ${overdue ? '<span class="planner-overdue-label">متأخرة</span>' : ""}
           </div>
