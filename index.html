@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
-  <link rel="stylesheet" href="style.css?v=20261130-12" />
+  <link rel="stylesheet" href="style.css?v=20261130-13" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -211,7 +211,23 @@
           </div>
         </div>
       </div>
-    </section><section class="card-panel">
+    </section><section class="card-panel medstep-backup-panel">
+      <div class="section-head">
+        <div><h2>🛡️ حماية تقدمك الدراسي</h2><p class="stats-subtitle">احفظ نسخة من بياناتك واستعدها عند الحاجة، حتى أثناء تطوير الموقع.</p></div>
+      </div>
+      <div class="medstep-backup-info">
+        <strong>النسخة تشمل:</strong>
+        <span>المحاضرات والبطاقات وسجل المراجعة والإعدادات ومخطط الدراسة والمواد.</span>
+      </div>
+      <div class="medstep-backup-actions">
+        <button type="button" class="btn btn-primary" onclick="exportFullMedStepBackup()">⬇ تنزيل نسخة احتياطية كاملة</button>
+        <label class="btn btn-ghost medstep-restore-label">⬆ استعادة نسخة احتياطية
+          <input type="file" accept=".json,application/json" onchange="importFullMedStepBackup(event)" hidden>
+        </label>
+      </div>
+      <p id="medstepBackupStatus" class="quiz-settings-status" aria-live="polite">ننصحك بتنزيل نسخة احتياطية بعد كل جلسة دراسة مهمة.</p>
+    </section>
+    <section class="card-panel">
       <div class="section-head">
         <h2>🗂️ المواد</h2>
         <div class="backup-actions">
@@ -485,6 +501,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261130-14"></script>
+  <script src="app.js?v=20261130-15"></script>
 </body>
 </html>
