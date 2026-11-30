@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
-  <link rel="stylesheet" href="style.css?v=20261130-31" />
+  <link rel="stylesheet" href="style.css?v=20261130-32" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -153,7 +153,42 @@
         </details>
 </nav>
       <main class="workspace-main">
-        <div id="homeView" class="app-view active"><section id="reviewSection" class="card-panel review-section" style="display: none;">
+        <div id="homeView" class="app-view active">
+          <section class="home-welcome-panel">
+            <div class="home-welcome-copy">
+              <span class="home-eyebrow">MEDSTEP · YOUR STUDY SPACE</span>
+              <p id="homeWelcomeDate" class="home-welcome-date"></p>
+              <h2>جاهز لخطوة جديدة في دراستك؟</h2>
+              <p class="home-welcome-description">رتّب أولوياتك، راجع ما حان موعده، وتقدّم خطوة بخطوة.</p>
+              <div class="home-welcome-actions">
+                <button type="button" class="home-primary-action" onclick="startReview()">ابدأ المراجعة الآن <span aria-hidden="true">←</span></button>
+                <button type="button" class="home-secondary-action" onclick="showAppView('planner')">افتح خطة الدراسة</button>
+              </div>
+            </div>
+            <div class="home-welcome-mark" aria-hidden="true"><span>✚</span><small>LEARN · REVIEW · GROW</small></div>
+          </section>
+          <section class="home-dashboard-grid" aria-label="ملخص الدراسة">
+            <article class="home-metric-card home-metric-due"><span class="home-metric-icon">↻</span><span class="home-metric-label">بطاقات جاهزة للمراجعة</span><strong id="homeDueCards">0</strong><small id="homeDueHint">ابدأ بتثبيت معلوماتك</small></article>
+            <article class="home-metric-card"><span class="home-metric-icon">✓</span><span class="home-metric-label">مهام اليوم</span><strong id="homeTasksCount">0</strong><small id="homeTasksHint">لا توجد مهام متبقية</small></article>
+            <article class="home-metric-card"><span class="home-metric-icon">▤</span><span class="home-metric-label">محاضراتك</span><strong id="homeLecturesCount">0</strong><small>في مكتبتك الدراسية</small></article>
+          </section>
+          <section class="home-progress-panel">
+            <div class="home-panel-heading"><div><span class="home-section-eyebrow">TODAY'S PROGRESS</span><h3>إنجازك اليوم</h3></div><strong id="homeProgressPercent">0%</strong></div>
+            <div class="home-progress-track"><span id="homeProgressBar"></span></div>
+            <p id="homeProgressCaption">ابدأ بمهمة صغيرة لتسجل أول إنجاز اليوم.</p>
+          </section>
+          <section class="home-content-grid">
+            <article class="home-content-card home-today-card">
+              <div class="home-panel-heading"><div><span class="home-section-eyebrow">YOUR PRIORITIES</span><h3>أولويات اليوم</h3></div><button type="button" class="home-text-link" onclick="showAppView('planner')">كل المهام ←</button></div>
+              <div id="homeTodayTasks" class="home-today-tasks"></div>
+            </article>
+            <article class="home-content-card home-resume-card">
+              <div class="home-panel-heading"><div><span class="home-section-eyebrow">PICK UP WHERE YOU LEFT OFF</span><h3>تابع دراستك</h3></div><span class="home-resume-icon">↗</span></div>
+              <div id="homeRecentLecture" class="home-recent-lecture"></div>
+              <button type="button" class="home-library-link" onclick="openDrawerTab('lect')">استعراض مكتبة المحاضرات <span>←</span></button>
+            </article>
+          </section>
+          <section id="reviewSection" class="card-panel review-section" style="display: none;">
       <div class="section-head">
         <h2>🎯 جلسة المراجعة</h2>
         <button type="button" class="btn-small-ghost" onclick="endReview()">إنهاء الجلسة</button>
@@ -533,6 +568,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261130-30"></script>
+  <script src="app.js?v=20261130-31"></script>
 </body>
 </html>
