@@ -3473,7 +3473,7 @@ function finishFocusQuiz() {
   const overlay = document.getElementById("quizFocusOverlay");
   const total = focusQuiz.questions.length;
   const score = focusQuiz.questions.reduce((sum, q, i) => sum + (focusQuizAnswers[i] === q.correctOption ? 1 : 0), 0);
-  if (focusQuizSource === "manual") saveLectureQuizResult(completedQuiz, completedQuestions, completedAnswers, score);
+  if (focusQuizSource === "manual" || focusQuizSource === "smart") saveLectureQuizResult(completedQuiz, completedQuestions, completedAnswers, score);
   const details = focusQuiz.questions.map((q, i) => {
     const chosen = focusQuizAnswers[i];
     const correct = q.correctOption;
@@ -4079,129 +4079,80 @@ function saveQuizSettings() {
   catch(error){if(status){status.textContent="تعذّر حفظ الإعدادات في هذا المتصفح.";status.className="quiz-settings-status is-warning";}}
 }
 
-const QUIZ_WORKER_URL = "https://medstep.zeynmuhammed97.workers.dev/generate";
+const QUIZ_WORKER_URL = "https://medstep-quiz.zeynmuhammed97.workers.dev/generate";
 const QUIZ_APPROVED_STORAGE_KEY = "medstep_approved_quiz_questions";
+let smartQuizMeta = null;
 
-function renderGeneratedQuizQuestions(questions) {
-  const output = document.getElementById("quizGeneratedQuestions");
-  if (!output) return;
-
-  output.innerHTML = questions.map((item, index) => {
-    const options = ["a", "b", "c", "d"].map(key => {
-      const isCorrect = key === item.correctOption;
-      return `
-        <li class="quiz-option ${isCorrect ? "is-correct" : ""}">
-          <strong>${key.toUpperCase()}.</strong>
-          <span>${escapeHTML(item.options[key])}</span>
-          ${isCorrect ? '<span class="quiz-correct-label">الإجابة الصحيحة</span>' : ""}
-        </li>`;
-    }).join("");
-
-    return `
-      <article class="quiz-generated-card">
-        <h3>السؤال ${index + 1}</h3>
-        <p class="quiz-generated-prompt">${escapeHTML(item.prompt)}</p>
-        <ol class="quiz-generated-options" type="a">${options}</ol>
-        <div class="quiz-generated-explanation">
-          <strong>التفسير:</strong>
-          <p>${escapeHTML(item.explanation)}</p>
-        </div>
-      </article>`;
+async function extractLectureTextForQuiz(lecture) {
+  if(!lecture) throw new Error("لم يتم العثور على المحاضرة.");
+  if(!(/pdf/i.test(String(lecture.type||""))||/\.pdf$/i.test(String(lecture.name||"")))) throw new Error("توليد الاختبارات يدعم حالياً ملفات PDF فقط.");
+  if(!window.pdfjsLib) throw new Error("أداة قراءة PDF غير جاهزة. أعد تحميل الصفحة.");
+  const source=lecture.sessionUrl||sessionLectureUrls.get(String(lecture.id))||lecture.dataUrl;
+  if(!source) throw new Error("ملف المحاضرة غير متاح في هذه الجلسة. أعد رفع ملف PDF من جهازك.");
+  const response=await fetch(source); if(!response.ok) throw new Error("تعذّر الوصول إلى ملف المحاضرة. أعد رفعه ثم حاول مجدداً.");
+  const pdf=await window.pdfjsLib.getDocument({data:await response.arrayBuffer()}).promise;
+  if(pdf.numPages>50) throw new Error("المحاضرة تتجاوز حد 50 صفحة الحالي.");
+  const pages=[];
+  for(let n=1;n<=pdf.numPages;n++){
+    const page=await pdf.getPage(n), content=await page.getTextContent();
+    const items=content.items.filter(x=>typeof x.str==="string"&&x.str.trim()).map(x=>({str:x.str.trim(),x:x.transform?.[4]??0,y:x.transform?.[5]??0,dir:x.dir||"ltr"}));
+    items.sort((a,b)=>Math.abs(a.y-b.y)>3?b.y-a.y:(a.dir==="rtl"?b.x-a.x:a.x-b.x));
+    const text=items.map(x=>x.str).join(" ").replace(/\s+/g," ").trim();
+    if(text)pages.push("— الصفحة "+n+" —\n"+text);
+  }
+  const text=pages.join("\n\n").trim();
+  if(text.length<100)throw new Error("لم يُعثر على نص كافٍ. قد يكون PDF مصوّراً ويحتاج OCR، وهي ميزة غير متاحة حالياً.");
+  if(text.length>30000)throw new Error("نص المحاضرة يتجاوز حد 30 ألف حرف في الخدمة الحالية.");
+  return text;
+}
+function renderGeneratedQuizQuestions(questions){
+  const output=document.getElementById("quizGeneratedQuestions");if(!output)return;
+  output.innerHTML=questions.map((item,i)=>{
+    const opts=["a","b","c","d"].map(k=>'<li class="quiz-option '+(k===item.correctOption?"is-correct":"")+'"><strong>'+k.toUpperCase()+'.</strong><span>'+escapeHTML(item.options[k])+'</span>'+(k===item.correctOption?'<span class="quiz-correct-label">الإجابة الصحيحة</span>':"")+'</li>').join("");
+    return '<article class="quiz-generated-card"><h3>السؤال '+(i+1)+'</h3><p class="quiz-generated-prompt">'+escapeHTML(item.prompt)+'</p><ol class="quiz-generated-options" type="a">'+opts+'</ol><div class="quiz-generated-explanation"><strong>التفسير:</strong><p>'+escapeHTML(item.explanation||"—")+'</p></div></article>';
   }).join("");
-  output.hidden = false;
-  output.insertAdjacentHTML("beforeend", '<div class="smart-quiz-start-row"><button type="button" class="btn btn-primary" onclick="startSmartQuizFocus()">▶ ابدأ الاختبار بوضع التركيز</button></div>');
+  output.hidden=false;
+  output.insertAdjacentHTML("beforeend",'<div class="smart-quiz-start-row"><button type="button" class="btn btn-primary" onclick="startSmartQuizFocus()">▶ ابدأ الاختبار</button><button type="button" class="btn" onclick="saveGeneratedLectureQuiz()">💾 حفظ ضمن اختباراتي</button></div>');
 }
-
-function startSmartQuizFocus() {
-  if (!smartQuizQuestions.length) return;
-  const subject = document.getElementById("quizSubjectSelect")?.value || "الكل";
-  startFocusQuiz({
-    title: "الاختبار الذكي",
-    subject: subject === "الكل" ? "كل المواد" : subject,
-    questions: smartQuizQuestions
-  }, "smart");
+function startSmartQuizFocus(){
+  if(!smartQuizQuestions.length||!smartQuizMeta)return;
+  startFocusQuiz({id:smartQuizMeta.id,title:smartQuizMeta.title,subject:smartQuizMeta.subject,lectureId:smartQuizMeta.lectureId,durationMinutes:25,questions:smartQuizQuestions},"smart");
 }
-
-async function generateSmartQuiz() {
-  const status = document.getElementById("quizSettingsStatus");
-  const button = document.getElementById("quizGenerateBtn");
-  const output = document.getElementById("quizGeneratedQuestions");
-  const candidates = getQuizCandidateCards();
-
-  if (!status || !button || !output) return;
-
-  const requested = Number(document.getElementById("quizQuestionCount")?.value || 0);
-  const count = requested === 0 ? candidates.length : Math.min(requested, candidates.length);
-
-  if (!count) {
-    status.textContent = "لا توجد بطاقات مناسبة لتوليد الاختبار.";
-    status.className = "quiz-settings-status is-warning";
-    return;
-  }
-
-  const selected = [...candidates]
-    .sort(() => Math.random() - 0.5)
-    .slice(0, count);
-
-  button.disabled = true;
-  button.textContent = "جارٍ توليد الأسئلة...";
-  status.textContent = "يتصل MedStep بخدمة Cloudflare AI. قد يستغرق ذلك بعض الوقت.";
-  status.className = "quiz-settings-status";
-  output.hidden = true;
-  output.innerHTML = "";
-
-  try {
-    const allQuestions = [];
-
-    for (let i = 0; i < selected.length; i += 10) {
-      const batch = selected.slice(i, i + 10).map(card => ({
-        id: String(card.id),
-        subject: String(card.subject || "عام"),
-        question: String(card.question || ""),
-        answer: String(card.answer || "")
-      }));
-
-      const response = await fetch(QUIZ_WORKER_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cards: batch })
-      });
-
-      let data;
-      try {
-        data = await response.json();
-      } catch {
-        throw new Error("وصل رد غير مفهوم من خادم الاختبارات.");
-      }
-
-      if (!response.ok) {
-        throw new Error(data.error || `فشل الطلب (HTTP ${response.status}).`);
-      }
-
-      if (!Array.isArray(data.questions)) {
-        throw new Error("صيغة الأسئلة المستلمة غير صحيحة.");
-      }
-
-      allQuestions.push(...data.questions);
-    }
-
-    if (!allQuestions.length) {
-      throw new Error("لم يتمكن النموذج من إنشاء أسئلة صالحة. جرّب بطاقات أخرى.");
-    }
-
-    smartQuizQuestions = allQuestions;
-    renderGeneratedQuizQuestions(allQuestions);
-    status.textContent = `تم إنشاء ${allQuestions.length} سؤالاً. راجع الأسئلة ثم ابدأ الاختبار بوضع التركيز.`;
-    status.className = "quiz-settings-status is-success";
-  } catch (error) {
-    status.textContent = error.message || "حدث خطأ أثناء توليد الاختبار.";
-    status.className = "quiz-settings-status is-warning";
-  } finally {
-    button.disabled = false;
-    button.textContent = "🧠 توليد أسئلة الاختبار";
-  }
+function saveGeneratedLectureQuiz(){
+  if(!smartQuizQuestions.length||!smartQuizMeta)return;
+  if(manualQuizzes.some(q=>String(q.id)===String(smartQuizMeta.id)))return;
+  const quiz={id:smartQuizMeta.id,title:smartQuizMeta.title,subject:smartQuizMeta.subject,lectureId:smartQuizMeta.lectureId,durationMinutes:25,questions:smartQuizQuestions.map(q=>({...q})),createdAt:new Date().toISOString(),generatedBy:"MedStep AI"};
+  manualQuizzes.unshift(quiz);if(!persistManualQuizzes()){manualQuizzes.shift();return;}renderManualQuizzes();
+  const status=document.getElementById("quizSettingsStatus");if(status){status.textContent="تم حفظ الاختبار وربطه بالمحاضرة ضمن اختباراتك.";status.className="quiz-settings-status is-success";}
 }
-
+async function generateSmartQuiz(){
+  const status=document.getElementById("quizSettingsStatus"),button=document.getElementById("quizGenerateBtn"),output=document.getElementById("quizGeneratedQuestions");
+  const lectureId=document.getElementById("quizLectureSelect")?.value||"",lecture=lectures.find(x=>String(x.id)===lectureId);
+  const count=Math.min(15,Math.max(1,Number(document.getElementById("quizQuestionCount")?.value||5))),difficulty=document.getElementById("quizDifficulty")?.value||"متوسط";
+  if(!status||!button||!output)return;
+  if(!lecture){status.textContent="اختر محاضرة أولاً.";status.className="quiz-settings-status is-warning";return;}
+  button.disabled=true;button.textContent="جارٍ استخراج المحاضرة...";status.textContent="يُستخرج النص من PDF داخل متصفحك أولاً.";status.className="quiz-settings-status";output.hidden=true;output.innerHTML="";
+  try{
+    const lectureText=await extractLectureTextForQuiz(lecture);
+    button.textContent="جارٍ توليد الأسئلة...";
+    const response=await fetch(QUIZ_WORKER_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lectureText,count,subject:resolveLectureSubject(lecture.subject||"عام"),difficulty})});
+    let data;try{data=await response.json();}catch{throw new Error("وصل رد غير مفهوم من خدمة التوليد.");}
+    if(!response.ok||data.success===false)throw new Error(data.error||"فشل طلب توليد الأسئلة (HTTP "+response.status+").");
+    if(!Array.isArray(data.questions))throw new Error("صيغة الأسئلة المستلمة غير صحيحة.");
+    const letters=["a","b","c","d"];
+    smartQuizQuestions=data.questions.slice(0,count).map(q=>{
+      const answer=Number(q.correctAnswer);
+      if(!q||typeof q.question!=="string"||!Array.isArray(q.options)||q.options.length!==4||!Number.isInteger(answer)||answer<0||answer>3||q.options.some(x=>typeof x!=="string"||!x.trim()))return null;
+      return {prompt:q.question.trim(),options:Object.fromEntries(letters.map((k,i)=>[k,q.options[i].trim()])),correctOption:letters[answer],explanation:String(q.explanation||"")};
+    }).filter(Boolean);
+    if(!smartQuizQuestions.length)throw new Error("لم تصل أسئلة متوافقة مع نظام الاختبارات.");
+    smartQuizMeta={id:generateUniqueId(),lectureId:String(lecture.id),subject:resolveLectureSubject(lecture.subject||"عام"),title:"اختبار ذكي: "+(lecture.name||"محاضرة")};
+    renderGeneratedQuizQuestions(smartQuizQuestions);
+    status.textContent="تم إنشاء "+smartQuizQuestions.length+" سؤالاً من المحاضرة. يمكنك بدء الاختبار أو حفظه.";
+    status.className="quiz-settings-status is-success";
+  }catch(error){status.textContent=error.message||"حدث خطأ أثناء توليد الاختبار.";status.className="quiz-settings-status is-warning";}
+  finally{button.disabled=false;button.textContent="🧠 توليد أسئلة من المحاضرة";}
+}
 // =====================================
 // تشغيل الموقع عند تحميل الصفحة
 // =====================================
