@@ -901,6 +901,7 @@ function renderCards() {
 
   if (countEl) countEl.textContent = filteredCards.length;
   box.className = "cards-grid";
+  box.innerHTML = "";
 
   if (!filteredCards.length) {
     box.innerHTML = '<p class="card-library-empty">لا توجد بطاقات مطابقة.</p>';
