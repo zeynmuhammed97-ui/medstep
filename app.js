@@ -2710,6 +2710,28 @@ function prepareLectureAction(action, lectureId) {
   if (action === "task") { showAppView("planner"); const title = document.getElementById("studyTaskTitle"), subjectInput = document.getElementById("studyTaskSubject"); if (title && !title.value.trim()) title.value = "مراجعة: " + (lecture.name || "محاضرة"); if (subjectInput) subjectInput.value = subject; renderStudyTaskLectureOptions(String(lecture.id)); const select = document.getElementById("studyTaskLecture"); if (select) select.value = String(lecture.id); title?.scrollIntoView({ behavior: "smooth", block: "center" }); title?.focus({ preventScroll: true }); }
 }
 
+function getLectureStudySteps() {
+  try {
+    const data = JSON.parse(localStorage.getItem("medstep_lecture_steps") || "{}");
+    return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+  } catch (error) { return {}; }
+}
+
+function toggleLectureStudyStep(lectureId, step) {
+  const allowed = ["read", "summary", "quiz", "cards"];
+  if (!allowed.includes(step) || !lectures.some(item => String(item.id) === String(lectureId))) return;
+  try {
+    const allSteps = getLectureStudySteps();
+    const current = allSteps[String(lectureId)] && typeof allSteps[String(lectureId)] === "object" ? allSteps[String(lectureId)] : {};
+    current[step] = !current[step];
+    allSteps[String(lectureId)] = current;
+    localStorage.setItem("medstep_lecture_steps", JSON.stringify(allSteps));
+    renderLectureDetails();
+  } catch (error) {
+    alert("تعذّر حفظ تقدم المحاضرة في هذا المتصفح.");
+  }
+}
+
 function renderLectureDetails() {
   const panel = document.getElementById("lectureDetailsPanel");
   if (!panel || !activeLectureDetailsId) return;
@@ -2726,6 +2748,15 @@ function renderLectureDetails() {
   const fileAvailable = Boolean(lecture.sessionUrl || sessionLectureUrls.get(String(lecture.id)) || lecture.dataUrl);
 
   const savedSummary = getLectureSummaries()[String(lecture.id)] || null;
+  const studySteps = getLectureStudySteps()[String(lecture.id)] || {};
+  const studyStepItems = [
+    ["read", "قراءة ملف المحاضرة", "أنهيت قراءة المحتوى الأساسي"],
+    ["summary", "مراجعة الملخص", "راجعت أهم الأفكار والنقاط"],
+    ["quiz", "حل اختبار المحاضرة", "اختبرت فهمك للمعلومات"],
+    ["cards", "مراجعة البطاقات", "راجعت بطاقات هذه المحاضرة"]
+  ];
+  const completedStudySteps = studyStepItems.filter(([key]) => studySteps[key]).length;
+  const studyProgress = Math.round(completedStudySteps / studyStepItems.length * 100);
 
   panel.hidden = false;
   panel.innerHTML = `
@@ -2752,6 +2783,18 @@ function renderLectureDetails() {
       <p class="lecture-details-muted">اكتب أهم الأفكار والنقاط التي تريد تذكرها. يُحفظ الملخص في هذا المتصفح ويمكنك تعديله لاحقاً.</p>
       <textarea id="lectureSummaryInput" class="lecture-summary-input" rows="7" maxlength="30000" placeholder="اكتب ملخص المحاضرة هنا..."></textarea>
       <div class="lecture-summary-actions"><span id="lectureSummarySavedAt" class="lecture-details-muted"></span><button type="button" class="btn btn-primary" onclick="saveLectureSummary(&quot;${escapeAttr(lecture.id)}&quot;)">حفظ الملخص</button></div>
+    </section>
+    <section class="lecture-details-section lecture-study-checklist">
+      <div class="lecture-details-section-head"><h4>🧭 مسار دراسة المحاضرة</h4><strong>${completedStudySteps} / 4 خطوات</strong></div>
+      <div class="lecture-study-progress-track" role="progressbar" aria-label="تقدم دراسة المحاضرة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${studyProgress}"><span style="width:${studyProgress}%"></span></div>
+      <p class="lecture-details-muted">${studyProgress === 100 ? "أحسنت! أكملت خطوات دراسة هذه المحاضرة." : "علّم على كل خطوة بعد إنجازها لتتابع تقدمك."}</p>
+      <div class="lecture-study-steps">
+        ${studyStepItems.map(([key, title, description]) => `<label class="lecture-study-step ${studySteps[key] ? "is-done" : ""}">
+          <input type="checkbox" ${studySteps[key] ? "checked" : ""} onchange="toggleLectureStudyStep(&quot;${escapeAttr(lecture.id)}&quot;,&quot;${key}&quot;)">
+          <span class="lecture-study-step-copy"><strong>${title}</strong><small>${description}</small></span>
+          <span class="lecture-study-step-status">${studySteps[key] ? "مكتملة" : "لم تنجز"}</span>
+        </label>`).join("")}
+      </div>
     </section>
     <section class="lecture-details-section lecture-workflow-section">
       <div class="lecture-details-section-head"><h4>🚀 تابع دراسة هذه المحاضرة</h4><span class="lecture-details-count">إجراءات سريعة</span></div>
