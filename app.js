@@ -1086,6 +1086,87 @@ function deleteCard(id) {
 // النسخ الاحتياطي والاستيراد
 // =====================================
 
+// النسخ الاحتياطي الكامل لبيانات MedStep
+function exportFullMedStepBackup() {
+  const status = document.getElementById("medstepBackupStatus");
+  try {
+    const data = {};
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index);
+      if (key && key.startsWith("medstep_")) data[key] = localStorage.getItem(key);
+    }
+    const payload = { app: "MedStep", backupVersion: 1, exportedAt: new Date().toISOString(), data };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "medstep-full-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (status) status.textContent = "تم تجهيز النسخة الاحتياطية الكاملة. احتفظ بالملف في مكان آمن.";
+  } catch (error) {
+    console.error("MedStep backup export error:", error);
+    if (status) status.textContent = "تعذّر إنشاء النسخة الاحتياطية. تحقق من مساحة المتصفح ثم حاول مجدداً.";
+  }
+}
+
+function importFullMedStepBackup(event) {
+  const file = event.target?.files?.[0];
+  const status = document.getElementById("medstepBackupStatus");
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(loadEvent) {
+    let previous = {};
+    let changed = false;
+    try {
+      const backup = JSON.parse(loadEvent.target.result);
+      if (!backup || backup.app !== "MedStep" || backup.backupVersion !== 1 ||
+          !backup.data || typeof backup.data !== "object" || Array.isArray(backup.data)) {
+        throw new Error("invalid backup");
+      }
+      const entries = Object.entries(backup.data);
+      if (!entries.length || entries.some(([key, value]) =>
+        !key.startsWith("medstep_") || typeof value !== "string")) throw new Error("invalid data");
+      if (!confirm("استعادة هذه النسخة ستستبدل بيانات MedStep الحالية بالبيانات الموجودة في الملف. هل تريد المتابعة؟")) {
+        if (status) status.textContent = "تم إلغاء الاستعادة. بياناتك الحالية لم تتغير.";
+        return;
+      }
+      for (let index = 0; index < localStorage.length; index++) {
+        const key = localStorage.key(index);
+        if (key && key.startsWith("medstep_")) previous[key] = localStorage.getItem(key);
+      }
+      for (const key of Object.keys(previous)) localStorage.removeItem(key);
+      changed = true;
+      for (const [key, value] of entries) localStorage.setItem(key, value);
+      if (status) status.textContent = "تمت استعادة البيانات. سيتم تحديث الصفحة لتحميل تقدمك.";
+      alert("تمت استعادة نسخة MedStep الاحتياطية بنجاح. ستُحدّث الصفحة الآن.");
+      window.location.reload();
+    } catch (error) {
+      console.error("MedStep backup import error:", error);
+      if (changed) {
+        try {
+          for (let index = localStorage.length - 1; index >= 0; index--) {
+            const key = localStorage.key(index);
+            if (key && key.startsWith("medstep_")) localStorage.removeItem(key);
+          }
+          for (const [key, value] of Object.entries(previous)) localStorage.setItem(key, value);
+        } catch (rollbackError) { console.error("MedStep backup rollback error:", rollbackError); }
+      }
+      if (status) status.textContent = "تعذّرت استعادة النسخة. تحقق من أن الملف نسخة MedStep صحيحة.";
+      alert("تعذّرت استعادة النسخة الاحتياطية. لم يتم اعتماد الملف.");
+    } finally {
+      event.target.value = "";
+    }
+  };
+  reader.onerror = function() {
+    if (status) status.textContent = "تعذّرت قراءة الملف. حاول اختيار النسخة مرة أخرى.";
+    event.target.value = "";
+  };
+  reader.readAsText(file);
+}
+
 function exportCardsJSON() {
   const payload = JSON.stringify({
     exportedAt: new Date().toISOString(),
