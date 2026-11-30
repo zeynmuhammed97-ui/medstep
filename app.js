@@ -482,6 +482,80 @@ function renderStudyAnalyticsDashboard() {
   }
 }
 
+
+function renderQuizPerformanceAnalytics() {
+  const totalEl = document.getElementById("quizAnalyticsTotal");
+  if (!totalEl) return;
+
+  const averageEl = document.getElementById("quizAnalyticsAverage");
+  const bestEl = document.getElementById("quizAnalyticsBest");
+  const trendEl = document.getElementById("quizAnalyticsTrend");
+  const subjectsEl = document.getElementById("quizAnalyticsSubjects");
+  const results = getLectureQuizResults()
+    .map(result => {
+      const total = Number(result.total);
+      const score = Number(result.score);
+      const storedPercent = Number(result.percentage);
+      const percentage = Number.isFinite(storedPercent)
+        ? storedPercent
+        : (total > 0 && Number.isFinite(score) ? Math.round(score / total * 100) : NaN);
+      const date = new Date(result.completedAt);
+      const lecture = lectures.find(item => String(item.id) === String(result.lectureId));
+      const rawSubject = String(result.subject || lecture?.subject || "غير مصنف");
+      return { ...result, percentage, date, subject: resolveLectureSubject(rawSubject) };
+    })
+    .filter(result => Number.isFinite(result.percentage) && result.percentage >= 0 && result.percentage <= 100)
+    .sort((a, b) => a.date - b.date);
+
+  totalEl.textContent = results.length;
+  if (!results.length) {
+    if (averageEl) averageEl.textContent = "—";
+    if (bestEl) bestEl.textContent = "—";
+    if (trendEl) trendEl.innerHTML = '<p class="stats-empty">ستظهر النتائج هنا بعد إكمال اختبار مرتبط بمحاضرة.</p>';
+    if (subjectsEl) subjectsEl.innerHTML = '<p class="stats-empty">لا توجد نتائج كافية لتحليل المواد بعد.</p>';
+    return;
+  }
+
+  const average = Math.round(results.reduce((sum, item) => sum + item.percentage, 0) / results.length);
+  const best = Math.max(...results.map(item => item.percentage));
+  if (averageEl) averageEl.textContent = average + "%";
+  if (bestEl) bestEl.textContent = best + "%";
+
+  if (trendEl) {
+    const recent = results.slice(-8);
+    const max = 100;
+    trendEl.innerHTML = recent.map((item, index) => {
+      const label = item.date instanceof Date && !Number.isNaN(item.date.getTime())
+        ? item.date.toLocaleDateString("ar", { day: "numeric", month: "short" })
+        : "محاولة " + (index + 1);
+      return '<div class="quiz-trend-item"><span class="quiz-trend-value">' + item.percentage +
+        '%</span><div class="quiz-trend-track"><span style="height:' + Math.max(4, item.percentage / max * 100) +
+        '%"></span></div><small>' + label + '</small></div>';
+    }).join("");
+  }
+
+  if (subjectsEl) {
+    const grouped = new Map();
+    results.forEach(item => {
+      const entry = grouped.get(item.subject) || { total: 0, count: 0 };
+      entry.total += item.percentage;
+      entry.count += 1;
+      grouped.set(item.subject, entry);
+    });
+    const subjects = [...grouped.entries()]
+      .map(([name, data]) => ({ name, average: Math.round(data.total / data.count), count: data.count }))
+      .sort((a, b) => a.average - b.average)
+      .slice(0, 6);
+    subjectsEl.innerHTML = subjects.map(item =>
+      '<div class="quiz-subject-row"><div><span>' + escapeHTML(item.name) +
+      '</span><strong>' + item.average + '%</strong></div><div class="quiz-subject-track"><span style="width:' +
+      item.average + '%"></span></div><small>' + item.count + ' ' + (item.count === 1 ? 'محاولة' : 'محاولات') +
+      (item.average < 70 ? ' · تحتاج مراجعة' : '') + '</small></div>'
+    ).join("");
+  }
+  renderQuizPerformanceAnalytics();
+}
+
 function updateCardStats() {
   const now = new Date();
 
