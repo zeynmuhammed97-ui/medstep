@@ -20,6 +20,7 @@ function safeLoadArray(key) {
 let cards = safeLoadArray(STORAGE_KEYS.cards);
 let lectures = safeLoadArray(STORAGE_KEYS.lectures);
 let studyPlan = safeLoadArray(STORAGE_KEYS.studyPlan);
+let studyPlannerWeekOffset = 0;
 let studyPlanSettings = (() => { try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.studyPlanSettings)) || {}; } catch (e) { return {}; } })();
 
 const DEFAULT_LECTURE_SUBJECTS = [
@@ -2963,9 +2964,69 @@ function generateStudySchedule() {
   renderStudyPlanner();
 }
 
+function changeStudyPlannerWeek(direction) {
+  studyPlannerWeekOffset = direction === 0 ? 0 : studyPlannerWeekOffset + direction;
+  renderStudyPlannerWeek();
+}
+
+function renderStudyPlannerWeek() {
+  const grid = document.getElementById("plannerWeekGrid");
+  const range = document.getElementById("plannerWeekRange");
+  if (!grid) return;
+
+  const anchor = new Date();
+  anchor.setHours(0, 0, 0, 0);
+  anchor.setDate(anchor.getDate() + studyPlannerWeekOffset * 7);
+  const bounds = getStudyWeekBounds(anchor);
+  const start = new Date(bounds.start + "T00:00:00");
+  const end = new Date(start);
+  end.setDate(end.getDate() + 6);
+
+  if (range) {
+    range.textContent = start.toLocaleDateString("ar", { day: "numeric", month: "long" }) +
+      " — " + end.toLocaleDateString("ar", { day: "numeric", month: "long", year: "numeric" });
+  }
+
+  const today = getLocalDateString();
+  const dayNames = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+  const cards = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    const key = getLocalDateString(date);
+    const tasks = studyPlan.filter(task => task.scheduledDate === key)
+      .sort((a, b) => Number(a.completed) - Number(b.completed) ||
+        String(a.title || "").localeCompare(String(b.title || ""), "ar"));
+    const remaining = tasks.filter(task => !task.completed)
+      .reduce((sum, task) => sum + Math.max(0, Number(task.duration) || 0), 0);
+    const taskMarkup = tasks.length ? tasks.map(task => {
+      const safeId = escapeAttr(task.id);
+      return `<article class="planner-week-task ${task.completed ? "is-completed" : ""}">
+        <button type="button" class="planner-task-check" onclick="toggleStudyTask('${safeId}')" aria-label="${task.completed ? "إلغاء الإنجاز" : "تحديد كمكتملة"}">${task.completed ? "✓" : ""}</button>
+        <div class="planner-week-task-copy">
+          <strong>${escapeHTML(task.title || "مهمة دراسية")}</strong>
+          <span>${escapeHTML(task.subject || "عام")} · ${Math.max(0, Number(task.duration) || 0)} د</span>
+        </div>
+      </article>`;
+    }).join("") : '<p class="planner-week-empty">لا توجد مهام مجدولة</p>';
+    const remainingLabel = remaining >= 60
+      ? (remaining / 60).toFixed(1) + " س متبقية"
+      : remaining + " د متبقية";
+    return `<section class="planner-day-card ${key === today ? "is-today" : ""}">
+      <header class="planner-day-heading">
+        <div><strong>${dayNames[date.getDay()]}</strong><span>${date.toLocaleDateString("ar", { day: "numeric", month: "short" })}</span></div>
+        <small>${remainingLabel}</small>
+      </header>
+      <div class="planner-day-tasks">${taskMarkup}</div>
+      <footer>${tasks.length} مهمة</footer>
+    </section>`;
+  });
+  grid.innerHTML = cards.join("");
+}
+
 function renderStudyPlanner() {
   const list = document.getElementById("studyPlannerList");
   if (!list) return;
+  renderStudyPlannerWeek();
 
   const today = getLocalDateString();
   const week = getStudyWeekBounds();
