@@ -3132,3 +3132,15 @@ body:not(.light-mode) .planner-task-check { color: #FFD60A; }
   #manualQuizPanel .manual-quiz-card { align-items: flex-start; flex-direction: column; }
   #manualQuizPanel .manual-quiz-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 7px; }
 }
+
+
+/* Optional lecture link in study planner tasks */
+.planner-lecture-link-field { min-width: 0; }
+.planner-lecture-link-field select { width: 100%; min-width: 0; }
+.planner-lecture-link-field small { display: block; margin-top: 4px; }
+.planner-task-lecture,
+.planner-week-lecture {
+  color: var(--accent-purple);
+  font-weight: 750;
+}
+.planner-task-lecture { overflow-wrap: anywhere; }
