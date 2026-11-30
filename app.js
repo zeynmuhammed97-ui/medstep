@@ -2440,6 +2440,87 @@ function openLecture(id) {
 }
 
 // =====================================
+// تفاصيل المحاضرة
+// =====================================
+let activeLectureDetailsId = null;
+
+function closeLectureDetails() {
+  activeLectureDetailsId = null;
+  const panel = document.getElementById("lectureDetailsPanel");
+  const tools = document.querySelector("#tabLect .lecture-library-tools");
+  const list = document.getElementById("lecturesList");
+  if (panel) panel.hidden = true;
+  if (tools) tools.hidden = false;
+  if (list) list.hidden = false;
+}
+
+function openLectureDetails(id) {
+  const lecture = lectures.find(item => String(item.id) === String(id));
+  if (!lecture) return;
+  activeLectureDetailsId = String(lecture.id);
+  const tools = document.querySelector("#tabLect .lecture-library-tools");
+  const list = document.getElementById("lecturesList");
+  if (tools) tools.hidden = true;
+  if (list) list.hidden = true;
+  renderLectureDetails();
+  const panel = document.getElementById("lectureDetailsPanel");
+  panel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function renderLectureDetails() {
+  const panel = document.getElementById("lectureDetailsPanel");
+  if (!panel || !activeLectureDetailsId) return;
+  const lecture = lectures.find(item => String(item.id) === activeLectureDetailsId);
+  if (!lecture) { closeLectureDetails(); return; }
+
+  const linkedCards = cards.filter(card => String(card.lectureId || "") === String(lecture.id));
+  const linkedQuizzes = manualQuizzes.filter(quiz => String(quiz.lectureId || "") === String(lecture.id));
+  const linkedTasks = studyPlan.filter(task => String(task.lectureId || "") === String(lecture.id));
+  const completedTasks = linkedTasks.filter(task => task.completed).length;
+  const progress = linkedTasks.length ? Math.round(completedTasks / linkedTasks.length * 100) : 0;
+  const sizeLabel = Number.isFinite(Number(lecture.sizeKB)) ? Number(lecture.sizeKB).toLocaleString("ar") + " KB" : "غير محدد";
+  const typeLabel = escapeHTML(lecture.type || "ملف محاضرة");
+  const fileAvailable = Boolean(lecture.sessionUrl || sessionLectureUrls.get(String(lecture.id)) || lecture.dataUrl);
+
+  panel.hidden = false;
+  panel.innerHTML = `
+    <div class="lecture-details-top">
+      <button type="button" class="btn-small-ghost" onclick="closeLectureDetails()">← العودة إلى مكتبة المحاضرات</button>
+      <span class="lecture-details-subject">${escapeHTML(resolveLectureSubject(lecture.subject || "غير مصنف"))}</span>
+    </div>
+    <section class="lecture-details-hero">
+      <div class="lecture-details-file-icon">📄</div>
+      <div class="lecture-details-title">
+        <h3>${escapeHTML(lecture.name || "محاضرة بلا عنوان")}</h3>
+        <p>${typeLabel} · ${sizeLabel}</p>
+      </div>
+      <button type="button" class="btn btn-primary" onclick="openLecture('${escapeAttr(lecture.id)}')" ${fileAvailable ? "" : "disabled"}>${fileAvailable ? "فتح ملف المحاضرة" : "الملف غير متاح حالياً"}</button>
+    </section>
+    <section class="lecture-details-section">
+      <div class="lecture-details-section-head"><h4>📊 إنجاز المحاضرة</h4><strong>${completedTasks} / ${linkedTasks.length} مهمة</strong></div>
+      <div class="planner-progress-track"><div class="planner-progress-fill" style="width:${progress}%"></div></div>
+      <p class="lecture-details-muted">${linkedTasks.length ? "إنجاز المهام المرتبطة: " + progress + "%" : "لا توجد مهام دراسية مرتبطة بهذه المحاضرة بعد."}</p>
+    </section>
+    <section class="lecture-details-section">
+      <div class="lecture-details-section-head"><h4>📝 ملخص المحاضرة</h4><span class="lecture-details-count">قريباً</span></div>
+      <div class="lecture-details-placeholder">سيُضاف هنا عرض الملخص وحفظه وتعديله بعد تطوير أداة التلخيص وربطها بمحتوى المحاضرة.</div>
+    </section>
+    <section class="lecture-details-section">
+      <div class="lecture-details-section-head"><h4>🧠 الاختبارات المرتبطة</h4><span class="lecture-details-count">${linkedQuizzes.length}</span></div>
+      ${linkedQuizzes.length ? linkedQuizzes.map(quiz => `<article class="lecture-details-row"><div><strong>${escapeHTML(quiz.title || "اختبار بلا عنوان")}</strong><small>${Array.isArray(quiz.questions) ? quiz.questions.length : 0} سؤال</small></div><button type="button" class="btn-small-ghost" onclick="startManualQuiz('${escapeAttr(quiz.id)}')">ابدأ</button></article>`).join("") : '<p class="lecture-details-empty">لا توجد اختبارات مرتبطة بهذه المحاضرة.</p>'}
+    </section>
+    <section class="lecture-details-section">
+      <div class="lecture-details-section-head"><h4>🗂️ البطاقات المرتبطة</h4><span class="lecture-details-count">${linkedCards.length}</span></div>
+      ${linkedCards.length ? linkedCards.map((card,index) => `<article class="lecture-details-card"><strong>${index+1}. ${escapeHTML(card.question || "بطاقة بلا سؤال")}</strong><p>${escapeHTML(card.answer || "")}</p></article>`).join("") : '<p class="lecture-details-empty">لا توجد بطاقات مرتبطة بهذه المحاضرة.</p>'}
+    </section>
+    <section class="lecture-details-section">
+      <div class="lecture-details-section-head"><h4>🗓️ مهام الدراسة</h4><span class="lecture-details-count">${linkedTasks.length}</span></div>
+      ${linkedTasks.length ? linkedTasks.map(task => `<article class="lecture-details-row ${task.completed ? "is-completed" : ""}"><div><strong>${escapeHTML(task.title || "مهمة دراسية")}</strong><small>${Math.max(0, Number(task.duration) || 0)} دقيقة · الموعد: ${escapeHTML(task.date || "غير محدد")}</small></div><button type="button" class="btn-small-ghost" onclick="toggleStudyTask('${escapeAttr(task.id)}');renderLectureDetails()">${task.completed ? "إلغاء الإنجاز" : "تم الإنجاز"}</button></article>`).join("") : '<p class="lecture-details-empty">لا توجد مهام مرتبطة بهذه المحاضرة.</p>'}
+    </section>
+  `;
+}
+
+// =====================================
 // عرض المحاضرات
 // =====================================
 
@@ -2490,7 +2571,7 @@ function handleLectureTileClick(event, id) {
   }
   if (event.target.closest(".lecture-folder-context")) return;
   closeLectureDeleteMenus();
-  openLecture(id);
+  openLectureDetails(id);
 }
 
 function renderLectures() {
@@ -2600,6 +2681,7 @@ function deleteLecture(id) {
     sessionLectureUrls.delete(String(id));
   }
 
+  if (activeLectureDetailsId === String(id)) closeLectureDetails();
   renderLectures();
 }
 
