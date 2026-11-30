@@ -3,6 +3,7 @@ const STORAGE_KEYS = {
   cards: "medstep_cards",
   lectures: "medstep_lectures",
   theme: "medstep_theme",
+  palette: "medstep_palette",
   quizSettings: "medstep_quiz_settings",
   studyPlan: "medstep_study_plan",
   studyPlanSettings: "medstep_study_plan_settings"
@@ -2930,11 +2931,28 @@ function toggleDarkMode() {
   setMedStepTheme(currentlyLight ? "dark" : "light");
 }
 
+function setMedStepPalette(palette) {
+  const selectedPalette = palette === "elegant" ? "elegant" : "professional";
+  document.body.dataset.palette = selectedPalette;
+  const selector = document.getElementById("paletteSelect");
+  if (selector) selector.value = selectedPalette;
+  try {
+    localStorage.setItem(STORAGE_KEYS.palette, selectedPalette);
+  } catch (e) {}
+}
+
 try {
   const savedTheme = localStorage.getItem(STORAGE_KEYS.theme);
   setMedStepTheme(savedTheme === "light" ? "light" : "dark");
 } catch (e) {
   setMedStepTheme("dark");
+}
+
+try {
+  const savedPalette = localStorage.getItem(STORAGE_KEYS.palette);
+  setMedStepPalette(savedPalette === "elegant" ? "elegant" : "professional");
+} catch (e) {
+  setMedStepPalette("professional");
 }
 
 // =====================================
