@@ -1061,11 +1061,13 @@ function syncCardSubjectWithLecture() {
 function renderManualQuizSubjectOptions(selectedValue) {
   const select = document.getElementById("manualQuizSubject");
   if (!select) return;
-  const selected = selectedValue || select.value || subjectNames[0] || "عام";
-  select.innerHTML = subjectNames.map(name =>
+  const lectureSubjects = lectures.map(item => resolveLectureSubject(item.subject || "غير مصنف"));
+  const allSubjects = [...new Set([...subjectNames, ...lectureSubjectNames, ...lectureSubjects])];
+  const selected = selectedValue || select.value || allSubjects[0] || "عام";
+  select.innerHTML = allSubjects.map(name =>
     `<option value="${escapeAttr(name)}">${escapeHTML(name)}</option>`
   ).join("");
-  if (!subjectNames.includes(selected)) {
+  if (!allSubjects.includes(selected)) {
     select.insertAdjacentHTML("beforeend", `<option value="${escapeAttr(selected)}">${escapeHTML(selected)}</option>`);
   }
   select.value = selected;
@@ -1076,10 +1078,10 @@ function renderManualQuizLectureOptions(selectedValue) {
   const select = document.getElementById("manualQuizLecture");
   const subjectSelect = document.getElementById("manualQuizSubject");
   if (!select || !subjectSelect) return;
-  const subject = subjectSelect.value;
+  const subject = resolveLectureSubject(subjectSelect.value || "عام");
   const previous = selectedValue !== undefined ? String(selectedValue) : String(select.value || "");
   const available = lectures.filter(lecture =>
-    resolveLectureSubject(lecture.subject || "عام") === resolveLectureSubject(subject || "عام")
+    resolveLectureSubject(lecture.subject || "غير مصنف") === subject
   ).sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ar"));
   select.innerHTML = [
     '<option value="">بدون ربط بمحاضرة</option>',
@@ -1094,6 +1096,13 @@ function syncManualQuizLectureSubject() {
   renderManualQuizLectureOptions("");
 }
 
+function syncManualQuizSubjectFromLecture() {
+  const lectureSelect = document.getElementById("manualQuizLecture");
+  if (!lectureSelect?.value) return;
+  const lecture = lectures.find(item => String(item.id) === String(lectureSelect.value));
+  if (!lecture) return;
+  renderManualQuizSubjectOptions(resolveLectureSubject(lecture.subject || "غير مصنف"));
+}
 function addSubjectFromSelect(selectId) {
   const select = document.getElementById(selectId);
   if (!select) return;
@@ -2794,17 +2803,107 @@ function saveManualQuiz() {
   manualQuizDraft=[]; document.getElementById("manualQuizTitle").value=""; document.getElementById("manualQuestionEditorTitle").textContent="السؤال الأول";
   status.textContent="تم حفظ الاختبار بنجاح.";status.className="quiz-settings-status is-success";renderManualDraft();renderManualQuizzes();
 }
+let manualQuizLibrarySubject = "";
+let manualQuizLibraryLectureId = "";
+
+function openManualQuizSubject(subject) {
+  manualQuizLibrarySubject = String(subject || "");
+  manualQuizLibraryLectureId = "";
+  renderManualQuizzes();
+}
+
+function openManualQuizLecture(lectureId) {
+  manualQuizLibraryLectureId = String(lectureId || "");
+  renderManualQuizzes();
+}
+
+function backManualQuizLibrary() {
+  if (manualQuizLibraryLectureId) manualQuizLibraryLectureId = "";
+  else manualQuizLibrarySubject = "";
+  renderManualQuizzes();
+}
+
+function renderManualQuizLibraryNavigation() {
+  const nav = document.getElementById("manualQuizLibraryNav");
+  if (!nav) return;
+  if (!manualQuizLibrarySubject) {
+    nav.innerHTML = '<span class="card-library-path is-current">المواد</span>';
+    return;
+  }
+  const lecture = manualQuizLibraryLectureId && manualQuizLibraryLectureId !== "__unlinked__"
+    ? lectures.find(item => String(item.id) === manualQuizLibraryLectureId)
+    : null;
+  nav.innerHTML = `
+    <button type="button" class="card-library-back" onclick="backManualQuizLibrary()">← ${manualQuizLibraryLectureId ? "المحاضرات" : "المواد"}</button>
+    <span class="card-library-separator">/</span>
+    <button type="button" class="card-library-crumb" onclick="openManualQuizSubject('${escapeAttr(manualQuizLibrarySubject)}')">${escapeHTML(manualQuizLibrarySubject)}</button>
+    ${manualQuizLibraryLectureId ? '<span class="card-library-separator">/</span><span class="card-library-path is-current">'+(lecture ? escapeHTML(lecture.name || "محاضرة بلا عنوان") : "اختبارات غير مرتبطة بمحاضرة")+'</span>' : ""}
+  `;
+}
+
 function renderManualQuizzes() {
-  const box=document.getElementById("manualQuizList"),filter=document.getElementById("manualQuizFilter");if(!box||!filter)return;
-  const subjects=[...new Set(manualQuizzes.map(q=>q.subject))].sort((a,b)=>a.localeCompare(b,"ar")),previous=filter.value;
-  filter.innerHTML='<option value="الكل">كل المواد</option>'+subjects.map(s=>'<option value="'+escapeAttr(s)+'">'+escapeHTML(s)+'</option>').join("");
-  filter.value=subjects.includes(previous)||previous==="الكل"?previous:"الكل";
-  const visible=manualQuizzes.filter(q=>filter.value==="الكل"||q.subject===filter.value);
-  box.innerHTML=visible.length?visible.map(q=>{
+  const box = document.getElementById("manualQuizList");
+  if (!box) return;
+  renderManualQuizLibraryNavigation();
+  const subjects = [...new Set(manualQuizzes.map(q => String(q.subject || "عام")))]
+    .sort((a, b) => a.localeCompare(b, "ar"));
+
+  if (!manualQuizLibrarySubject) {
+    box.className = "card-library-list";
+    box.innerHTML = subjects.length ? subjects.map(subject => {
+      const count = manualQuizzes.filter(q => String(q.subject || "عام") === subject).length;
+      return `<button type="button" class="card-library-row" onclick="openManualQuizSubject('${escapeAttr(subject)}')">
+        <span class="card-library-row-icon">📁</span>
+        <span class="card-library-row-title">${escapeHTML(subject)}</span>
+        <span class="card-library-row-count">${count} اختبار</span>
+        <span class="card-library-chevron">‹</span>
+      </button>`;
+    }).join("") : '<p class="card-library-empty">لا توجد اختبارات محفوظة بعد.</p>';
+    return;
+  }
+
+  const subjectQuizzes = manualQuizzes.filter(q => String(q.subject || "عام") === manualQuizLibrarySubject);
+  if (!manualQuizLibraryLectureId) {
+    const groups = new Map();
+    subjectQuizzes.forEach(quiz => {
+      const lecture = quiz.lectureId
+        ? lectures.find(item => String(item.id) === String(quiz.lectureId))
+        : null;
+      const key = lecture ? String(lecture.id) : "__unlinked__";
+      if (!groups.has(key)) groups.set(key, { lecture, quizzes: [] });
+      groups.get(key).quizzes.push(quiz);
+    });
+    const rows = [...groups.entries()]
+      .filter(([key]) => key !== "__unlinked__")
+      .sort((a, b) => String(a[1].lecture?.name || "").localeCompare(String(b[1].lecture?.name || ""), "ar"))
+      .map(([key, group]) => `<button type="button" class="card-library-row" onclick="openManualQuizLecture('${escapeAttr(key)}')">
+        <span class="card-library-row-icon">📄</span>
+        <span class="card-library-row-title">${escapeHTML(group.lecture?.name || "محاضرة بلا عنوان")}</span>
+        <span class="card-library-row-count">${group.quizzes.length} اختبار</span>
+        <span class="card-library-chevron">‹</span>
+      </button>`);
+    const unlinked = groups.get("__unlinked__");
+    if (unlinked) rows.push(`<button type="button" class="card-library-row" onclick="openManualQuizLecture('__unlinked__')">
+      <span class="card-library-row-icon">📚</span>
+      <span class="card-library-row-title">اختبارات غير مرتبطة بمحاضرة</span>
+      <span class="card-library-row-count">${unlinked.quizzes.length} اختبار</span>
+      <span class="card-library-chevron">‹</span>
+    </button>`);
+    box.className = "card-library-list";
+    box.innerHTML = rows.join("") || '<p class="card-library-empty">لا توجد اختبارات ضمن هذه المادة.</p>';
+    return;
+  }
+
+  const selectedQuizzes = subjectQuizzes.filter(quiz => {
+    const linked = quiz.lectureId && lectures.some(item => String(item.id) === String(quiz.lectureId));
+    return manualQuizLibraryLectureId === "__unlinked__" ? !linked : String(quiz.lectureId || "") === manualQuizLibraryLectureId;
+  });
+  box.className = "manual-quiz-list";
+  box.innerHTML = selectedQuizzes.length ? selectedQuizzes.map(q => {
     const linkedLecture = q.lectureId ? lectures.find(item => String(item.id) === String(q.lectureId)) : null;
     const lectureLabel = linkedLecture ? '<p class="card-lecture-tag">📖 '+escapeHTML(linkedLecture.name || "محاضرة بلا عنوان")+'</p>' : '';
-    return '<article class="manual-quiz-card"><div><span class="manual-quiz-subject">'+escapeHTML(q.subject)+'</span><h4>'+escapeHTML(q.title)+'</h4>'+lectureLabel+'<p>'+q.questions.length+' سؤال</p></div><div class="manual-quiz-actions"><button type="button" class="btn btn-primary" onclick="startManualQuiz(&quot;'+escapeAttr(q.id)+'&quot;)">ابدأ الاختبار</button><button type="button" class="btn-small-ghost" onclick="deleteManualQuiz(&quot;'+escapeAttr(q.id)+'&quot;)">حذف</button></div></article>';
-  }).join(""):'<p class="stats-empty">لا توجد اختبارات محفوظة لهذه المادة بعد.</p>';
+    return '<article class="manual-quiz-card"><div><span class="manual-quiz-subject">'+escapeHTML(q.subject || "عام")+'</span><h4>'+escapeHTML(q.title)+'</h4>'+lectureLabel+'<p>'+q.questions.length+' سؤال</p></div><div class="manual-quiz-actions"><button type="button" class="btn btn-primary" onclick="startManualQuiz(&quot;'+escapeAttr(q.id)+'&quot;)">ابدأ الاختبار</button><button type="button" class="btn-small-ghost" onclick="deleteManualQuiz(&quot;'+escapeAttr(q.id)+'&quot;)">حذف</button></div></article>';
+  }).join("") : '<p class="card-library-empty">لا توجد اختبارات في هذا القسم.</p>';
 }
 function deleteManualQuiz(id) { if(!confirm("هل تريد حذف هذا الاختبار؟"))return;const old=manualQuizzes;manualQuizzes=manualQuizzes.filter(q=>String(q.id)!==String(id));if(!persistManualQuizzes())manualQuizzes=old;renderManualQuizzes(); }
 function startManualQuiz(id) {
