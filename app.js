@@ -1058,6 +1058,7 @@ function renderCardLibraryFolders(box) {
 
 function renderCards() {
   updateCardStats();
+  renderHomeDashboard();
   const box = document.getElementById("cards");
   const countEl = document.getElementById("cardsCount");
   const searchQuery = (document.getElementById("cardSearchInput")?.value || "").trim().toLowerCase();
@@ -2793,6 +2794,7 @@ function handleLectureTileClick(event, id) {
 }
 
 function renderLectures() {
+  renderHomeDashboard();
   renderLectureProgressStats();
   renderLectureSubjectOptions();
   renderCardLectureOptions();
