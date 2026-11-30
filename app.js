@@ -2803,7 +2803,7 @@ function renderManualQuizzes() {
   box.innerHTML=visible.length?visible.map(q=>{
     const linkedLecture = q.lectureId ? lectures.find(item => String(item.id) === String(q.lectureId)) : null;
     const lectureLabel = linkedLecture ? '<p class="card-lecture-tag">📖 '+escapeHTML(linkedLecture.name || "محاضرة بلا عنوان")+'</p>' : '';
-    return '<article class="manual-quiz-card"><div><span class="manual-quiz-subject">'+escapeHTML(q.subject)+'</span><h4>'+escapeHTML(q.title)+'</h4>'+lectureLabel+'<p>'+q.questions.length+' سؤال</p></div><div class="manual-quiz-actions"><button type="button" class="btn btn-primary" onclick="startManualQuiz(\\''+escapeAttr(q.id)+'\\')">ابدأ الاختبار</button><button type="button" class="btn-small-ghost" onclick="deleteManualQuiz(\\''+escapeAttr(q.id)+'\\')">حذف</button></div></article>';
+    return \`<article class="manual-quiz-card"><div><span class="manual-quiz-subject">\${escapeHTML(q.subject)}</span><h4>\${escapeHTML(q.title)}</h4>\${lectureLabel}<p>\${q.questions.length} سؤال</p></div><div class="manual-quiz-actions"><button type="button" class="btn btn-primary" onclick="startManualQuiz('\${escapeAttr(q.id)}')">ابدأ الاختبار</button><button type="button" class="btn-small-ghost" onclick="deleteManualQuiz('\${escapeAttr(q.id)}')">حذف</button></div></article>\`;
   }).join(""):'<p class="stats-empty">لا توجد اختبارات محفوظة لهذه المادة بعد.</p>';
 }
 function deleteManualQuiz(id) { if(!confirm("هل تريد حذف هذا الاختبار؟"))return;const old=manualQuizzes;manualQuizzes=manualQuizzes.filter(q=>String(q.id)!==String(id));if(!persistManualQuizzes())manualQuizzes=old;renderManualQuizzes(); }
