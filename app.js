@@ -3048,7 +3048,9 @@ function setupPdfReaderAnnotationTools() {
     wrap.dataset.textBoxReady = "1";
   }
   if (!document.documentElement.dataset.pdfFullscreenListener) {
-    document.addEventListener("fullscreenchange", updatePdfReaderFullscreenButton);
+    document.addEventListener("fullscreenchange", () => {
+      requestAnimationFrame(updatePdfReaderFullscreenButton);
+    });
     document.documentElement.dataset.pdfFullscreenListener = "1";
   }
   canvas.dataset.ready = "1";
@@ -3350,27 +3352,42 @@ function renderPdfReaderTextBoxes() {
   });
 }
 function undoPdfReaderHighlight() {
-  if (!activePdfReader?.undoStack?.length) {
+  if (!activePdfReader) return;
+  if (activePdfReader.undoStack?.length) {
+    const snapshot = activePdfReader.undoStack[activePdfReader.undoStack.length - 1];
+    const saved = updateCurrentPdfReaderRecord(record => {
+      record.drawings = JSON.parse(JSON.stringify(snapshot.drawings || []));
+      record.textBoxes = JSON.parse(JSON.stringify(snapshot.textBoxes || []));
+    });
+    if (!saved) {
+      persistPdfReaderAnnotations("تعذّر التراجع لأن التغييرات لم تُحفظ.");
+      return;
+    }
+    activePdfReader.undoStack.pop();
+    activePdfReader.drawing = null;
+    activePdfReader.movingDrawing = null;
+    activePdfReader.selectedDrawingId = null;
+    drawPdfReaderAnnotations();
+    renderPdfReaderTextBoxes();
     updatePdfReaderUndoButton();
+    persistPdfReaderAnnotations("تم التراجع عن آخر رسم أو تعديل.");
     return;
   }
-  const snapshot = activePdfReader.undoStack[activePdfReader.undoStack.length - 1];
+  let undone = false;
   const saved = updateCurrentPdfReaderRecord(record => {
-    record.drawings = JSON.parse(JSON.stringify(snapshot.drawings || []));
-    record.textBoxes = JSON.parse(JSON.stringify(snapshot.textBoxes || []));
+    record.highlightUndo = Array.isArray(record.highlightUndo) ? record.highlightUndo : [];
+    if (!record.highlightUndo.length) return;
+    record.highlights = record.highlightUndo.pop();
+    undone = true;
   });
-  if (!saved) {
-    persistPdfReaderAnnotations("تعذّر التراجع لأن التغييرات لم تُحفظ.");
-    return;
+  if (saved && undone) {
+    applyPdfReaderMarks();
+    updatePdfReaderUndoButton();
+    document.getElementById("pdfReaderStatus").textContent = "تم التراجع عن آخر تعديل للتظليل.";
+  } else {
+    updatePdfReaderUndoButton();
+    document.getElementById("pdfReaderStatus").textContent = "لا توجد عمليات تراجع محفوظة.";
   }
-  activePdfReader.undoStack.pop();
-  activePdfReader.drawing = null;
-  activePdfReader.movingDrawing = null;
-  activePdfReader.selectedDrawingId = null;
-  drawPdfReaderAnnotations();
-  renderPdfReaderTextBoxes();
-  updatePdfReaderUndoButton();
-  persistPdfReaderAnnotations("تم التراجع عن آخر رسم أو تعديل.");
 }
 function openPdfReaderConfirm() {
   const dialog = document.getElementById("pdfReaderConfirm");
@@ -3425,7 +3442,10 @@ function confirmClearPdfReaderPage() {
 function updatePdfReaderUndoButton() {
   const button = document.getElementById("pdfReaderUndoHighlight");
   if (!button || !activePdfReader) return;
-  button.disabled = !(activePdfReader.undoStack?.length);
+  const record = getCurrentPdfReaderRecord();
+  const hasDrawingUndo = Boolean(activePdfReader.undoStack?.length);
+  const hasHighlightUndo = Array.isArray(record.highlightUndo) && record.highlightUndo.length > 0;
+  button.disabled = !(hasDrawingUndo || hasHighlightUndo);
   button.title = button.disabled ? "لا توجد تعديلات للتراجع عنها" : "التراجع عن آخر تعديل";
 }
 function updatePdfReaderNavigation() {
@@ -3513,12 +3533,7 @@ function savePdfReaderNote() {
     updatePdfReaderNotesList();
   }
 }
-function updatePdfReaderUndoButton() {
-  const button = document.getElementById("pdfReaderUndoHighlight");
-  if (!button || !activePdfReader) return;
-  const record = getCurrentPdfReaderRecord();
-  button.disabled = !Array.isArray(record.highlightUndo) || record.highlightUndo.length === 0;
-}
+
 function pushPdfReaderHighlightUndo(record) {
   record.highlightUndo = Array.isArray(record.highlightUndo) ? record.highlightUndo : [];
   record.highlights = Array.isArray(record.highlights) ? record.highlights : [];
@@ -3572,24 +3587,7 @@ function removePdfReaderHighlight() {
     document.getElementById("pdfReaderStatus").textContent = "لا يوجد تظليل محفوظ لهذا النص المحدد.";
   }
 }
-function undoPdfReaderHighlight() {
-  if (!activePdfReader) return;
-  let undone = false;
-  const saved = updateCurrentPdfReaderRecord(record => {
-    record.highlightUndo = Array.isArray(record.highlightUndo) ? record.highlightUndo : [];
-    if (!record.highlightUndo.length) return;
-    record.highlights = record.highlightUndo.pop();
-    undone = true;
-  });
-  if (saved && undone) {
-    applyPdfReaderMarks();
-    updatePdfReaderUndoButton();
-    document.getElementById("pdfReaderStatus").textContent = "تم التراجع عن آخر تعديل للتظليل.";
-  } else {
-    updatePdfReaderUndoButton();
-    document.getElementById("pdfReaderStatus").textContent = "لا توجد عمليات تظليل للتراجع عنها.";
-  }
-}
+
 function showPdfReaderContextMenu(event) {
   const layer = document.getElementById("pdfReaderTextLayer");
   if (!layer?.contains(event.target) || !getPdfReaderSelection()) return;
