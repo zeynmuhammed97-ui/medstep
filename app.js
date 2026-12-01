@@ -511,8 +511,8 @@ function renderQuizPerformanceAnalytics() {
   if (!results.length) {
     if (averageEl) averageEl.textContent = "—";
     if (bestEl) bestEl.textContent = "—";
-    if (trendEl) trendEl.innerHTML = '<p class="stats-empty">ستظهر النتائج هنا بعد إكمال اختبار مرتبط بمحاضرة.</p>';
-    if (subjectsEl) subjectsEl.innerHTML = '<p class="stats-empty">لا توجد نتائج كافية لتحليل المواد بعد.</p>';
+    if (trendEl) trendEl.innerHTML = '<p class="stats-empty">ستظهر نتائجك هنا بعد إكمال اختبار.</p>';
+    if (subjectsEl) subjectsEl.innerHTML = '<p class="stats-empty">أكمل بعض الاختبارات لتظهر المواد التي تحتاج إلى مراجعة.</p>';
     return;
   }
 
@@ -546,12 +546,18 @@ function renderQuizPerformanceAnalytics() {
       .map(([name, data]) => ({ name, average: Math.round(data.total / data.count), count: data.count }))
       .sort((a, b) => a.average - b.average)
       .slice(0, 6);
-    subjectsEl.innerHTML = subjects.map(item =>
+    const rows = subjects.map(item =>
       '<div class="quiz-subject-row"><div><span>' + escapeHTML(item.name) +
       '</span><strong>' + item.average + '%</strong></div><div class="quiz-subject-track"><span style="width:' +
       item.average + '%"></span></div><small>' + item.count + ' ' + (item.count === 1 ? 'محاولة' : 'محاولات') +
       (item.average < 70 ? ' · تحتاج مراجعة' : '') + '</small></div>'
     ).join("");
+    const priority = subjects.find(item => item.count >= 2);
+    const recommendation = priority
+      ? '<p class="stats-empty">الأولوية للمراجعة: <strong>' + escapeHTML(priority.name) +
+        '</strong> — متوسطك فيها ' + priority.average + '% عبر ' + priority.count + ' محاولات.</p>'
+      : '<p class="stats-empty">سنحدد أولوية المراجعة بعد محاولتين على الأقل في إحدى المواد.</p>';
+    subjectsEl.innerHTML = rows + recommendation;
   }
 }
 
