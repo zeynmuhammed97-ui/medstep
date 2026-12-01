@@ -8,7 +8,7 @@
   const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch(_){return fallback}};
   const plans=()=>{const x=read(KEY,[]);return Array.isArray(x)?x:[]};
   const save=x=>{try{localStorage.setItem(KEY,JSON.stringify(x));window.renderSmartPlannerAnalytics?.();return true}catch(_){return false}};
-  const defaults=()=>({enabled:false,time:"09:00",types:{tasks:true,reviews:true,exam:true,stale:true},intervals:[1,3,7,14,30],browser:false});
+  const defaults=()=>({enabled:false,time:"09:00",types:{tasks:true,reviews:true,exam:true,stale:true},intervals:[1,3,7,14,30],browser:false,sound:true});
   const prefs=()=>({...defaults(),...read(PREF,{}),types:{...defaults().types,...(read(PREF,{})?.types||{})}});
   const dateKey=d=>{const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
   const addDays=(value,n)=>{const d=new Date(String(value).slice(0,10)+"T12:00:00");d.setDate(d.getDate()+n);return dateKey(d)};
@@ -78,7 +78,7 @@
     const cfg=prefs(),intervalText=$("spsIntervals")?.value||cfg.intervals.join(",");
     const intervals=[...new Set(intervalText.split(",").map(x=>Math.round(Number(x.trim()))).filter(x=>Number.isFinite(x)&&x>=1&&x<=180))].sort((a,b)=>a-b).slice(0,10);
     if(!intervals.length){const s=$("spsStatus");if(s)s.textContent="أدخل فاصلاً واحداً صحيحاً على الأقل بين 1 و180 يوماً.";return;}
-    const next={enabled:!!$("spsEnabled")?.checked,time:$("spsTime")?.value||"09:00",intervals,types:{tasks:!!$("spsTasks")?.checked,reviews:!!$("spsReviews")?.checked,exam:!!$("spsExam")?.checked,stale:!!$("spsStale")?.checked},browser:cfg.browser};
+    const next={enabled:!!$("spsEnabled")?.checked,time:$("spsTime")?.value||"09:00",intervals,types:{tasks:!!$("spsTasks")?.checked,reviews:!!$("spsReviews")?.checked,exam:!!$("spsExam")?.checked,stale:!!$("spsStale")?.checked},browser:cfg.browser,sound:!!$("spsSound")?.checked};
     try{localStorage.setItem(PREF,JSON.stringify(next));const s=$("spsStatus");if(s)s.textContent=show?"تم حفظ إعدادات التذكير على هذا الجهاز.":"تم حفظ التغيير.";render();}catch(_){const s=$("spsStatus");if(s)s.textContent="تعذّر حفظ الإعدادات.";}
   }
   async function requestPermission(){
@@ -86,12 +86,18 @@
     if(!("Notification"in window)){if(s)s.textContent="هذا المتصفح لا يدعم إشعارات سطح المكتب.";return;}
     try{const result=await Notification.requestPermission();const cfg=prefs();cfg.browser=result==="granted";localStorage.setItem(PREF,JSON.stringify(cfg));if(s)s.textContent=result==="granted"?"تم السماح بإشعارات المتصفح.":"لم يتم منح إذن الإشعارات."; }catch(_){if(s)s.textContent="تعذّر طلب الإذن من المتصفح.";}
   }
+  function playTone(){
+    try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;const ctx=new AudioCtx(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.value=740;gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.12,ctx.currentTime+.025);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.32);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.34);osc.onended=()=>ctx.close();}catch(_){}
+  }
   function notify(title,body,key){
     const cfg=prefs(),day=dateKey(new Date()),sent=read("medstep_smart_reminder_sent",[]);
     if(sent.includes(day+"|"+key))return;
     sent.push(day+"|"+key);try{localStorage.setItem("medstep_smart_reminder_sent",JSON.stringify(sent.slice(-120)));}catch(_){}
     lastNotice=title+" — "+body;
     const status=$("spsStatus");if(status)status.textContent="تذكير: "+lastNotice;
+    let toast=$("spsToast");if(!toast){toast=document.createElement("div");toast.id="spsToast";toast.className="sps-toast";toast.setAttribute("role","status");document.body.appendChild(toast);}
+    toast.textContent=lastNotice;toast.classList.add("is-visible");setTimeout(()=>toast.classList.remove("is-visible"),7000);
+    if(cfg.sound)playTone();
     if(cfg.browser&&"Notification"in window&&Notification.permission==="granted")try{new Notification(title,{body,tag:"medstep-"+key})}catch(_){}
   }
   function checkReminders(force){
