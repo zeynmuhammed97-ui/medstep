@@ -13,7 +13,7 @@
     } catch (_) { return []; }
   }
   function persistPlans() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(plans)); return true; }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(plans)); window.renderSmartPlannerAnalytics?.(); return true; }
     catch (_) {
       const status = document.getElementById("smartPlanFormStatus");
       if (status) status.textContent = "تعذّر الحفظ محلياً. تحقق من مساحة التخزين في المتصفح.";
