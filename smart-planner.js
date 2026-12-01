@@ -109,6 +109,7 @@
   function openSmartPlan(id) {
     const plan=plans.find(p=>String(p.id)===String(id)); const panel=document.getElementById("smartPlanDetails");if(!plan||!panel)return;
     selectedPlanId=String(id);
+    panel.dataset.smartPlanId=String(id);
     if(!plan.settings)plan.settings={studyMinutes:50,shortBreakMinutes:10,longBreakMinutes:25,longBreakEvery:3};
     if(!plan.lecturePageCounts)plan.lecturePageCounts={};
     const library=getLibrary(), linked=(plan.lectureIds||[]).map(lectureId=>library.find(x=>String(x.id)===String(lectureId))).filter(Boolean);
