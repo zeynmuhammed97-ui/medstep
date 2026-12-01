@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261201-09" />
+  <link rel="stylesheet" href="style.css?v=20261201-10" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -531,6 +531,7 @@
           <button type="button" data-pdf-tool="off" class="pdf-tool-icon is-active" onclick="setPdfReaderTool('off')" title="التصفح" aria-label="التصفح"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 10-7 1-3 7L5 3Z"/></svg></button>
         </div>
         <div class="pdf-reader-utility-tools">
+          <button type="button" id="pdfReaderNotesToggle" class="pdf-tool-icon" onclick="togglePdfReaderNotes()" aria-expanded="false" aria-controls="pdfReaderSidebar" title="إظهار ملاحظات الصفحة" aria-label="إظهار ملاحظات الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H9l-4.5 2v-17Z"/><path d="M8 9h8M8 13h6"/></svg></button>
           <button type="button" id="pdfReaderSearchToggle" class="pdf-tool-icon" onclick="togglePdfReaderSearch()" title="البحث داخل المحاضرة" aria-label="البحث داخل المحاضرة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
           <div id="pdfReaderSearch" class="pdf-reader-search" hidden>
             <input id="pdfReaderSearchInput" type="search" placeholder="ابحث داخل المحاضرة…" onkeydown="if(event.key==='Enter')searchPdfReader()">
@@ -544,7 +545,7 @@
           <button type="button" id="pdfReaderFullscreen" class="pdf-tool-icon" onclick="togglePdfReaderFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
         </div>
       </div>
-      <div class="pdf-reader-layout">
+      <div class="pdf-reader-layout notes-collapsed" id="pdfReaderLayout">
         <main class="pdf-reader-document-area">
           <div class="pdf-reader-page-wrap">
             <canvas id="pdfReaderCanvas" hidden></canvas>
@@ -552,7 +553,7 @@
             <div id="pdfReaderTextBoxes"></div>
           </div>
         </main>
-        <aside class="pdf-reader-sidebar">
+        <aside id="pdfReaderSidebar" class="pdf-reader-sidebar" aria-label="ملاحظات الصفحة" hidden>
           <h3>ملاحظات الصفحة</h3>
           <p>اكتب ملاحظة مرتبطة بالصفحة الحالية. ويمكنك تحديد نص قبل الحفظ لربط الملاحظة باقتباس منه.</p>
           <textarea id="pdfReaderNoteInput" rows="3" placeholder="اكتب ملاحظتك هنا…" aria-label="ملاحظة الصفحة"></textarea>
@@ -603,6 +604,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261201-11"></script>
+  <script src="app.js?v=20261201-12"></script>
 </body>
 </html>
