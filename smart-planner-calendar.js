@@ -19,10 +19,10 @@
   function ensureCalendar(panel){
     if(!panel||panel.hidden)return;
     const id=String(panel.dataset.smartPlanId||"");if(!id)return;
-    let root=$("smartPlanCalendar");
-    if(!root){root=document.createElement("div");root.id="smartPlanCalendar";root.className="spc-root";panel.appendChild(root);}
-    if(root.dataset.planId!==id){root.dataset.planId=id;views.set(id,{mode:"month",anchor:new Date()});proposals.delete(id);}
-    render(id);
+    let root=$("smartPlanCalendar"),created=false;
+    if(!root){root=document.createElement("div");root.id="smartPlanCalendar";root.className="spc-root";panel.appendChild(root);created=true;}
+    if(root.dataset.planId!==id){root.dataset.planId=id;views.set(id,{mode:"month",anchor:new Date()});proposals.delete(id);created=true;}
+    if(created)render(id);
   }
   function render(id){
     const panel=$("smartPlanDetails"),root=$("smartPlanCalendar");
