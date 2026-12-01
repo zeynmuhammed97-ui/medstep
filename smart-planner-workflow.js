@@ -106,11 +106,12 @@
   function finishTimer(){
     if(!timer)return;
     const finished=timer,seconds=elapsedSeconds(),actual=Math.max(0,seconds),status=actual<finished.targetSeconds?"early":actual>finished.targetSeconds?"overrun":"completed";
-    update(finished.planId,p=>{
+    const saved=update(finished.planId,p=>{
       p.sessions=p.sessions||[];
       p.sessions.push({id:"session_"+Date.now(),taskId:finished.taskId||"",title:finished.taskTitle,mode:finished.mode,startedAt:new Date(finished.startedAt).toISOString(),endedAt:new Date().toISOString(),plannedSeconds:finished.targetSeconds,actualSeconds:actual,status});
-      if(finished.mode==="study"&&finished.taskId){const task=p.tasks.find(t=>String(t.id)===String(finished.taskId));if(task&&actual>=Math.min(60,finished.targetSeconds))task.completed=true;}
+      if(finished.mode==="study"&&finished.taskId){const task=p.tasks.find(t=>String(t.id)===String(finished.taskId));if(task&&actual>=finished.targetSeconds*0.8)task.completed=true;}
     });
+    if(!saved)return;
     timer=null;persistTimer();if(interval)clearInterval(interval);interval=null;
     const panel=$("smartPlanDetails"),id=panel?.dataset.smartPlanId;if(id)renderWorkflow(id);
   }
