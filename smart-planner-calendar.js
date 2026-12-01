@@ -63,7 +63,7 @@
   }
   function renderProposal(proposal){
     return '<div class="spc-proposal"><strong>اقتراح إعادة الجدولة</strong><p>سيتم نقل المهام غير المكتملة فقط، مع الحفاظ على المهام المكتملة وبقية الخطة.</p>'+
-      (proposal.moves.length?'<ul>'+proposal.moves.map(m=>'<li><span>'+esc(m.title)+'</span><small>'+esc(m.from)+' ← '+esc(m.to)+'</small></li>').join("")+'</ul>':'<p>لا توجد مهام يمكن نقلها حالياً.</p>')+
+      (proposal.moves.length?'<ul>'+proposal.moves.map(m=>'<li><span>'+esc(m.title)+(m.overCapacity?' · أطول من الوقت اليومي المتاح':'')+'</span><small>من '+esc(m.from)+' إلى '+esc(m.to)+'</small></li>').join("")+'</ul>':'<p>لا توجد مهام يمكن نقلها حالياً.</p>')+
       '<div><button type="button" data-spc="apply" '+(proposal.moves.length?'':'disabled')+'>اعتماد التعديل</button><button type="button" data-spc="cancel">إلغاء</button></div></div>';
   }
   function handleAction(id,action,value){
@@ -89,7 +89,7 @@
       let guard=0;
       while(guard++<365){
         const key=dateKey(cursor),used=usage.get(key)||0;
-        if(used+duration<=daily){moves.push({taskId:String(task.id),title:task.title||"مهمة",from:task.date,to:key});usage.set(key,used+duration);break;}
+        if(used+duration<=daily||(used===0&&duration>daily)){moves.push({taskId:String(task.id),title:task.title||"مهمة",from:task.date,to:key,overCapacity:duration>daily});usage.set(key,used+duration);break;}
         cursor=addDays(cursor,1);
       }
     });
