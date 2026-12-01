@@ -61,7 +61,7 @@
       const taskId=btn.dataset.id,action=btn.dataset.spwAction;
       if(action==="start"){startTimer(id,taskId);return;}
       if(action==="edit"){root.dataset.editing=taskId;renderWorkflow(id);return;}
-      if(action==="toggle"){update(id,p=>{const t=p.tasks.find(x=>String(x.id)===taskId);if(t)t.completed=!t.completed;});renderWorkflow(id);return;}
+      if(action==="toggle"){update(id,p=>{const t=p.tasks.find(x=>String(x.id)===taskId);if(t){t.completed=!t.completed;if(t.completed)p.lastActivityAt=new Date().toISOString();}});window.smartPlannerOnTaskChanged?.(id,taskId);renderWorkflow(id);return;}
       if(action==="delete"&&confirm("حذف هذه المهمة؟")){update(id,p=>{p.tasks=p.tasks.filter(x=>String(x.id)!==taskId);});renderWorkflow(id);}
     }));
     $("spwPause")?.addEventListener("click",togglePause);
@@ -109,7 +109,7 @@
     const saved=update(finished.planId,p=>{
       p.sessions=p.sessions||[];
       p.sessions.push({id:"session_"+Date.now(),taskId:finished.taskId||"",title:finished.taskTitle,mode:finished.mode,startedAt:new Date(finished.startedAt).toISOString(),endedAt:new Date().toISOString(),plannedSeconds:finished.targetSeconds,actualSeconds:actual,status});
-      if(finished.mode==="study"&&finished.taskId){const task=p.tasks.find(t=>String(t.id)===String(finished.taskId));if(task&&actual>=finished.targetSeconds*0.8)task.completed=true;}
+      if(finished.mode==="study"&&finished.taskId){const task=p.tasks.find(t=>String(t.id)===String(finished.taskId));if(task&&actual>=finished.targetSeconds*0.8){task.completed=true;p.lastActivityAt=new Date().toISOString();}}
     });
     if(!saved)return;
     timer=null;persistTimer();if(interval)clearInterval(interval);interval=null;
