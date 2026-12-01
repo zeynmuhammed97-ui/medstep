@@ -3813,6 +3813,7 @@ function saveLectureQuizResult(quiz, questions, answers, score) {
       completedAt: new Date().toISOString()
     });
     localStorage.setItem("medstep_lecture_quiz_results", JSON.stringify(results.slice(0, 200)));
+    window.smartPlannerOnQuizResult?.(results[0]);
   } catch (error) {
     console.warn("Could not save lecture quiz result:", error);
   }
