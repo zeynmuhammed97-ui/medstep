@@ -507,6 +507,7 @@
           <label>صفحة <input id="pdfReaderPage" type="number" min="1" value="1" onchange="goToPdfReaderPage()"></label>
           <span>/ <strong id="pdfReaderTotal">—</strong></span>
           <button type="button" id="pdfReaderNext" onclick="changePdfReaderPage(1)" aria-label="الصفحة التالية">›</button>
+          <button type="button" id="pdfReaderUndoHighlight" onclick="undoPdfReaderHighlight()" disabled title="التراجع عن آخر تظليل">↶ تراجع</button>
           <button type="button" onclick="changePdfReaderZoom(-.15)" aria-label="تصغير">−</button>
           <button type="button" onclick="changePdfReaderZoom(.15)" aria-label="تكبير">+</button>
         </div>
@@ -549,6 +550,7 @@
       <button type="button" data-highlight-color="#ffcc80" aria-label="برتقالي" title="برتقالي" style="--swatch:#ffcc80"></button>
       <button type="button" data-highlight-color="#ce93d8" aria-label="بنفسجي" title="بنفسجي" style="--swatch:#ce93d8"></button>
     </div>
+    <button type="button" class="pdf-reader-remove-highlight" data-remove-highlight>إلغاء التظليل</button>
   </div>
   <div id="quizFocusOverlay" class="quiz-focus-overlay" hidden aria-live="polite"></div>
 
