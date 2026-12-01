@@ -503,47 +503,46 @@
         <button type="button" class="icon-btn" onclick="closeLectureReader()" aria-label="إغلاق القارئ">✕</button>
       </header>
       <div class="pdf-reader-toolbar">
-        <div class="pdf-reader-page-controls">
-          <button type="button" id="pdfReaderPrev" onclick="changePdfReaderPage(-1)" aria-label="الصفحة السابقة">‹</button>
-          <label>صفحة <input id="pdfReaderPage" type="number" min="1" value="1" onchange="goToPdfReaderPage()"></label>
-          <span>/ <strong id="pdfReaderTotal">—</strong></span>
-          <button type="button" id="pdfReaderNext" onclick="changePdfReaderPage(1)" aria-label="الصفحة التالية">›</button>
-          <button type="button" id="pdfReaderUndoHighlight" onclick="undoPdfReaderHighlight()" disabled title="التراجع عن آخر تعديل">↶ تراجع</button>
-          <button type="button" data-pdf-tool="select" onclick="setPdfReaderTool('select')" title="تحديد وتحريك العناصر">↖ تحديد</button>
-          <button type="button" data-pdf-tool="pen" onclick="setPdfReaderTool('pen')">✎ قلم</button>
-          <button type="button" data-pdf-tool="highlighter" onclick="setPdfReaderTool('highlighter')">▰ تظليل</button>
+        <div class="pdf-reader-tools" role="toolbar" aria-label="أدوات تدوين PDF">
+          <button type="button" id="pdfReaderUndoHighlight" class="pdf-tool-icon" onclick="undoPdfReaderHighlight()" disabled title="تراجع" aria-label="تراجع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-1"/></svg></button>
+          <button type="button" data-pdf-tool="select" class="pdf-tool-icon" onclick="setPdfReaderTool('select')" title="تحديد وتحريك" aria-label="تحديد وتحريك"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 10-7 1-3 7L5 3Z"/></svg></button>
+          <button type="button" data-pdf-tool="pen" class="pdf-tool-icon" onclick="setPdfReaderTool('pen')" title="القلم" aria-label="القلم"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z"/><path d="m14.5 6.5 3 3"/></svg></button>
+          <button type="button" data-pdf-tool="highlighter" class="pdf-tool-icon" onclick="setPdfReaderTool('highlighter')" title="التظليل" aria-label="التظليل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 9-9 6 6-9 9H4v-6Z"/><path d="m11 8 6 6M3 21h18"/></svg></button>
           <div class="pdf-reader-tool-menu">
-            <button type="button" data-pdf-tool="eraser" onclick="togglePdfReaderEraserMenu()" aria-haspopup="true" aria-expanded="false">⌫ ممحاة</button>
+            <button type="button" data-pdf-tool="eraser" class="pdf-tool-icon" onclick="togglePdfReaderEraserMenu()" aria-haspopup="true" aria-expanded="false" title="الممحاة" aria-label="الممحاة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 16-3-3a2 2 0 0 1 0-3l6-6a2 2 0 0 1 3 0l7 7a2 2 0 0 1 0 3l-4 4H9l-2-2Z"/><path d="m8 8 8 8M14 20h7"/></svg></button>
             <div id="pdfReaderEraserMenu" class="pdf-reader-tool-popover" hidden>
-              <button type="button" onclick="setPdfReaderEraserMode('pixel')">ممحاة عادية — للقلم والتظليل</button>
-              <button type="button" onclick="setPdfReaderEraserMode('stroke')">ممحاة العناصر — تحذف الخط أو الشكل كاملاً</button>
+              <button type="button" onclick="setPdfReaderEraserMode('pixel')">ممحاة القلم والتظليل</button>
+              <button type="button" onclick="setPdfReaderEraserMode('stroke')">حذف العنصر كاملاً</button>
             </div>
           </div>
-          <button type="button" data-pdf-tool="line" onclick="setPdfReaderTool('line')">／ خط</button>
-          <button type="button" data-pdf-tool="rect" onclick="setPdfReaderTool('rect')">▱ مستطيل</button>
-          <button type="button" data-pdf-tool="circle" onclick="setPdfReaderTool('circle')">◯ دائرة</button>
-          <button type="button" data-pdf-tool="text" onclick="setPdfReaderTool('text')">T نص</button>
+          <button type="button" data-pdf-tool="line" class="pdf-tool-icon" onclick="setPdfReaderTool('line')" title="خط مستقيم" aria-label="خط مستقيم"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5"/></svg></button>
+          <button type="button" data-pdf-tool="rect" class="pdf-tool-icon" onclick="setPdfReaderTool('rect')" title="مستطيل" aria-label="مستطيل"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button>
+          <button type="button" data-pdf-tool="circle" class="pdf-tool-icon" onclick="setPdfReaderTool('circle')" title="دائرة" aria-label="دائرة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button>
+          <button type="button" data-pdf-tool="text" class="pdf-tool-icon" onclick="setPdfReaderTool('text')" title="مربع نص" aria-label="مربع نص"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6V4h16v2M12 4v16M8 20h8"/></svg></button>
           <div class="pdf-reader-tool-menu">
-            <button type="button" id="pdfReaderSettingsButton" onclick="togglePdfReaderSettings()">⚙ الإعدادات</button>
+            <button type="button" id="pdfReaderSettingsButton" class="pdf-tool-icon" onclick="togglePdfReaderSettings()" title="إعدادات القلم" aria-label="إعدادات القلم"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z" transform="translate(-1 -1) scale(1.08)"/></svg></button>
             <div id="pdfReaderSettingsMenu" class="pdf-reader-tool-popover pdf-reader-settings-popover" hidden>
               <label>لون القلم <input id="pdfReaderInkColor" type="color" value="#d32f2f"></label>
               <label>السماكة <input id="pdfReaderInkWidth" type="range" min="1" max="24" value="3"><output id="pdfReaderInkWidthValue">3</output></label>
               <label>شفافية التظليل <input id="pdfReaderHighlightOpacity" type="range" min="10" max="100" value="32"><output id="pdfReaderHighlightOpacityValue">32%</output></label>
             </div>
           </div>
-          <button type="button" id="pdfReaderClearPage" onclick="clearPdfReaderPage()" title="مسح كل إضافات الصفحة الحالية">⌫ مسح الصفحة</button>
-          <button type="button" data-pdf-tool="off" class="is-active" onclick="setPdfReaderTool('off')">تصفح</button>
-          <small id="pdfReaderToolStatus" aria-live="polite">الأداة: التصفح</small>
-          <button type="button" onclick="changePdfReaderZoom(-.15)" aria-label="تصغير">−</button>
-          <button type="button" onclick="changePdfReaderZoom(.15)" aria-label="تكبير">+</button>
+          <button type="button" id="pdfReaderClearPage" class="pdf-tool-icon" onclick="clearPdfReaderPage()" title="مسح إضافات الصفحة" aria-label="مسح إضافات الصفحة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button>
+          <button type="button" data-pdf-tool="off" class="pdf-tool-icon is-active" onclick="setPdfReaderTool('off')" title="التصفح" aria-label="التصفح"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 10-7 1-3 7L5 3Z"/></svg></button>
         </div>
-        <div class="pdf-reader-search">
-          <input id="pdfReaderSearchInput" type="search" placeholder="ابحث داخل المحاضرة…" onkeydown="if(event.key==='Enter')searchPdfReader()">
-          <button type="button" onclick="searchPdfReader()">بحث</button>
-          <button type="button" onclick="movePdfReaderSearchMatch(-1)" aria-label="النتيجة السابقة">↑</button>
-          <button type="button" onclick="movePdfReaderSearchMatch(1)" aria-label="النتيجة التالية">↓</button>
+        <div class="pdf-reader-utility-tools">
+          <button type="button" id="pdfReaderSearchToggle" class="pdf-tool-icon" onclick="togglePdfReaderSearch()" title="البحث داخل المحاضرة" aria-label="البحث داخل المحاضرة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
+          <div id="pdfReaderSearch" class="pdf-reader-search" hidden>
+            <input id="pdfReaderSearchInput" type="search" placeholder="ابحث داخل المحاضرة…" onkeydown="if(event.key==='Enter')searchPdfReader()">
+            <button type="button" class="pdf-tool-icon" onclick="searchPdfReader()" title="تنفيذ البحث" aria-label="تنفيذ البحث"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
+            <button type="button" class="pdf-tool-icon" onclick="movePdfReaderSearchMatch(-1)" title="النتيجة السابقة" aria-label="النتيجة السابقة">↑</button>
+            <button type="button" class="pdf-tool-icon" onclick="movePdfReaderSearchMatch(1)" title="النتيجة التالية" aria-label="النتيجة التالية">↓</button>
+          </div>
+          <button type="button" id="pdfReaderBookmark" onclick="togglePdfReaderBookmark()" title="حفظ الصفحة">☆</button>
+          <button type="button" class="pdf-tool-icon" onclick="changePdfReaderZoom(-.15)" title="تصغير" aria-label="تصغير">−</button>
+          <button type="button" class="pdf-tool-icon" onclick="changePdfReaderZoom(.15)" title="تكبير" aria-label="تكبير">+</button>
+          <button type="button" id="pdfReaderFullscreen" class="pdf-tool-icon" onclick="togglePdfReaderFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
         </div>
-        <button type="button" id="pdfReaderBookmark" onclick="togglePdfReaderBookmark()">☆ حفظ الصفحة</button>
       </div>
       <div class="pdf-reader-layout">
         <main class="pdf-reader-document-area">
@@ -555,9 +554,17 @@
         </main>
         <aside class="pdf-reader-sidebar">
           <h3>ملاحظات الصفحة</h3>
-          <p>اختر أداة مربع النص ثم انقر داخل الصفحة لإضافة ملاحظة. انقر مرتين على مربع النص لحذفه.</p>
-          <div id="pdfReaderSavedItems" class="pdf-reader-saved-items"><p class="pdf-reader-empty">ستظهر هنا العلامات المرجعية.</p></div>
-        </aside>      </div>
+          <p>اكتب ملاحظة مرتبطة بالصفحة الحالية. ويمكنك تحديد نص قبل الحفظ لربط الملاحظة باقتباس منه.</p>
+          <textarea id="pdfReaderNoteInput" rows="3" placeholder="اكتب ملاحظتك هنا…" aria-label="ملاحظة الصفحة"></textarea>
+          <div class="pdf-reader-note-actions"><button type="button" onclick="savePdfReaderNote()">حفظ الملاحظة</button></div>
+          <div id="pdfReaderSavedItems" class="pdf-reader-saved-items"><p class="pdf-reader-empty">ستظهر هنا ملاحظاتك وعلاماتك المرجعية.</p></div>
+        </aside>
+      </div>
+      <nav class="pdf-reader-bottom-nav" aria-label="تقليب صفحات المحاضرة">
+        <button type="button" id="pdfReaderPrev" onclick="changePdfReaderPage(-1)" aria-label="الصفحة السابقة" title="الصفحة السابقة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button>
+        <label>صفحة <input id="pdfReaderPage" type="number" min="1" value="1" onchange="goToPdfReaderPage()"> <span>/</span> <strong id="pdfReaderTotal">—</strong></label>
+        <button type="button" id="pdfReaderNext" onclick="changePdfReaderPage(1)" aria-label="الصفحة التالية" title="الصفحة التالية"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg></button>
+      </nav>
     </section>
   </div>
 
