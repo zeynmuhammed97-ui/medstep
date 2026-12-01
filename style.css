@@ -4132,3 +4132,51 @@ body.pdf-reader-open{overflow:hidden}
 .spw-session-list article>div{display:grid;gap:4px}.spw-session-list strong{color:var(--text-main);font-size:.74rem}.spw-session-list b{color:var(--accent-purple);font-size:.8rem;font-variant-numeric:tabular-nums}
 @media(max-width:620px){.spw-form-row,.spw-session-settings{grid-template-columns:1fr 1fr}.spw-timer-card{align-items:flex-start;flex-direction:column}.spw-timer-card strong{font-size:1.8rem}}
 @media(max-width:400px){.spw-form-row,.spw-session-settings{grid-template-columns:1fr}.spw-task{align-items:flex-start}.spw-task-actions{flex-direction:column}}
+
+
+/* Smart planner calendar and safe rescheduling proposal */
+.spc-root{margin-top:18px}
+.spc-panel{padding:16px;border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg)}
+.spc-top,.spc-controls,.spc-overdue,.spc-day-detail>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.spc-top h4{margin:4px 0;color:var(--text-main);font-size:.95rem}
+.spc-top p{margin:0;color:var(--text-muted);font-size:.72rem}
+.spc-view-switch{display:flex;padding:3px;border:1px solid var(--panel-border);border-radius:9px;background:var(--bg-soft)}
+.spc-view-switch button,.spc-controls button,.spc-day-detail>div button{padding:7px 10px;border:0;border-radius:7px;background:transparent;color:var(--text-muted);font:inherit;font-size:.7rem;cursor:pointer}
+.spc-view-switch button.active{background:var(--panel-bg);color:var(--accent-purple);box-shadow:0 1px 4px #00000012}
+.spc-controls{justify-content:center;margin:14px 0 10px}
+.spc-controls strong{min-width:180px;color:var(--text-main);font-size:.82rem;text-align:center}
+.spc-controls button{border:1px solid var(--panel-border);background:var(--bg-soft);color:var(--text-main)}
+.spc-weekdays,.spc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.spc-weekdays span{padding:6px 2px;color:var(--text-muted);font-size:.64rem;text-align:center}
+.spc-day{min-width:0;min-height:95px;padding:7px;border:1px solid var(--panel-border);border-radius:8px;background:var(--bg-soft);cursor:pointer}
+.spc-day.is-outside{opacity:.43}.spc-day.is-today{border-color:var(--accent-purple);box-shadow:inset 0 0 0 1px var(--accent-purple)}
+.spc-day-head{display:flex;justify-content:space-between;align-items:center;color:var(--text-main);font-size:.7rem}
+.spc-day-head small{color:var(--text-muted);font-size:.58rem}
+.spc-day-items{display:grid;gap:3px;margin-top:5px}
+.spc-event{overflow:hidden;padding:3px 4px;border-inline-start:2px solid var(--accent-purple);border-radius:3px;background:color-mix(in srgb,var(--accent-purple) 9%,var(--panel-bg));color:var(--text-main);font-size:.58rem;text-overflow:ellipsis;white-space:nowrap}
+.spc-event small{display:none}.spc-event.is-review{border-color:#0d9488}.spc-event.is-done{opacity:.5;text-decoration:line-through}
+.spc-more{color:var(--text-muted);font-size:.56rem}
+.spc-grid.is-week .spc-day{min-height:150px}
+.spc-day-detail{display:grid;gap:8px;margin-top:13px;padding:12px;border:1px solid var(--panel-border);border-radius:10px;background:var(--bg-soft)}
+.spc-day-detail>div strong{color:var(--text-main);font-size:.78rem}
+.spc-day-detail>div button{padding:3px 7px}
+.spc-day-detail>p{margin:0;color:var(--text-muted);font-size:.7rem}
+.spc-detail-task{display:flex;align-items:center;gap:8px;padding:7px;border-radius:7px;background:var(--panel-bg)}
+.spc-detail-task>div{display:grid;gap:3px}.spc-detail-task b{color:var(--text-main);font-size:.7rem}.spc-detail-task small{color:var(--text-muted);font-size:.62rem}
+.spc-detail-task.is-done{opacity:.55}.spc-detail-task.is-done b{text-decoration:line-through}
+.spc-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:var(--accent-purple)}.spc-dot.review{background:#0d9488}
+.spc-overdue{margin-top:12px;padding:11px;border:1px solid var(--panel-border);border-radius:10px;background:var(--bg-soft)}
+.spc-overdue>div{display:grid;gap:3px}.spc-overdue strong{color:var(--text-main);font-size:.76rem}.spc-overdue span{color:var(--text-muted);font-size:.65rem}
+.spc-overdue button,.spc-proposal button{padding:8px 11px;border:1px solid var(--accent-purple);border-radius:8px;background:var(--accent-purple);color:white;font:inherit;font-size:.68rem;font-weight:800;cursor:pointer}
+.spc-overdue button:disabled,.spc-proposal button:disabled{opacity:.4;cursor:not-allowed}
+.spc-proposal{display:grid;gap:9px;margin-top:10px;padding:12px;border:1px solid color-mix(in srgb,var(--accent-purple) 35%,var(--panel-border));border-radius:10px;background:var(--bg-soft)}
+.spc-proposal>strong{color:var(--text-main);font-size:.8rem}.spc-proposal p{margin:0;color:var(--text-muted);font-size:.68rem;line-height:1.6}
+.spc-proposal ul{display:grid;gap:6px;max-height:220px;overflow:auto;margin:0;padding-inline-start:18px}
+.spc-proposal li{display:flex;justify-content:space-between;gap:8px;color:var(--text-main);font-size:.68rem}
+.spc-proposal li small{color:var(--text-muted);white-space:nowrap}.spc-proposal>div{display:flex;gap:8px;flex-wrap:wrap}.spc-proposal button:last-child{border-color:var(--panel-border);background:var(--panel-bg);color:var(--text-main)}
+@media(max-width:640px){
+  .spc-panel{padding:10px}.spc-day{min-height:76px;padding:4px 3px}.spc-weekdays{gap:2px}.spc-grid{gap:2px}
+  .spc-day-head{font-size:.63rem}.spc-event{font-size:.52rem;padding:2px}.spc-controls strong{min-width:145px;font-size:.74rem}
+  .spc-top{align-items:flex-start;flex-direction:column}.spc-overdue{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:380px){.spc-day{min-height:64px}.spc-weekdays span{font-size:.56rem}.spc-event{font-size:.48rem}}
