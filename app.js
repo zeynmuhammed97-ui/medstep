@@ -2826,6 +2826,8 @@ async function renderPdfReaderPage() {
   textLayer.style.width = Math.floor(viewport.width) + "px";
   textLayer.style.height = Math.floor(viewport.height) + "px";
   textLayer.style.setProperty("--scale-factor", viewport.scale);
+  // PDF.js determines direction per text run; keep the overlay's coordinate system LTR.
+  textLayer.dir = "ltr";
   await page.render({ canvasContext: context, viewport, transform: outputScale !== 1 ? [outputScale,0,0,outputScale,0,0] : null }).promise;
   const textContent = await page.getTextContent();
   const textDivs = [];
