@@ -4021,3 +4021,49 @@ body.pdf-reader-open{overflow:hidden}
   .pdf-reader-layout.notes-collapsed{grid-template-rows:minmax(0,1fr)}
   .pdf-reader-sidebar:not([hidden]){max-height:34vh;border-inline-start:0;border-top:1px solid var(--panel-border)}
 }
+
+
+/* Smart planner foundation — responsive plan workspace */
+.smart-planner-view{gap:18px}
+.smart-planner-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:clamp(22px,4vw,38px);border:1px solid var(--panel-border);border-radius:22px;background:linear-gradient(125deg,var(--panel-bg),var(--bg-soft));box-shadow:var(--shadow)}
+.smart-planner-hero-copy{max-width:680px}.smart-planner-eyebrow{color:var(--accent-purple);font-size:.68rem;font-weight:900;letter-spacing:.13em}
+.smart-planner-hero h2{margin:8px 0;color:var(--text-main);font-size:clamp(1.5rem,3vw,2.15rem)}
+.smart-planner-hero p,.smart-planner-section-heading p{margin:0;color:var(--text-muted);font-size:.83rem;line-height:1.8}
+.smart-planner-hero-mark{display:grid;place-items:center;gap:8px;flex:0 0 130px;aspect-ratio:1;border:1px solid var(--panel-border);border-radius:28px;background:var(--panel-bg);color:var(--accent-purple)}
+.smart-planner-hero-mark span{font-size:3rem}.smart-planner-hero-mark small{font-size:.52rem;font-weight:900;letter-spacing:.08em}
+.smart-planner-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.smart-planner-stats article{display:grid;gap:6px;padding:17px;border:1px solid var(--panel-border);border-radius:15px;background:var(--panel-bg)}
+.smart-planner-stats span{color:var(--text-muted);font-size:.76rem}.smart-planner-stats strong{color:var(--accent-purple);font-size:1.7rem;font-variant-numeric:tabular-nums}
+.smart-planner-create-panel,.smart-plans-section,.smart-plan-details{padding:clamp(16px,3vw,24px);border:1px solid var(--panel-border);border-radius:18px;background:var(--panel-bg);box-shadow:var(--shadow)}
+.smart-planner-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}
+.smart-planner-section-heading h3{margin:5px 0;color:var(--text-main);font-size:1.12rem}
+.smart-plan-form{display:grid;gap:17px}
+.smart-plan-type-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.smart-plan-type-switch label{display:flex;align-items:center;gap:10px;padding:13px;border:1px solid var(--panel-border);border-radius:12px;background:var(--bg-soft);cursor:pointer}
+.smart-plan-type-switch input{accent-color:var(--accent-purple)}
+.smart-plan-type-switch label:has(input:checked){border-color:var(--accent-purple);background:color-mix(in srgb,var(--accent-purple) 8%,var(--panel-bg))}
+.smart-plan-type-switch span{display:grid;gap:3px}.smart-plan-type-switch b{color:var(--text-main);font-size:.82rem}.smart-plan-type-switch small{color:var(--text-muted);font-size:.68rem}
+.smart-plan-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.smart-plan-field{display:grid;gap:7px;min-width:0}.smart-plan-field>span{color:var(--text-muted);font-size:.76rem;font-weight:750}
+.smart-plan-field input,.smart-plan-field select{width:100%;min-width:0;min-height:43px;padding:9px 11px;border:1px solid var(--panel-border);border-radius:10px;background:var(--bg-soft);color:var(--text-main);font:inherit;font-size:.82rem}
+.smart-plan-lecture-picker{display:grid;gap:10px;padding:14px;border:1px solid var(--panel-border);border-radius:13px;background:var(--bg-soft)}
+.smart-plan-lecture-picker>div:first-child{display:grid;gap:4px}.smart-plan-lecture-picker strong{color:var(--text-main);font-size:.82rem}.smart-plan-lecture-picker small{color:var(--text-muted);font-size:.7rem}
+.smart-plan-lecture-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:190px;overflow:auto}
+.smart-plan-lecture-choice{display:flex;align-items:flex-start;gap:8px;min-width:0;padding:9px;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);cursor:pointer}
+.smart-plan-lecture-choice input{margin-top:3px;accent-color:var(--accent-purple)}.smart-plan-lecture-choice span{display:grid;gap:3px;min-width:0}.smart-plan-lecture-choice b{overflow-wrap:anywhere;color:var(--text-main);font-size:.73rem}.smart-plan-lecture-choice small{color:var(--text-muted);font-size:.65rem}
+.smart-plan-empty-inline{grid-column:1/-1;margin:0;color:var(--text-muted);font-size:.75rem}
+.smart-plan-form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.smart-plan-form-actions span{color:var(--text-muted);font-size:.75rem}
+.smart-plans-heading{align-items:flex-end}.smart-plans-heading select{width:auto;min-width:130px;padding:8px 10px;border:1px solid var(--panel-border);border-radius:9px;background:var(--bg-soft);color:var(--text-main);font:inherit;font-size:.75rem}
+.smart-plans-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.smart-plan-card{display:grid;gap:12px;padding:16px;border:1px solid var(--panel-border);border-radius:14px;background:var(--bg-soft)}
+.smart-plan-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.smart-plan-card h4{margin:0;color:var(--text-main);font-size:.93rem}.smart-plan-card p{margin:5px 0 0;color:var(--text-muted);font-size:.72rem}
+.smart-plan-status{flex:0 0 auto;padding:5px 8px;border-radius:20px;background:var(--panel-bg);color:var(--accent-purple);font-size:.65rem;font-weight:800}
+.smart-plan-card-meta{display:flex;gap:8px;flex-wrap:wrap;color:var(--text-muted);font-size:.68rem}
+.smart-plan-card-actions{display:flex;gap:7px;flex-wrap:wrap}.smart-plan-card-actions button{padding:7px 10px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-main);font:inherit;font-size:.7rem;font-weight:750;cursor:pointer}
+.smart-plan-card-actions button:first-child{border-color:var(--accent-purple);color:var(--accent-purple)}
+.smart-plan-empty{grid-column:1/-1;display:grid;place-items:center;gap:7px;padding:32px 15px;border:1px dashed var(--panel-border);border-radius:13px;text-align:center}
+.smart-plan-empty strong{color:var(--text-main);font-size:.9rem}.smart-plan-empty p{margin:0;color:var(--text-muted);font-size:.74rem}
+.smart-plan-details{border-color:color-mix(in srgb,var(--accent-purple) 35%,var(--panel-border))}
+.smart-plan-details-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.smart-plan-details h3{margin:5px 0;color:var(--text-main)}.smart-plan-details ul{display:grid;gap:7px;padding-inline-start:20px;color:var(--text-main);font-size:.78rem}
+@media(max-width:760px){.smart-planner-hero{padding:20px}.smart-planner-hero-mark{flex-basis:88px;border-radius:20px}.smart-planner-hero-mark span{font-size:2.2rem}.smart-planner-hero-mark small{font-size:.43rem}.smart-plans-grid{grid-template-columns:1fr}}
+@media(max-width:520px){.smart-planner-hero-mark{display:none}.smart-planner-stats{gap:7px}.smart-planner-stats article{padding:11px}.smart-planner-stats span{font-size:.65rem}.smart-planner-stats strong{font-size:1.35rem}.smart-plan-form-grid,.smart-plan-type-switch,.smart-plan-lecture-choices{grid-template-columns:1fr}.smart-plans-heading{align-items:stretch;flex-direction:column}.smart-plans-heading select{width:100%}}
