@@ -81,7 +81,7 @@ button,input{font:inherit}button{border:0;cursor:pointer}
 </div>
 <div class="cursor" id="cursor"></div><div class="toast" id="toast"></div>
 <script type="module">
-import { PDFiumLibrary } from "https://esm.sh/@hyzyla/pdfium@3.0.0?bundle";
+import { PDFiumLibrary } from "https://esm.sh/@hyzyla/pdfium@3.0.0/browser/cdn?bundle";
 const $=id=>document.getElementById(id);
 const fileInput=$('fileInput'),pagesHost=$('pages'),thumbbar=$('thumbbar'),cursor=$('cursor');
 let library=null,documentPdf=null,pdfPages=[],activePage=1,activeTool='pen',fileKey='',saved={},undoStacks={},redoStacks={},pointerDown=false,gesture=null,objectName='';
