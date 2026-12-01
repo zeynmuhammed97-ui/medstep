@@ -3916,3 +3916,12 @@ body.pdf-reader-open{overflow:hidden}
 .pdf-reader-context-menu .pdf-reader-remove-highlight{display:block;width:100%;margin-top:10px;padding:7px 9px;border:1px solid var(--panel-border);border-radius:7px;background:var(--bg-soft);color:var(--text-main);font:inherit;font-size:.76rem;font-weight:750;cursor:pointer;text-align:center}
 .pdf-reader-context-menu .pdf-reader-remove-highlight:hover{border-color:var(--accent);background:var(--panel-bg)}
 #pdfReaderUndoHighlight:disabled{opacity:.4;cursor:not-allowed}
+
+/* PDF page annotation layer: the original page remains an image-like canvas. */
+.pdf-reader-page-wrap{position:relative;overflow:hidden}
+#pdfReaderAnnotationCanvas{position:absolute;inset:0;z-index:3;touch-action:none}
+#pdfReaderTextBoxes{position:absolute;inset:0;z-index:4;pointer-events:none}
+.pdf-reader-text-box{position:absolute;min-width:125px;min-height:42px;max-width:45%;padding:7px 9px;border:1px solid #2563eb;border-radius:5px;background:rgba(255,255,220,.94);color:#172033;font:inherit;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.pdf-reader-text-box:focus{border-color:#1d4ed8;box-shadow:0 0 0 2px rgba(37,99,235,.2)}
+.pdf-reader-toolbar button.is-active{background:var(--accent-gradient);color:#fff;border-color:transparent}
+#pdfReaderToolStatus{color:var(--text-muted);font-size:.72rem;white-space:nowrap}
