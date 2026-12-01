@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261201-07" />
+  <link rel="stylesheet" href="style.css?v=20261201-08" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -565,6 +565,17 @@
         <label>صفحة <input id="pdfReaderPage" type="number" min="1" value="1" onchange="goToPdfReaderPage()"> <span>/</span> <strong id="pdfReaderTotal">—</strong></label>
         <button type="button" id="pdfReaderNext" onclick="changePdfReaderPage(1)" aria-label="الصفحة التالية" title="الصفحة التالية"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg></button>
       </nav>
+      <div id="pdfReaderConfirm" class="pdf-reader-confirm" hidden role="dialog" aria-modal="true" aria-labelledby="pdfReaderConfirmTitle">
+        <div class="pdf-reader-confirm-card">
+          <div class="pdf-reader-confirm-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></div>
+          <h3 id="pdfReaderConfirmTitle">مسح إضافات الصفحة؟</h3>
+          <p id="pdfReaderConfirmMessage">سيتم حذف الكتابات والرسومات والأشكال ومربعات النص من الصفحة الحالية فقط.</p>
+          <div class="pdf-reader-confirm-actions">
+            <button type="button" class="pdf-reader-confirm-cancel" onclick="closePdfReaderConfirm()">إلغاء</button>
+            <button type="button" class="pdf-reader-confirm-accept" onclick="confirmClearPdfReaderPage()">نعم، امسح الصفحة</button>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
 
@@ -592,6 +603,6 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261201-09"></script>
+  <script src="app.js?v=20261201-10"></script>
 </body>
 </html>
