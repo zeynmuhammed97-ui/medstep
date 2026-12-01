@@ -508,12 +508,31 @@
           <label>صفحة <input id="pdfReaderPage" type="number" min="1" value="1" onchange="goToPdfReaderPage()"></label>
           <span>/ <strong id="pdfReaderTotal">—</strong></span>
           <button type="button" id="pdfReaderNext" onclick="changePdfReaderPage(1)" aria-label="الصفحة التالية">›</button>
-          <button type="button" id="pdfReaderUndoHighlight" onclick="undoPdfReaderHighlight()" disabled title="التراجع عن آخر رسم أو مربع نص">↶ تراجع</button>
-          <button type="button" data-pdf-tool="pen" onclick="setPdfReaderTool('pen')">✎ قلم حر</button>
-          <button type="button" data-pdf-tool="line" onclick="setPdfReaderTool('line')">／ خط مستقيم</button>
-          <button type="button" data-pdf-tool="highlighter" onclick="setPdfReaderTool('highlighter')">▰ تظليل حر</button>
-          <button type="button" data-pdf-tool="text" onclick="setPdfReaderTool('text')">T مربع نص</button>
-          <button type="button" data-pdf-tool="off" class="is-active" onclick="setPdfReaderTool('off')">↖ إيقاف</button>
+          <button type="button" id="pdfReaderUndoHighlight" onclick="undoPdfReaderHighlight()" disabled title="التراجع عن آخر تعديل">↶ تراجع</button>
+          <button type="button" data-pdf-tool="select" onclick="setPdfReaderTool('select')" title="تحديد وتحريك العناصر">↖ تحديد</button>
+          <button type="button" data-pdf-tool="pen" onclick="setPdfReaderTool('pen')">✎ قلم</button>
+          <button type="button" data-pdf-tool="highlighter" onclick="setPdfReaderTool('highlighter')">▰ تظليل</button>
+          <div class="pdf-reader-tool-menu">
+            <button type="button" data-pdf-tool="eraser" onclick="togglePdfReaderEraserMenu()" aria-haspopup="true" aria-expanded="false">⌫ ممحاة</button>
+            <div id="pdfReaderEraserMenu" class="pdf-reader-tool-popover" hidden>
+              <button type="button" onclick="setPdfReaderEraserMode('pixel')">ممحاة عادية — للقلم والتظليل</button>
+              <button type="button" onclick="setPdfReaderEraserMode('stroke')">ممحاة العناصر — تحذف الخط أو الشكل كاملاً</button>
+            </div>
+          </div>
+          <button type="button" data-pdf-tool="line" onclick="setPdfReaderTool('line')">／ خط</button>
+          <button type="button" data-pdf-tool="rect" onclick="setPdfReaderTool('rect')">▱ مستطيل</button>
+          <button type="button" data-pdf-tool="circle" onclick="setPdfReaderTool('circle')">◯ دائرة</button>
+          <button type="button" data-pdf-tool="text" onclick="setPdfReaderTool('text')">T نص</button>
+          <div class="pdf-reader-tool-menu">
+            <button type="button" id="pdfReaderSettingsButton" onclick="togglePdfReaderSettings()">⚙ الإعدادات</button>
+            <div id="pdfReaderSettingsMenu" class="pdf-reader-tool-popover pdf-reader-settings-popover" hidden>
+              <label>لون القلم <input id="pdfReaderInkColor" type="color" value="#d32f2f"></label>
+              <label>السماكة <input id="pdfReaderInkWidth" type="range" min="1" max="24" value="3"><output id="pdfReaderInkWidthValue">3</output></label>
+              <label>شفافية التظليل <input id="pdfReaderHighlightOpacity" type="range" min="10" max="100" value="32"><output id="pdfReaderHighlightOpacityValue">32%</output></label>
+            </div>
+          </div>
+          <button type="button" id="pdfReaderClearPage" onclick="clearPdfReaderPage()" title="مسح كل إضافات الصفحة الحالية">⌫ مسح الصفحة</button>
+          <button type="button" data-pdf-tool="off" class="is-active" onclick="setPdfReaderTool('off')">تصفح</button>
           <small id="pdfReaderToolStatus" aria-live="polite">الأداة: التصفح</small>
           <button type="button" onclick="changePdfReaderZoom(-.15)" aria-label="تصغير">−</button>
           <button type="button" onclick="changePdfReaderZoom(.15)" aria-label="تكبير">+</button>
