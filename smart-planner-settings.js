@@ -60,7 +60,7 @@
     }catch(_){status("تعذّر إنشاء النسخة الاحتياطية.");}
   }
   function validBackup(value){
-    if(!value||value.app!=="MedStepSmartPlanner"||value.backupVersion!==1||!value.data||typeof value.data!=="object"||Array.isArray(value.data))return false;
+    if(!value||value.app!=="MedStepSmartPlanner"||value.backupVersion!==1||!value.data||typeof value.data!=="object"||Array.isArray(value.data)||typeof value.data[PLAN_KEY]!=="string")return false;
     const entries=Object.entries(value.data);
     if(!entries.length||entries.some(([k,v])=>!KEYS.includes(k)||typeof v!=="string"))return false;
     try{
