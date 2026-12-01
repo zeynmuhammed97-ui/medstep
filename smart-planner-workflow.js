@@ -11,7 +11,7 @@
   function plans(){ try { const x=JSON.parse(localStorage.getItem(KEY)); return Array.isArray(x)?x:[]; } catch(_){ return []; } }
   function save(list){ try { localStorage.setItem(KEY,JSON.stringify(list)); return true; } catch(_){ alert("تعذّر حفظ التغييرات. تحقق من مساحة التخزين."); return false; } }
   function current(id){ return plans().find(p=>String(p.id)===String(id)); }
-  function update(id,fn){ const all=plans(), p=all.find(x=>String(x.id)===String(id)); if(!p)return false; fn(p); return save(all); }
+  function update(id,fn){ const all=plans(), p=all.find(x=>String(x.id)===String(id)); if(!p)return false; fn(p); const ok=save(all); if(ok)window.renderSmartPlannerAnalytics?.(); return ok; }
   function dateLabel(value){ if(!value)return "بلا موعد"; const d=new Date(value+"T00:00:00"); return Number.isNaN(d.getTime())?value:d.toLocaleDateString("ar",{weekday:"short",day:"numeric",month:"short"}); }
   function loadTimer(){ try{return JSON.parse(localStorage.getItem(TIMER_KEY))||null;}catch(_){return null;} }
   function persistTimer(){ try{ if(timer)localStorage.setItem(TIMER_KEY,JSON.stringify(timer)); else localStorage.removeItem(TIMER_KEY); }catch(_){} }
