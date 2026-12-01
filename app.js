@@ -3047,6 +3047,10 @@ function setupPdfReaderAnnotationTools() {
     });
     wrap.dataset.textBoxReady = "1";
   }
+  if (!document.documentElement.dataset.pdfFullscreenListener) {
+    document.addEventListener("fullscreenchange", updatePdfReaderFullscreenButton);
+    document.documentElement.dataset.pdfFullscreenListener = "1";
+  }
   canvas.dataset.ready = "1";
 }
 function setPdfReaderTool(mode) {
@@ -3054,17 +3058,22 @@ function setPdfReaderTool(mode) {
   activePdfReader.toolMode = mode;
   activePdfReader.selectedDrawingId = null;
   const canvas = document.getElementById("pdfReaderAnnotationCanvas");
+  const cursors = {
+    pen: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M7 25 11 24 25 10 21 6 7 20Z%22 fill=%22white%22 stroke=%22%231e293b%22 stroke-width=%221.8%22/%3E%3Cpath d=%22m21 6 4 4%22 stroke=%22%231e293b%22 stroke-width=%221.8%22/%3E%3C/svg%3E") 7 25, crosshair',
+    highlighter: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22m6 22 15-15 6 6-15 15H6Z%22 fill=%22%23fde047%22 stroke=%22%231e293b%22 stroke-width=%221.8%22/%3E%3C/svg%3E") 7 25, crosshair',
+    select: "default", eraser: "cell", line: "crosshair", rect: "crosshair", circle: "crosshair", off: "default"
+  };
   if (canvas) {
     canvas.style.pointerEvents = mode === "off" || mode === "text" ? "none" : "auto";
-    canvas.style.cursor = mode === "select" ? "default" : mode === "eraser" ? "cell" : "crosshair";
+    canvas.style.cursor = cursors[mode] || "crosshair";
   }
   document.querySelectorAll("[data-pdf-tool]").forEach(button => {
     button.classList.toggle("is-active", button.dataset.pdfTool === mode);
     button.setAttribute("aria-pressed", button.dataset.pdfTool === mode ? "true" : "false");
   });
   const labels = { off:"التصفح", select:"تحديد وتحريك", pen:"القلم", line:"الخط المستقيم", rect:"المستطيل", circle:"الدائرة", highlighter:"التظليل", text:"مربع النص", eraser:"الممحاة" };
-  const status = document.getElementById("pdfReaderToolStatus");
-  if (status) status.textContent = "الأداة: " + (labels[mode] || "التصفح");
+  const status = document.getElementById("pdfReaderStatus");
+  if (status) status.textContent = "الأداة الحالية: " + (labels[mode] || "التصفح");
   drawPdfReaderAnnotations();
 }
 function togglePdfReaderEraserMenu() {
@@ -3085,6 +3094,35 @@ function setPdfReaderEraserMode(mode) {
 function togglePdfReaderSettings() {
   const menu = document.getElementById("pdfReaderSettingsMenu");
   if (menu) menu.hidden = !menu.hidden;
+}
+function togglePdfReaderSearch() {
+  const panel = document.getElementById("pdfReaderSearch");
+  const button = document.getElementById("pdfReaderSearchToggle");
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  button?.classList.toggle("is-active", !panel.hidden);
+  if (!panel.hidden) document.getElementById("pdfReaderSearchInput")?.focus();
+}
+async function togglePdfReaderFullscreen() {
+  const shell = document.querySelector(".pdf-reader-shell");
+  if (!shell) return;
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (shell.requestFullscreen) await shell.requestFullscreen();
+    else document.getElementById("pdfReaderStatus").textContent = "ملء الشاشة غير مدعوم في هذا المتصفح.";
+  } catch (error) {
+    document.getElementById("pdfReaderStatus").textContent = "تعذّر تفعيل ملء الشاشة في المتصفح.";
+  }
+}
+function updatePdfReaderFullscreenButton() {
+  const button = document.getElementById("pdfReaderFullscreen");
+  if (!button) return;
+  const active = Boolean(document.fullscreenElement);
+  button.title = active ? "إنهاء ملء الشاشة" : "ملء الشاشة";
+  button.setAttribute("aria-label", button.title);
+  button.innerHTML = active
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>';
 }
 function pdfReaderPoint(event, canvas) {
   const rect = canvas.getBoundingClientRect();
@@ -3408,22 +3446,18 @@ function savePdfReaderNote() {
   const quote = getPdfReaderSelection();
   const noteInput = document.getElementById("pdfReaderNoteInput");
   const note = noteInput?.value.trim();
-  if (!quote) {
-    document.getElementById("pdfReaderStatus").textContent = "حدد نصاً من المحاضرة أولاً لربط التعليق به.";
-    return;
-  }
   if (!note) {
-    document.getElementById("pdfReaderStatus").textContent = "اكتب التعليق قبل الحفظ.";
+    document.getElementById("pdfReaderStatus").textContent = "اكتب الملاحظة أولاً ثم اضغط حفظ.";
+    noteInput?.focus();
     return;
   }
-  const item = { id: String(Date.now()) + Math.random().toString(16).slice(2,6), page: activePdfReader.page, quote, note, createdAt: new Date().toISOString() };
+  const item = { id: String(Date.now()) + Math.random().toString(16).slice(2,6), page: activePdfReader.page, quote: quote || "", note, createdAt: new Date().toISOString() };
   const saved = updateCurrentPdfReaderRecord(record => { record.notes = Array.isArray(record.notes) ? record.notes : []; record.notes.push(item); });
   if (saved) {
     noteInput.value = "";
     window.getSelection()?.removeAllRanges();
-    document.getElementById("pdfReaderStatus").textContent = "تم حفظ التعليق وربطه بالنص المحدد.";
+    document.getElementById("pdfReaderStatus").textContent = quote ? "تم حفظ الملاحظة وربطها بالنص المحدد." : "تم حفظ ملاحظة الصفحة.";
     updatePdfReaderNotesList();
-    applyPdfReaderMarks();
   }
 }
 function updatePdfReaderUndoButton() {
