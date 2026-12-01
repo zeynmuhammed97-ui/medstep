@@ -1,124 +1,120 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>اختبار عارض PDF — MedStep</title>
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;padding:22px;background:#f3f5f9;color:#172033;font-family:Arial,Tahoma,sans-serif}
-    main{max-width:1500px;margin:auto}
-    h1{font-size:1.35rem;margin:0 0 8px}
-    p{line-height:1.7;color:#526078}
-    .top{padding:18px;border:1px solid #dce2ec;border-radius:14px;background:#fff;margin-bottom:16px}
-    .controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
-    input,button{font:inherit}
-    button{border:0;border-radius:9px;padding:10px 15px;background:#4f46e5;color:#fff;font-weight:700;cursor:pointer}
-    button:disabled{opacity:.45;cursor:not-allowed}
-    #status{font-size:.85rem;color:#526078}
-    .compare{display:grid;grid-template-columns:1fr 1fr;gap:15px}
-    section{min-width:0;background:#fff;border:1px solid #dce2ec;border-radius:13px;overflow:hidden}
-    h2{font-size:1rem;margin:0;padding:13px 15px;background:#e9edf5}
-    .hint{font-size:.78rem;padding:0 15px}
-    iframe{display:block;width:100%;height:75vh;border:0;background:#e5e7eb}
-    #pdfCanvasWrap{height:75vh;overflow:auto;padding:16px;background:#e5e7eb;text-align:center}
-    canvas{max-width:100%;height:auto;background:#fff;box-shadow:0 2px 12px #0002}
-    @media(max-width:800px){body{padding:10px}.compare{grid-template-columns:1fr}iframe,#pdfCanvasWrap{height:65vh}}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MedStep PDF Studio</title>
+<style>
+:root{--bg:#eef1f6;--panel:#fff;--ink:#172033;--muted:#69758b;--line:#dce2ec;--accent:#5367df;--soft:#f5f7fb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Tahoma,sans-serif;height:100vh;overflow:hidden}
+button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:9px 12px;background:var(--soft);color:var(--ink);font-weight:700}button:disabled{opacity:.4;cursor:not-allowed}
+.app{height:100vh;display:flex;flex-direction:column}.topbar{height:58px;flex:none;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 16px}.brand{font-weight:800;color:#3949ab}.file-name{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.primary{background:var(--accent);color:white}.top-actions{display:flex;gap:7px;align-items:center}.workspace{min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(350px,.75fr);gap:12px;padding:12px}
+.viewer-card,.notes-card{min-width:0;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:15px;overflow:hidden;display:flex;flex-direction:column}
+.card-head{height:48px;flex:none;display:flex;align-items:center;gap:9px;padding:0 13px;border-bottom:1px solid var(--line);font-weight:700}.subtle{font-size:12px;color:var(--muted);font-weight:400}
+#nativeViewer{border:0;width:100%;height:100%;background:#e6e9ef}
+.viewer-empty{height:100%;display:grid;place-items:center;text-align:center;padding:25px;color:var(--muted);line-height:1.9}
+.notes-layout{display:flex;min-height:0;flex:1}.toolrail{width:60px;flex:none;border-left:1px solid var(--line);padding:9px 7px;display:flex;flex-direction:column;gap:6px;background:#fbfcfe;transition:width .2s}.toolrail.collapsed{width:0;padding:0;overflow:hidden;border:0}.tool{height:43px;min-height:43px;padding:0;border:1px solid transparent;font-size:20px;background:transparent}.tool.active{background:#e9ecff;border-color:#cbd2ff;color:#3949ab}.tool:hover{background:#f0f2fa}.tool-spacer{flex:1}
+.note-area{flex:1;min-width:0;display:flex;flex-direction:column}.settings{padding:9px 12px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}.setting{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.setting input[type=range]{width:85px}.setting input[type=color]{width:29px;height:27px;border:0;padding:0;background:transparent}.pagebar{padding:8px 12px;display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--line);overflow:auto}.pagechips{display:flex;gap:5px;overflow:auto;flex:1}.pagechip{min-width:31px;padding:6px 8px;font-size:12px}.pagechip.active{background:#e9ecff;color:#3949ab;outline:1px solid #cbd2ff}
+.canvas-wrap{flex:1;min-height:0;overflow:auto;background:#e9edf4;padding:14px;display:grid;place-items:start center}.paper{position:relative;background:white;width:min(100%,760px);min-height:500px;aspect-ratio: .707;box-shadow:0 4px 22px #17203318;touch-action:none;overflow:hidden}.paper canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}.paper .cursor-icon{position:absolute;pointer-events:none;z-index:5;display:none;font-size:22px;transform:translate(9px,9px);filter:drop-shadow(0 1px 2px white)}.note-footer{height:34px;flex:none;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:11px;color:var(--muted)}
+#textEditor{position:absolute;z-index:8;display:none;min-width:130px;min-height:35px;border:1px dashed var(--accent);background:#fffde8;padding:6px;resize:both;font:16px Arial;direction:rtl}
+#fileInput{display:none}.toast{position:fixed;bottom:18px;left:18px;background:#172033;color:white;padding:10px 14px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}.toast.show{opacity:1}
+body.fullscreen .topbar{height:46px}body.fullscreen .workspace{padding:6px;gap:6px}body.fullscreen .viewer-card,body.fullscreen .notes-card{border-radius:8px}
+@media(max-width:850px){body{overflow:auto;height:auto}.app{height:auto;min-height:100vh}.workspace{grid-template-columns:1fr;grid-template-rows:minmax(55vh,1fr) minmax(65vh,1fr)}.viewer-card{min-height:55vh}.notes-card{min-height:65vh}.topbar{padding:0 8px}.brand{font-size:13px}.top-actions button{padding:8px;font-size:12px}}
+</style>
 </head>
 <body>
-<main>
-  <div class="top">
-    <h1>اختبار عرض ملفات PDF في MedStep</h1>
-    <p>اختر نفس ملف المحاضرة الذي تظهر فيه مشكلة العربية. سنعرض الصفحة الأولى بطريقتين للمقارنة، من دون تغيير القارئ الحالي أو بيانات محاضراتك.</p>
-    <div class="controls">
-      <input id="fileInput" type="file" accept="application/pdf,.pdf">
-      <button id="clearBtn" type="button" disabled>إزالة الملف</button>
-      <span id="status">بانتظار اختيار ملف PDF.</span>
+<div class="app">
+<header class="topbar">
+  <div class="brand">MedStep <span style="color:#8b95a8;font-weight:400">PDF Studio</span></div>
+  <div class="file-name" id="fileName">لم يتم اختيار محاضرة بعد</div>
+  <div class="top-actions">
+    <button id="openBtn" class="primary">فتح PDF</button><input id="fileInput" type="file" accept="application/pdf,.pdf">
+    <button id="fullscreenBtn" title="ملء الشاشة">⛶</button>
+    <button id="saveBtn" title="حفظ الآن">حفظ</button>
+  </div>
+</header>
+<main class="workspace">
+  <section class="viewer-card">
+    <div class="card-head">📄 عارض Chrome <span class="subtle">العرض الأصلي دون تعديل</span></div>
+    <div id="viewerEmpty" class="viewer-empty">افتح ملف المحاضرة لعرضه هنا بعارض المتصفح الأصلي.<br>العربية وأدوات Chrome تبقى كما هي.</div>
+    <iframe id="nativeViewer" title="عارض PDF الأصلي" hidden></iframe>
+  </section>
+  <section class="notes-card">
+    <div class="card-head">✍️ مساحة التدوين <span class="subtle">ملاحظات مستقلة مرتبطة برقم الصفحة</span><button id="collapseBtn" style="margin-right:auto">طي الأدوات</button></div>
+    <div class="notes-layout">
+      <aside class="toolrail" id="toolrail">
+        <button class="tool active" data-tool="pen" title="قلم">✒️</button>
+        <button class="tool" data-tool="highlighter" title="قلم تمييز">🖍️</button>
+        <button class="tool" data-tool="eraser" title="ممحاة">🧽</button>
+        <button class="tool" data-tool="line" title="خط مستقيم">／</button>
+        <button class="tool" data-tool="rect" title="مستطيل">▱</button>
+        <button class="tool" data-tool="circle" title="دائرة">◯</button>
+        <button class="tool" data-tool="text" title="مربع نص">T</button>
+        <div class="tool-spacer"></div>
+        <button class="tool" id="undoBtn" title="تراجع">↶</button>
+        <button class="tool" id="redoBtn" title="إعادة">↷</button>
+        <button class="tool" id="clearPageBtn" title="مسح الصفحة">⌫</button>
+      </aside>
+      <div class="note-area">
+        <div class="settings">
+          <label class="setting">اللون <input id="color" type="color" value="#202a44"></label>
+          <label class="setting">السماكة <input id="size" type="range" min="1" max="24" value="3"><span id="sizeValue">3</span></label>
+          <label class="setting">الشفافية <input id="opacity" type="range" min="10" max="100" value="45"><span id="opacityValue">45%</span></label>
+        </div>
+        <div class="pagebar"><span class="subtle">الصفحة</span><input id="pageNumber" type="number" min="1" value="1" style="width:58px;padding:6px;border:1px solid var(--line);border-radius:8px"><span id="pageTotal" class="subtle">/ —</span><div class="pagechips" id="pageChips"></div></div>
+        <div class="canvas-wrap"><div class="paper" id="paper"><canvas id="drawCanvas"></canvas><div class="cursor-icon" id="cursorIcon">✒️</div><textarea id="textEditor" placeholder="اكتب ملاحظتك..."></textarea></div></div>
+        <div class="note-footer"><span id="saveStatus">الحفظ التلقائي مفعّل</span><span id="toolStatus">الأداة: قلم</span></div>
+      </div>
     </div>
-  </div>
-  <div class="compare">
-    <section>
-      <h2>عارض المتصفح المدمج (Chrome)</h2>
-      <p class="hint">تحقق من اتصال الحروف العربية، واستخدم أدوات العارض إن ظهرت.</p>
-      <iframe id="nativeViewer" title="عارض PDF المدمج"></iframe>
-    </section>
-    <section>
-      <h2>عارض PDF.js الحالي في MedStep</h2>
-      <p class="hint">هذه معاينة للصفحة الأولى بالطريقة التي يستخدمها القارئ الحالي.</p>
-      <div id="pdfCanvasWrap">ستظهر المعاينة هنا بعد اختيار الملف.</div>
-    </section>
-  </div>
+  </section>
 </main>
+</div>
+<div class="toast" id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
-  if (window.pdfjsLib) {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  }
-  const input = document.getElementById("fileInput");
-  const nativeViewer = document.getElementById("nativeViewer");
-  const canvasWrap = document.getElementById("pdfCanvasWrap");
-  const status = document.getElementById("status");
-  const clearBtn = document.getElementById("clearBtn");
-  let objectUrl = "";
-  let loadingTask = null;
-
-  function clearTest() {
-    if (loadingTask) {
-      try { loadingTask.destroy(); } catch (error) {}
-      loadingTask = null;
-    }
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = "";
-    nativeViewer.removeAttribute("src");
-    canvasWrap.textContent = "ستظهر المعاينة هنا بعد اختيار الملف.";
-    clearBtn.disabled = true;
-    status.textContent = "بانتظار اختيار ملف PDF.";
-    input.value = "";
-  }
-
-  input.addEventListener("change", async () => {
-    const file = input.files && input.files[0];
-    if (!file) return;
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-      status.textContent = "الرجاء اختيار ملف PDF.";
-      input.value = "";
-      return;
-    }
-    clearTest();
-    const selectedFile = file;
-    objectUrl = URL.createObjectURL(selectedFile);
-    clearBtn.disabled = false;
-    status.textContent = "جارٍ تحميل الطريقتين للمقارنة…";
-    nativeViewer.src = objectUrl;
-    canvasWrap.textContent = "جارٍ رسم الصفحة الأولى…";
-    try {
-      if (!window.pdfjsLib) throw new Error("تعذّر تحميل PDF.js. تحقق من الاتصال بالإنترنت.");
-      loadingTask = window.pdfjsLib.getDocument({ data: await selectedFile.arrayBuffer() });
-      const pdf = await loadingTask.promise;
-      const page = await pdf.getPage(1);
-      const viewport = page.getViewport({ scale: Math.min(1.5, 1000 / page.getViewport({scale:1}).width) });
-      const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d", { alpha: false });
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(viewport.width * ratio);
-      canvas.height = Math.floor(viewport.height * ratio);
-      canvas.style.width = Math.floor(viewport.width) + "px";
-      canvas.style.height = Math.floor(viewport.height) + "px";
-      canvasWrap.replaceChildren(canvas);
-      await page.render({
-        canvasContext: context,
-        viewport,
-        transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0]
-      }).promise;
-      status.textContent = "اكتملت المعاينة. قارن الحروف العربية في الجهتين.";
-    } catch (error) {
-      console.error(error);
-      status.textContent = "تعذّر عرض معاينة PDF.js: " + (error && error.message ? error.message : error);
-    }
-  });
-  clearBtn.addEventListener("click", clearTest);
+(() => {
+ const $=id=>document.getElementById(id);
+ const input=$('fileInput'),viewer=$('nativeViewer'),empty=$('viewerEmpty'),paper=$('paper'),canvas=$('drawCanvas'),ctx=canvas.getContext('2d');
+ const textEditor=$('textEditor'),cursor=$('cursorIcon');
+ let file=null,fileKey='',objectUrl='',pageCount=0,page=1,tool='pen',drawing=false,start=null,live=null;
+ let pages={},undoStack=[],redoStack=[],current=[],lastPoint=null,collapsed=false;
+ const icons={pen:'✒️',highlighter:'🖍️',eraser:'🧽',line:'／',rect:'▱',circle:'◯',text:'T'};
+ const names={pen:'قلم',highlighter:'قلم تمييز',eraser:'ممحاة',line:'خط مستقيم',rect:'مستطيل',circle:'دائرة',text:'مربع نص'};
+ function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
+ function dimensions(){const r=paper.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0);redraw()}
+ function snapshot(){return JSON.stringify(current)}
+ function pushUndo(){undoStack.push(snapshot());if(undoStack.length>80)undoStack.shift();redoStack=[]}
+ function saveCurrent(){if(!fileKey)return;pages[page]=current;try{localStorage.setItem('medstep_pdf_notes_'+fileKey,JSON.stringify({pages,lastPage:page,color:$('color').value,size:$('size').value,opacity:$('opacity').value}));$('saveStatus').textContent='تم الحفظ تلقائياً';}catch(e){$('saveStatus').textContent='تعذّر الحفظ المحلي (قد تكون المساحة ممتلئة)';}}
+ function loadPage(n){if(!pageCount)return;saveCurrent();page=Math.max(1,Math.min(pageCount,Number(n)||1));current=pages[page]||[];undoStack=[];redoStack=[];$('pageNumber').value=page;redraw();renderChips();if(objectUrl)viewer.src=objectUrl+'#page='+page;saveCurrent();}
+ function renderChips(){const box=$('pageChips');box.replaceChildren();if(!pageCount)return;const nums=pageCount<=18?Array.from({length:pageCount},(_,i)=>i+1):[1,2,3,4,5,Math.max(1,page-1),page,page+1,page+2,pageCount].filter((v,i,a)=>v>=1&&v<=pageCount&&a.indexOf(v)===i).sort((a,b)=>a-b);nums.forEach(n=>{const b=document.createElement('button');b.className='pagechip'+(n===page?' active':'');b.textContent=n;b.onclick=()=>loadPage(n);box.append(b)});}
+ function drawItem(c,item){const w=paper.clientWidth,h=paper.clientHeight;ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=item.color||'#202a44';ctx.fillStyle=item.color||'#202a44';ctx.lineWidth=item.size||3;ctx.globalAlpha=item.opacity??1;
+ const pts=item.points||[];if(item.type==='text'){ctx.font=(item.size*5+12)+'px Arial';ctx.textBaseline='top';(item.text||'').split('\n').forEach((line,i)=>ctx.fillText(line,item.x*w,item.y*h+i*(item.size*5+15)));}else if(item.type==='rect'||item.type==='circle'||item.type==='line'){const x=item.x*w,y=item.y*h,x2=item.x2*w,y2=item.y2*h;if(item.type==='rect')ctx.strokeRect(x,y,x2-x,y2-y);if(item.type==='circle'){ctx.beginPath();ctx.ellipse((x+x2)/2,(y+y2)/2,Math.abs(x2-x)/2,Math.abs(y2-y)/2,0,0,Math.PI*2);ctx.stroke()}if(item.type==='line'){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke()}}else if(pts.length){ctx.beginPath();ctx.moveTo(pts[0].x*w,pts[0].y*h);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x*w,pts[i].y*h);ctx.stroke();}ctx.restore();}
+ function redraw(){const d=Math.min(devicePixelRatio||1,2);ctx.clearRect(0,0,canvas.width/d,canvas.height/d);current.forEach(x=>drawItem(ctx,x));if(live)drawItem(ctx,live);}
+ function setTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));cursor.textContent=icons[t]||'✒️';$('toolStatus').textContent='الأداة: '+names[t];canvas.style.cursor=t==='text'?'text':'none';}
+ function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};}
+ function pointerIcon(e){const r=paper.getBoundingClientRect();cursor.style.left=(e.clientX-r.left)+'px';cursor.style.top=(e.clientY-r.top)+'px';cursor.style.display='block';}
+ canvas.addEventListener('pointermove',e=>{pointerIcon(e);if(!drawing)return;const p=point(e);if(tool==='pen'||tool==='highlighter'||tool==='eraser'){live.points.push(p)}else{live.x2=p.x;live.y2=p.y}redraw();});
+ canvas.addEventListener('pointerenter',e=>pointerIcon(e));canvas.addEventListener('pointerleave',()=>{cursor.style.display='none'});
+ canvas.addEventListener('pointerdown',e=>{if(!fileKey){toast('افتح ملف PDF أولاً');return}if(tool==='text'){const p=point(e);textEditor.style.display='block';textEditor.style.left=(p.x*paper.clientWidth)+'px';textEditor.style.top=(p.y*paper.clientHeight)+'px';textEditor.dataset.x=p.x;textEditor.dataset.y=p.y;textEditor.focus();return}drawing=true;canvas.setPointerCapture(e.pointerId);const p=point(e);start=p;pushUndo();live={type:tool==='highlighter'?'pen':tool,color:$('color').value,size:Number($('size').value),opacity:tool==='highlighter'?Number($('opacity').value)/100*.35:tool==='eraser'?1:1,points:[p],x:p.x,y:p.y,x2:p.x,y2:p.y};if(tool==='eraser'){live.color='#ffffff';live.size*=3;}});
+ canvas.addEventListener('pointerup',()=>{if(!drawing)return;drawing=false;current.push(live);live=null;redraw();saveCurrent();});
+ textEditor.addEventListener('keydown',e=>{if(e.key==='Escape'){textEditor.style.display='none';return}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){pushUndo();current.push({type:'text',text:textEditor.value,x:Number(textEditor.dataset.x),y:Number(textEditor.dataset.y),color:$('color').value,size:Number($('size').value),opacity:1});textEditor.value='';textEditor.style.display='none';redraw();saveCurrent();}});
+ textEditor.addEventListener('blur',()=>{if(textEditor.style.display!=='none'&&textEditor.value.trim()){pushUndo();current.push({type:'text',text:textEditor.value,x:Number(textEditor.dataset.x),y:Number(textEditor.dataset.y),color:$('color').value,size:Number($('size').value),opacity:1});redraw();saveCurrent()}textEditor.style.display='none';textEditor.value='';});
+ document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
+ $('size').oninput=()=>{$('sizeValue').textContent=$('size').value;saveCurrent()};$('opacity').oninput=()=>{$('opacityValue').textContent=$('opacity').value+'%';saveCurrent()};
+ $('undoBtn').onclick=()=>{if(!undoStack.length)return;redoStack.push(snapshot());current=JSON.parse(undoStack.pop());redraw();saveCurrent()};
+ $('redoBtn').onclick=()=>{if(!redoStack.length)return;undoStack.push(snapshot());current=JSON.parse(redoStack.pop());redraw();saveCurrent()};
+ $('clearPageBtn').onclick=()=>{if(!current.length)return;if(confirm('مسح جميع ملاحظات هذه الصفحة؟')){pushUndo();current=[];redraw();saveCurrent()}};
+ $('pageNumber').onchange=()=>loadPage($('pageNumber').value);
+ $('collapseBtn').onclick=()=>{collapsed=!collapsed;$('toolrail').classList.toggle('collapsed',collapsed);$('collapseBtn').textContent=collapsed?'إظهار الأدوات':'طي الأدوات'};
+ $('openBtn').onclick=()=>input.click();
+ input.onchange=async()=>{const f=input.files&&input.files[0];if(!f)return;if(f.type!=='application/pdf'&&!f.name.toLowerCase().endsWith('.pdf')){toast('اختر ملف PDF');return}file=f;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);fileKey=[f.name,f.size,f.lastModified].join('_').replace(/[^\w.-]/g,'_');$('fileName').textContent=f.name;viewer.hidden=false;empty.hidden=true;pageCount=0;pages={};try{if(!window.pdfjsLib)throw Error('تعذّر تحميل بيانات الصفحات');const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;pageCount=pdf.numPages;$('pageTotal').textContent='/ '+pageCount;const saved=JSON.parse(localStorage.getItem('medstep_pdf_notes_'+fileKey)||'{}');pages=saved.pages||{};if(saved.color)$('color').value=saved.color;if(saved.size)$('size').value=saved.size;if(saved.opacity)$('opacity').value=saved.opacity;$('sizeValue').textContent=$('size').value;$('opacityValue').textContent=$('opacity').value+'%';viewer.src=objectUrl+'#page='+(saved.lastPage||1);loadPage(saved.lastPage||1);toast('تم فتح المحاضرة');}catch(e){console.error(e);pageCount=1;$('pageTotal').textContent='/ ؟';viewer.src=objectUrl;loadPage(1);toast('تم فتح الملف، تعذّر قراءة عدد الصفحات تلقائياً')}};
+ $('saveBtn').onclick=()=>{saveCurrent();toast('حُفظت الملاحظات على هذا الجهاز')};
+ $('fullscreenBtn').onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch(e){toast('ملء الشاشة غير متاح في هذا المتصفح')}};
+ document.addEventListener('fullscreenchange',()=>document.body.classList.toggle('fullscreen',!!document.fullscreenElement));
+ window.addEventListener('resize',dimensions);dimensions();setTool('pen');
+ window.addEventListener('beforeunload',saveCurrent);
+})();
 </script>
 </body>
 </html>
