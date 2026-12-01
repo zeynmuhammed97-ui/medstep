@@ -3076,7 +3076,39 @@ function renderPdfReaderTextBoxes() {
       const target = (record.textBoxes || []).find(box => box.id === item.id);
       if (target) target.text = el.textContent;
     }));
-    el.addEventListener("dblclick", () => {
+    const moveHandle = document.createElement("button");
+    moveHandle.type = "button";
+    moveHandle.className = "pdf-reader-text-box-move";
+    moveHandle.textContent = "⠿";
+    moveHandle.title = "اسحب لتحريك مربع النص";
+    moveHandle.addEventListener("pointerdown", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const wrap = document.querySelector(".pdf-reader-page-wrap");
+      const rect = wrap.getBoundingClientRect();
+      const startX = event.clientX, startY = event.clientY;
+      const initialX = item.x, initialY = item.y;
+      const move = moveEvent => {
+        const x = Math.max(0, Math.min(0.85, initialX + (moveEvent.clientX - startX) / rect.width));
+        const y = Math.max(0, Math.min(0.95, initialY + (moveEvent.clientY - startY) / rect.height));
+        el.style.left = (x * 100) + "%";
+        el.style.top = (y * 100) + "%";
+        item.x = x; item.y = y;
+      };
+      const finish = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", finish);
+        updateCurrentPdfReaderRecord(record => {
+          const target = (record.textBoxes || []).find(box => box.id === item.id);
+          if (target) { target.x = item.x; target.y = item.y; }
+        });
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", finish, { once: true });
+    });
+    el.appendChild(moveHandle);
+    el.addEventListener("dblclick", event => {
+      if (event.target === moveHandle) return;
       if (confirm("حذف مربع النص؟")) {
         updateCurrentPdfReaderRecord(record => { record.textBoxes = (record.textBoxes || []).filter(box => box.id !== item.id); });
         renderPdfReaderTextBoxes();
