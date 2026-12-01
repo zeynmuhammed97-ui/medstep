@@ -1,0 +1,131 @@
+/* MedStep Smart Planner — task management and study sessions */
+(() => {
+  "use strict";
+  const KEY = "medstep_smart_planner_v1";
+  const TIMER_KEY = "medstep_smart_timer_v1";
+  let timer = loadTimer();
+  let interval = null;
+  let lastRenderedPlan = "";
+  const $ = id => document.getElementById(id);
+  const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function plans(){ try { const x=JSON.parse(localStorage.getItem(KEY)); return Array.isArray(x)?x:[]; } catch(_){ return []; } }
+  function save(list){ try { localStorage.setItem(KEY,JSON.stringify(list)); return true; } catch(_){ alert("تعذّر حفظ التغييرات. تحقق من مساحة التخزين."); return false; } }
+  function current(id){ return plans().find(p=>String(p.id)===String(id)); }
+  function update(id,fn){ const all=plans(), p=all.find(x=>String(x.id)===String(id)); if(!p)return false; fn(p); return save(all); }
+  function dateLabel(value){ if(!value)return "بلا موعد"; const d=new Date(value+"T00:00:00"); return Number.isNaN(d.getTime())?value:d.toLocaleDateString("ar",{weekday:"short",day:"numeric",month:"short"}); }
+  function loadTimer(){ try{return JSON.parse(localStorage.getItem(TIMER_KEY))||null;}catch(_){return null;} }
+  function persistTimer(){ try{ if(timer)localStorage.setItem(TIMER_KEY,JSON.stringify(timer)); else localStorage.removeItem(TIMER_KEY); }catch(_){} }
+  function elapsedSeconds(t=timer){
+    if(!t)return 0;
+    const now=Date.now(), paused=Number(t.pausedSeconds)||0;
+    return Math.max(0,Math.floor(((t.pausedAt||now)-t.startedAt)/1000)-paused);
+  }
+  function fmt(seconds){ seconds=Math.max(0,Math.floor(seconds)); const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60; return h?String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"):String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"); }
+  function renderWorkflow(id){
+    const panel=$("smartPlanDetails"); if(!panel||panel.hidden||String(panel.dataset.smartPlanId)!==String(id))return;
+    const p=current(id); if(!p)return;
+    if(!Array.isArray(p.tasks))p.tasks=[]; if(!Array.isArray(p.sessions))p.sessions=[];
+    const root=$("smartPlanWorkflow"); if(!root)return;
+    const today=new Date().toISOString().slice(0,10);
+    const tasks=[...p.tasks].sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))||Number(a.completed)-Number(b.completed));
+    const editing=tasks.find(t=>String(t.id)===String(root.dataset.editing||""));
+    root.innerHTML=
+      '<section class="spw-section"><div class="spw-heading"><div><h4>إدارة المهام</h4><p>أضف مهاماً حرة أو عدّل المهام التي أنشأها الجدول الذكي.</p></div><span>'+tasks.filter(t=>t.completed).length+' / '+tasks.length+' منجزة</span></div>'+
+      '<form id="spwTaskForm" class="spw-task-form">'+
+      '<label>اسم المهمة<input id="spwTitle" maxlength="120" required placeholder="مثال: مراجعة محاضرة القلب" value="'+escape(editing?.title||"")+'"></label>'+
+      '<div class="spw-form-row"><label>التاريخ<input id="spwDate" type="date" required value="'+escape(editing?.date||today)+'"></label><label>المدة بالدقائق<input id="spwDuration" type="number" min="5" max="720" step="5" required value="'+escape(editing?.duration||30)+'"></label>'+
+      '<label>النوع<select id="spwKind"><option value="task" '+(editing?.kind==="task"?"selected":"")+'>مهمة عامة</option><option value="study" '+(editing?.kind==="study"?"selected":"")+'>دراسة</option><option value="review" '+(editing?.kind==="review"?"selected":"")+'>مراجعة</option></select></label></div>'+
+      '<div class="spw-form-actions"><button class="btn btn-primary" type="submit">'+(editing?"حفظ التعديل":"إضافة مهمة")+'</button>'+(editing?'<button class="btn btn-ghost" type="button" id="spwCancelEdit">إلغاء</button>':"")+'</div></form>'+
+      '<div class="spw-task-list">'+(tasks.length?tasks.map(t=>'<article class="spw-task '+(t.completed?"is-done":"")+'"><button type="button" class="spw-check" data-spw-action="toggle" data-id="'+escape(t.id)+'" aria-label="تغيير حالة المهمة">'+(t.completed?"✓":"")+'</button><div class="spw-task-copy"><strong>'+escape(t.title)+'</strong><small>'+dateLabel(t.date)+' · '+Math.max(0,Number(t.duration)||0)+' دقيقة · '+(t.kind==="review"?"مراجعة":t.kind==="study"?"دراسة":"مهمة عامة")+'</small></div><div class="spw-task-actions"><button type="button" data-spw-action="start" data-id="'+escape(t.id)+'" '+(t.completed?"disabled":"")+' title="بدء جلسة">▶</button><button type="button" data-spw-action="edit" data-id="'+escape(t.id)+'" title="تعديل">✎</button><button type="button" data-spw-action="delete" data-id="'+escape(t.id)+'" title="حذف">×</button></div></article>').join(""):'<p class="spw-empty">لا توجد مهام بعد. أضف أول مهمة من النموذج أعلاه.</p>')+'</div></section>'+
+      '<section class="spw-section spw-timer-section"><div class="spw-heading"><div><h4>جلسة الدراسة والمؤقّت</h4><p>عند انتهاء الوقت يصدر تنبيه وتستمر الجلسة حتى تنهيها بنفسك.</p></div></div>'+
+      '<div class="spw-timer-card"><div><span id="spwTimerLabel">'+(timer&&timer.planId===String(id)?(timer.mode==="break"?"استراحة":timer.taskTitle||"جلسة دراسة"):"جاهز لبدء جلسة")+'</span><strong id="spwTimerDisplay">--:--</strong><small id="spwTimerHint">اختر مهمة واضغط زر البدء.</small></div>'+
+      '<div class="spw-timer-controls">'+(timer&&timer.planId===String(id)?'<button type="button" class="btn btn-primary" id="spwPause">'+(timer.pausedAt?"استئناف":"إيقاف مؤقت")+'</button><button type="button" class="btn btn-ghost" id="spwFinish">إنهاء وتسجيل</button>':'<button type="button" class="btn btn-ghost" id="spwShortBreak">استراحة 10 د</button><button type="button" class="btn btn-ghost" id="spwLongBreak">استراحة 25 د</button>')+'</div></div>'+
+      '<div class="spw-session-settings"><label>مدة الدراسة<input id="spwStudyLength" type="number" min="15" max="120" step="5" value="'+escape(p.settings?.studyMinutes||50)+'"></label><label>الاستراحة القصيرة<input id="spwShortLength" type="number" min="5" max="30" step="5" value="'+escape(p.settings?.shortBreakMinutes||10)+'"></label><label>الاستراحة الطويلة<input id="spwLongLength" type="number" min="10" max="60" step="5" value="'+escape(p.settings?.longBreakMinutes||25)+'"></label></div></section>'+
+      '<section class="spw-section"><div class="spw-heading"><div><h4>سجل الجلسات</h4><p>الوقت الفعلي المسجل لكل جلسة مكتملة أو منتهية مبكراً.</p></div><span>'+p.sessions.length+' جلسة</span></div>'+
+      (p.sessions.length?'<div class="spw-session-list">'+p.sessions.slice().reverse().slice(0,12).map(x=>'<article><div><strong>'+escape(x.title|| (x.mode==="break"?"استراحة":"جلسة دراسة"))+'</strong><small>'+dateLabel(String(x.startedAt||"").slice(0,10))+' · '+(x.status==="early"?"انتهت مبكراً":x.status==="overrun"?"تجاوزت الوقت":"مكتملة")+'</small></div><b>'+fmt(x.actualSeconds||0)+'</b></article>').join("")+'</div>':'<p class="spw-empty">لم تُسجّل جلسات بعد.</p>')+'</section>';
+    root.dataset.editing=editing?String(editing.id):"";
+    bindWorkflow(id);
+    updateTimerDisplay();
+  }
+  function bindWorkflow(id){
+    const root=$("smartPlanWorkflow"); if(!root)return;
+    $("spwTaskForm")?.addEventListener("submit",e=>{
+      e.preventDefault();const title=$("spwTitle").value.trim(),date=$("spwDate").value,duration=Math.max(5,Math.min(720,Number($("spwDuration").value)||30)),kind=$("spwKind").value;
+      if(!title||!date)return;
+      const editId=root.dataset.editing;
+      const ok=update(id,p=>{p.tasks=p.tasks||[];if(editId){const t=p.tasks.find(x=>String(x.id)===editId);if(t)Object.assign(t,{title,date,duration,kind,source:t.source||"manual"});}else p.tasks.push({id:"manual_"+Date.now()+"_"+Math.random().toString(36).slice(2),title,date,duration,kind,completed:false,source:"manual"});});
+      if(ok){root.dataset.editing="";renderWorkflow(id);}
+    });
+    $("spwCancelEdit")?.addEventListener("click",()=>{root.dataset.editing="";renderWorkflow(id);});
+    root.querySelectorAll("[data-spw-action]").forEach(btn=>btn.addEventListener("click",()=>{
+      const taskId=btn.dataset.id,action=btn.dataset.spwAction;
+      if(action==="start"){startTimer(id,taskId);return;}
+      if(action==="edit"){root.dataset.editing=taskId;renderWorkflow(id);return;}
+      if(action==="toggle"){update(id,p=>{const t=p.tasks.find(x=>String(x.id)===taskId);if(t)t.completed=!t.completed;});renderWorkflow(id);return;}
+      if(action==="delete"&&confirm("حذف هذه المهمة؟")){update(id,p=>{p.tasks=p.tasks.filter(x=>String(x.id)!==taskId);});renderWorkflow(id);}
+    }));
+    $("spwPause")?.addEventListener("click",togglePause);
+    $("spwFinish")?.addEventListener("click",finishTimer);
+    $("spwShortBreak")?.addEventListener("click",()=>startBreak(id,"short"));
+    $("spwLongBreak")?.addEventListener("click",()=>startBreak(id,"long"));
+    ["spwStudyLength","spwShortLength","spwLongLength"].forEach((field,i)=>$(field)?.addEventListener("change",()=>{
+      const values={studyMinutes:clamp($(field).value,i===0?15:i===1?5:10,i===0?120:i===1?30:60),shortBreakMinutes:clamp($("spwShortLength").value,5,30),longBreakMinutes:clamp($("spwLongLength").value,10,60)};
+      update(id,p=>{p.settings={...(p.settings||{}),...values};});
+    }));
+  }
+  function clamp(v,min,max){return Math.max(min,Math.min(max,Number(v)||min));}
+  function startTimer(planId,taskId){
+    if(timer){if(!confirm("هناك مؤقّت قيد التشغيل. هل تريد إنهاءه وبدء جلسة جديدة؟"))return;finishTimer();}
+    const p=current(planId),task=p?.tasks?.find(t=>String(t.id)===String(taskId));if(!task)return;
+    const minutes=clamp($("spwStudyLength")?.value||p.settings?.studyMinutes||50,15,120);
+    timer={planId:String(planId),taskId:String(taskId),taskTitle:task.title,mode:"study",startedAt:Date.now(),targetSeconds:Math.max(1,minutes*60),pausedSeconds:0,pausedAt:null,alerted:false};
+    persistTimer();renderWorkflow(planId);startTick();
+  }
+  function startBreak(planId,type){
+    if(timer){if(!confirm("إنهاء المؤقّت الحالي وبدء الاستراحة؟"))return;finishTimer();}
+    const p=current(planId),minutes=clamp(type==="long"?$("spwLongLength")?.value||p?.settings?.longBreakMinutes||25:$("spwShortLength")?.value||p?.settings?.shortBreakMinutes||10,type==="long"?10:5,type==="long"?60:30);
+    timer={planId:String(planId),taskId:"",taskTitle:type==="long"?"استراحة طويلة":"استراحة قصيرة",mode:"break",startedAt:Date.now(),targetSeconds:minutes*60,pausedSeconds:0,pausedAt:null,alerted:false};
+    persistTimer();renderWorkflow(planId);startTick();
+  }
+  function startTick(){if(interval)clearInterval(interval);interval=setInterval(updateTimerDisplay,1000);updateTimerDisplay();}
+  function togglePause(){
+    if(!timer)return;
+    if(timer.pausedAt){timer.pausedSeconds=(Number(timer.pausedSeconds)||0)+Math.floor((Date.now()-timer.pausedAt)/1000);timer.pausedAt=null;}
+    else timer.pausedAt=Date.now();
+    persistTimer();updateTimerDisplay();
+    const b=$("spwPause");if(b)b.textContent=timer.pausedAt?"استئناف":"إيقاف مؤقت";
+  }
+  function updateTimerDisplay(){
+    if(!timer)return;
+    const elapsed=elapsedSeconds(),remaining=timer.targetSeconds-elapsed,display=$("spwTimerDisplay"),hint=$("spwTimerHint"),label=$("spwTimerLabel");
+    if(display)display.textContent=remaining>=0?fmt(remaining):"+"+fmt(-remaining);
+    if(label)label.textContent=timer.taskTitle;
+    if(hint)hint.textContent=timer.pausedAt?"المؤقّت متوقف مؤقتاً":remaining>0?"الوقت المتبقي": "انتهى الوقت المحدد؛ الجلسة مستمرة حتى تنهيها.";
+    if(remaining<=0&&!timer.alerted){timer.alerted=true;persistTimer();if(hint)hint.textContent="انتهى الوقت المحدد؛ الجلسة مستمرة. يمكنك إنهاؤها عند الانتهاء.";if("Notification"in window&&Notification.permission==="granted")new Notification("انتهى الوقت المحدد",{body:"الجلسة مستمرة؛ أنهها عندما تكون جاهزاً."});}
+  }
+  function finishTimer(){
+    if(!timer)return;
+    const finished=timer,seconds=elapsedSeconds(),actual=Math.max(0,seconds),status=actual<finished.targetSeconds?"early":actual>finished.targetSeconds?"overrun":"completed";
+    update(finished.planId,p=>{
+      p.sessions=p.sessions||[];
+      p.sessions.push({id:"session_"+Date.now(),taskId:finished.taskId||"",title:finished.taskTitle,mode:finished.mode,startedAt:new Date(finished.startedAt).toISOString(),endedAt:new Date().toISOString(),plannedSeconds:finished.targetSeconds,actualSeconds:actual,status});
+      if(finished.mode==="study"&&finished.taskId){const task=p.tasks.find(t=>String(t.id)===String(finished.taskId));if(task&&actual>=Math.min(60,finished.targetSeconds))task.completed=true;}
+    });
+    timer=null;persistTimer();if(interval)clearInterval(interval);interval=null;
+    const panel=$("smartPlanDetails"),id=panel?.dataset.smartPlanId;if(id)renderWorkflow(id);
+  }
+  function mount(){
+    const panel=$("smartPlanDetails");if(!panel)return;
+    const observer=new MutationObserver(()=>{
+      if(panel.hidden)return;
+      const id=String(panel.dataset.smartPlanId||"");if(!id)return;
+      let root=$("smartPlanWorkflow");
+      if(!root){root=document.createElement("div");root.id="smartPlanWorkflow";panel.appendChild(root);}
+      if(lastRenderedPlan!==id||root.dataset.initialized!=="yes"||!root.innerHTML){lastRenderedPlan=id;root.dataset.initialized="yes";renderWorkflow(id);}
+    });
+    observer.observe(panel,{childList:true,subtree:false,attributes:true,attributeFilter:["hidden"]});
+    if(timer){startTick();}
+  }
+  window.addEventListener("beforeunload",persistTimer);
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount,{once:true});else mount();
+})();
