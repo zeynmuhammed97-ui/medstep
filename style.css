@@ -4098,3 +4098,37 @@ body.pdf-reader-open{overflow:hidden}
 .smart-schedule-preview-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:5px}
 @media(max-width:700px){.smart-engine-settings{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:460px){.smart-engine-settings{grid-template-columns:1fr}.smart-engine-lecture{grid-template-columns:minmax(0,1fr) 74px auto}.smart-engine-heading{flex-direction:column}}
+
+
+/* Smart planner task manager and study timer */
+.spw-section{margin-top:18px;padding:16px;border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg)}
+.spw-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:13px}
+.spw-heading h4{margin:0 0 5px;color:var(--text-main);font-size:.9rem}
+.spw-heading p{margin:0;color:var(--text-muted);font-size:.72rem;line-height:1.7}
+.spw-heading>span{color:var(--accent-purple);font-size:.7rem;font-weight:800;white-space:nowrap}
+.spw-task-form{display:grid;gap:10px;padding:12px;border-radius:10px;background:var(--bg-soft)}
+.spw-task-form label,.spw-session-settings label{display:grid;gap:5px;color:var(--text-muted);font-size:.7rem;font-weight:750}
+.spw-task-form input,.spw-task-form select,.spw-session-settings input{width:100%;min-width:0;min-height:38px;padding:7px 9px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-main);font:inherit;font-size:.78rem}
+.spw-form-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+.spw-form-actions,.spw-timer-controls{display:flex;gap:8px;flex-wrap:wrap}
+.spw-task-list,.spw-session-list{display:grid;gap:8px;margin-top:12px}
+.spw-task{display:flex;align-items:center;gap:9px;padding:10px;border:1px solid var(--panel-border);border-radius:10px;background:var(--bg-soft)}
+.spw-task.is-done .spw-task-copy strong{text-decoration:line-through;opacity:.65}
+.spw-check{flex:0 0 25px;width:25px;height:25px;border:1px solid var(--panel-border);border-radius:7px;background:var(--panel-bg);color:var(--accent-purple);cursor:pointer}
+.spw-task-copy{display:grid;gap:4px;min-width:0;flex:1}
+.spw-task-copy strong{color:var(--text-main);font-size:.76rem;overflow-wrap:anywhere}
+.spw-task-copy small,.spw-session-list small{color:var(--text-muted);font-size:.65rem}
+.spw-task-actions{display:flex;gap:4px}
+.spw-task-actions button{width:29px;height:29px;border:1px solid var(--panel-border);border-radius:7px;background:var(--panel-bg);color:var(--text-main);cursor:pointer}
+.spw-task-actions button:disabled{opacity:.35;cursor:not-allowed}
+.spw-empty{margin:10px 0;color:var(--text-muted);font-size:.75rem;text-align:center}
+.spw-timer-card{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:16px;border-radius:12px;background:var(--bg-soft)}
+.spw-timer-card>div:first-child{display:grid;gap:4px}
+.spw-timer-card span{color:var(--text-muted);font-size:.7rem}
+.spw-timer-card strong{color:var(--text-main);font-size:2rem;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.spw-timer-card small{color:var(--text-muted);font-size:.67rem}
+.spw-session-settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:12px}
+.spw-session-list article{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border:1px solid var(--panel-border);border-radius:9px}
+.spw-session-list article>div{display:grid;gap:4px}.spw-session-list strong{color:var(--text-main);font-size:.74rem}.spw-session-list b{color:var(--accent-purple);font-size:.8rem;font-variant-numeric:tabular-nums}
+@media(max-width:620px){.spw-form-row,.spw-session-settings{grid-template-columns:1fr 1fr}.spw-timer-card{align-items:flex-start;flex-direction:column}.spw-timer-card strong{font-size:1.8rem}}
+@media(max-width:400px){.spw-form-row,.spw-session-settings{grid-template-columns:1fr}.spw-task{align-items:flex-start}.spw-task-actions{flex-direction:column}}
