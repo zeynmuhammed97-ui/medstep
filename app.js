@@ -4633,7 +4633,7 @@ async function extractLectureTextForQuiz(lecture) {
     const page=await pdf.getPage(n), rawContent=await page.getTextContent();
     const content=rebuildPdfReaderTextContent(rawContent);
     const items=content.items.filter(x=>typeof x.str==="string"&&x.str.trim());
-    const text=items.map(x=>x.str).join("\\n").replace(/\\s+\\n/g,"\\n").trim();
+    const text=items.map(x=>x.str).join("\n").replace(/\s+\n/g,"\n").trim();
     if(text)pages.push("— الصفحة "+n+" —\n"+text);
   }
   const text=pages.join("\n\n").trim();
