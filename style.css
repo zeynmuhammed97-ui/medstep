@@ -4194,3 +4194,29 @@ body.pdf-reader-open{overflow:hidden}
 .spa-quiz-list{display:grid;gap:7px}.spa-quiz-list>div{display:flex;justify-content:space-between;gap:10px;padding:9px;border-radius:8px;background:var(--bg-soft)}.spa-quiz-list span{display:grid;gap:3px}.spa-quiz-list strong{color:var(--text-main);font-size:.7rem}.spa-quiz-list small{color:var(--text-muted);font-size:.62rem}.spa-quiz-list b{color:var(--accent-purple);font-size:.8rem}.spa-empty{margin:0;color:var(--text-muted);font-size:.72rem}
 .spa-home-card{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:16px;margin:14px 0;padding:15px;border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg)}.spa-home-card h3{margin:3px 0;color:var(--text-main);font-size:.86rem}.spa-home-card p{margin:0;color:var(--text-muted);font-size:.67rem}.spa-home-metrics{display:flex;gap:15px}.spa-home-metrics>div{display:grid;gap:2px;text-align:center}.spa-home-metrics strong{color:var(--accent-purple);font-size:1rem}.spa-home-metrics small{color:var(--text-muted);font-size:.6rem}.spa-home-card>button{padding:8px 10px;border:1px solid var(--panel-border);border-radius:8px;background:var(--bg-soft);color:var(--text-main);font:inherit;font-size:.68rem;cursor:pointer}
 @media(max-width:700px){.spa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.spa-plan-grid{grid-template-columns:1fr}.spa-home-card{grid-template-columns:1fr;gap:10px}.spa-home-metrics{justify-content:space-around}.spa-home-card>button{width:100%}}@media(max-width:420px){.spa-section{padding:11px}.spa-edit-form{grid-template-columns:1fr}.spa-session summary{align-items:flex-start}.spa-session summary small{max-width:230px}}
+
+
+/* Smart planner adaptive reviews, self-assessment and reminders */
+.sps-root{display:grid;gap:14px;margin-top:18px}
+.sps-panel{display:grid;gap:12px;padding:15px;border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg)}
+.sps-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.sps-head h4{margin:3px 0;color:var(--text-main);font-size:.9rem}
+.sps-head p,.sps-muted{margin:0;color:var(--text-muted);font-size:.7rem;line-height:1.65}
+.sps-tag{padding:5px 8px;border-radius:20px;background:var(--bg-soft);color:var(--accent-purple);font-size:.63rem;font-weight:800;white-space:nowrap}
+.sps-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sps-settings label,.sps-assessment label{display:grid;gap:5px;color:var(--text-muted);font-size:.69rem;font-weight:750}
+.sps-settings input[type=time],.sps-settings input[type=text],.sps-assessment select{width:100%;min-height:38px;padding:7px 9px;border:1px solid var(--panel-border);border-radius:8px;background:var(--bg-soft);color:var(--text-main);font:inherit}
+.sps-toggles{display:flex;gap:8px;flex-wrap:wrap}
+.sps-toggles label{display:flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid var(--panel-border);border-radius:8px;color:var(--text-main);font-size:.67rem}
+.sps-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sps-actions button,.sps-assessment button{padding:8px 11px;border:1px solid var(--panel-border);border-radius:8px;background:var(--bg-soft);color:var(--text-main);font:inherit;font-size:.68rem;font-weight:750;cursor:pointer}
+.sps-actions button.primary,.sps-assessment button.primary{border-color:var(--accent-purple);background:var(--accent-purple);color:white}
+.sps-reminder-list{display:grid;gap:7px}
+.sps-reminder-item{display:flex;align-items:flex-start;gap:9px;padding:9px;border:1px solid var(--panel-border);border-radius:9px;background:var(--bg-soft)}
+.sps-reminder-item b{display:block;color:var(--text-main);font-size:.72rem}
+.sps-reminder-item small{display:block;margin-top:3px;color:var(--text-muted);font-size:.64rem}
+.sps-assessment{display:grid;gap:10px;padding:13px;border:1px solid color-mix(in srgb,var(--accent-purple) 40%,var(--panel-border));border-radius:11px;background:var(--bg-soft)}
+.sps-assessment h5{margin:0;color:var(--text-main);font-size:.8rem}
+.sps-assessment-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sps-status{min-height:18px;color:var(--text-muted);font-size:.67rem}
+@media(max-width:600px){.sps-settings,.sps-assessment-grid{grid-template-columns:1fr}.sps-head{flex-direction:column}}
