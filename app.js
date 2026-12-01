@@ -2689,43 +2689,309 @@ function handleLectureUpload(event) {
 }
 
 function openLecture(id) {
-  const lec = lectures.find(
-    l => String(l.id) === String(id)
-  );
-
-  if (!lec) return;
-
-  const targetUrl =
-    lec.sessionUrl ||
-    sessionLectureUrls.get(String(lec.id)) ||
-    lec.dataUrl;
-
+  const lecture = lectures.find(item => String(item.id) === String(id));
+  if (!lecture) return;
+  const targetUrl = lecture.sessionUrl || sessionLectureUrls.get(String(lecture.id)) || lecture.dataUrl;
   if (!targetUrl) {
-    const reason = lec.openError
-      ? "\\nسبب الخطأ: " + lec.openError
-      : "";
-
-    alert(
-      "تعذّر فتح الملف حالياً. لم يتوفر رابط صالح للملف." +
-      reason +
-      "\\nأعد اختيار الملف من جهازك، وإذا تكررت المشكلة أرسل لي نص رسالة الخطأ."
-    );
+    const reason = lecture.openError ? "\nسبب الخطأ: " + lecture.openError : "";
+    alert("تعذّر فتح الملف حالياً. لم يتوفر رابط صالح للملف." + reason + "\nأعد اختيار الملف من جهازك.");
     return;
   }
-
-  // حجز التبويب أثناء نقرة المستخدم ثم توجيهه إلى الملف.
-  const viewer = window.open("about:blank", "_blank");
-  if (!viewer) {
-    alert("المتصفح منع فتح تبويب جديد. اسمح بالنوافذ المنبثقة لموقع MedStep ثم أعد المحاولة.");
+  if (!String(lecture.type || "").includes("pdf") && !/\.pdf($|[?#])/i.test(lecture.name || "")) {
+    alert("القارئ الداخلي يدعم ملفات PDF حالياً. يمكنك فتح بقية أنواع الملفات بالطريقة المعتادة من جهازك.");
     return;
   }
+  openLectureReader(lecture, targetUrl);
+}
+// =====================================
+// قارئ PDF الداخلي للمحاضرات
+// =====================================
+let activePdfReader = null;
+const PDF_READER_STORAGE_KEY = "medstep_pdf_reader_data";
 
+function getPdfReaderData() {
   try {
-    viewer.location.href = targetUrl;
-  } catch (error) {
-    viewer.close();
-    alert("تعذّر توجيه التبويب إلى الملف: " + (error?.message || error));
+    const value = JSON.parse(localStorage.getItem(PDF_READER_STORAGE_KEY) || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch (error) { return {}; }
+}
+function savePdfReaderData(data) {
+  try { localStorage.setItem(PDF_READER_STORAGE_KEY, JSON.stringify(data)); return true; }
+  catch (error) {
+    const status = document.getElementById("pdfReaderStatus");
+    if (status) status.textContent = "تعذّر الحفظ. قد تكون مساحة التخزين المحلية ممتلئة.";
+    return false;
   }
+}
+function getCurrentPdfReaderRecord() {
+  if (!activePdfReader) return {};
+  const all = getPdfReaderData();
+  return all[String(activePdfReader.lectureId)] || { page: 1, bookmarks: [], notes: [], highlights: [] };
+}
+function updateCurrentPdfReaderRecord(updater) {
+  if (!activePdfReader) return false;
+  const all = getPdfReaderData();
+  const key = String(activePdfReader.lectureId);
+  const record = all[key] || { page: 1, bookmarks: [], notes: [], highlights: [] };
+  updater(record);
+  all[key] = record;
+  return savePdfReaderData(all);
+}
+function openLectureReader(lecture, source) {
+  const modal = document.getElementById("pdfReaderModal");
+  if (!modal || !window.pdfjsLib) {
+    alert("تعذّر تشغيل قارئ PDF. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
+    return;
+  }
+  closeLectureDetails();
+  activePdfReader = { lectureId: String(lecture.id), lectureName: lecture.name, pdf: null, page: 1, scale: 1.15, matches: [], matchIndex: -1, loading: true };
+  const record = getCurrentPdfReaderRecord();
+  activePdfReader.page = Math.max(1, Number(record.page) || 1);
+  document.getElementById("pdfReaderTitle").textContent = lecture.name || "قارئ المحاضرات";
+  document.getElementById("pdfReaderStatus").textContent = "جارٍ تحميل المحاضرة…";
+  document.getElementById("pdfReaderPage").value = activePdfReader.page;
+  document.getElementById("pdfReaderTotal").textContent = "—";
+  document.getElementById("pdfReaderCanvas").hidden = true;
+  document.getElementById("pdfReaderTextLayer").innerHTML = "";
+  modal.hidden = false;
+  document.body.classList.add("pdf-reader-open");
+  let loadingTask;
+  try {
+    loadingTask = window.pdfjsLib.getDocument({ url: source });
+  } catch (error) {
+    document.getElementById("pdfReaderStatus").textContent = "تعذّر بدء تحميل الملف: " + (error?.message || error);
+    return;
+  }
+  loadingTask.promise.then(pdf => {
+    if (!activePdfReader || activePdfReader.lectureId !== String(lecture.id)) return;
+    activePdfReader.pdf = pdf;
+    activePdfReader.loading = false;
+    document.getElementById("pdfReaderTotal").textContent = pdf.numPages;
+    activePdfReader.page = Math.min(activePdfReader.page, pdf.numPages);
+    document.getElementById("pdfReaderStatus").textContent = "تم تحميل المحاضرة";
+    renderPdfReaderPage();
+  }).catch(error => {
+    console.error("MedStep PDF reader error:", error);
+    document.getElementById("pdfReaderStatus").textContent = "تعذّر عرض الملف. تأكد أنه ملف PDF صالح، ثم أعد رفعه إذا استمرت المشكلة.";
+  });
+}
+async function renderPdfReaderPage() {
+  if (!activePdfReader?.pdf) return;
+  const state = activePdfReader;
+  const pageNumber = Math.max(1, Math.min(state.page, state.pdf.numPages));
+  state.page = pageNumber;
+  const pageInput = document.getElementById("pdfReaderPage");
+  if (pageInput) pageInput.value = pageNumber;
+  const page = await state.pdf.getPage(pageNumber);
+  if (!activePdfReader || activePdfReader !== state) return;
+  const viewport = page.getViewport({ scale: state.scale });
+  const canvas = document.getElementById("pdfReaderCanvas");
+  const context = canvas.getContext("2d", { alpha: false });
+  const outputScale = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(viewport.width * outputScale);
+  canvas.height = Math.floor(viewport.height * outputScale);
+  canvas.style.width = Math.floor(viewport.width) + "px";
+  canvas.style.height = Math.floor(viewport.height) + "px";
+  canvas.hidden = false;
+  const textLayer = document.getElementById("pdfReaderTextLayer");
+  textLayer.innerHTML = "";
+  textLayer.style.width = Math.floor(viewport.width) + "px";
+  textLayer.style.height = Math.floor(viewport.height) + "px";
+  await page.render({ canvasContext: context, viewport, transform: outputScale !== 1 ? [outputScale,0,0,outputScale,0,0] : null }).promise;
+  const textContent = await page.getTextContent();
+  if (window.pdfjsLib.renderTextLayer) {
+    const textDivs = [];
+    const task = window.pdfjsLib.renderTextLayer({ textContent, container: textLayer, viewport, textDivs });
+    if (task?.promise) await task.promise;
+  } else {
+    textLayer.textContent = textContent.items.map(item => item.str).join(" ");
+  }
+  if (!activePdfReader || activePdfReader !== state) return;
+  applyPdfReaderMarks();
+  updatePdfReaderBookmarkButton();
+  updatePdfReaderNotesList();
+  updatePdfReaderNavigation();
+  updateCurrentPdfReaderRecord(record => { record.page = pageNumber; });
+}
+function updatePdfReaderNavigation() {
+  if (!activePdfReader?.pdf) return;
+  const page = activePdfReader.page, total = activePdfReader.pdf.numPages;
+  document.getElementById("pdfReaderPrev").disabled = page <= 1;
+  document.getElementById("pdfReaderNext").disabled = page >= total;
+  document.getElementById("pdfReaderTotal").textContent = total;
+}
+function changePdfReaderPage(delta) {
+  if (!activePdfReader?.pdf) return;
+  activePdfReader.page = Math.max(1, Math.min(activePdfReader.pdf.numPages, activePdfReader.page + delta));
+  renderPdfReaderPage();
+}
+function goToPdfReaderPage() {
+  if (!activePdfReader?.pdf) return;
+  const input = document.getElementById("pdfReaderPage");
+  const page = Math.max(1, Math.min(activePdfReader.pdf.numPages, Number(input?.value) || 1));
+  activePdfReader.page = page;
+  renderPdfReaderPage();
+}
+function changePdfReaderZoom(delta) {
+  if (!activePdfReader) return;
+  activePdfReader.scale = Math.max(.65, Math.min(2.2, activePdfReader.scale + delta));
+  renderPdfReaderPage();
+}
+function closeLectureReader() {
+  const modal = document.getElementById("pdfReaderModal");
+  if (modal) modal.hidden = true;
+  document.body.classList.remove("pdf-reader-open");
+  if (activePdfReader?.pdf) {
+    try { activePdfReader.pdf.destroy(); } catch (error) {}
+  }
+  activePdfReader = null;
+}
+function updatePdfReaderBookmarkButton() {
+  const button = document.getElementById("pdfReaderBookmark");
+  if (!button || !activePdfReader) return;
+  const record = getCurrentPdfReaderRecord();
+  const saved = (record.bookmarks || []).includes(activePdfReader.page);
+  button.textContent = saved ? "★ إزالة العلامة" : "☆ حفظ الصفحة";
+}
+function togglePdfReaderBookmark() {
+  if (!activePdfReader) return;
+  const page = activePdfReader.page;
+  updateCurrentPdfReaderRecord(record => {
+    record.bookmarks = Array.isArray(record.bookmarks) ? record.bookmarks : [];
+    record.bookmarks = record.bookmarks.includes(page) ? record.bookmarks.filter(item => item !== page) : [...record.bookmarks, page].sort((a,b)=>a-b);
+  });
+  updatePdfReaderBookmarkButton();
+  updatePdfReaderNotesList();
+  document.getElementById("pdfReaderStatus").textContent = "تم تحديث العلامة المرجعية";
+}
+function getPdfReaderSelection() {
+  const selection = window.getSelection();
+  const layer = document.getElementById("pdfReaderTextLayer");
+  if (!selection || selection.isCollapsed || !layer || !layer.contains(selection.anchorNode) || !layer.contains(selection.focusNode)) return "";
+  return selection.toString().trim().slice(0, 600);
+}
+function savePdfReaderNote() {
+  if (!activePdfReader) return;
+  const quote = getPdfReaderSelection();
+  const noteInput = document.getElementById("pdfReaderNoteInput");
+  const note = noteInput?.value.trim();
+  if (!quote) {
+    document.getElementById("pdfReaderStatus").textContent = "حدد نصاً من المحاضرة أولاً لربط التعليق به.";
+    return;
+  }
+  if (!note) {
+    document.getElementById("pdfReaderStatus").textContent = "اكتب التعليق قبل الحفظ.";
+    return;
+  }
+  const item = { id: String(Date.now()) + Math.random().toString(16).slice(2,6), page: activePdfReader.page, quote, note, createdAt: new Date().toISOString() };
+  const saved = updateCurrentPdfReaderRecord(record => { record.notes = Array.isArray(record.notes) ? record.notes : []; record.notes.push(item); });
+  if (saved) {
+    noteInput.value = "";
+    window.getSelection()?.removeAllRanges();
+    document.getElementById("pdfReaderStatus").textContent = "تم حفظ التعليق وربطه بالنص المحدد.";
+    updatePdfReaderNotesList();
+    applyPdfReaderMarks();
+  }
+}
+function highlightPdfReaderSelection() {
+  if (!activePdfReader) return;
+  const quote = getPdfReaderSelection();
+  if (!quote) {
+    document.getElementById("pdfReaderStatus").textContent = "حدد النص الذي تريد تظليله أولاً.";
+    return;
+  }
+  const saved = updateCurrentPdfReaderRecord(record => {
+    record.highlights = Array.isArray(record.highlights) ? record.highlights : [];
+    if (!record.highlights.some(item => item.page === activePdfReader.page && item.quote === quote)) {
+      record.highlights.push({ page: activePdfReader.page, quote, createdAt: new Date().toISOString() });
+    }
+  });
+  if (saved) {
+    window.getSelection()?.removeAllRanges();
+    applyPdfReaderMarks();
+    document.getElementById("pdfReaderStatus").textContent = "تم حفظ التظليل.";
+  }
+}
+function applyPdfReaderMarks() {
+  if (!activePdfReader) return;
+  const record = getCurrentPdfReaderRecord();
+  const layer = document.getElementById("pdfReaderTextLayer");
+  const quotes = [
+    ...(record.highlights || []).filter(item => item.page === activePdfReader.page).map(item => item.quote),
+    ...(record.notes || []).filter(item => item.page === activePdfReader.page).map(item => item.quote)
+  ].filter(Boolean);
+  const query = document.getElementById("pdfReaderSearchInput")?.value.trim().toLocaleLowerCase();
+  layer.querySelectorAll("span").forEach(span => {
+    const value = (span.textContent || "").trim();
+    if (!value) return;
+    if (quotes.some(quote => value.includes(quote) || quote.includes(value))) span.classList.add("pdf-reader-annotated");
+    else span.classList.remove("pdf-reader-annotated");
+    if (query && value.toLocaleLowerCase().includes(query)) span.classList.add("pdf-reader-search-hit");
+    else span.classList.remove("pdf-reader-search-hit");
+  });
+}
+function updatePdfReaderNotesList() {
+  const host = document.getElementById("pdfReaderSavedItems");
+  if (!host || !activePdfReader) return;
+  const record = getCurrentPdfReaderRecord();
+  const bookmarks = (record.bookmarks || []).map(page => ({ type:"bookmark", page, label:"علامة مرجعية" }));
+  const notes = (record.notes || []).map(note => ({ type:"note", page:note.page, label:note.note, quote:note.quote, id:note.id }));
+  const items = [...bookmarks, ...notes].sort((a,b)=>a.page-b.page);
+  host.innerHTML = items.length ? items.map(item => `<article class="pdf-reader-saved-item"><button type="button" class="pdf-reader-saved-jump" onclick="jumpToPdfReaderPage(${item.page})"><strong>${item.type === "bookmark" ? "★" : "✎"} صفحة ${item.page}</strong><span>${escapePdfReaderHtml(item.label)}</span>${item.quote ? `<small>${escapePdfReaderHtml(item.quote)}</small>` : ""}</button>${item.type === "note" ? `<button type="button" class="pdf-reader-delete-note" onclick="deletePdfReaderNote('${item.id}')">حذف</button>` : ""}</article>`).join("") : '<p class="pdf-reader-empty">ستظهر هنا تعليقاتك وعلاماتك المرجعية.</p>';
+}
+function escapePdfReaderHtml(value) {
+  return String(value || "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
+}
+function jumpToPdfReaderPage(page) {
+  if (!activePdfReader?.pdf) return;
+  activePdfReader.page = page;
+  renderPdfReaderPage();
+}
+function deletePdfReaderNote(id) {
+  if (!activePdfReader || !confirm("هل تريد حذف هذا التعليق؟")) return;
+  updateCurrentPdfReaderRecord(record => { record.notes = (record.notes || []).filter(item => String(item.id) !== String(id)); });
+  updatePdfReaderNotesList();
+  applyPdfReaderMarks();
+}
+function searchPdfReader() {
+  if (!activePdfReader?.pdf) return;
+  const query = document.getElementById("pdfReaderSearchInput")?.value.trim().toLocaleLowerCase() || "";
+  if (!query) {
+    activePdfReader.matches = [];
+    activePdfReader.matchIndex = -1;
+    document.getElementById("pdfReaderStatus").textContent = "اكتب كلمة للبحث داخل المحاضرة.";
+    applyPdfReaderMarks();
+    return;
+  }
+  document.getElementById("pdfReaderStatus").textContent = "جارٍ البحث في صفحات المحاضرة…";
+  const state = activePdfReader;
+  (async () => {
+    const matches = [];
+    for (let pageNumber = 1; pageNumber <= state.pdf.numPages; pageNumber++) {
+      const page = await state.pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      if (content.items.some(item => String(item.str || "").toLocaleLowerCase().includes(query))) matches.push(pageNumber);
+    }
+    if (!activePdfReader || activePdfReader !== state) return;
+    state.matches = matches;
+    state.matchIndex = matches.length ? 0 : -1;
+    document.getElementById("pdfReaderStatus").textContent = matches.length ? `وُجدت الكلمة في ${matches.length} صفحة.` : "لم نعثر على الكلمة في النص المستخرج من الملف.";
+    if (matches.length) {
+      state.page = matches[0];
+      renderPdfReaderPage();
+    } else applyPdfReaderMarks();
+  })().catch(error => {
+    console.error("PDF search error:", error);
+    document.getElementById("pdfReaderStatus").textContent = "تعذّر إكمال البحث داخل الملف.";
+  });
+}
+function movePdfReaderSearchMatch(direction) {
+  if (!activePdfReader?.matches?.length) return;
+  const state = activePdfReader;
+  state.matchIndex = (state.matchIndex + direction + state.matches.length) % state.matches.length;
+  state.page = state.matches[state.matchIndex];
+  renderPdfReaderPage();
+  document.getElementById("pdfReaderStatus").textContent = `النتيجة ${state.matchIndex + 1} من ${state.matches.length}`;
 }
 
 // =====================================
