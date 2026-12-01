@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MedStep — PDFium Notes Lab</title>
+<style>
+:root{color-scheme:light;--bg:#eef1f6;--surface:#fff;--ink:#172033;--muted:#748096;--line:#dfe4ed;--accent:#5968df;--accent-soft:#eef0ff;--shadow:0 8px 28px #17203312}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial,Tahoma,sans-serif;color:var(--ink);background:var(--bg)}
+button,input{font:inherit}button{border:0;cursor:pointer}
+.app{height:100dvh;display:flex;flex-direction:column}
+.header{height:56px;flex:none;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 18px}
+.logo{font-weight:800;letter-spacing:.1px}.logo span{color:var(--accent)}
+.filename{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.header-actions{display:flex;align-items:center;gap:7px}.btn{padding:9px 13px;border-radius:10px;background:#f2f4f8;color:#344054;font-size:13px;font-weight:700}.btn.primary{background:var(--accent);color:#fff}.btn.icon{width:37px;height:37px;padding:0;font-size:17px}
+.toolbar-shell{z-index:5;flex:none;padding:10px 14px 8px;display:flex;justify-content:center;pointer-events:none}
+.toolbar{pointer-events:auto;display:flex;align-items:center;gap:5px;background:#fff;border:1px solid #e5e8f0;border-radius:17px;padding:7px 9px;box-shadow:var(--shadow);max-width:calc(100vw - 22px);overflow-x:auto}
+.tool{width:41px;height:40px;flex:none;border-radius:11px;background:transparent;color:#465168;display:grid;place-items:center;position:relative}
+.tool svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool:hover{background:#f3f5fa}.tool.active{background:var(--accent-soft);color:#4656d2;box-shadow:inset 0 0 0 1px #d8dcff}
+.tool-sep{height:27px;width:1px;background:var(--line);margin:0 5px;flex:none}
+.tool-config{display:flex;align-items:center;gap:8px;padding:0 6px;flex:none}
+.tool-config input[type=color]{width:29px;height:29px;border:0;padding:0;background:transparent;cursor:pointer}
+.tool-config input[type=range]{width:76px;accent-color:var(--accent)}
+.config-label{font-size:11px;color:var(--muted);white-space:nowrap}
+.main{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 12px 12px}
+.statusbar{height:36px;flex:none;display:flex;align-items:center;gap:10px;padding:0 7px;color:var(--muted);font-size:12px}
+.statusbar .grow{flex:1}
+.pages{flex:1;min-height:0;overflow:auto;scroll-behavior:smooth;padding:12px 12px 40px;background:#e7ebf2;border:1px solid #dce2eb;border-radius:15px}
+.page{position:relative;width:min(100%,1050px);margin:0 auto 18px;background:#fff;box-shadow:0 3px 17px #18233a18;border-radius:2px;overflow:hidden;min-height:480px;aspect-ratio:0.707}
+.page canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.page .base{z-index:1}.page .ink{z-index:2;touch-action:none;cursor:none}
+.page.loading:after{content:"جارٍ تجهيز الصفحة…";position:absolute;inset:0;display:grid;place-items:center;color:#8993a7;font-size:13px;background:#fff;z-index:0}
+.cursor{position:fixed;z-index:20;pointer-events:none;display:none;width:28px;height:28px;transform:translate(5px,5px);filter:drop-shadow(0 1px 1px #fff)}
+.cursor svg{width:100%;height:100%;stroke:#27324a;fill:#fff;stroke-width:1.6}
+.thumbbar{height:56px;flex:none;display:flex;align-items:center;gap:7px;overflow-x:auto;padding:8px 4px}
+.thumb{flex:none;min-width:37px;height:35px;padding:0 10px;border-radius:9px;background:#fff;border:1px solid var(--line);color:#657188;font-size:12px}
+.thumb.active{background:var(--accent-soft);border-color:#cdd3ff;color:#4353ca;font-weight:800}
+.empty{height:100%;min-height:400px;display:grid;place-items:center;text-align:center;color:var(--muted);line-height:2;padding:24px}
+.empty-card{max-width:450px;background:#fff;border:1px solid var(--line);padding:35px;border-radius:20px;box-shadow:var(--shadow)}
+.empty-icon{font-size:40px;margin-bottom:12px}
+.toast{position:fixed;bottom:18px;left:18px;background:#1d2638;color:#fff;padding:11px 15px;border-radius:11px;font-size:13px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}
+#fileInput{display:none}
+@media(max-width:760px){.header{padding:0 9px;height:51px}.logo{font-size:13px}.header-actions .btn{padding:8px 9px}.toolbar-shell{padding:7px 5px}.toolbar{border-radius:13px;padding:5px}.tool{width:37px;height:37px}.tool-config input[type=range]{width:55px}.config-label{display:none}.main{padding:0 5px 6px}.pages{padding:7px 5px 24px}.page{width:100%;margin-bottom:9px}.filename{max-width:90px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="header">
+ <div class="logo">MedStep <span>Notes Lab</span></div>
+ <div class="filename" id="filename">تجربة محرك PDFium — لم يتم اختيار ملف</div>
+ <div class="header-actions">
+  <button class="btn primary" id="openBtn">فتح محاضرة</button><input id="fileInput" type="file" accept="application/pdf,.pdf">
+  <button class="btn icon" id="fullBtn" title="ملء الشاشة">⛶</button>
+  <button class="btn icon" id="saveBtn" title="حفظ الملاحظات">▣</button>
+ </div>
+</header>
+<div class="toolbar-shell">
+ <div class="toolbar" id="toolbar" aria-label="أدوات التدوين">
+  <button class="tool active" data-tool="pen" title="قلم"><svg viewBox="0 0 24 24"><path d="m4 20 4.5-1 10.8-10.8a2.1 2.1 0 0 0-3-3L5.5 16 4 20Z"/><path d="m14.8 6.7 3 3"/></svg></button>
+  <button class="tool" data-tool="highlighter" title="قلم تمييز"><svg viewBox="0 0 24 24"><path d="m4 15 9-9 6 6-9 9H4v-6Z"/><path d="m12 7 6 6M3 21h18"/></svg></button>
+  <button class="tool" data-tool="eraser" title="ممحاة"><svg viewBox="0 0 24 24"><path d="m7 20-4-4a2 2 0 0 1 0-3l9-9a2 2 0 0 1 3 0l6 6a2 2 0 0 1 0 3l-7 7H7Z"/><path d="m8 8 8 8M14 20h7"/></svg></button>
+  <span class="tool-sep"></span>
+  <button class="tool" data-tool="line" title="خط مستقيم"><svg viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg></button>
+  <button class="tool" data-tool="rect" title="مستطيل"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button>
+  <button class="tool" data-tool="circle" title="دائرة"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg></button>
+  <button class="tool" data-tool="text" title="مربع نص"><svg viewBox="0 0 24 24"><path d="M4 6h16M12 6v13M8 19h8"/></svg></button>
+  <span class="tool-sep"></span>
+  <div class="tool-config"><span class="config-label">اللون</span><input id="color" type="color" value="#e53935" title="لون الأداة"><span class="config-label">السماكة</span><input id="size" type="range" min="1" max="18" value="3" title="السماكة"><span id="sizeLabel" class="config-label">3</span><span class="config-label">الشفافية</span><input id="opacity" type="range" min="10" max="100" value="45" title="شفافية التمييز"></div>
+  <span class="tool-sep"></span>
+  <button class="tool" id="undo" title="تراجع"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-2"/></svg></button>
+  <button class="tool" id="redo" title="إعادة"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h2"/></svg></button>
+  <button class="tool" id="clear" title="مسح الصفحة"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+ </div>
+</div>
+<main class="main">
+ <div class="statusbar"><span id="pageInfo">لم يتم تحميل ملف بعد</span><span class="grow"></span><span id="saveInfo">الحفظ محلي على هذا الجهاز</span></div>
+ <div class="pages" id="pages"><div class="empty"><div class="empty-card"><div class="empty-icon">📚</div><strong>مساحة المحاضرة</strong><br>افتح ملف PDF لتجربة محرك PDFium الجديد.<br>ستظهر أدوات القلم والتظليل فوق صفحات المحاضرة نفسها.</div></div></div>
+ <div class="thumbbar" id="thumbbar"></div>
+</main>
+</div>
+<div class="cursor" id="cursor"></div><div class="toast" id="toast"></div>
+<script type="module">
+import { PDFiumLibrary } from "https://esm.sh/@hyzyla/pdfium@3.0.0?bundle";
+const $=id=>document.getElementById(id);
+const fileInput=$('fileInput'),pagesHost=$('pages'),thumbbar=$('thumbbar'),cursor=$('cursor');
+let library=null,documentPdf=null,pdfPages=[],activePage=1,activeTool='pen',fileKey='',saved={},undoStacks={},redoStacks={},pointerDown=false,gesture=null,objectName='';
+const labels={pen:'قلم',highlighter:'تمييز',eraser:'ممحاة',line:'خط',rect:'مستطيل',circle:'دائرة',text:'نص'};
+const toolSvg={pen:'<path d="M5 20l4-1 10-10a2 2 0 0 0-4-4L5 15z"/>',highlighter:'<path d="m4 15 9-9 6 6-9 9H4z"/>',eraser:'<path d="m4 14 9-9 7 7-8 8H7z"/>',line:'<path d="M5 19 19 5"/>',rect:'<rect x="4" y="6" width="16" height="12"/>',circle:'<circle cx="12" cy="12" r="8"/>',text:'<path d="M4 6h16M12 6v13M8 19h8"/>'};
+function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200)}
+function keyFor(file){return [file.name,file.size,file.lastModified].join('|')}
+function pageItems(n){return saved[n]||(saved[n]=[])}
+function snapshot(n=activePage){return JSON.stringify(pageItems(n))}
+function pushUndo(){(undoStacks[activePage]||(undoStacks[activePage]=[])).push(snapshot());if(undoStacks[activePage].length>60)undoStacks[activePage].shift();redoStacks[activePage]=[]}
+function persist(){if(!fileKey)return;try{localStorage.setItem('medstep_pdfium_notes_'+fileKey,JSON.stringify({pages:saved,lastPage:activePage,color:$('color').value,size:$('size').value,opacity:$('opacity').value}));$('saveInfo').textContent='تم الحفظ تلقائياً';}catch(e){$('saveInfo').textContent='تعذّر الحفظ: مساحة التخزين قد تكون ممتلئة';}}
+function redraw(n){const wrap=document.querySelector('.page[data-page="'+n+'"]');if(!wrap)return;const c=wrap.querySelector('.ink'),ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);for(const item of pageItems(n))drawItem(ctx,item,c.width,c.height);if(gesture&&gesture.page===n)drawItem(ctx,gesture.item,c.width,c.height,true)}
+function drawItem(ctx,item,w,h,preview=false){ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=item.color||'#e53935';ctx.fillStyle=item.color||'#e53935';ctx.lineWidth=item.size||3;ctx.globalAlpha=item.alpha??1;
+if(item.type==='eraser'){ctx.globalCompositeOperation='destination-out';ctx.strokeStyle='#000';ctx.lineWidth=(item.size||3)*4}
+const pts=item.points||[];
+if(item.type==='pen'||item.type==='highlighter'||item.type==='eraser'){if(pts.length){ctx.beginPath();ctx.moveTo(pts[0].x*w,pts[0].y*h);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x*w,pts[i].y*h);if(pts.length===1){ctx.lineTo(pts[0].x*w+.1,pts[0].y*h+.1)}ctx.stroke()}}
+else if(item.type==='line'){ctx.beginPath();ctx.moveTo(item.x*w,item.y*h);ctx.lineTo(item.x2*w,item.y2*h);ctx.stroke()}
+else if(item.type==='rect'){ctx.strokeRect(item.x*w,item.y*h,(item.x2-item.x)*w,(item.y2-item.y)*h)}
+else if(item.type==='circle'){ctx.beginPath();ctx.ellipse((item.x+item.x2)*w/2,(item.y+item.y2)*h/2,Math.abs(item.x2-item.x)*w/2,Math.abs(item.y2-item.y)*h/2,0,0,Math.PI*2);ctx.stroke()}
+else if(item.type==='text'){ctx.globalAlpha=1;ctx.font=(item.size*4+14)+'px Arial';ctx.textBaseline='top';ctx.direction='rtl';(item.text||'').split('\n').forEach((line,i)=>ctx.fillText(line,item.x*w,item.y*h+i*(item.size*4+17)))}
+ctx.restore()}
+function setTool(t){activeTool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));cursor.innerHTML='<svg viewBox="0 0 24 24">'+(toolSvg[t]||toolSvg.pen)+'</svg>';cursor.style.display='none'}
+function cursorMove(e){cursor.style.left=e.clientX+'px';cursor.style.top=e.clientY+'px';cursor.style.display='block'}
+function makePage(n){const wrap=document.createElement('section');wrap.className='page loading';wrap.dataset.page=n;const base=document.createElement('canvas');base.className='base';const ink=document.createElement('canvas');ink.className='ink';ink.dataset.page=n;wrap.append(base,ink);pagesHost.append(wrap);ink.addEventListener('pointerenter',()=>{if(activeTool!=='text')ink.style.cursor='none'});ink.addEventListener('pointermove',e=>{cursorMove(e);if(!pointerDown||!gesture)return;const p=pointOn(ink,e);const it=gesture.item;if(['pen','highlighter','eraser'].includes(activeTool))it.points.push(p);else{it.x2=p.x;it.y2=p.y}redraw(n)});ink.addEventListener('pointerleave',()=>{if(!pointerDown)cursor.style.display='none'});ink.addEventListener('pointerdown',e=>startDraw(n,ink,e));ink.addEventListener('pointerup',finishDraw);ink.addEventListener('pointercancel',finishDraw);return wrap}
+function pointOn(canvas,e){const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))}}
+function startDraw(n,canvas,e){if(!documentPdf)return;activePage=n;if(activeTool==='text'){const p=pointOn(canvas,e);const value=prompt('اكتب الملاحظة:');if(value&&value.trim()){pushUndo();pageItems(n).push({type:'text',text:value,x:p.x,y:p.y,color:$('color').value,size:Number($('size').value)});redraw(n);persist()}return}
+pointerDown=true;canvas.setPointerCapture(e.pointerId);const p=pointOn(canvas,e);pushUndo();const type=activeTool;gesture={page:n,item:{type,points:['pen','highlighter','eraser'].includes(type)?[p]:[],x:p.x,y:p.y,x2:p.x,y2:p.y,color:$('color').value,size:Number($('size').value),alpha:type==='highlighter'?Number($('opacity').value)/100*.55:1}};redraw(n)}
+function finishDraw(){if(!pointerDown||!gesture)return;pointerDown=false;pageItems(gesture.page).push(gesture.item);const n=gesture.page;gesture=null;redraw(n);persist()}
+async function renderOne(n){const wrap=document.querySelector('.page[data-page="'+n+'"]');if(!wrap||wrap.dataset.rendered==='1'||!pdfPages[n-1])return;wrap.dataset.rendered='loading';try{const page=pdfPages[n-1];const result=await page.render({scale:1.65,render:({data,width,height})=>({data,width,height})});const base=wrap.querySelector('.base'),ink=wrap.querySelector('.ink');base.width=result.width;base.height=result.height;ink.width=result.width;ink.height=result.height;const bctx=base.getContext('2d',{alpha:false});bctx.putImageData(new ImageData(new Uint8ClampedArray(result.data),result.width,result.height),0,0);wrap.style.aspectRatio=result.width+'/'+result.height;wrap.style.minHeight='0';wrap.classList.remove('loading');wrap.dataset.rendered='1';redraw(n)}catch(e){console.error(e);wrap.classList.remove('loading');wrap.textContent='تعذّر عرض هذه الصفحة: '+(e.message||e);wrap.dataset.rendered='error'}}
+function makeThumbs(count){thumbbar.replaceChildren();for(let n=1;n<=count;n++){const b=document.createElement('button');b.className='thumb'+(n===activePage?' active':'');b.textContent=n;b.onclick=()=>{const el=document.querySelector('.page[data-page="'+n+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})};thumbbar.append(b)}}
+function setActive(n){activePage=n;$('pageInfo').textContent='الصفحة '+n+' من '+pdfPages.length;document.querySelectorAll('.thumb').forEach((b,i)=>b.classList.toggle('active',i+1===n));persist()}
+const observer=new IntersectionObserver(entries=>{for(const ent of entries){if(ent.isIntersecting){const n=Number(ent.target.dataset.page);renderOne(n);setActive(n)}}},{root:pagesHost,rootMargin:'500px 0px'});
+async function openFile(file){if(documentPdf){try{documentPdf.destroy()}catch(e){}documentPdf=null}pdfPages=[];saved={};undoStacks={};redoStacks={};fileKey=keyFor(file);objectName=file.name;$('filename').textContent=file.name;pagesHost.innerHTML='<div class="empty">جارٍ تحميل محرك PDFium وقراءة المحاضرة…</div>';thumbbar.replaceChildren();try{if(!library)library=await PDFiumLibrary.init();const bytes=new Uint8Array(await file.arrayBuffer());documentPdf=await library.loadDocument(bytes);pdfPages=Array.from(documentPdf.pages());const prior=JSON.parse(localStorage.getItem('medstep_pdfium_notes_'+fileKey)||'{}');saved=prior.pages||{};if(prior.color)$('color').value=prior.color;if(prior.size)$('size').value=prior.size;if(prior.opacity)$('opacity').value=prior.opacity;$('sizeLabel').textContent=$('size').value;pagesHost.replaceChildren();pdfPages.forEach((p,i)=>{const wrap=makePage(i+1);observer.observe(wrap)});makeThumbs(pdfPages.length);const start=Math.max(1,Math.min(pdfPages.length,Number(prior.lastPage)||1));const target=document.querySelector('.page[data-page="'+start+'"]');if(target){target.scrollIntoView();renderOne(start)}setActive(start);toast('تم تحميل الملف بمحرك PDFium')}catch(e){console.error(e);pagesHost.innerHTML='<div class="empty"><div class="empty-card"><strong>تعذّر فتح الملف بمحرك PDFium</strong><br>'+String(e.message||e)+'<br>جرّب ملف PDF آخر، أو أرسل لي صورة رسالة الخطأ.</div></div>';toast('فشل تحميل المحرك أو الملف')}}
+$('openBtn').onclick=()=>fileInput.click();fileInput.onchange=()=>{const f=fileInput.files&&fileInput.files[0];if(f)openFile(f)};
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+$('size').oninput=()=>{$('sizeLabel').textContent=$('size').value;persist()};$('color').onchange=persist;$('opacity').oninput=persist;
+$('undo').onclick=()=>{const a=undoStacks[activePage]||[];if(!a.length)return;(redoStacks[activePage]||(redoStacks[activePage]=[])).push(snapshot());saved[activePage]=JSON.parse(a.pop());redraw(activePage);persist()};
+$('redo').onclick=()=>{const a=redoStacks[activePage]||[];if(!a.length)return;(undoStacks[activePage]||(undoStacks[activePage]=[])).push(snapshot());saved[activePage]=JSON.parse(a.pop());redraw(activePage);persist()};
+$('clear').onclick=()=>{if(!pageItems(activePage).length)return;if(confirm('مسح جميع الملاحظات من الصفحة الحالية؟')){pushUndo();saved[activePage]=[];redraw(activePage);persist()}};
+$('saveBtn').onclick=()=>{persist();toast('تم حفظ الملاحظات على هذا الجهاز')};
+$('fullBtn').onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch(e){toast('ملء الشاشة غير متاح') }};
+pagesHost.addEventListener('scroll',()=>{const mid=pagesHost.getBoundingClientRect().top+80;let best=activePage,bestDist=Infinity;document.querySelectorAll('.page').forEach(el=>{const d=Math.abs(el.getBoundingClientRect().top-mid);if(d<bestDist){bestDist=d;best=Number(el.dataset.page)}});if(best!==activePage)setActive(best)},{passive:true});
+window.addEventListener('beforeunload',persist);setTool('pen');
+</script>
+</body>
+</html>
