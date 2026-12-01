@@ -3905,3 +3905,15 @@ body.review-mode #reviewBox { width: 100%; }
 .pdf-reader-empty{margin:0;color:var(--text-muted);font-size:.74rem;line-height:1.7}
 body.pdf-reader-open{overflow:hidden}
 @media(max-width:800px){.pdf-reader-modal{padding:5px}.pdf-reader-shell{border-radius:11px}.pdf-reader-layout{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.pdf-reader-sidebar{max-height:34vh;border-inline-start:0;border-top:1px solid var(--panel-border)}.pdf-reader-toolbar{align-items:stretch}.pdf-reader-search{flex:1}.pdf-reader-search input{flex:1;min-width:100px}.pdf-reader-document-area{padding:10px}.pdf-reader-header{padding:9px 12px}}
+
+/* PDF.js text layer and Arabic text layout */
+.pdf-reader-page-wrap .textLayer{position:absolute;inset:0;overflow:hidden;text-align:initial;line-height:1;opacity:1;user-select:text;-webkit-user-select:text;transform-origin:0 0}
+.pdf-reader-page-wrap .textLayer>span{position:absolute;color:transparent;white-space:pre;cursor:text;transform-origin:0 0}
+.pdf-reader-page-wrap .textLayer span.pdf-reader-annotated{background:var(--pdf-reader-highlight-color,#fff176)!important;opacity:.55;border-radius:2px}
+.pdf-reader-page-wrap .textLayer span.pdf-reader-search-hit{background:rgba(56,189,248,.48)!important;outline:1px solid rgba(14,116,144,.35)}
+.pdf-reader-context-menu{position:fixed;z-index:1600;width:180px;padding:10px;background:var(--panel-bg);color:var(--text-main);border:1px solid var(--panel-border);border-radius:11px;box-shadow:0 10px 35px rgba(0,0,0,.22)}
+.pdf-reader-context-menu[hidden]{display:none!important}
+.pdf-reader-context-menu strong{display:block;margin-bottom:9px;font-size:.78rem}
+.pdf-reader-color-options{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.pdf-reader-color-options button{width:23px;height:23px;border:2px solid rgba(0,0,0,.16);border-radius:50%;background:var(--swatch);cursor:pointer}
+.pdf-reader-color-options button:hover,.pdf-reader-color-options button:focus-visible{outline:2px solid var(--text-main);outline-offset:2px}
