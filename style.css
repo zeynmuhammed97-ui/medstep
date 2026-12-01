@@ -3917,3 +3917,6 @@ body.pdf-reader-open{overflow:hidden}
 .pdf-reader-color-options{display:flex;align-items:center;justify-content:space-between;gap:7px}
 .pdf-reader-color-options button{width:23px;height:23px;border:2px solid rgba(0,0,0,.16);border-radius:50%;background:var(--swatch);cursor:pointer}
 .pdf-reader-color-options button:hover,.pdf-reader-color-options button:focus-visible{outline:2px solid var(--text-main);outline-offset:2px}
+.pdf-reader-context-menu .pdf-reader-remove-highlight{display:block;width:100%;margin-top:10px;padding:7px 9px;border:1px solid var(--panel-border);border-radius:7px;background:var(--bg-soft);color:var(--text-main);font:inherit;font-size:.76rem;font-weight:750;cursor:pointer;text-align:center}
+.pdf-reader-context-menu .pdf-reader-remove-highlight:hover{border-color:var(--accent);background:var(--panel-bg)}
+#pdfReaderUndoHighlight:disabled{opacity:.4;cursor:not-allowed}
