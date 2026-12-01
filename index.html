@@ -494,6 +494,51 @@
       </main>
     </div></div>
 
+
+  <div id="pdfReaderModal" class="pdf-reader-modal" hidden aria-hidden="true">
+    <section class="pdf-reader-shell" role="dialog" aria-modal="true" aria-labelledby="pdfReaderTitle">
+      <header class="pdf-reader-header">
+        <div class="pdf-reader-heading"><strong id="pdfReaderTitle">قارئ المحاضرات</strong><small id="pdfReaderStatus" aria-live="polite">جارٍ التحميل…</small></div>
+        <button type="button" class="icon-btn" onclick="closeLectureReader()" aria-label="إغلاق القارئ">✕</button>
+      </header>
+      <div class="pdf-reader-toolbar">
+        <div class="pdf-reader-page-controls">
+          <button type="button" id="pdfReaderPrev" onclick="changePdfReaderPage(-1)" aria-label="الصفحة السابقة">‹</button>
+          <label>صفحة <input id="pdfReaderPage" type="number" min="1" value="1" onchange="goToPdfReaderPage()"></label>
+          <span>/ <strong id="pdfReaderTotal">—</strong></span>
+          <button type="button" id="pdfReaderNext" onclick="changePdfReaderPage(1)" aria-label="الصفحة التالية">›</button>
+          <button type="button" onclick="changePdfReaderZoom(-.15)" aria-label="تصغير">−</button>
+          <button type="button" onclick="changePdfReaderZoom(.15)" aria-label="تكبير">+</button>
+        </div>
+        <div class="pdf-reader-search">
+          <input id="pdfReaderSearchInput" type="search" placeholder="ابحث داخل المحاضرة…" onkeydown="if(event.key==='Enter')searchPdfReader()">
+          <button type="button" onclick="searchPdfReader()">بحث</button>
+          <button type="button" onclick="movePdfReaderSearchMatch(-1)" aria-label="النتيجة السابقة">↑</button>
+          <button type="button" onclick="movePdfReaderSearchMatch(1)" aria-label="النتيجة التالية">↓</button>
+        </div>
+        <button type="button" id="pdfReaderBookmark" onclick="togglePdfReaderBookmark()">☆ حفظ الصفحة</button>
+      </div>
+      <div class="pdf-reader-layout">
+        <main class="pdf-reader-document-area">
+          <div class="pdf-reader-page-wrap">
+            <canvas id="pdfReaderCanvas" hidden></canvas>
+            <div id="pdfReaderTextLayer" class="textLayer"></div>
+          </div>
+        </main>
+        <aside class="pdf-reader-sidebar">
+          <h3>ملاحظاتك على المحاضرة</h3>
+          <p>حدد نصاً من الصفحة، ثم أضف تعليقك أو ظلّل النص.</p>
+          <textarea id="pdfReaderNoteInput" rows="3" placeholder="اكتب تعليقاً على النص المحدد…"></textarea>
+          <div class="pdf-reader-note-actions">
+            <button type="button" onclick="savePdfReaderNote()">حفظ التعليق</button>
+            <button type="button" onclick="highlightPdfReaderSelection()">تظليل النص</button>
+          </div>
+          <div id="pdfReaderSavedItems" class="pdf-reader-saved-items"><p class="pdf-reader-empty">ستظهر هنا تعليقاتك وعلاماتك المرجعية.</p></div>
+        </aside>
+      </div>
+    </section>
+  </div>
+
   <div id="quizFocusOverlay" class="quiz-focus-overlay" hidden aria-live="polite"></div>
 
   <div id="floatingTimerModal" class="floating-timer" aria-label="مؤقت التركيز">
