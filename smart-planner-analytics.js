@@ -27,7 +27,7 @@ function mount(){
 function render(){
  renderHome();const root=$("smartPlanAnalytics");if(!root)return;
  const ps=plans(),qs=quizzes(),subjects=[...new Set(ps.map(p=>String(p.subject||"غير مصنف")).concat(qs.map(q=>String(q.subject||"غير مصنف"))))].sort((a,b)=>a.localeCompare(b,"ar"));
- const tasks=ps.flatMap(p=>(Array.isArray(p.tasks)?p.tasks:[]).map(t=>({...t,planTitle:p.title||"خطة بلا اسم",subject:p.subject||"غير مصنف"})));
+ const tasks=ps.filter(p=>subjectOK(p.subject)).flatMap(p=>(Array.isArray(p.tasks)?p.tasks:[]).map(t=>({...t,planTitle:p.title||"خطة بلا اسم",subject:p.subject||"غير مصنف"})));
  const ss=sessions().filter(s=>s.mode!=="break"&&inPeriod(s.startedAt)&&subjectOK(s.subject));
  const secs=ss.reduce((n,s)=>n+Math.max(0,Number(s.actualSeconds)||0),0),done=tasks.filter(t=>t.completed).length,rate=tasks.length?Math.round(done/tasks.length*100):0;
  const qr=qs.filter(q=>inPeriod(q.completedAt)&&subjectOK(q.subject)).map(q=>({...q,percent:Number.isFinite(Number(q.percentage))?Number(q.percentage):(Number(q.total)>0?Math.round(Number(q.score)/Number(q.total)*100):null)})).filter(q=>q.percent!==null);
