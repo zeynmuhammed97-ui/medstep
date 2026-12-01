@@ -3136,7 +3136,7 @@ function startPdfReaderDrawing(event) {
   if(mode==="select"){
     const found=findPdfReaderDrawing(point,canvas);
     activePdfReader.selectedDrawingId=found?.id||null;
-    if(found){pdfReaderRecordSnapshot();activePdfReader.movingDrawing={id:found.id,last:point};canvas.setPointerCapture(event.pointerId);}
+    if(found){pdfReaderRecordSnapshot();activePdfReader.movingDrawing={id:found.id,last:point,item:JSON.parse(JSON.stringify(found))};canvas.setPointerCapture(event.pointerId);}
     drawPdfReaderAnnotations();return;
   }
   if(mode==="eraser"&&activePdfReader.eraserMode==="stroke"){
@@ -3163,7 +3163,7 @@ function movePdfReaderDrawing(event) {
   const canvas=event.currentTarget,point=pdfReaderPoint(event,canvas);
   if(activePdfReader.movingDrawing){
     const move=activePdfReader.movingDrawing,dx=point.x-move.last.x,dy=point.y-move.last.y;
-    updateCurrentPdfReaderRecord(record=>{const item=(record.drawings||[]).find(d=>d.id===move.id);if(item)item.points=(item.points||[]).map(p=>({x:Math.max(0,Math.min(1,p.x+dx)),y:Math.max(0,Math.min(1,p.y+dy))}))});
+    move.item.points=(move.item.points||[]).map(p=>({x:Math.max(0,Math.min(1,p.x+dx)),y:Math.max(0,Math.min(1,p.y+dy))}));
     move.last=point;drawPdfReaderAnnotations();return;
   }
   if(!activePdfReader.drawing)return;
@@ -3176,8 +3176,10 @@ function movePdfReaderDrawing(event) {
 function finishPdfReaderDrawing() {
   if (!activePdfReader) return;
   if(activePdfReader.movingDrawing){
+    const moved=activePdfReader.movingDrawing;
     activePdfReader.movingDrawing=null;
-    persistPdfReaderAnnotations("تم تحريك العنصر.");
+    updateCurrentPdfReaderRecord(record=>{const index=(record.drawings||[]).findIndex(item=>item.id===moved.id);if(index>=0)record.drawings[index]=moved.item});
+    drawPdfReaderAnnotations();persistPdfReaderAnnotations("تم تحريك العنصر.");
     updatePdfReaderUndoButton();return;
   }
   if(!activePdfReader.drawing)return;
@@ -3198,6 +3200,7 @@ function drawPdfReaderAnnotations() {
   const w=canvas.clientWidth||canvas.width/ratio,h=canvas.clientHeight||canvas.height/ratio;
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
   const record=getCurrentPdfReaderRecord(),drawings=(record.drawings||[]).filter(item=>item.page===activePdfReader.page);
+  if(activePdfReader.movingDrawing){const index=drawings.findIndex(item=>item.id===activePdfReader.movingDrawing.id);if(index>=0)drawings[index]=activePdfReader.movingDrawing.item}
   if(activePdfReader.drawing)drawings.push(activePdfReader.drawing);
   // Raster strokes are isolated from geometric shapes so the normal eraser never removes shapes.
   drawings.filter(item=>["pen","highlighter","eraser"].includes(item.type)).forEach(item=>{
