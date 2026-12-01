@@ -2698,7 +2698,13 @@ function openLecture(id) {
     return;
   }
   if (!String(lecture.type || "").includes("pdf") && !/\.pdf($|[?#])/i.test(lecture.name || "")) {
-    alert("القارئ الداخلي يدعم ملفات PDF حالياً. يمكنك فتح بقية أنواع الملفات بالطريقة المعتادة من جهازك.");
+    const viewer = window.open("about:blank", "_blank");
+    if (!viewer) {
+      alert("المتصفح منع فتح الملف. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.");
+      return;
+    }
+    try { viewer.location.href = targetUrl; }
+    catch (error) { viewer.close(); alert("تعذّر فتح الملف: " + (error?.message || error)); }
     return;
   }
   openLectureReader(lecture, targetUrl);
