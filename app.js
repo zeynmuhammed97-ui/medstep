@@ -2743,6 +2743,17 @@ function updateCurrentPdfReaderRecord(updater) {
   all[key] = record;
   return savePdfReaderData(all);
 }
+async function getMedStepPdfiumLibrary() {
+  if (!window.__medstepPdfiumLibraryPromise) {
+    window.__medstepPdfiumLibraryPromise = import("https://esm.sh/@hyzyla/pdfium@3.0.0/browser/cdn")
+      .then(module => module.PDFiumLibrary.init())
+      .catch(error => {
+        window.__medstepPdfiumLibraryPromise = null;
+        throw error;
+      });
+  }
+  return window.__medstepPdfiumLibraryPromise;
+}
 function openLectureReader(lecture, source) {
   const modal = document.getElementById("pdfReaderModal");
   if (!modal || !window.pdfjsLib) {
@@ -2752,14 +2763,16 @@ function openLectureReader(lecture, source) {
   closeLectureDetails();
   activePdfReader = {
     lectureId: String(lecture.id), lectureName: lecture.name, pdf: null,
+    pdfiumDocument: null, renderer: "pdfjs",
     page: 1, scale: 1.15, matches: [], matchIndex: -1, loading: true,
     toolMode: "off", drawing: null
   };
+  const readerState = activePdfReader;
   const record = getCurrentPdfReaderRecord();
-  activePdfReader.page = Math.max(1, Number(record.page) || 1);
+  readerState.page = Math.max(1, Number(record.page) || 1);
   document.getElementById("pdfReaderTitle").textContent = lecture.name || "قارئ المحاضرات";
   document.getElementById("pdfReaderStatus").textContent = "جارٍ تحميل المحاضرة…";
-  document.getElementById("pdfReaderPage").value = activePdfReader.page;
+  document.getElementById("pdfReaderPage").value = readerState.page;
   document.getElementById("pdfReaderTotal").textContent = "—";
   document.getElementById("pdfReaderCanvas").hidden = true;
   const overlay = document.getElementById("pdfReaderAnnotationCanvas");
@@ -2769,20 +2782,50 @@ function openLectureReader(lecture, source) {
   setPdfReaderTool("off");
   modal.hidden = false;
   document.body.classList.add("pdf-reader-open");
+
   let loadingTask;
   try { loadingTask = window.pdfjsLib.getDocument({ url: source }); }
   catch (error) {
     document.getElementById("pdfReaderStatus").textContent = "تعذّر بدء تحميل الملف: " + (error?.message || error);
     return;
   }
-  loadingTask.promise.then(pdf => {
-    if (!activePdfReader || activePdfReader.lectureId !== String(lecture.id)) return;
-    activePdfReader.pdf = pdf;
-    activePdfReader.loading = false;
+
+  loadingTask.promise.then(async pdf => {
+    if (activePdfReader !== readerState) {
+      try { pdf.destroy(); } catch (error) {}
+      return;
+    }
+    readerState.pdf = pdf;
+    readerState.loading = false;
+    readerState.page = Math.min(readerState.page, pdf.numPages);
     document.getElementById("pdfReaderTotal").textContent = pdf.numPages;
-    activePdfReader.page = Math.min(activePdfReader.page, pdf.numPages);
-    document.getElementById("pdfReaderStatus").textContent = "تم تحميل المحاضرة";
-    renderPdfReaderPage();
+    document.getElementById("pdfReaderStatus").textContent = "جارٍ تهيئة محرك العرض التجريبي…";
+
+    try {
+      const [library, response] = await Promise.all([
+        getMedStepPdfiumLibrary(),
+        fetch(source)
+      ]);
+      if (!response.ok) throw new Error("تعذّر تنزيل نسخة الملف لمحرك العرض التجريبي.");
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      const pdfiumDocument = await library.loadDocument(bytes);
+      if (activePdfReader !== readerState) {
+        pdfiumDocument.destroy();
+        return;
+      }
+      readerState.pdfiumDocument = pdfiumDocument;
+      readerState.renderer = "pdfium";
+      const pageCount = pdfiumDocument.getPageCount();
+      readerState.page = Math.min(readerState.page, pageCount);
+      document.getElementById("pdfReaderTotal").textContent = pageCount;
+      document.getElementById("pdfReaderStatus").textContent = "تم تحميل المحاضرة بمحرك PDFium التجريبي";
+    } catch (error) {
+      console.warn("MedStep PDFium renderer unavailable; using PDF.js fallback:", error);
+      readerState.renderer = "pdfjs";
+      document.getElementById("pdfReaderStatus").textContent = "تعذّر تشغيل المحرك التجريبي؛ يعمل العارض الاحتياطي حالياً";
+    }
+
+    if (activePdfReader === readerState) renderPdfReaderPage();
   }).catch(error => {
     console.error("MedStep PDF reader error:", error);
     document.getElementById("pdfReaderStatus").textContent = "تعذّر عرض الملف. تأكد أنه ملف PDF صالح، ثم أعد رفعه إذا استمرت المشكلة.";
@@ -2895,34 +2938,77 @@ async function renderPdfReaderPage() {
   state.page = pageNumber;
   const pageInput = document.getElementById("pdfReaderPage");
   if (pageInput) pageInput.value = pageNumber;
-  const page = await state.pdf.getPage(pageNumber);
-  if (!activePdfReader || activePdfReader !== state) return;
-  const viewport = page.getViewport({ scale: state.scale });
   const canvas = document.getElementById("pdfReaderCanvas");
   const context = canvas.getContext("2d", { alpha: false });
   const outputScale = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.floor(viewport.width * outputScale);
-  canvas.height = Math.floor(viewport.height * outputScale);
-  canvas.style.width = Math.floor(viewport.width) + "px";
-  canvas.style.height = Math.floor(viewport.height) + "px";
-  canvas.hidden = false;
-  await page.render({
-    canvasContext: context, viewport,
-    transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null
-  }).promise;
+  let cssWidth = 0;
+  let cssHeight = 0;
+
+  if (state.renderer === "pdfium" && state.pdfiumDocument) {
+    let page;
+    try {
+      page = state.pdfiumDocument.getPage(pageNumber - 1);
+      const image = await page.render({
+        scale: state.scale * outputScale,
+        colorSpace: "RGBA"
+      });
+      if (!activePdfReader || activePdfReader !== state) {
+        page.close();
+        return;
+      }
+      canvas.width = image.width;
+      canvas.height = image.height;
+      cssWidth = Math.floor(image.width / outputScale);
+      cssHeight = Math.floor(image.height / outputScale);
+      canvas.style.width = cssWidth + "px";
+      canvas.style.height = cssHeight + "px";
+      canvas.hidden = false;
+      context.putImageData(
+        new ImageData(new Uint8ClampedArray(image.data), image.width, image.height),
+        0, 0
+      );
+      page.close();
+    } catch (error) {
+      try { page?.close(); } catch (closeError) {}
+      console.error("MedStep PDFium page render error:", error);
+      state.renderer = "pdfjs";
+      document.getElementById("pdfReaderStatus").textContent = "تعذّر عرض هذه الصفحة بالمحرك التجريبي؛ تم الرجوع للعارض الاحتياطي";
+      if (state.pdfiumDocument) {
+        try { state.pdfiumDocument.destroy(); } catch (destroyError) {}
+        state.pdfiumDocument = null;
+      }
+      return renderPdfReaderPage();
+    }
+  } else {
+    const page = await state.pdf.getPage(pageNumber);
+    if (!activePdfReader || activePdfReader !== state) return;
+    const viewport = page.getViewport({ scale: state.scale });
+    cssWidth = Math.floor(viewport.width);
+    cssHeight = Math.floor(viewport.height);
+    canvas.width = Math.floor(viewport.width * outputScale);
+    canvas.height = Math.floor(viewport.height * outputScale);
+    canvas.style.width = cssWidth + "px";
+    canvas.style.height = cssHeight + "px";
+    canvas.hidden = false;
+    await page.render({
+      canvasContext: context, viewport,
+      transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null
+    }).promise;
+  }
+
   if (!activePdfReader || activePdfReader !== state) return;
   const wrap = document.querySelector(".pdf-reader-page-wrap");
   const annotationCanvas = document.getElementById("pdfReaderAnnotationCanvas");
   const textBoxes = document.getElementById("pdfReaderTextBoxes");
-  wrap.style.width = Math.floor(viewport.width) + "px";
-  wrap.style.height = Math.floor(viewport.height) + "px";
-  annotationCanvas.width = Math.floor(viewport.width * outputScale);
-  annotationCanvas.height = Math.floor(viewport.height * outputScale);
-  annotationCanvas.style.width = Math.floor(viewport.width) + "px";
-  annotationCanvas.style.height = Math.floor(viewport.height) + "px";
+  wrap.style.width = cssWidth + "px";
+  wrap.style.height = cssHeight + "px";
+  annotationCanvas.width = Math.floor(cssWidth * outputScale);
+  annotationCanvas.height = Math.floor(cssHeight * outputScale);
+  annotationCanvas.style.width = cssWidth + "px";
+  annotationCanvas.style.height = cssHeight + "px";
   annotationCanvas.style.setProperty("--annotation-output-scale", outputScale);
-  textBoxes.style.width = Math.floor(viewport.width) + "px";
-  textBoxes.style.height = Math.floor(viewport.height) + "px";
+  textBoxes.style.width = cssWidth + "px";
+  textBoxes.style.height = cssHeight + "px";
   drawPdfReaderAnnotations();
   renderPdfReaderTextBoxes();
   updatePdfReaderBookmarkButton();
@@ -3148,20 +3234,26 @@ function updatePdfReaderUndoButton() {
 }
 function updatePdfReaderNavigation() {
   if (!activePdfReader?.pdf) return;
-  const page = activePdfReader.page, total = activePdfReader.pdf.numPages;
+  const page = activePdfReader.page, total = activePdfReader.pdfiumDocument && activePdfReader.renderer === "pdfium"
+    ? activePdfReader.pdfiumDocument.getPageCount()
+    : activePdfReader.pdf.numPages;
   document.getElementById("pdfReaderPrev").disabled = page <= 1;
   document.getElementById("pdfReaderNext").disabled = page >= total;
   document.getElementById("pdfReaderTotal").textContent = total;
 }
 function changePdfReaderPage(delta) {
   if (!activePdfReader?.pdf) return;
-  activePdfReader.page = Math.max(1, Math.min(activePdfReader.pdf.numPages, activePdfReader.page + delta));
+  const total = activePdfReader.pdfiumDocument && activePdfReader.renderer === "pdfium"
+    ? activePdfReader.pdfiumDocument.getPageCount() : activePdfReader.pdf.numPages;
+  activePdfReader.page = Math.max(1, Math.min(total, activePdfReader.page + delta));
   renderPdfReaderPage();
 }
 function goToPdfReaderPage() {
   if (!activePdfReader?.pdf) return;
   const input = document.getElementById("pdfReaderPage");
-  const page = Math.max(1, Math.min(activePdfReader.pdf.numPages, Number(input?.value) || 1));
+  const total = activePdfReader.pdfiumDocument && activePdfReader.renderer === "pdfium"
+    ? activePdfReader.pdfiumDocument.getPageCount() : activePdfReader.pdf.numPages;
+  const page = Math.max(1, Math.min(total, Number(input?.value) || 1));
   activePdfReader.page = page;
   renderPdfReaderPage();
 }
@@ -3176,6 +3268,9 @@ function closeLectureReader() {
   document.body.classList.remove("pdf-reader-open");
   if (activePdfReader?.pdf) {
     try { activePdfReader.pdf.destroy(); } catch (error) {}
+  }
+  if (activePdfReader?.pdfiumDocument) {
+    try { activePdfReader.pdfiumDocument.destroy(); } catch (error) {}
   }
   activePdfReader = null;
 }
