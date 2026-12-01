@@ -383,114 +383,51 @@
       <div id="manualQuizRunner" class="manual-quiz-runner" hidden></div>
     </section></div>
 
-        <div id="plannerView" class="app-view">
-          <section class="card-panel study-planner-intro">
-            <div class="section-head">
-              <div>
-                <h2>🗓️ مخطط الدراسة الذكي</h2>
-                <p class="stats-subtitle">نظّم محاضراتك ومهامك، وتابع إنجازك اليومي والأسبوعي.</p>
-              </div>
-              <span class="planner-pill">خطتك الدراسية</span>
-            </div>
-            <div class="planner-overview">
-              <div class="planner-stat"><span>إجمالي المهام</span><strong id="plannerTotal">0</strong></div>
-              <div class="planner-stat"><span>المهام المنجزة</span><strong id="plannerCompleted">0</strong></div>
-              <div class="planner-stat"><span>المتبقية</span><strong id="plannerRemaining">0</strong></div>
-              <div class="planner-stat"><span>وقت الدراسة المتبقي</span><strong id="plannerHours">0 س</strong></div>
-            </div>
-            <div class="planner-progress-track"><div id="plannerProgressBar" class="planner-progress-fill"></div></div>
-            <p id="plannerProgressText" class="planner-progress-text">لم تبدأ خطتك بعد.</p>
-          </section>
-
-          <section class="card-panel planner-auto-section">
-            <div class="section-head">
-              <div><h2>⚙️ إعداد الجدول الأسبوعي</h2><p class="stats-subtitle">حدد وقتك المتاح وأيام الدراسة، وسنوزّع المهام تلقائياً.</p></div>
-            </div>
-            <div class="planner-settings-grid">
-              <div class="field-group">
-                <label for="plannerDailyHours">ساعات الدراسة المتاحة يومياً</label>
-                <input id="plannerDailyHours" type="number" min="0.25" max="24" step="0.25" value="4">
-                <small>اكتب أي عدد يناسبك، ويمكنك تغييره متى شئت.</small>
-              </div>
-              <div class="field-group">
-                <label>أيام الدراسة</label>
-                <div class="planner-days">
-                  <label><input type="checkbox" name="plannerDay" value="1" checked> الإثنين</label>
-                  <label><input type="checkbox" name="plannerDay" value="2" checked> الثلاثاء</label>
-                  <label><input type="checkbox" name="plannerDay" value="3" checked> الأربعاء</label>
-                  <label><input type="checkbox" name="plannerDay" value="4" checked> الخميس</label>
-                  <label><input type="checkbox" name="plannerDay" value="5" checked> الجمعة</label>
-                  <label><input type="checkbox" name="plannerDay" value="6"> السبت</label>
-                  <label><input type="checkbox" name="plannerDay" value="0"> الأحد</label>
-                </div>
-              </div>
-            </div>
-            <div class="planner-auto-actions">
-              <button type="button" class="btn btn-primary" onclick="generateStudySchedule()">وزّع المهام تلقائياً</button>
-              <button type="button" class="btn btn-ghost" onclick="saveStudyPlannerSettings()">حفظ الإعدادات فقط</button>
-            </div>
-            <p id="plannerScheduleStatus" class="quiz-settings-status" aria-live="polite"></p>
-          </section>
-
-          <section class="card-panel">
-            <section class="card-panel planner-week-section">
-  <div class="section-head planner-week-head">
-    <div><h2>📅 العرض الأسبوعي</h2><p class="stats-subtitle">شاهد مهامك الموزعة والوقت المتبقي لكل يوم.</p></div>
-    <div class="planner-week-nav">
-      <button type="button" class="btn-small-ghost" onclick="changeStudyPlannerWeek(-1)">→ السابق</button>
-      <button type="button" class="btn-small-ghost" onclick="changeStudyPlannerWeek(0)">هذا الأسبوع</button>
-      <button type="button" class="btn-small-ghost" onclick="changeStudyPlannerWeek(1)">التالي ←</button>
+        <div id="plannerView" class="app-view smart-planner-view">
+  <section class="smart-planner-hero">
+    <div class="smart-planner-hero-copy">
+      <span class="smart-planner-eyebrow">MEDSTEP · SMART STUDY PLANNER</span>
+      <h2>خطط دراستك بوضوح</h2>
+      <p>أنشئ خطة لمادة كاملة أو لامتحان محدد، واجمع محاضراتك ومهامك في مساحة واحدة.</p>
     </div>
-  </div>
-  <p id="plannerWeekRange" class="planner-week-range"></p>
-  <div id="plannerWeekGrid" class="planner-week-grid"></div>
-</section>
-
-<div class="section-head"><h2>➕ إضافة مهمة دراسية</h2></div>
-            <div class="planner-form-grid">
-              <div class="field-group planner-field-wide">
-                <label for="studyTaskTitle">المهمة أو المحاضرة</label>
-                <input id="studyTaskTitle" type="text" maxlength="120" placeholder="مثال: مراجعة محاضرة الدوران الدموي">
-              </div>
-              <div class="field-group">
-                <label for="studyTaskSubject">المادة</label>
-                <input id="studyTaskSubject" type="text" list="studyPlannerSubjects" maxlength="60" placeholder="مثال: باثولوجيا" oninput="renderStudyTaskLectureOptions()">
-                <datalist id="studyPlannerSubjects"></datalist>
-              </div>
-              <div class="field-group planner-lecture-link-field">
-                <label for="studyTaskLecture">المحاضرة المرتبطة <span class="optional-field-label">اختياري</span></label>
-                <select id="studyTaskLecture" onchange="syncStudyTaskSubjectFromLecture()">
-                  <option value="">بدون ربط بمحاضرة</option>
-                </select>
-                <small id="studyTaskLectureHint" class="field-hint">اختر المادة أولاً لعرض محاضراتها.</small>
-              </div>
-              <div class="field-group">
-                <label for="studyTaskDate">موعد الإنجاز</label>
-                <input id="studyTaskDate" type="date">
-              </div>
-              <div class="field-group">
-                <label for="studyTaskDuration">المدة المتوقعة (دقيقة)</label>
-                <input id="studyTaskDuration" type="number" min="5" max="1440" step="5" value="45">
-              </div>
-            </div>
-            <button type="button" class="btn btn-primary full-width" onclick="addStudyTask()">حفظ المهمة في المخطط</button>
-            <p id="studyPlannerStatus" class="quiz-settings-status" aria-live="polite"></p>
-          </section>
-
-          <section class="card-panel">
-            <div class="section-head planner-list-head">
-              <div><h2>📚 مهامي الدراسية</h2><p class="stats-subtitle">رتّب يومك وأنجز المهام خطوة بخطوة.</p></div>
-              <select id="studyPlannerFilter" aria-label="تصفية المهام" onchange="renderStudyPlanner()">
-                <option value="all">كل المهام</option>
-                <option value="today">مهام اليوم</option>
-                <option value="week">هذا الأسبوع</option>
-                <option value="scheduled">المجدولة فقط</option>
-                <option value="pending">غير المنجزة</option>
-                <option value="completed">المنجزة</option>
-              </select>
-            </div>
-            <div id="studyPlannerList" class="study-planner-list"></div>
-          </section>
+    <div class="smart-planner-hero-mark" aria-hidden="true"><span>✦</span><small>PLAN · STUDY · REVIEW</small></div>
+  </section>
+  <section class="smart-planner-stats" aria-label="ملخص الخطط">
+    <article><span>الخطط النشطة</span><strong id="smartPlanActiveCount">0</strong></article>
+    <article><span>المحاضرات المرتبطة</span><strong id="smartPlanLectureCount">0</strong></article>
+    <article><span>الخطط المكتملة</span><strong id="smartPlanCompletedCount">0</strong></article>
+  </section>
+  <section class="smart-planner-create-panel">
+    <div class="smart-planner-section-heading">
+      <div><span class="smart-planner-eyebrow">GET STARTED</span><h3>إنشاء خطة جديدة</h3><p>ستبدأ الخطة فارغة، ويمكنك إضافة المحاضرات إليها الآن أو لاحقاً.</p></div>
+    </div>
+    <form id="smartPlanCreateForm" class="smart-plan-form" onsubmit="createSmartPlan(event)">
+      <div class="smart-plan-type-switch">
+        <label><input type="radio" name="smartPlanType" value="subject" checked><span><b>خطة لمادة</b><small>تنظيم دراسة مادة كاملة</small></span></label>
+        <label><input type="radio" name="smartPlanType" value="exam"><span><b>خطة لامتحان</b><small>الاستعداد لموعد امتحان</small></span></label>
+      </div>
+      <div class="smart-plan-form-grid">
+        <label class="smart-plan-field"><span>اسم الخطة</span><input id="smartPlanTitle" maxlength="90" required placeholder="مثال: خطة دراسة التشريح"></label>
+        <label class="smart-plan-field"><span>المادة</span><input id="smartPlanSubject" maxlength="60" list="smartPlanSubjects" required placeholder="اختر أو اكتب اسم المادة"><datalist id="smartPlanSubjects"></datalist></label>
+        <label class="smart-plan-field smart-plan-exam-date" hidden><span>موعد الامتحان</span><input id="smartPlanExamDate" type="date"></label>
+        <label class="smart-plan-field"><span>أهمية الخطة</span><select id="smartPlanPriority"><option value="2">متوسطة</option><option value="3">مرتفعة</option><option value="1">عادية</option></select></label>
+      </div>
+      <div class="smart-plan-lecture-picker">
+        <div><strong>ربط محاضرات من مكتبتك</strong><small>يمكنك اختيار أكثر من محاضرة، أو تخطي هذه الخطوة.</small></div>
+        <div id="smartPlanLectureChoices" class="smart-plan-lecture-choices"><p class="smart-plan-empty-inline">لا توجد محاضرات في المكتبة بعد.</p></div>
+      </div>
+      <div class="smart-plan-form-actions"><button class="btn btn-primary" type="submit">إنشاء الخطة</button><span id="smartPlanFormStatus" role="status" aria-live="polite"></span></div>
+    </form>
+  </section>
+  <section class="smart-plans-section">
+    <div class="smart-planner-section-heading smart-plans-heading">
+      <div><span class="smart-planner-eyebrow">YOUR WORKSPACE</span><h3>خططي الدراسية</h3><p>تظهر هنا الخطط التي تنشئها على هذا الجهاز.</p></div>
+      <select id="smartPlanStatusFilter" aria-label="تصفية الخطط" onchange="renderSmartPlans()"><option value="active">النشطة</option><option value="all">كل الخطط</option><option value="paused">المتوقفة مؤقتاً</option><option value="completed">المكتملة</option><option value="archived">المؤرشفة</option></select>
+    </div>
+    <div id="smartPlansList" class="smart-plans-grid"></div>
+  </section>
+  <section id="smartPlanDetails" class="smart-plan-details" hidden aria-live="polite"></section>
+</div>
         </div>
       </main>
     </div></div>
@@ -605,5 +542,6 @@
     }
   </script>
   <script src="app.js?v=20261201-12"></script>
+  <script src="smart-planner.js?v=20261202-01"></script>
 </body>
 </html>
