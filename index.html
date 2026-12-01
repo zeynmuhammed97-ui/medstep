@@ -539,6 +539,17 @@
     </section>
   </div>
 
+  <div id="pdfReaderContextMenu" class="pdf-reader-context-menu" hidden role="menu" aria-label="خيارات تظليل النص">
+    <strong>تظليل النص</strong>
+    <div class="pdf-reader-color-options">
+      <button type="button" data-highlight-color="#fff176" aria-label="أصفر" title="أصفر" style="--swatch:#fff176"></button>
+      <button type="button" data-highlight-color="#a5d6a7" aria-label="أخضر" title="أخضر" style="--swatch:#a5d6a7"></button>
+      <button type="button" data-highlight-color="#90caf9" aria-label="أزرق" title="أزرق" style="--swatch:#90caf9"></button>
+      <button type="button" data-highlight-color="#f8bbd0" aria-label="وردي" title="وردي" style="--swatch:#f8bbd0"></button>
+      <button type="button" data-highlight-color="#ffcc80" aria-label="برتقالي" title="برتقالي" style="--swatch:#ffcc80"></button>
+      <button type="button" data-highlight-color="#ce93d8" aria-label="بنفسجي" title="بنفسجي" style="--swatch:#ce93d8"></button>
+    </div>
+  </div>
   <div id="quizFocusOverlay" class="quiz-focus-overlay" hidden aria-live="polite"></div>
 
   <div id="floatingTimerModal" class="floating-timer" aria-label="مؤقت التركيز">
@@ -556,7 +567,7 @@
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css">\n  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
     if (window.pdfjsLib) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
