@@ -3994,3 +3994,30 @@ body.pdf-reader-open{overflow:hidden}
 .pdf-reader-confirm-accept{border:0;background:#dc2626;color:#fff}
 .pdf-reader-confirm-actions button:focus-visible{outline:2px solid var(--accent-purple);outline-offset:3px}
 @keyframes pdfConfirmIn{from{opacity:0;transform:translateY(7px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+
+/* Collapsible page-notes panel and content-sized annotation text boxes. */
+.pdf-reader-layout{grid-template-columns:minmax(0,1fr) 285px}
+.pdf-reader-layout.notes-collapsed{grid-template-columns:minmax(0,1fr)}
+.pdf-reader-sidebar[hidden]{display:none!important}
+.pdf-reader-sidebar{min-width:0}
+.pdf-reader-text-box{
+  display:block;box-sizing:border-box;width:max-content;min-width:72px;min-height:0;max-width:45%;
+  padding:5px 29px 5px 8px;border:1px solid #2563eb;border-radius:5px;
+  background:rgba(255,255,220,.94);color:#172033;font:inherit;font-size:14px;line-height:1.5;
+  white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 2px 8px rgba(0,0,0,.12)
+}
+.pdf-reader-text-content{min-width:0;min-height:0;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}
+.pdf-reader-text-content:empty::before{content:"اكتب هنا";color:#8a8f98;pointer-events:none}
+.pdf-reader-text-box:focus-within{border-color:#1d4ed8;box-shadow:0 0 0 2px rgba(37,99,235,.2)}
+.pdf-reader-text-box-move{
+  position:absolute;top:4px;inset-inline-end:4px;width:19px;height:19px;padding:0;display:grid;place-items:center;
+  border:0;border-radius:4px;background:rgba(37,99,235,.12);color:#1d4ed8;font-size:12px;line-height:1;
+  cursor:grab;touch-action:none
+}
+.pdf-reader-text-box-move:active{cursor:grabbing}
+@media(max-width:800px){
+  .pdf-reader-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .pdf-reader-layout.notes-collapsed{grid-template-rows:minmax(0,1fr)}
+  .pdf-reader-sidebar:not([hidden]){max-height:34vh;border-inline-start:0;border-top:1px solid var(--panel-border)}
+}
