@@ -3149,7 +3149,7 @@ function searchPdfReader() {
     const matches = [];
     for (let pageNumber = 1; pageNumber <= state.pdf.numPages; pageNumber++) {
       const page = await state.pdf.getPage(pageNumber);
-      const content = await page.getTextContent();
+      const content = rebuildPdfReaderTextContent(await page.getTextContent());
       if (content.items.some(item => String(item.str || "").toLocaleLowerCase().includes(query))) matches.push(pageNumber);
     }
     if (!activePdfReader || activePdfReader !== state) return;
@@ -4630,10 +4630,10 @@ async function extractLectureTextForQuiz(lecture) {
   if(pdf.numPages>50) throw new Error("المحاضرة تتجاوز حد 50 صفحة الحالي.");
   const pages=[];
   for(let n=1;n<=pdf.numPages;n++){
-    const page=await pdf.getPage(n), content=await page.getTextContent();
-    const items=content.items.filter(x=>typeof x.str==="string"&&x.str.trim()).map(x=>({str:x.str.trim(),x:x.transform?.[4]??0,y:x.transform?.[5]??0,dir:x.dir||"ltr"}));
-    items.sort((a,b)=>Math.abs(a.y-b.y)>3?b.y-a.y:(a.dir==="rtl"?b.x-a.x:a.x-b.x));
-    const text=items.map(x=>x.str).join(" ").replace(/\s+/g," ").trim();
+    const page=await pdf.getPage(n), rawContent=await page.getTextContent();
+    const content=rebuildPdfReaderTextContent(rawContent);
+    const items=content.items.filter(x=>typeof x.str==="string"&&x.str.trim());
+    const text=items.map(x=>x.str).join("\\n").replace(/\\s+\\n/g,"\\n").trim();
     if(text)pages.push("— الصفحة "+n+" —\n"+text);
   }
   const text=pages.join("\n\n").trim();
