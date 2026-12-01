@@ -4220,3 +4220,6 @@ body.pdf-reader-open{overflow:hidden}
 .sps-assessment-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .sps-status{min-height:18px;color:var(--text-muted);font-size:.67rem}
 @media(max-width:600px){.sps-settings,.sps-assessment-grid{grid-template-columns:1fr}.sps-head{flex-direction:column}}
+
+.sps-toast{position:fixed;z-index:99999;inset-inline-end:18px;bottom:22px;max-width:min(390px,calc(100vw - 36px));padding:13px 16px;border:1px solid var(--panel-border);border-radius:11px;background:var(--panel-bg);color:var(--text-main);box-shadow:0 8px 30px #0002;font-size:.78rem;line-height:1.6;opacity:0;pointer-events:none;transform:translateY(12px);transition:opacity .2s,transform .2s}
+.sps-toast.is-visible{opacity:1;transform:translateY(0)}
