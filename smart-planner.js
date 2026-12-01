@@ -83,7 +83,8 @@
     if(!name||!subjectName){if(status)status.textContent="أدخل اسم الخطة والمادة أولاً.";return;}
     if(type==="exam"&&(!examDate||Number.isNaN(Date.parse(examDate+"T00:00:00")))){if(status)status.textContent="حدد موعداً صحيحاً للامتحان.";date?.focus();return;}
     const lectureIds=[...document.querySelectorAll('input[name="smartPlanLecture"]:checked')].map(x=>x.value);
-    const plan={id:(typeof generateUniqueId==="function"?generateUniqueId():String(Date.now())+Math.random().toString(36).slice(2)),title:name,subject:subjectName,type,examDate:type==="exam"?examDate:"",priority:Number(priority?.value)||2,status:"active",lectureIds,createdAt:new Date().toISOString(),tasks:[],sessions:[],settings:{studyMinutes:50,shortBreakMinutes:10,longBreakMinutes:25,longBreakEvery:3}};
+    const defaults=window.getSmartPlannerDefaults?.()||{};
+    const plan={id:(typeof generateUniqueId==="function"?generateUniqueId():String(Date.now())+Math.random().toString(36).slice(2)),title:name,subject:subjectName,type,examDate:type==="exam"?examDate:"",priority:Number(priority?.value)||2,status:"active",lectureIds,createdAt:new Date().toISOString(),tasks:[],sessions:[],settings:{studyMinutes:defaults.sessionMinutes||50,shortBreakMinutes:defaults.shortBreakMinutes||10,longBreakMinutes:defaults.longBreakMinutes||25,longBreakEvery:defaults.longBreakEvery||3},scheduleSettings:{dailyMinutes:defaults.dailyMinutes||120,sessionMinutes:defaults.sessionMinutes||50,minutesPerPage:defaults.minutesPerPage||3,startDate:new Date().toISOString().slice(0,10),density:1}};
     plans.unshift(plan);
     if(!persistPlans()){plans.shift();return;}
     if(title)title.value="";if(subject)subject.value="";if(date)date.value="";
