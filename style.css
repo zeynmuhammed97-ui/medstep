@@ -3930,3 +3930,13 @@ body.pdf-reader-open{overflow:hidden}
 .pdf-reader-text-box-move{position:absolute;top:2px;inset-inline-end:3px;width:22px;height:18px;padding:0;border:0;border-radius:4px;background:rgba(37,99,235,.12);color:#1d4ed8;font-size:13px;line-height:18px;cursor:grab;touch-action:none}
 .pdf-reader-text-box-move:active{cursor:grabbing}
 #pdfReaderAnnotationCanvas{cursor:crosshair}
+.pdf-reader-tool-menu{position:relative;display:inline-flex}
+.pdf-reader-tool-popover{position:absolute;top:calc(100% + 8px);inset-inline-start:0;z-index:20;min-width:235px;padding:10px;display:grid;gap:7px;background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.2)}
+.pdf-reader-tool-popover[hidden]{display:none!important}
+.pdf-reader-tool-popover button{width:100%;text-align:start;white-space:normal}
+.pdf-reader-settings-popover{min-width:245px}
+.pdf-reader-settings-popover label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;color:var(--text-main);font-size:.75rem;font-weight:700}
+.pdf-reader-settings-popover input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+.pdf-reader-settings-popover input[type=color]{width:38px;height:28px;padding:2px;border:1px solid var(--panel-border);border-radius:6px;background:var(--panel-bg)}
+#pdfReaderClearPage{color:#b42318}
+@media(max-width:800px){.pdf-reader-tool-popover{position:fixed;top:auto;bottom:76px;inset-inline:12px;min-width:0}.pdf-reader-settings-popover{bottom:76px}}
