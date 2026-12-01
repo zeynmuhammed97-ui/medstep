@@ -2938,6 +2938,14 @@ function setupPdfReaderAnnotationTools() {
   canvas.addEventListener("pointermove", movePdfReaderDrawing);
   canvas.addEventListener("pointerup", finishPdfReaderDrawing);
   canvas.addEventListener("pointercancel", finishPdfReaderDrawing);
+  const wrap = document.querySelector(".pdf-reader-page-wrap");
+  if (wrap && !wrap.dataset.textBoxReady) {
+    wrap.addEventListener("click", event => {
+      if (event.target.closest(".pdf-reader-text-box")) return;
+      addPdfReaderTextBox(event);
+    });
+    wrap.dataset.textBoxReady = "1";
+  }
   canvas.dataset.ready = "1";
 }
 function setPdfReaderTool(mode) {
@@ -3000,26 +3008,28 @@ function drawPdfReaderAnnotations() {
   if (!canvas?.width || !canvas?.height) return;
   const ctx = canvas.getContext("2d");
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const cssWidth = canvas.clientWidth || canvas.width / ratio;
+  const cssHeight = canvas.clientHeight || canvas.height / ratio;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, cssWidth, cssHeight);
   const record = getCurrentPdfReaderRecord();
   const drawings = (record.drawings || []).filter(item => item.page === activePdfReader.page);
   if (activePdfReader.drawing) drawings.push(activePdfReader.drawing);
   drawings.forEach(item => {
     if (!item.points?.length) return;
     ctx.save();
-    ctx.scale(canvas.width, canvas.height);
     ctx.beginPath();
-    ctx.moveTo(item.points[0].x, item.points[0].y);
+    ctx.moveTo(item.points[0].x * cssWidth, item.points[0].y * cssHeight);
     if (item.type === "line" && item.points.length > 1) {
-      ctx.lineTo(item.points[item.points.length - 1].x, item.points[item.points.length - 1].y);
+      ctx.lineTo(item.points[item.points.length - 1].x * cssWidth, item.points[item.points.length - 1].y * cssHeight);
     } else {
-      item.points.slice(1).forEach(point => ctx.lineTo(point.x, point.y));
+      item.points.slice(1).forEach(point => ctx.lineTo(point.x * cssWidth, point.y * cssHeight));
     }
     ctx.strokeStyle = item.color || "#d32f2f";
-    ctx.lineWidth = (item.width || 3) / Math.max(1, canvas.width / (canvas.clientWidth || canvas.width));
+    ctx.lineWidth = item.type === "highlighter" ? 18 : (item.width || 3);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    if (item.type === "highlighter") { ctx.globalAlpha = .32; ctx.lineWidth = 18 / Math.max(1, canvas.width / (canvas.clientWidth || canvas.width)); }
+    if (item.type === "highlighter") ctx.globalAlpha = .32;
     ctx.stroke();
     ctx.restore();
   });
@@ -3079,8 +3089,17 @@ function undoPdfReaderHighlight() {
   if (!activePdfReader) return;
   let changed = false;
   const saved = updateCurrentPdfReaderRecord(record => {
-    if (record.drawings?.length) { record.drawings.pop(); changed = true; }
-    else if (record.textBoxes?.length) { record.textBoxes.pop(); changed = true; }
+    const pageDrawings = (record.drawings || []).filter(item => item.page === activePdfReader.page);
+    const pageBoxes = (record.textBoxes || []).filter(item => item.page === activePdfReader.page);
+    if (pageDrawings.length) {
+      const last = pageDrawings[pageDrawings.length - 1];
+      record.drawings = record.drawings.filter(item => item.id !== last.id);
+      changed = true;
+    } else if (pageBoxes.length) {
+      const last = pageBoxes[pageBoxes.length - 1];
+      record.textBoxes = record.textBoxes.filter(item => item.id !== last.id);
+      changed = true;
+    }
   });
   if (saved && changed) {
     drawPdfReaderAnnotations();
@@ -3268,7 +3287,8 @@ function hidePdfReaderContextMenu() {
   if (menu) menu.hidden = true;
 }
 function applyPdfReaderMarks() {
-  if (!activePdfReader) return;
+  // The page is rendered without a selectable text layer; annotations live on their own overlay.
+  return;
   const record = getCurrentPdfReaderRecord();
   const layer = document.getElementById("pdfReaderTextLayer");
   const highlights = (record.highlights || []).filter(item => item.page === activePdfReader.page);
