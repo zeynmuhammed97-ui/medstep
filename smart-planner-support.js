@@ -31,7 +31,7 @@
       if(action==="save")saveSettings();
       if(action==="permission")requestPermission();
       if(action==="assessment")submitAssessment();
-      if(action==="dismiss"){$("spsAssessment")?.remove();}
+      if(action==="dismiss"){const form=$("spsAssessmentForm"),id=form?.querySelector("#spsLectureId")?.value,root=$("smartPlannerSupport");if(root&&id)root.dataset.assessmentDismissed=id;form?.remove();}
       if(action==="check")checkReminders(true);
     });
     document.addEventListener("change",e=>{if(e.target.closest("#spsSettings"))saveSettings(false)});
@@ -48,7 +48,7 @@
     root.innerHTML=
       '<section class="sps-panel"><div class="sps-head"><div><span class="smart-planner-eyebrow">ADAPTIVE REVIEW</span><h4>المراجعة التكيفية والتقييم الذاتي</h4><p>تُضبط المراجعات وفق فهمك وصعوبة المحاضرة ونتائج الاختبارات المرتبطة بها.</p></div><span class="sps-tag">تعلّم تدريجي</span></div>'+
       '<p class="sps-muted">الفواصل الافتراضية: '+cfg.intervals.join('، ')+' أيام. يمكنك تعديلها من إعدادات التذكير أدناه.</p>'+
-      (assessment?assessmentHTML(assessment):'<p class="sps-muted">عند إكمال جميع مهام دراسة محاضرة مرتبطة بالخطة سيظهر تقييم ذاتي اختياري هنا.</p>')+
+      (assessment&&root.dataset.assessmentDismissed!==assessment.lectureId?assessmentHTML(assessment):'<p class="sps-muted">عند إكمال جميع مهام دراسة محاضرة مرتبطة بالخطة سيظهر تقييم ذاتي اختياري هنا.</p>')+
       '<div class="sps-reminder-list">'+(due.length?due.slice(0,6).map(t=>'<div class="sps-reminder-item"><span>◷</span><div><b>'+esc(t.title)+'</b><small>'+(t.kind==="review"?"مراجعة مستحقة":"مهمة متأخرة أو مستحقة")+' · '+label(t.date)+'</small></div></div>').join(""):'<p class="sps-muted">لا توجد مهام مستحقة أو متأخرة حالياً.</p>')+'</div></section>'+
       '<section class="sps-panel" id="spsSettings"><div class="sps-head"><div><span class="smart-planner-eyebrow">REMINDERS</span><h4>إعدادات التذكيرات</h4><p>التذكيرات اختيارية، وتعمل محلياً على هذا الجهاز.</p></div><span class="sps-tag">'+(cfg.enabled?"مفعّلة":"متوقفة")+'</span></div>'+
       '<div class="sps-settings"><label>وقت التنبيه اليومي<input id="spsTime" type="time" value="'+esc(cfg.time)+'"></label><label>فواصل المراجعة بالأيام<input id="spsIntervals" type="text" value="'+esc(cfg.intervals.join(", "))+'" placeholder="1, 3, 7, 14, 30"></label></div>'+
@@ -141,7 +141,7 @@
       list.push({percentage:Number(result.percentage)||0,completedAt:result.completedAt||new Date().toISOString()});
       p.quizHistory[result.lectureId]=list.slice(-10);
       const recent=list.slice(-2),average=recent.reduce((n,x)=>n+x.percentage,0)/recent.length;
-      const quality=average>=85?5:average>=70?4:average>=50?3:average>=30?2:1;
+      const quality=recent.length<2?3:average>=85?5:average>=70?4:average>=50?3:average>=30?2:1;
       const lib=Array.isArray(window.lectures)?window.lectures:[],lecture=lib.find(x=>String(x.id)===String(result.lectureId));
       scheduleReviews(p,String(result.lectureId),lecture?.name||"المحاضرة",quality);changed=true;
     });
