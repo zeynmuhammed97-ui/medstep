@@ -2754,6 +2754,20 @@ async function getMedStepPdfiumLibrary() {
   }
   return window.__medstepPdfiumLibraryPromise;
 }
+function togglePdfReaderNotes(force) {
+  const layout = document.getElementById("pdfReaderLayout");
+  const sidebar = document.getElementById("pdfReaderSidebar");
+  const button = document.getElementById("pdfReaderNotesToggle");
+  if (!layout || !sidebar || !button) return;
+  const shouldOpen = typeof force === "boolean" ? force : layout.classList.contains("notes-collapsed");
+  layout.classList.toggle("notes-collapsed", !shouldOpen);
+  sidebar.hidden = !shouldOpen;
+  button.setAttribute("aria-expanded", String(shouldOpen));
+  button.setAttribute("aria-label", shouldOpen ? "إخفاء ملاحظات الصفحة" : "إظهار ملاحظات الصفحة");
+  button.title = shouldOpen ? "إخفاء ملاحظات الصفحة" : "إظهار ملاحظات الصفحة";
+  button.classList.toggle("is-active", shouldOpen);
+}
+
 function openLectureReader(lecture, source) {
   const modal = document.getElementById("pdfReaderModal");
   if (!modal || !window.pdfjsLib) {
@@ -2768,6 +2782,7 @@ function openLectureReader(lecture, source) {
     toolMode: "off", drawing: null, eraserMode: "pixel",
     undoStack: [], movingDrawing: null, selectedDrawingId: null
   };
+  togglePdfReaderNotes(false);
   const readerState = activePdfReader;
   const record = getCurrentPdfReaderRecord();
   readerState.page = Math.max(1, Number(record.page) || 1);
@@ -3284,12 +3299,12 @@ function addPdfReaderTextBox(event) {
   updatePdfReaderUndoButton();
   renderPdfReaderTextBoxes();
   setPdfReaderTool("off");
-  const el = document.querySelector('[data-text-box-id="' + box.id + '"]');
+  const el = document.querySelector('[data-text-box-id="' + box.id + '"] .pdf-reader-text-content');
   el?.focus();
   const range = document.createRange();
-  range.selectNodeContents(el);
+  if (el) range.selectNodeContents(el);
   window.getSelection()?.removeAllRanges();
-  window.getSelection()?.addRange(range);
+  if (el) window.getSelection()?.addRange(range);
 }
 function renderPdfReaderTextBoxes() {
   if (!activePdfReader) return;
@@ -3300,21 +3315,28 @@ function renderPdfReaderTextBoxes() {
   (record.textBoxes || []).filter(item => item.page === activePdfReader.page).forEach(item => {
     const el = document.createElement("div");
     el.className = "pdf-reader-text-box";
-    el.contentEditable = "true";
-    el.spellcheck = false;
     el.dataset.textBoxId = item.id;
-    el.textContent = item.text || "";
     el.style.left = (item.x * 100) + "%";
     el.style.top = (item.y * 100) + "%";
-    el.addEventListener("input", () => updateCurrentPdfReaderRecord(record => {
+
+    const content = document.createElement("div");
+    content.className = "pdf-reader-text-content";
+    content.contentEditable = "true";
+    content.spellcheck = false;
+    content.textContent = item.text || "";
+    content.setAttribute("role", "textbox");
+    content.setAttribute("aria-label", "مربع نص قابل للتحرير");
+    content.addEventListener("input", () => updateCurrentPdfReaderRecord(record => {
       const target = (record.textBoxes || []).find(box => box.id === item.id);
-      if (target) target.text = el.textContent;
+      if (target) target.text = content.textContent;
     }));
+
     const moveHandle = document.createElement("button");
     moveHandle.type = "button";
     moveHandle.className = "pdf-reader-text-box-move";
     moveHandle.textContent = "⠿";
     moveHandle.title = "اسحب لتحريك مربع النص";
+    moveHandle.setAttribute("aria-label", "تحريك مربع النص");
     moveHandle.addEventListener("pointerdown", event => {
       event.preventDefault();
       event.stopPropagation();
@@ -3340,14 +3362,14 @@ function renderPdfReaderTextBoxes() {
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", finish, { once: true });
     });
-    el.appendChild(moveHandle);
     el.addEventListener("dblclick", event => {
-      if (event.target === moveHandle) return;
+      if (event.target === moveHandle || event.target === content) return;
       if (confirm("حذف مربع النص؟")) {
         updateCurrentPdfReaderRecord(record => { record.textBoxes = (record.textBoxes || []).filter(box => box.id !== item.id); });
         renderPdfReaderTextBoxes();
       }
     });
+    el.append(content, moveHandle);
     host.appendChild(el);
   });
 }
