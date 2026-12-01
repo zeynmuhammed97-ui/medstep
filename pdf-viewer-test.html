@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>اختبار عارض PDF — MedStep</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;padding:22px;background:#f3f5f9;color:#172033;font-family:Arial,Tahoma,sans-serif}
+    main{max-width:1500px;margin:auto}
+    h1{font-size:1.35rem;margin:0 0 8px}
+    p{line-height:1.7;color:#526078}
+    .top{padding:18px;border:1px solid #dce2ec;border-radius:14px;background:#fff;margin-bottom:16px}
+    .controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+    input,button{font:inherit}
+    button{border:0;border-radius:9px;padding:10px 15px;background:#4f46e5;color:#fff;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    #status{font-size:.85rem;color:#526078}
+    .compare{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+    section{min-width:0;background:#fff;border:1px solid #dce2ec;border-radius:13px;overflow:hidden}
+    h2{font-size:1rem;margin:0;padding:13px 15px;background:#e9edf5}
+    .hint{font-size:.78rem;padding:0 15px}
+    iframe{display:block;width:100%;height:75vh;border:0;background:#e5e7eb}
+    #pdfCanvasWrap{height:75vh;overflow:auto;padding:16px;background:#e5e7eb;text-align:center}
+    canvas{max-width:100%;height:auto;background:#fff;box-shadow:0 2px 12px #0002}
+    @media(max-width:800px){body{padding:10px}.compare{grid-template-columns:1fr}iframe,#pdfCanvasWrap{height:65vh}}
+  </style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>اختبار عرض ملفات PDF في MedStep</h1>
+    <p>اختر نفس ملف المحاضرة الذي تظهر فيه مشكلة العربية. سنعرض الصفحة الأولى بطريقتين للمقارنة، من دون تغيير القارئ الحالي أو بيانات محاضراتك.</p>
+    <div class="controls">
+      <input id="fileInput" type="file" accept="application/pdf,.pdf">
+      <button id="clearBtn" type="button" disabled>إزالة الملف</button>
+      <span id="status">بانتظار اختيار ملف PDF.</span>
+    </div>
+  </div>
+  <div class="compare">
+    <section>
+      <h2>عارض المتصفح المدمج (Chrome)</h2>
+      <p class="hint">تحقق من اتصال الحروف العربية، واستخدم أدوات العارض إن ظهرت.</p>
+      <iframe id="nativeViewer" title="عارض PDF المدمج"></iframe>
+    </section>
+    <section>
+      <h2>عارض PDF.js الحالي في MedStep</h2>
+      <p class="hint">هذه معاينة للصفحة الأولى بالطريقة التي يستخدمها القارئ الحالي.</p>
+      <div id="pdfCanvasWrap">ستظهر المعاينة هنا بعد اختيار الملف.</div>
+    </section>
+  </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  if (window.pdfjsLib) {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+  const input = document.getElementById("fileInput");
+  const nativeViewer = document.getElementById("nativeViewer");
+  const canvasWrap = document.getElementById("pdfCanvasWrap");
+  const status = document.getElementById("status");
+  const clearBtn = document.getElementById("clearBtn");
+  let objectUrl = "";
+  let loadingTask = null;
+
+  function clearTest() {
+    if (loadingTask) {
+      try { loadingTask.destroy(); } catch (error) {}
+      loadingTask = null;
+    }
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = "";
+    nativeViewer.removeAttribute("src");
+    canvasWrap.textContent = "ستظهر المعاينة هنا بعد اختيار الملف.";
+    clearBtn.disabled = true;
+    status.textContent = "بانتظار اختيار ملف PDF.";
+    input.value = "";
+  }
+
+  input.addEventListener("change", async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      status.textContent = "الرجاء اختيار ملف PDF.";
+      input.value = "";
+      return;
+    }
+    clearTest();
+    const selectedFile = file;
+    objectUrl = URL.createObjectURL(selectedFile);
+    clearBtn.disabled = false;
+    status.textContent = "جارٍ تحميل الطريقتين للمقارنة…";
+    nativeViewer.src = objectUrl;
+    canvasWrap.textContent = "جارٍ رسم الصفحة الأولى…";
+    try {
+      if (!window.pdfjsLib) throw new Error("تعذّر تحميل PDF.js. تحقق من الاتصال بالإنترنت.");
+      loadingTask = window.pdfjsLib.getDocument({ data: await selectedFile.arrayBuffer() });
+      const pdf = await loadingTask.promise;
+      const page = await pdf.getPage(1);
+      const viewport = page.getViewport({ scale: Math.min(1.5, 1000 / page.getViewport({scale:1}).width) });
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d", { alpha: false });
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(viewport.width * ratio);
+      canvas.height = Math.floor(viewport.height * ratio);
+      canvas.style.width = Math.floor(viewport.width) + "px";
+      canvas.style.height = Math.floor(viewport.height) + "px";
+      canvasWrap.replaceChildren(canvas);
+      await page.render({
+        canvasContext: context,
+        viewport,
+        transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0]
+      }).promise;
+      status.textContent = "اكتملت المعاينة. قارن الحروف العربية في الجهتين.";
+    } catch (error) {
+      console.error(error);
+      status.textContent = "تعذّر عرض معاينة PDF.js: " + (error && error.message ? error.message : error);
+    }
+  });
+  clearBtn.addEventListener("click", clearTest);
+</script>
+</body>
+</html>
