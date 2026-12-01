@@ -93,13 +93,130 @@
     renderSmartPlans();
     openSmartPlan(plan.id);
   }
+  function formatDate(date) {
+    return date.toLocaleDateString("ar",{weekday:"long",day:"numeric",month:"short"});
+  }
+  function dateAt(value) {
+    const parts=String(value).split("-").map(Number);
+    return new Date(parts[0],parts[1]-1,parts[2]);
+  }
+  function dateKey(date) {
+    return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
+  }
+  function addDays(date,days) {
+    const next=new Date(date);next.setDate(next.getDate()+days);return next;
+  }
   function openSmartPlan(id) {
     const plan=plans.find(p=>String(p.id)===String(id)); const panel=document.getElementById("smartPlanDetails");if(!plan||!panel)return;
     selectedPlanId=String(id);
-    const library=getLibrary(), linked=(plan.lectureIds||[]).map(id=>library.find(x=>String(x.id)===String(id))).filter(Boolean);
+    if(!plan.settings)plan.settings={studyMinutes:50,shortBreakMinutes:10,longBreakMinutes:25,longBreakEvery:3};
+    if(!plan.lecturePageCounts)plan.lecturePageCounts={};
+    const library=getLibrary(), linked=(plan.lectureIds||[]).map(lectureId=>library.find(x=>String(x.id)===String(lectureId))).filter(Boolean);
+    const settings=plan.scheduleSettings||{dailyMinutes:120,sessionMinutes:50,minutesPerPage:3,startDate:dateKey(new Date()),density:1};
+    const tasks=Array.isArray(plan.tasks)?plan.tasks:[];
+    const taskSummary=tasks.length?'<div class="smart-schedule-current"><strong>الجدول الحالي</strong><span>'+tasks.length+' مهمة · '+tasks.reduce((sum,t)=>sum+(Number(t.duration)||0),0)+' دقيقة</span><button type="button" onclick="clearSmartPlanSchedule()">مسح الجدول</button></div>':"";
     panel.hidden=false;
-    panel.innerHTML='<div class="smart-plan-details-head"><div><span class="smart-planner-eyebrow">PLAN OVERVIEW</span><h3>'+safeText(plan.title)+'</h3><p>'+safeText(plan.subject)+' · '+(plan.type==="exam"?"خطة امتحان":"خطة مادة")+'</p></div><button type="button" class="btn btn-ghost" onclick="closeSmartPlanDetails()">إغلاق</button></div><h4>المحاضرات المرتبطة ('+linked.length+')</h4>'+(linked.length?'<ul>'+linked.map(x=>'<li>'+safeText(x.name||"محاضرة بدون اسم")+'</li>').join("")+'</ul>':'<p>لم تُربط محاضرات بعد. سنضيف إدارة المحاضرات والمهام في المرحلة التالية.</p>');
+    panel.innerHTML='<div class="smart-plan-details-head"><div><span class="smart-planner-eyebrow">SMART SCHEDULING</span><h3>'+safeText(plan.title)+'</h3><p>'+safeText(plan.subject)+' · '+(plan.type==="exam"?"موعد الامتحان: "+safeText(plan.examDate):"خطة دراسة للمادة")+'</p></div><button type="button" class="btn btn-ghost" onclick="closeSmartPlanDetails()">إغلاق</button></div>'+
+      '<section class="smart-engine-panel"><div class="smart-engine-heading"><div><h4>إعدادات توزيع الدراسة</h4><p>حدد وقتك اليومي، وسيقسم النظام المحاضرات إلى جلسات مناسبة ويضيف المراجعات.</p></div><span class="smart-engine-chip">محرك التخطيط</span></div>'+
+      '<div class="smart-engine-settings">'+
+      '<label>وقت الدراسة المتاح يومياً بالدقائق<input id="smartDailyMinutes" type="number" min="15" max="720" step="15" value="'+safeText(settings.dailyMinutes||120)+'"></label>'+
+      '<label>مدة الجلسة الواحدة بالدقائق<input id="smartSessionMinutes" type="number" min="15" max="120" step="5" value="'+safeText(settings.sessionMinutes||50)+'"></label>'+
+      '<label>تقدير دقائق الصفحة<input id="smartMinutesPerPage" type="number" min="1" max="15" step="1" value="'+safeText(settings.minutesPerPage||3)+'"></label>'+
+      '<label>كثافة المحاضرة<select id="smartStudyDensity"><option value="0.8" '+(Number(settings.density)===0.8?"selected":"")+'>خفيفة</option><option value="1" '+(Number(settings.density||1)===1?"selected":"")+'>متوسطة</option><option value="1.3" '+(Number(settings.density)===1.3?"selected":"")+'>مرتفعة</option></select></label>'+
+      '<label>بداية الدراسة<input id="smartScheduleStart" type="date" value="'+safeText(settings.startDate||dateKey(new Date()))+'"></label>'+
+      (plan.type==="exam"?'<label>موعد الامتحان<input id="smartScheduleDeadline" type="date" value="'+safeText(plan.examDate)+'" disabled></label>':'<label>مدة الخطة بالأيام<input id="smartScheduleHorizon" type="number" min="1" max="180" value="'+safeText(settings.horizonDays||30)+'"></label>')+
+      '</div></section>'+
+      '<section class="smart-engine-lectures"><div class="smart-engine-heading"><div><h4>تقدير حجم المحاضرات</h4><p>أدخل عدد الصفحات إن كنت تعرفه؛ وإلا سنستخدم تقديراً أولياً من حجم الملف ويمكنك تعديله.</p></div></div>'+
+      (linked.length?'<div class="smart-engine-lecture-list">'+linked.map(item=>{
+        const estimate=Math.max(1,Math.round((Number(item.sizeKB)||150)/25));
+        const pages=Number(plan.lecturePageCounts[item.id])||estimate;
+        return '<label class="smart-engine-lecture"><span><b>'+safeText(item.name||"محاضرة")+'</b><small>'+safeText(getLectureSubject(item))+' · تقدير أولي '+estimate+' صفحة</small></span><input aria-label="عدد صفحات '+safeText(item.name||"المحاضرة")+'" type="number" min="1" max="1000" value="'+pages+'" data-smart-pages="'+safeText(item.id)+'"><small>صفحة</small></label>';
+      }).join("")+'</div>':'<p class="smart-plan-empty-inline">اربط محاضرات بهذه الخطة أولاً لتتمكن من إنشاء جدول تلقائي.</p>')+
+      '<div class="smart-engine-actions"><button type="button" class="btn btn-primary" '+(linked.length?"":"disabled")+' onclick="previewSmartSchedule()">إنشاء جدول مقترح</button><span id="smartScheduleStatus" role="status" aria-live="polite"></span></div></section>'+
+      taskSummary+'<div id="smartSchedulePreview"></div>';
     panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }
+  function collectScheduleSettings(plan) {
+    const dailyMinutes=Math.max(15,Math.min(720,Number(document.getElementById("smartDailyMinutes")?.value)||120));
+    const sessionMinutes=Math.max(15,Math.min(120,Number(document.getElementById("smartSessionMinutes")?.value)||50));
+    const minutesPerPage=Math.max(1,Math.min(15,Number(document.getElementById("smartMinutesPerPage")?.value)||3));
+    const density=Number(document.getElementById("smartStudyDensity")?.value)||1;
+    const startDate=document.getElementById("smartScheduleStart")?.value||dateKey(new Date());
+    const horizonDays=plan.type==="exam"?Math.max(1,Math.ceil((dateAt(plan.examDate)-dateAt(startDate))/86400000)):Math.max(1,Math.min(180,Number(document.getElementById("smartScheduleHorizon")?.value)||30));
+    return {dailyMinutes,sessionMinutes,minutesPerPage,density,startDate,horizonDays};
+  }
+  function previewSmartSchedule() {
+    const plan=plans.find(p=>String(p.id)===selectedPlanId);if(!plan)return;
+    const status=document.getElementById("smartScheduleStatus"),preview=document.getElementById("smartSchedulePreview");
+    const library=getLibrary(),linked=(plan.lectureIds||[]).map(id=>library.find(x=>String(x.id)===String(id))).filter(Boolean);
+    if(!linked.length){if(status)status.textContent="اربط محاضرة واحدة على الأقل أولاً.";return;}
+    const settings=collectScheduleSettings(plan),start=dateAt(settings.startDate);
+    if(Number.isNaN(start.getTime())||start<dateAt(dateKey(new Date()))){if(status)status.textContent="اختر تاريخ بداية اليوم أو تاريخاً لاحقاً.";return;}
+    if(plan.type==="exam"&&settings.horizonDays<1){if(status)status.textContent="يجب أن يكون موعد الامتحان بعد بداية الدراسة بيوم واحد على الأقل.";return;}
+    const capacityDays=Math.min(settings.horizonDays,180),days=Array.from({length:capacityDays},(_,i)=>({date:dateKey(addDays(start,i)),remaining:settings.dailyMinutes,tasks:[]}));
+    const pageCounts={};
+    document.querySelectorAll("[data-smart-pages]").forEach(input=>{pageCounts[input.dataset.smartPages]=Math.max(1,Math.min(1000,Number(input.value)||1));});
+    const tasks=[];let unscheduled=0,sequence=0;
+    function placeTask(title,lectureId,kind,duration,preferredIndex=0) {
+      let remaining=duration, index=Math.max(0,preferredIndex),firstDate="";
+      while(remaining>0&&index<days.length){
+        const day=days[index];
+        if(day.remaining>0){
+          const chunk=Math.min(remaining,settings.sessionMinutes,day.remaining);
+          const task={id:"sp_"+Date.now()+"_"+(++sequence),title,lectureId:String(lectureId),kind,date:day.date,duration:chunk,completed:false};
+          day.tasks.push(task);tasks.push(task);day.remaining-=chunk;remaining-=chunk;if(!firstDate)firstDate=day.date;
+        }
+        if(remaining>0)index++;
+      }
+      if(remaining>0)unscheduled+=remaining;
+      return firstDate;
+    }
+    const studyCompletionDates=[];
+    linked.forEach(lecture=>{
+      const pages=pageCounts[lecture.id]||Math.max(1,Math.round((Number(lecture.sizeKB)||150)/25));
+      const minutes=Math.max(15,Math.round(pages*settings.minutesPerPage*settings.density));
+      const first=tasks.length;
+      const lastDate=placeTask("دراسة: "+(lecture.name||"محاضرة"),lecture.id,"study",minutes,0);
+      const created=tasks.slice(first);
+      studyCompletionDates.push({lecture,completion:created.length?created[created.length-1].date:lastDate,pages,minutes});
+    });
+    const reviewIntervals=[1,3,7,14,30];
+    studyCompletionDates.forEach(item=>{
+      if(!item.completion)return;
+      const completionIndex=days.findIndex(day=>day.date===item.completion);
+      reviewIntervals.forEach((gap,i)=>{
+        const reviewDate=addDays(dateAt(item.completion),gap),index=days.findIndex(day=>day.date===dateKey(reviewDate));
+        if(index>=0){
+          const before=tasks.length;
+          placeTask("مراجعة "+(i+1)+": "+(item.lecture.name||"محاضرة"),item.lecture.id,"review",20,index);
+          if(tasks.length===before)unscheduled+=0;
+        }
+      });
+    });
+    const usedDays=days.filter(day=>day.tasks.length).length,totalMinutes=tasks.reduce((sum,t)=>sum+t.duration,0);
+    plan.scheduleSettings=settings;plan.lecturePageCounts=pageCounts;
+    window.smartPlanPendingSchedule={planId:String(plan.id),tasks,settings,unscheduled,totalMinutes,usedDays,lectureCount:linked.length};
+    const grouped=days.filter(day=>day.tasks.length);
+    if(preview)preview.innerHTML='<div class="smart-schedule-preview"><div class="smart-schedule-preview-head"><div><span class="smart-planner-eyebrow">PROPOSED TIMETABLE</span><h4>الجدول المقترح</h4><p>'+usedDays+' أيام دراسة · '+tasks.length+' جلسة · '+totalMinutes+' دقيقة</p></div><span class="smart-engine-chip">معاينة</span></div>'+
+      (unscheduled?'<p class="smart-schedule-warning">الوقت المتاح لا يكفي لكل المحتوى؛ بقيت '+unscheduled+' دقيقة غير موزعة. زد الأيام أو وقت الدراسة اليومي.</p>': '<p class="smart-schedule-success">تم توزيع المحتوى ضمن الوقت المتاح.</p>')+
+      grouped.map(day=>'<article class="smart-schedule-day"><strong>'+safeText(formatDate(dateAt(day.date)))+'</strong><span>'+day.tasks.reduce((sum,t)=>sum+t.duration,0)+' دقيقة</span><ul>'+day.tasks.map(t=>'<li><span class="smart-task-kind '+t.kind+'">'+(t.kind==="review"?"مراجعة":"دراسة")+'</span>'+safeText(t.title)+' <small>'+t.duration+' د</small></li>').join("")+'</ul></article>').join("")+
+      '<div class="smart-schedule-preview-actions"><button type="button" class="btn btn-primary" onclick="applySmartSchedule()" '+(tasks.length?"":"disabled")+'>اعتماد الجدول</button><button type="button" class="btn btn-ghost" onclick="discardSmartSchedule()">إلغاء المعاينة</button></div></div>';
+    if(status)status.textContent=unscheduled?"راجع الوقت المتبقي قبل اعتماد الجدول.":"المعاينة جاهزة؛ لن تُحفظ المهام قبل اعتمادك.";
+  }
+  function applySmartSchedule() {
+    const draft=window.smartPlanPendingSchedule,plan=plans.find(p=>p&&String(p.id)===String(draft?.planId));
+    if(!draft||!plan)return;
+    const previous=plan.tasks;plan.tasks=draft.tasks;plan.scheduleSettings=draft.settings;plan.scheduleGeneratedAt=new Date().toISOString();
+    if(!persistPlans()){plan.tasks=previous;return;}
+    window.smartPlanPendingSchedule=null;
+    openSmartPlan(plan.id);
+    const status=document.getElementById("smartScheduleStatus");if(status)status.textContent="تم اعتماد الجدول وحفظه.";
+  }
+  function discardSmartSchedule(){window.smartPlanPendingSchedule=null;const preview=document.getElementById("smartSchedulePreview");if(preview)preview.innerHTML="";const status=document.getElementById("smartScheduleStatus");if(status)status.textContent="تم إلغاء المعاينة دون تغيير الجدول.";}
+  function clearSmartPlanSchedule() {
+    const plan=plans.find(p=>String(p.id)===selectedPlanId);if(!plan||!window.confirm("هل تريد مسح الجدول الحالي؟ ستبقى الخطة والمحاضرات المرتبطة بها محفوظة."))return;
+    const previous=plan.tasks;plan.tasks=[];delete plan.scheduleGeneratedAt;
+    if(!persistPlans()){plan.tasks=previous;return;}openSmartPlan(plan.id);
   }
   function closeSmartPlanDetails(){const panel=document.getElementById("smartPlanDetails");if(panel)panel.hidden=true;selectedPlanId=null;}
   function setSmartPlanStatus(id,status) {
@@ -121,6 +238,10 @@
   window.createSmartPlan=createSmartPlan;
   window.renderSmartPlans=renderSmartPlans;
   window.openSmartPlan=openSmartPlan;
+  window.previewSmartSchedule=previewSmartSchedule;
+  window.applySmartSchedule=applySmartSchedule;
+  window.discardSmartSchedule=discardSmartSchedule;
+  window.clearSmartPlanSchedule=clearSmartPlanSchedule;
   window.closeSmartPlanDetails=closeSmartPlanDetails;
   window.setSmartPlanStatus=setSmartPlanStatus;
   window.deleteSmartPlan=deleteSmartPlan;
