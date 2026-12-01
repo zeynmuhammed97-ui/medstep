@@ -2744,6 +2744,26 @@ function updateCurrentPdfReaderRecord(updater) {
   return savePdfReaderData(all);
 }
 function openLectureReader(lecture, source) {
+  const readerLayer = document.getElementById("pdfReaderTextLayer");
+  if (readerLayer && !readerLayer.dataset.contextMenuReady) {
+    readerLayer.addEventListener("contextmenu", showPdfReaderContextMenu);
+    readerLayer.dataset.contextMenuReady = "1";
+  }
+  const contextMenu = document.getElementById("pdfReaderContextMenu");
+  if (contextMenu && !contextMenu.dataset.colorReady) {
+    contextMenu.addEventListener("click", event => {
+      const button = event.target.closest("[data-highlight-color]");
+      if (button) highlightPdfReaderSelection(button.dataset.highlightColor);
+    });
+    contextMenu.dataset.colorReady = "1";
+  }
+  if (!document.body.dataset.pdfReaderMenuDismissReady) {
+    document.addEventListener("pointerdown", event => {
+      if (!event.target.closest("#pdfReaderContextMenu")) hidePdfReaderContextMenu();
+    });
+    document.addEventListener("keydown", event => { if (event.key === "Escape") hidePdfReaderContextMenu(); });
+    document.body.dataset.pdfReaderMenuDismissReady = "1";
+  }
   const modal = document.getElementById("pdfReaderModal");
   if (!modal || !window.pdfjsLib) {
     alert("تعذّر تشغيل قارئ PDF. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
@@ -2803,15 +2823,14 @@ async function renderPdfReaderPage() {
   textLayer.innerHTML = "";
   textLayer.style.width = Math.floor(viewport.width) + "px";
   textLayer.style.height = Math.floor(viewport.height) + "px";
+  textLayer.style.setProperty("--scale-factor", viewport.scale);
   await page.render({ canvasContext: context, viewport, transform: outputScale !== 1 ? [outputScale,0,0,outputScale,0,0] : null }).promise;
   const textContent = await page.getTextContent();
-  if (window.pdfjsLib.renderTextLayer) {
-    const textDivs = [];
-    const task = window.pdfjsLib.renderTextLayer({ textContent, container: textLayer, viewport, textDivs });
-    if (task?.promise) await task.promise;
-  } else {
-    textLayer.textContent = textContent.items.map(item => item.str).join(" ");
-  }
+  const textDivs = [];
+  const task = window.pdfjsLib.renderTextLayer({
+    textContent, container: textLayer, viewport, textDivs, enhanceTextSelection: true
+  });
+  if (task?.promise) await task.promise;
   if (!activePdfReader || activePdfReader !== state) return;
   applyPdfReaderMarks();
   updatePdfReaderBookmarkButton();
@@ -2899,7 +2918,7 @@ function savePdfReaderNote() {
     applyPdfReaderMarks();
   }
 }
-function highlightPdfReaderSelection() {
+function highlightPdfReaderSelection(color = "#fff176") {
   if (!activePdfReader) return;
   const quote = getPdfReaderSelection();
   if (!quote) {
@@ -2908,32 +2927,46 @@ function highlightPdfReaderSelection() {
   }
   const saved = updateCurrentPdfReaderRecord(record => {
     record.highlights = Array.isArray(record.highlights) ? record.highlights : [];
-    if (!record.highlights.some(item => item.page === activePdfReader.page && item.quote === quote)) {
-      record.highlights.push({ page: activePdfReader.page, quote, createdAt: new Date().toISOString() });
-    }
+    record.highlights = record.highlights.filter(item => !(item.page === activePdfReader.page && item.quote === quote));
+    record.highlights.push({ page: activePdfReader.page, quote, color, createdAt: new Date().toISOString() });
   });
   if (saved) {
+    hidePdfReaderContextMenu();
     window.getSelection()?.removeAllRanges();
     applyPdfReaderMarks();
-    document.getElementById("pdfReaderStatus").textContent = "تم حفظ التظليل.";
+    document.getElementById("pdfReaderStatus").textContent = "تم حفظ التظليل باللون المختار.";
   }
+}
+function showPdfReaderContextMenu(event) {
+  const layer = document.getElementById("pdfReaderTextLayer");
+  if (!layer?.contains(event.target) || !getPdfReaderSelection()) return;
+  event.preventDefault();
+  const menu = document.getElementById("pdfReaderContextMenu");
+  if (!menu) return;
+  menu.hidden = false;
+  const width = 190, height = 92;
+  menu.style.left = Math.max(8, Math.min(event.clientX, window.innerWidth - width - 8)) + "px";
+  menu.style.top = Math.max(8, Math.min(event.clientY, window.innerHeight - height - 8)) + "px";
+}
+function hidePdfReaderContextMenu() {
+  const menu = document.getElementById("pdfReaderContextMenu");
+  if (menu) menu.hidden = true;
 }
 function applyPdfReaderMarks() {
   if (!activePdfReader) return;
   const record = getCurrentPdfReaderRecord();
   const layer = document.getElementById("pdfReaderTextLayer");
-  const quotes = [
-    ...(record.highlights || []).filter(item => item.page === activePdfReader.page).map(item => item.quote),
-    ...(record.notes || []).filter(item => item.page === activePdfReader.page).map(item => item.quote)
-  ].filter(Boolean);
+  const highlights = (record.highlights || []).filter(item => item.page === activePdfReader.page);
+  const notes = (record.notes || []).filter(item => item.page === activePdfReader.page);
   const query = document.getElementById("pdfReaderSearchInput")?.value.trim().toLocaleLowerCase();
   layer.querySelectorAll("span").forEach(span => {
     const value = (span.textContent || "").trim();
     if (!value) return;
-    if (quotes.some(quote => value.includes(quote) || quote.includes(value))) span.classList.add("pdf-reader-annotated");
-    else span.classList.remove("pdf-reader-annotated");
-    if (query && value.toLocaleLowerCase().includes(query)) span.classList.add("pdf-reader-search-hit");
-    else span.classList.remove("pdf-reader-search-hit");
+    const mark = highlights.find(item => item.quote && (value.includes(item.quote) || item.quote.includes(value)));
+    const noted = notes.some(item => item.quote && (value.includes(item.quote) || item.quote.includes(value)));
+    span.classList.toggle("pdf-reader-annotated", !!mark || noted);
+    span.style.setProperty("--pdf-reader-highlight-color", mark?.color || "#fff176");
+    span.classList.toggle("pdf-reader-search-hit", !!query && value.toLocaleLowerCase().includes(query));
   });
 }
 function updatePdfReaderNotesList() {
