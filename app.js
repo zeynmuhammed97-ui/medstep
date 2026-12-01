@@ -3139,6 +3139,7 @@ function pdfReaderRecordSnapshot() {
     textBoxes: JSON.parse(JSON.stringify(record.textBoxes || []))
   });
   if (activePdfReader.undoStack.length > 50) activePdfReader.undoStack.shift();
+  updatePdfReaderUndoButton();
 }
 function pdfReaderDistanceToSegment(px, py, ax, ay, bx, by) {
   const dx = bx-ax, dy = by-ay, length = dx*dx+dy*dy;
@@ -3349,31 +3350,83 @@ function renderPdfReaderTextBoxes() {
   });
 }
 function undoPdfReaderHighlight() {
-  if(!activePdfReader?.undoStack?.length)return;
-  const snapshot=activePdfReader.undoStack.pop();
-  const saved=updateCurrentPdfReaderRecord(record=>{record.drawings=snapshot.drawings;record.textBoxes=snapshot.textBoxes});
-  if(saved){drawPdfReaderAnnotations();renderPdfReaderTextBoxes();updatePdfReaderUndoButton();persistPdfReaderAnnotations("تم التراجع عن آخر تعديل.");}
+  if (!activePdfReader?.undoStack?.length) {
+    updatePdfReaderUndoButton();
+    return;
+  }
+  const snapshot = activePdfReader.undoStack[activePdfReader.undoStack.length - 1];
+  const saved = updateCurrentPdfReaderRecord(record => {
+    record.drawings = JSON.parse(JSON.stringify(snapshot.drawings || []));
+    record.textBoxes = JSON.parse(JSON.stringify(snapshot.textBoxes || []));
+  });
+  if (!saved) {
+    persistPdfReaderAnnotations("تعذّر التراجع لأن التغييرات لم تُحفظ.");
+    return;
+  }
+  activePdfReader.undoStack.pop();
+  activePdfReader.drawing = null;
+  activePdfReader.movingDrawing = null;
+  activePdfReader.selectedDrawingId = null;
+  drawPdfReaderAnnotations();
+  renderPdfReaderTextBoxes();
+  updatePdfReaderUndoButton();
+  persistPdfReaderAnnotations("تم التراجع عن آخر رسم أو تعديل.");
+}
+function openPdfReaderConfirm() {
+  const dialog = document.getElementById("pdfReaderConfirm");
+  if (!dialog) return;
+  dialog.hidden = false;
+  document.getElementById("pdfReaderConfirmAccept")?.focus();
+}
+function closePdfReaderConfirm() {
+  const dialog = document.getElementById("pdfReaderConfirm");
+  if (dialog) dialog.hidden = true;
+  document.getElementById("pdfReaderClearPage")?.focus();
 }
 function clearPdfReaderPage() {
-  if(!activePdfReader)return;
-  const record=getCurrentPdfReaderRecord();
-  const hasDrawings=(record.drawings||[]).some(item=>item.page===activePdfReader.page);
-  const hasBoxes=(record.textBoxes||[]).some(item=>item.page===activePdfReader.page);
-  if(!hasDrawings&&!hasBoxes)return;
-  if(!confirm("هل تريد مسح جميع الكتابات والرسومات والأشكال ومربعات النص من الصفحة الحالية؟"))return;
+  if (!activePdfReader) return;
+  const record = getCurrentPdfReaderRecord();
+  const page = activePdfReader.page;
+  const hasDrawings = (record.drawings || []).some(item => item.page === page);
+  const hasBoxes = (record.textBoxes || []).some(item => item.page === page);
+  if (!hasDrawings && !hasBoxes) {
+    persistPdfReaderAnnotations("لا توجد إضافات لمسحها في هذه الصفحة.");
+    return;
+  }
+  openPdfReaderConfirm();
+}
+function confirmClearPdfReaderPage() {
+  if (!activePdfReader) return;
+  const page = activePdfReader.page;
+  const record = getCurrentPdfReaderRecord();
+  const hasDrawings = (record.drawings || []).some(item => item.page === page);
+  const hasBoxes = (record.textBoxes || []).some(item => item.page === page);
+  if (!hasDrawings && !hasBoxes) {
+    closePdfReaderConfirm();
+    return;
+  }
   pdfReaderRecordSnapshot();
-  updateCurrentPdfReaderRecord(record=>{
-    record.drawings=(record.drawings||[]).filter(item=>item.page!==activePdfReader.page);
-    record.textBoxes=(record.textBoxes||[]).filter(item=>item.page!==activePdfReader.page);
+  const saved = updateCurrentPdfReaderRecord(record => {
+    record.drawings = (record.drawings || []).filter(item => item.page !== page);
+    record.textBoxes = (record.textBoxes || []).filter(item => item.page !== page);
   });
-  drawPdfReaderAnnotations();renderPdfReaderTextBoxes();updatePdfReaderUndoButton();
-  persistPdfReaderAnnotations("تم مسح إضافات الصفحة الحالية. يمكنك التراجع.");
+  if (!saved) {
+    activePdfReader.undoStack.pop();
+    closePdfReaderConfirm();
+    persistPdfReaderAnnotations("تعذّر مسح الصفحة بسبب مشكلة في الحفظ.");
+    return;
+  }
+  closePdfReaderConfirm();
+  drawPdfReaderAnnotations();
+  renderPdfReaderTextBoxes();
+  updatePdfReaderUndoButton();
+  persistPdfReaderAnnotations("تم مسح إضافات الصفحة الحالية. يمكنك التراجع عنها بزر التراجع.");
 }
 function updatePdfReaderUndoButton() {
   const button = document.getElementById("pdfReaderUndoHighlight");
   if (!button || !activePdfReader) return;
-  const record = getCurrentPdfReaderRecord();
   button.disabled = !(activePdfReader.undoStack?.length);
+  button.title = button.disabled ? "لا توجد تعديلات للتراجع عنها" : "التراجع عن آخر تعديل";
 }
 function updatePdfReaderNavigation() {
   if (!activePdfReader?.pdf) return;
