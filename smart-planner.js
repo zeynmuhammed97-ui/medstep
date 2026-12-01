@@ -176,10 +176,10 @@
     linked.forEach(lecture=>{
       const pages=pageCounts[lecture.id]||Math.max(1,Math.round((Number(lecture.sizeKB)||150)/25));
       const minutes=Math.max(15,Math.round(pages*settings.minutesPerPage*settings.density));
-      const first=tasks.length;
+      const first=tasks.length,unscheduledBefore=unscheduled;
       const lastDate=placeTask("دراسة: "+(lecture.name||"محاضرة"),lecture.id,"study",minutes,0);
       const created=tasks.slice(first);
-      studyCompletionDates.push({lecture,completion:created.length?created[created.length-1].date:lastDate,pages,minutes});
+      studyCompletionDates.push({lecture,completion:unscheduled===unscheduledBefore?(created.length?created[created.length-1].date:lastDate):"",pages,minutes});
     });
     const reviewIntervals=[1,3,7,14,30];
     studyCompletionDates.forEach(item=>{
@@ -195,8 +195,7 @@
       });
     });
     const usedDays=days.filter(day=>day.tasks.length).length,totalMinutes=tasks.reduce((sum,t)=>sum+t.duration,0);
-    plan.scheduleSettings=settings;plan.lecturePageCounts=pageCounts;
-    window.smartPlanPendingSchedule={planId:String(plan.id),tasks,settings,unscheduled,totalMinutes,usedDays,lectureCount:linked.length};
+    window.smartPlanPendingSchedule={planId:String(plan.id),tasks,settings,pageCounts,unscheduled,totalMinutes,usedDays,lectureCount:linked.length};
     const grouped=days.filter(day=>day.tasks.length);
     if(preview)preview.innerHTML='<div class="smart-schedule-preview"><div class="smart-schedule-preview-head"><div><span class="smart-planner-eyebrow">PROPOSED TIMETABLE</span><h4>الجدول المقترح</h4><p>'+usedDays+' أيام دراسة · '+tasks.length+' جلسة · '+totalMinutes+' دقيقة</p></div><span class="smart-engine-chip">معاينة</span></div>'+
       (unscheduled?'<p class="smart-schedule-warning">الوقت المتاح لا يكفي لكل المحتوى؛ بقيت '+unscheduled+' دقيقة غير موزعة. زد الأيام أو وقت الدراسة اليومي.</p>': '<p class="smart-schedule-success">تم توزيع المحتوى ضمن الوقت المتاح.</p>')+
@@ -207,8 +206,9 @@
   function applySmartSchedule() {
     const draft=window.smartPlanPendingSchedule,plan=plans.find(p=>p&&String(p.id)===String(draft?.planId));
     if(!draft||!plan)return;
-    const previous=plan.tasks;plan.tasks=draft.tasks;plan.scheduleSettings=draft.settings;plan.scheduleGeneratedAt=new Date().toISOString();
-    if(!persistPlans()){plan.tasks=previous;return;}
+    const previous={tasks:plan.tasks,scheduleSettings:plan.scheduleSettings,lecturePageCounts:plan.lecturePageCounts,scheduleGeneratedAt:plan.scheduleGeneratedAt};
+    plan.tasks=draft.tasks;plan.scheduleSettings=draft.settings;plan.lecturePageCounts=draft.pageCounts;plan.scheduleGeneratedAt=new Date().toISOString();
+    if(!persistPlans()){Object.assign(plan,previous);return;}
     window.smartPlanPendingSchedule=null;
     openSmartPlan(plan.id);
     const status=document.getElementById("smartScheduleStatus");if(status)status.textContent="تم اعتماد الجدول وحفظه.";
