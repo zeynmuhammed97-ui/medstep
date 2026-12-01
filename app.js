@@ -2817,69 +2817,92 @@ function rebuildPdfReaderTextContent(textContent) {
 
   const items = [...rows.entries()]
     .sort((a, b) => b[0] - a[0])
-    .map(([, rowItems]) => {
-      const ordered = [...rowItems]
-        .sort((a, b) => Number(a.transform?.[4] || 0) - Number(b.transform?.[4] || 0))
-        .reverse();
+    .flatMap(([, rowItems]) => {
+      const leftToRight = [...rowItems].sort(
+        (a, b) => Number(a.transform?.[4] || 0) - Number(b.transform?.[4] || 0)
+      );
 
-      let str = "";
-      ordered.forEach((item, index) => {
-        const part = item.str.normalize("NFKC");
-        const isStandaloneMark = Array.from(part).length > 0 &&
-          Array.from(part).every(char => {
-            const code = char.codePointAt(0);
-            return code >= 0x0300 && code <= 0x036f;
-          });
-        if (!isStandaloneMark) str += part;
-
-        const next = ordered[index + 1];
-        if (!next) return;
-        const gap = Number(item.transform?.[4] || 0) -
-          (Number(next.transform?.[4] || 0) + Number(next.width || 0));
-        const threshold = Math.min(
-          Math.max(0, Number(item.width || 0)),
-          Math.max(0, Number(next.width || 0))
-        ) * 0.2;
-        if (gap > threshold) str += " ";
+      // Keep distant text blocks on the same baseline separate (e.g. headers and columns).
+      const groups = [];
+      let group = [];
+      leftToRight.forEach((item, index) => {
+        if (group.length) {
+          const previous = group[group.length - 1];
+          const gap = Number(item.transform?.[4] || 0) -
+            (Number(previous.transform?.[4] || 0) + Math.max(0, Number(previous.width || 0)));
+          const lineHeight = Math.max(
+            Number(item.height || 0),
+            Number(previous.height || 0),
+            1
+          );
+          if (gap > Math.max(12, lineHeight * 1.5)) {
+            groups.push(group);
+            group = [];
+          }
+        }
+        group.push(item);
+        if (index === leftToRight.length - 1 && group.length) groups.push(group);
       });
 
-      str = str.replace(/\s+/g, " ").trim();
-      if (!str) return null;
+      return groups.map(groupItems => {
+        const ordered = [...groupItems].reverse();
+        let str = "";
+        ordered.forEach((item, index) => {
+          const part = item.str.normalize("NFKC");
+          const isStandaloneMark = Array.from(part).length > 0 &&
+            Array.from(part).every(char => {
+              const code = char.codePointAt(0);
+              return code >= 0x0300 && code <= 0x036f;
+            });
+          if (!isStandaloneMark) str += part;
 
-      const left = Math.min(...rowItems.map(item => Number(item.transform?.[4] || 0)));
-      const right = Math.max(...rowItems.map(item =>
-        Number(item.transform?.[4] || 0) + Math.max(0, Number(item.width || 0))
-      ));
-      const representative = rowItems.reduce((best, item) =>
-        Number(item.width || 0) > Number(best.width || 0) ? item : best
-      , rowItems[0]);
-      const transform = Array.isArray(representative.transform)
-        ? [...representative.transform]
-        : [1, 0, 0, 1, left, Number(representative.transform?.[5] || 0)];
-      transform[4] = left;
+          const next = ordered[index + 1];
+          if (!next) return;
+          const gap = Number(item.transform?.[4] || 0) -
+            (Number(next.transform?.[4] || 0) + Number(next.width || 0));
+          const threshold = Math.min(
+            Math.max(0, Number(item.width || 0)),
+            Math.max(0, Number(next.width || 0))
+          ) * 0.2;
+          if (gap > threshold) str += " ";
+        });
 
-      const fontCounts = new Map();
-      rowItems.forEach(item => {
-        if (item.fontName) fontCounts.set(item.fontName, (fontCounts.get(item.fontName) || 0) + 1);
-      });
-      const fontName = [...fontCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
-        || representative.fontName;
+        str = str.replace(/\s+/g, " ").trim();
+        if (!str) return null;
 
-      return {
-        str,
-        dir: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(str) ? "rtl" : "ltr",
-        width: Math.max(0, right - left),
-        height: Math.max(...rowItems.map(item => Number(item.height || 0))),
-        transform,
-        fontName,
-        hasEOL: true
-      };
-    })
-    .filter(Boolean);
+        const left = Math.min(...groupItems.map(item => Number(item.transform?.[4] || 0)));
+        const right = Math.max(...groupItems.map(item =>
+          Number(item.transform?.[4] || 0) + Math.max(0, Number(item.width || 0))
+        ));
+        const representative = groupItems.reduce((best, item) =>
+          Number(item.width || 0) > Number(best.width || 0) ? item : best
+        , groupItems[0]);
+        const transform = Array.isArray(representative.transform)
+          ? [...representative.transform]
+          : [1, 0, 0, 1, left, Number(representative.transform?.[5] || 0)];
+        transform[4] = left;
+
+        const fontCounts = new Map();
+        groupItems.forEach(item => {
+          if (item.fontName) fontCounts.set(item.fontName, (fontCounts.get(item.fontName) || 0) + 1);
+        });
+        const fontName = [...fontCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+          || representative.fontName;
+
+        return {
+          str,
+          dir: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(str) ? "rtl" : "ltr",
+          width: Math.max(0, right - left),
+          height: Math.max(...groupItems.map(item => Number(item.height || 0))),
+          transform,
+          fontName,
+          hasEOL: true
+        };
+      }).filter(Boolean);
+    });
 
   return { ...textContent, items };
 }
-
 async function renderPdfReaderPage() {
   if (!activePdfReader?.pdf) return;
   const state = activePdfReader;
