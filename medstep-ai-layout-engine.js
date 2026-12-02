@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const ENGINE_VERSION = 6;
+  const ENGINE_VERSION = 7;
   const TERMINAL_PUNCTUATION = /[.!؟؛…»”'")\]\}]$/u;
   const WORD_START = /^[\p{L}\p{N}]/u;
   const WORD_END = /[\p{L}\p{N}]$/u;
@@ -184,6 +184,11 @@
 
     if (length <= 72) { headingScore += 0.45; signals.push("short-line"); }
     else if (length > 145) headingScore -= 1.5;
+
+    if (looksLikeBilingualTitle) {
+      headingScore += 1.3;
+      signals.push("bilingual-title");
+    }
 
     // A short line ending with a colon is a strong structural title signal,
     // even when the PDF uses the body font and has no separate dash marker.
