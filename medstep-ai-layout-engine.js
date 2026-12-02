@@ -185,6 +185,13 @@
     if (length <= 72) { headingScore += 0.45; signals.push("short-line"); }
     else if (length > 145) headingScore -= 1.5;
 
+    // A short line ending with a colon is a strong structural title signal,
+    // even when the PDF uses the body font and has no separate dash marker.
+    if (length <= 110 && /[:：]\\s*$/u.test(trimmed)) {
+      headingScore += 1;
+      signals.push("colon-title");
+    }
+
     if (endsSentence) headingScore -= 1.2;
     if (/[،,؛،]\s*$/u.test(trimmed)) headingScore -= 0.7;
     if (context.pageWidth > 0) {
@@ -246,6 +253,35 @@
       });
       line.verticalGapFromPrevious = index === 0 ? 0 : rawLines[index - 1].y - line.y;
     });
+
+    // Join wrapped English continuation lines to their bilingual heading.
+    // Matching font, right alignment, and normal line spacing distinguish a wrap
+    // from a separate heading without relying on subject-specific vocabulary.
+    for (let i = 1; i < rawLines.length; i++) {
+      const previous = rawLines[i - 1];
+      const current = rawLines[i];
+      const previousFonts = previous.items.filter(function (item) { return !item.marker; }).map(function (item) { return item.fontName; });
+      const currentItems = current.items.filter(function (item) { return !item.marker; });
+      const currentIsEnglish = currentItems.length > 0 && currentItems.every(function (item) { return item.dir === "ltr"; });
+      const sharesFont = currentItems.some(function (item) { return previousFonts.indexOf(item.fontName) !== -1; });
+      const isWrappedHeading = previous.classification.type === "heading" &&
+        /[:：]/u.test(previous.text) &&
+        /[A-Za-z]{2,}/u.test(previous.text) &&
+        currentIsEnglish &&
+        current.text.length <= 55 &&
+        sharesFont &&
+        Math.abs(previous.bounds.right - current.bounds.right) <= bodyFontSize * 0.75 &&
+        current.verticalGapFromPrevious <= Math.max(typicalGap * 1.35, bodyFontSize * 1.35);
+      if (isWrappedHeading) {
+        previous.text = (previous.text + " " + current.text).replace(/\\s+/g, " ").trim();
+        previous.items = previous.items.concat(current.items);
+        previous.bounds.right = Math.max(previous.bounds.right, current.bounds.right);
+        previous.bounds.left = Math.min(previous.bounds.left, current.bounds.left);
+        previous.classification.signals = (previous.classification.signals || []).concat("wrapped-title-continuation");
+        rawLines.splice(i, 1);
+        i--;
+      }
+    }
 
     const outputBlocks = [];
     let paragraphLines = [];
