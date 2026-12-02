@@ -5579,3 +5579,23 @@ renderHomeDashboard();
 renderQuizPerformanceAnalytics();
 renderLectures();
 renderManualQuizzes();
+
+
+// Quick actions for the compact MedStep AI toolbar.
+function medStepAIUseQuickAction(action) {
+  const input = document.getElementById("medstepAIQuestion");
+  if (!input) return;
+  if (action === "organize-all") {
+    input.value = "رتّب المحاضرة كاملة";
+  } else if (action === "organize-topic") {
+    input.value = "رتّب الفقرة المتعلقة بـ ";
+  } else if (action === "search") {
+    input.value = "";
+    input.placeholder = "اكتب كلمة أو موضوعاً للبحث في المحاضرة";
+  }
+  input.focus();
+  if (typeof input.setSelectionRange === "function") {
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+  }
+}
