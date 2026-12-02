@@ -418,13 +418,17 @@
       }
       const remainder = next.slice(overlap).trim();
       if (!remainder) return;
-      const previousChar = output.slice(-1);
-      const nextChar = remainder.charAt(0);
-      const needsSpace = previousChar && nextChar &&
-        !/\s/.test(previousChar) && !/\s/.test(nextChar) &&
-        !/[،؛:.(\[{«]$/.test(previousChar) &&
-        !/^[،؛:.)\]}»]/.test(nextChar);
-      output += (needsSpace ? " " : "") + remainder;
+      if (overlap > 0) {
+        const previousChar = output.slice(-1);
+        const nextChar = remainder.charAt(0);
+        const needsSpace = previousChar && nextChar &&
+          !/\s/.test(previousChar) && !/\s/.test(nextChar) &&
+          !/[،؛:.(\[{«]$/.test(previousChar) &&
+          !/^[،؛:.)\]}»]/.test(nextChar);
+        output += (needsSpace ? " " : "") + remainder;
+      } else {
+        output += "\n\n" + remainder;
+      }
     });
     return output.trim();
   }
