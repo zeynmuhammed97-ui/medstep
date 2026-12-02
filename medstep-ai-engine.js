@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 14
+          engineVersion: 15
         });
       }
     };
@@ -505,7 +505,7 @@
   }
 
   function organizeText(sourceText) {
-    const source = String(sourceText || "").replace(/\r/g, "").replace(/(\d)\s*[،,]\s*(\d+)\s*%/g, "$1.$2%").trim();
+    const source = String(sourceText || "").replace(/\r/g, "").replace(/(\d)\s*[،,]\s*(\d+)\s*%/g, "$1.$2%").replace(/^\s*[•●▪◦✓✔➢➤❖◆►]\s*$/gm, "").trim();
     if (!source) return { text: "", pageCount: 0, headingCount: 0, bulletCount: 0, paragraphCount: 0 };
 
     const pagePattern = /(?:^|\n)\s*[—–-]\s*الصفحة\s+(\d+)\s*[—–-]\s*(?:\n|$)/g;
