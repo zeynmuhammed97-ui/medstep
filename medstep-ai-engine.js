@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 19
+          engineVersion: 20
         });
       }
     };
@@ -588,6 +588,9 @@
         if (!line) {
           flushCurrent();
           return;
+        }
+        if (/^(?:تختلف\s+هذه\s+الحالة|يكون\s+الشكل|الشكل\s+متخالف|أما\s+الشكل|يجب\s+أن\s+ننوه|أشيع\s+هذه\s+الاضطرابات|وجود\s+طفرة|من\s+الأمثلة\s+الأخرى)/u.test(line)) {
+          flushCurrent();
         }
         if (/^(?:النمط\s+HbS\s*\/\s*β[0+]?|توقف\s+إنتاج\s+في\s+السلسلتين|وقف\s+إنتاج\s+في\s+السلسلتين|زيادة\s+في\s+إنتاج\s+السلسلة)/u.test(line)) {
           flushCurrent();
