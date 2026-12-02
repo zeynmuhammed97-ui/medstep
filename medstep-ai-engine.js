@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 10
+          engineVersion: 11
         });
       }
     };
@@ -532,7 +532,23 @@
     const renderedPages = [];
 
     pages.forEach(function (page) {
-      const rawLines = page.text.split("\n").map(function (line) { return line.trim(); });
+      const knownHeadingPattern = /(?:فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)\s*:\s*(?:Hemoglobin\s+Lepore|Combind\s+Disorders|Allergy\s*&\s*Hypersensitivity|Immediate\s+Reaction\s+Hypersensitivity|Anaphylaxis|Cytotoxic\s+Hypersensitivity|Immune-Complex\s+Hypersensitivity|Delayed\s+Reaction\s+Hypersensitivity)/giu;
+      const rawLines = page.text.split("\n").flatMap(function (sourceLine) {
+        const line = sourceLine.trim();
+        if (!line) return [""];
+        const matches = Array.from(line.matchAll(knownHeadingPattern));
+        if (!matches.length) return [line];
+        const pieces = [];
+        let cursor = 0;
+        matches.forEach(function (match) {
+          const start = match.index;
+          if (start > cursor && line.slice(cursor, start).trim()) pieces.push(line.slice(cursor, start).trim());
+          pieces.push(match[0].trim());
+          cursor = start + match[0].length;
+        });
+        if (cursor < line.length && line.slice(cursor).trim()) pieces.push(line.slice(cursor).trim());
+        return pieces;
+      });
       const blocks = [];
       let current = [];
 
@@ -553,7 +569,9 @@
           return;
         }
         const shortLine = line.length <= 78;
+        const knownMedicalHeading = /^(?:فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)\s*:/iu.test(line);
         const looksLikeHeading = shortLine && (
+          knownMedicalHeading ||
           headingPattern.test(line) ||
           (line.length <= 55 && /[:：]$/.test(line) && !/[،,؛;]/.test(line)) ||
           /^\d+[.)]\s*\S.{0,65}$/.test(line) ||
