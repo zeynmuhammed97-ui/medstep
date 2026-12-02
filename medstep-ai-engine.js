@@ -297,7 +297,14 @@
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
         const page = await pdf.getPage(pageNumber);
         const content = await page.getTextContent();
-        const pageText = extractPageText(content.items);
+        const layout = window.MedStepAILayoutEngine && window.MedStepAILayoutEngine.extractPageLayout
+          ? window.MedStepAILayoutEngine.extractPageLayout(
+              content.items,
+              content.styles,
+              page.getViewport({ scale: 1 }).width
+            )
+          : null;
+        const pageText = layout && layout.text ? layout.text : extractPageText(content.items);
         extractedCharacters += pageText.length;
         allChunks.push.apply(allChunks, splitIntoChunks(pageText, id, pageNumber));
         if (page.cleanup) page.cleanup();
@@ -333,7 +340,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 36
+          engineVersion: 37
         });
       }
     };
