@@ -4234,7 +4234,7 @@ async function medStepAISearchLecture(lectureId) {
       if (request.wholeLecture || !request.topic) {
         const lecture = await window.MedStepAIEngine.getLectureContent(id);
         if (id !== medStepAICurrentLectureId) return;
-        const organized = window.MedStepAIEngine.organizeText(lecture.text);
+        const organized = (window.MedStepAILayoutEngine?.organizeStoredText || window.MedStepAIEngine.organizeText)(lecture.text);
         await medStepAIAddAssistantMessage({
           text: organized.text,
           organized: true,
@@ -4252,7 +4252,7 @@ async function medStepAISearchLecture(lectureId) {
         } else {
           const ordered = topicResults.slice().sort((a, b) => a.pageNumber - b.pageNumber);
           const sourceText = ordered.map(item => "— الصفحة " + item.pageNumber + " —\n" + item.text).join("\n\n");
-          const organized = window.MedStepAIEngine.organizeText(sourceText);
+          const organized = (window.MedStepAILayoutEngine?.organizeStoredText || window.MedStepAIEngine.organizeText)(sourceText);
           const sourcePages = Array.from(new Set(ordered.map(item => Number(item.pageNumber)).filter(Boolean)));
           await medStepAIAddAssistantMessage({
             text: organized.text,
@@ -5653,10 +5653,18 @@ async function medStepAIRunExtractionDiagnostic() {
       "===== 2) النص بعد extractPageText =====",
       result.extractedText || "[لا يوجد نص]",
       "",
-      "===== 3) النص بعد organizeText =====",
+      "===== 3) نتيجة المحرك البنيوي الجديد =====",
+      result.layoutText || "[لم تتوفر نتيجة المحرك البنيوي]",
+      "",
+      "إحصاءات التخطيط: " + JSON.stringify(result.layoutStats || {}),
+      "",
+      "===== 4) تصنيف الأسطر ودرجة الثقة =====",
+      JSON.stringify(result.layoutLines || [], null, 2),
+      "",
+      "===== 5) النص بعد organizeText القديم (للمقارنة) =====",
       result.organizedText || "[لا يوجد نص]",
       "",
-      "===== 4) بيانات عناصر PDF.js (أول 100 عنصر) =====",
+      "===== 6) بيانات عناصر PDF.js (أول 100 عنصر) =====",
       JSON.stringify(result.itemDetails, null, 2),
       result.omittedItems ? ("\nتم إغفال " + result.omittedItems + " عنصر إضافي لتقليل حجم التقرير.") : ""
     ];
