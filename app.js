@@ -4096,8 +4096,8 @@ function medStepAIFormatExcerpt(value) {
   return lines.map(line => {
     if (!line.trim()) return '<div class="medstep-ai-paragraph-gap" aria-hidden="true"></div>';
     const trimmed = line.trim();
-    const explicitHeading = /^##\s+/.test(trimmed);
-    const cleanLine = trimmed.replace(/^##\s+/, "");
+    const explicitHeading = /^#{1,6}\s+/.test(trimmed);
+    const cleanLine = trimmed.replace(/^#{1,6}\s+/, "");
     const headingKey = cleanLine.normalize("NFKC")
       .replace(/[\p{Cf}\u200B-\u200D\uFEFF]/gu, "")
       .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
