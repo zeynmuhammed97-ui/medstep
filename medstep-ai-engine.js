@@ -855,6 +855,13 @@
       const rawText = items.map(function (item) { return item.str; }).join(" | ");
       const extractedText = extractPageText(content.items || []);
       const organized = organizeText(extractedText);
+      const layoutResult = window.MedStepAILayoutEngine && window.MedStepAILayoutEngine.extractPageLayout
+        ? window.MedStepAILayoutEngine.extractPageLayout(
+            content.items || [],
+            content.styles || {},
+            page.getViewport({ scale: 1 }).width
+          )
+        : null;
       const itemDetails = items.slice(0, 100).map(function (item, index) {
         return {
           n: index + 1,
@@ -874,6 +881,9 @@
         rawText: rawText,
         extractedText: extractedText,
         organizedText: organized.text,
+        layoutText: layoutResult ? layoutResult.text : "",
+        layoutLines: layoutResult ? layoutResult.lines : [],
+        layoutStats: layoutResult ? layoutResult.stats : null,
         itemDetails: itemDetails,
         omittedItems: Math.max(0, items.length - itemDetails.length)
       };
