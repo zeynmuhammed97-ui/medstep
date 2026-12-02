@@ -4084,11 +4084,13 @@ function medStepAIFormatExcerpt(value) {
   return lines.map(line => {
     if (!line.trim()) return '<div class="medstep-ai-paragraph-gap" aria-hidden="true"></div>';
     const trimmed = line.trim();
-    const isBullet = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/.test(trimmed);
-    const isEnglish = /^[\x00-\x7F]+$/.test(trimmed) && /[A-Za-z]/.test(trimmed);
-    const isHeading = !isBullet && trimmed.length <= 72 &&
-      (/[：:]$/.test(trimmed) || /^[A-Z][A-Za-z0-9 ,()/-]{5,}$/.test(trimmed));
-    const content = medStepAIFormatInlineText(trimmed.replace(/^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/, ""));
+    const explicitHeading = /^##\s+/.test(trimmed);
+    const cleanLine = trimmed.replace(/^##\s+/, "");
+    const isBullet = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/.test(cleanLine);
+    const isEnglish = /^[\x00-\x7F]+$/.test(cleanLine) && /[A-Za-z]/.test(cleanLine);
+    const isHeading = explicitHeading || (!isBullet && cleanLine.length <= 72 &&
+      (/[：:]$/.test(cleanLine) || /^[A-Z][A-Za-z0-9 ,()/-]{5,}$/.test(cleanLine)));
+    const content = medStepAIFormatInlineText(cleanLine.replace(/^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/, ""));
     if (isBullet) {
       return '<div dir="rtl" class="medstep-ai-excerpt-line is-bullet"><span class="medstep-ai-excerpt-bullet" aria-hidden="true">•</span><span>' + content + '</span></div>';
     }
@@ -4127,33 +4129,115 @@ function medStepAIShowNextResult() {
   medStepAIRenderConversation();
 }
 
+function medStepAIClassifyRequest(question) {
+  const value = String(question || "").trim();
+  const normalized = value.toLocaleLowerCase("ar").replace(/[إأآ]/g, "ا").replace(/[ًٌٍَُِّْـ]/g, "");
+  const organize = /(?:رتب|نظم|نسق|اعادة تنظيم|اعاده تنظيم|تنظيم|اجعل.*مرتب|بشكل مفهوم|بشكل منظم)/.test(normalized);
+  const wholeLecture = /(?:المحاضره كلها|المحاضره كامله|كامل المحاضره|كل المحاضره|المحاضره بالكامل|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized);
+  const cleanedTopic = value
+    .replace(/^(?:من فضلك\s*)?(?:رتب|نظم|نسق|اعادة تنظيم|إعادة تنظيم|نظم لي|رتب لي|رتبلي|نظملي)\s*/i, "")
+    .replace(/(?:المحاضرة|المحاضره)\s*(?:كاملة|كامله|كلها|بالكامل)/gi, "")
+    .replace(/(?:الفقرة|المقطع|الجزء)\s*(?:المتعلقة|المتعلق|عن|حول|بخصوص)?\s*/gi, "")
+    .replace(/^(?:المتعلقة بـ|المتعلق بـ|عن|حول|بخصوص)\s*/i, "")
+    .replace(/[؟?!،,:؛.]+$/g, "")
+    .trim();
+  return { organize: organize, wholeLecture: wholeLecture, topic: cleanedTopic };
+}
+
+async function medStepAIAddAssistantMessage(message) {
+  medStepAIConversation.push(Object.assign({ role: "assistant" }, message));
+  if (medStepAIConversation.length > 30) medStepAIConversation = medStepAIConversation.slice(-30);
+  medStepAIConversationsByLecture[medStepAICurrentLectureId] = medStepAIConversation.slice();
+  medStepAIRenderConversation();
+}
+
 async function medStepAISearchLecture(lectureId) {
   const id = String(lectureId || "");
   const input = document.getElementById("medstepAIQuestion");
   const question = input?.value.trim() || "";
   const resultsBox = document.getElementById("medstepAIResults");
   const button = document.getElementById("medstepAISearchButton");
-  if (!id || id !== medStepAICurrentLectureId || !question || !resultsBox) { if (resultsBox && !question) resultsBox.innerHTML = '<p class="lecture-details-placeholder">اكتب سؤالاً أولاً.</p>'; return; }
-  if (!window.MedStepAIEngine) { resultsBox.innerHTML = '<p class="lecture-details-placeholder">محرك البحث غير متاح حالياً. حدّث الصفحة وحاول مجدداً.</p>'; return; }
-  if (button) { button.disabled = true; button.textContent = "جارٍ البحث…"; }
-  medStepAIConversation.push({ role: "user", text: question }); medStepAIRenderConversation();
+  if (!id || id !== medStepAICurrentLectureId || !question || !resultsBox) {
+    if (resultsBox && !question) resultsBox.innerHTML = '<p class="lecture-details-placeholder">اكتب طلبك أولاً.</p>';
+    return;
+  }
+  if (!window.MedStepAIEngine) {
+    resultsBox.innerHTML = '<p class="lecture-details-placeholder">محرك MedStep AI غير متاح حالياً. حدّث الصفحة وحاول مجدداً.</p>';
+    return;
+  }
+
+  const request = medStepAIClassifyRequest(question);
+  if (button) { button.disabled = true; button.textContent = request.organize ? "جارٍ تنظيم النص…" : "جارٍ البحث…"; }
+  medStepAIConversation.push({ role: "user", text: question });
+  medStepAIRenderConversation();
+
   try {
-    const results = await window.MedStepAIEngine.searchLecture(id, question, { limit: 12 });
-    if (id !== medStepAICurrentLectureId || !document.getElementById("medstepAIModal")?.classList.contains("open")) return;
-    medStepAICurrentResults = results || []; medStepAICurrentIndex = 0;
-    if (!medStepAICurrentResults.length) medStepAIConversation.push({ role: "assistant", text: "لم أعثر على مقطع واضح مرتبط بهذه الصياغة. جرّب سؤالاً أقصر أو استخدم مصطلحاً وارداً في المحاضرة." });
-    else { const item = medStepAICurrentResults[0]; medStepAIConversation.push({ role: "assistant", pageNumber: Number(item.pageNumber) || 1, text: item.text || "", matchedTerms: item.matchedTerms || [], hasReplacementChars: /\uFFFD/.test(item.text || ""), hasMore: medStepAICurrentResults.length > 1 }); }
-    if (medStepAIConversation.length > 30) medStepAIConversation = medStepAIConversation.slice(-30);
-    medStepAIConversationsByLecture[id] = medStepAIConversation.slice(); medStepAIRenderConversation();
+    if (request.organize) {
+      if (request.wholeLecture || !request.topic) {
+        const lecture = await window.MedStepAIEngine.getLectureContent(id);
+        if (id !== medStepAICurrentLectureId) return;
+        const organized = window.MedStepAIEngine.organizeText(lecture.text);
+        await medStepAIAddAssistantMessage({
+          text: organized.text,
+          organized: true,
+          pageCount: lecture.pageCount,
+          headingCount: organized.headingCount,
+          paragraphCount: organized.paragraphCount,
+          bulletCount: organized.bulletCount,
+          hasReplacementChars: /\uFFFD/.test(organized.text)
+        });
+      } else {
+        const topicResults = await window.MedStepAIEngine.searchLecture(id, request.topic, { limit: 12 });
+        if (id !== medStepAICurrentLectureId) return;
+        if (!topicResults.length) {
+          await medStepAIAddAssistantMessage({ text: "لم أعثر على فقرة واضحة لهذا الموضوع. جرّب ذكر مصطلح أدق من المحاضرة." });
+        } else {
+          const ordered = topicResults.slice().sort((a, b) => a.pageNumber - b.pageNumber);
+          const sourceText = ordered.map(item => "— الصفحة " + item.pageNumber + " —\n" + item.text).join("\n\n");
+          const organized = window.MedStepAIEngine.organizeText(sourceText);
+          const sourcePages = Array.from(new Set(ordered.map(item => Number(item.pageNumber)).filter(Boolean)));
+          await medStepAIAddAssistantMessage({
+            text: organized.text,
+            organized: true,
+            sourcePages: sourcePages,
+            headingCount: organized.headingCount,
+            paragraphCount: organized.paragraphCount,
+            bulletCount: organized.bulletCount,
+            hasReplacementChars: /\uFFFD/.test(organized.text)
+          });
+        }
+      }
+    } else {
+      const results = await window.MedStepAIEngine.searchLecture(id, question, { limit: 12 });
+      if (id !== medStepAICurrentLectureId) return;
+      medStepAICurrentResults = results || [];
+      medStepAICurrentIndex = 0;
+      if (!medStepAICurrentResults.length) {
+        await medStepAIAddAssistantMessage({ text: "لم أعثر على مقطع واضح مرتبط بهذه الصياغة. جرّب سؤالاً أقصر أو استخدم مصطلحاً وارداً في المحاضرة." });
+      } else {
+        const item = medStepAICurrentResults[0];
+        await medStepAIAddAssistantMessage({
+          pageNumber: Number(item.pageNumber) || 1,
+          text: item.text || "",
+          matchedTerms: item.matchedTerms || [],
+          hasReplacementChars: /\uFFFD/.test(item.text || ""),
+          hasMore: medStepAICurrentResults.length > 1
+        });
+      }
+    }
     if (input) input.value = "";
   } catch (error) {
-    console.error("MedStep AI search error:", error); medStepAIConversation.push({ role: "assistant", text: error?.message || "حدث خطأ أثناء البحث." });
-    medStepAIConversationsByLecture[id] = medStepAIConversation.slice(); medStepAIRenderConversation();
+    console.error("MedStep AI request error:", error);
+    await medStepAIAddAssistantMessage({ text: error?.message || "حدث خطأ أثناء معالجة الطلب." });
   } finally {
     const currentButton = document.getElementById("medstepAISearchButton");
-    if (currentButton && id === medStepAICurrentLectureId) { currentButton.disabled = false; currentButton.textContent = "إرسال"; }
+    if (currentButton && id === medStepAICurrentLectureId) {
+      currentButton.disabled = false;
+      currentButton.textContent = "إرسال";
+    }
   }
 }
+
 // =====================================
 // عرض المحاضرات
 // =====================================
