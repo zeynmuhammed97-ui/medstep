@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 34
+          engineVersion: 35
         });
       }
     };
@@ -626,6 +626,11 @@
         if (/^(?:تختلف\s+هذه\s+الحالة|يكون\s+الشكل|الشكل\s+متخالف|أما\s+الشكل|يجب\s+أن\s+ننوه|أشيع\s+هذه\s+الاضطرابات|وجود\s+طفرة|من\s+الأمثلة\s+الأخرى)/u.test(line)) {
           flushCurrent();
         }
+        if (/^(?:نقل\s+الدم\s+من\s+أقارب\s+الدرجة\s+الأولى|نقل\s+الدم\s+إلى\s+المرضى\s+المثبطين\s+مناعيا|نقل\s+الدم\s+لمرضى\s+اللمفومات)/u.test(line)) {
+          flushCurrent();
+          blocks.push({ type: "bullet", text: line });
+          return;
+        }
         if (/^(?:النمط\s+HbS\s*\/\s*β[0+]?|توقف\s+إنتاج\s+في\s+السلسلتين|زيادة\s+في\s+إنتاج\s+السلس(?:لة|ة))/u.test(line)) {
           flushCurrent();
           const bulletText = line;
@@ -677,7 +682,6 @@
           knownMedicalHeading ||
           (shortLine && (
             headingPattern.test(line) ||
-            (line.length <= 55 && /[:：]$/.test(line) && !/[،,؛;]/.test(line)) ||
             /^\d+[.)]\s*\S.{0,65}$/.test(line)
           ))
         );
