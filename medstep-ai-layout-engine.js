@@ -187,7 +187,7 @@
 
     // A short line ending with a colon is a strong structural title signal,
     // even when the PDF uses the body font and has no separate dash marker.
-    if (length <= 110 && /[:：]\\s*$/u.test(trimmed)) {
+    if (length <= 110 && /[:：]\s*$/u.test(trimmed)) {
       headingScore += 1;
       signals.push("colon-title");
     }
@@ -273,7 +273,7 @@
         Math.abs(previous.bounds.right - current.bounds.right) <= bodyFontSize * 0.75 &&
         current.verticalGapFromPrevious <= Math.max(typicalGap * 1.35, bodyFontSize * 1.35);
       if (isWrappedHeading) {
-        previous.text = (previous.text + " " + current.text).replace(/\\s+/g, " ").trim();
+        previous.text = (previous.text + " " + current.text).replace(/\s+/g, " ").trim();
         previous.items = previous.items.concat(current.items);
         previous.bounds.right = Math.max(previous.bounds.right, current.bounds.right);
         previous.bounds.left = Math.min(previous.bounds.left, current.bounds.left);
