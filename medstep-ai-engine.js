@@ -128,9 +128,10 @@
       })
       .map(function (item) {
         return {
-          text: item.str.trim(),
+          text: item.str,
           x: Number(item.transform && item.transform[4]) || 0,
           y: Number(item.transform && item.transform[5]) || 0,
+          width: Math.abs(Number(item.width)) || 0,
           height: Math.abs(Number(item.transform && item.transform[3])) || Number(item.height) || 10,
           dir: item.dir || "ltr",
           hasEOL: Boolean(item.hasEOL)
@@ -159,7 +160,42 @@
       const ltrCount = line.items.length - rtlCount;
       const rtl = rtlCount >= ltrCount;
       line.items.sort(function (a, b) { return rtl ? b.x - a.x : a.x - b.x; });
-      return line.items.map(function (item) { return item.text; }).join(" ").replace(/\s+/g, " ").trim();
+
+      let output = "";
+      let previous = null;
+      line.items.forEach(function (item) {
+        const part = item.text;
+        if (!part) return;
+        if (!previous) {
+          output = part;
+          previous = item;
+          return;
+        }
+
+        const previousText = previous.text;
+        const currentText = part;
+        const previousIsFragment = previousText.trim().length <= 2 && !/\s/.test(previousText);
+        const currentIsFragment = currentText.trim().length <= 2 && !/\s/.test(currentText);
+        const punctuationOnly = /^[،؛.!?:)\]}»»]+$/.test(currentText.trim());
+        let gap = 0;
+
+        if (rtl) {
+          gap = previous.x - (item.x + item.width);
+        } else {
+          gap = item.x - (previous.x + previous.width);
+        }
+
+        const gapThreshold = Math.max(1.5, Math.min(4, Math.max(previous.height, item.height) * 0.2));
+        const needsSpace = !punctuationOnly &&
+          !/\s$/.test(output) &&
+          !/^\s/.test(currentText) &&
+          ((!previousIsFragment || !currentIsFragment) || gap > gapThreshold);
+
+        output += (needsSpace ? " " : "") + currentText;
+        previous = item;
+      });
+
+      return output.replace(/[ \t]+/g, " ").trim();
     }).filter(Boolean).join("\n");
   }
 
