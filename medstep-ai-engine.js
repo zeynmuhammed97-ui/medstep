@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 12
+          engineVersion: 13
         });
       }
     };
@@ -505,7 +505,7 @@
   }
 
   function organizeText(sourceText) {
-    const source = String(sourceText || "").replace(/\r/g, "").trim();
+    const source = String(sourceText || "").replace(/\r/g, "").replace(/(\d)\s*[،,]\s*(\d+)\s*%/g, "$1.$2%").trim();
     if (!source) return { text: "", pageCount: 0, headingCount: 0, bulletCount: 0, paragraphCount: 0 };
 
     const pagePattern = /(?:^|\n)\s*[—–-]\s*الصفحة\s+(\d+)\s*[—–-]\s*(?:\n|$)/g;
@@ -523,6 +523,27 @@
           };
         })
       : [{ pageNumber: 0, text: source }];
+
+    // Join a sentence split by a page boundary when the previous page
+    // clearly ends with a connecting word. Keep the next page marker for
+    // the remaining content on that page.
+    for (let pageIndex = 0; pageIndex < pages.length - 1; pageIndex++) {
+      const previousPage = pages[pageIndex];
+      const nextPage = pages[pageIndex + 1];
+      const previousParts = previousPage.text.split(/\n{2,}/).map(function (part) { return part.trim(); }).filter(Boolean);
+      const nextParts = nextPage.text.split(/\n{2,}/).map(function (part) { return part.trim(); }).filter(Boolean);
+      if (!previousParts.length || !nextParts.length) continue;
+      const lastPart = previousParts[previousParts.length - 1];
+      const firstPart = nextParts[0];
+      const endsWithConnector = /(?:^|\s)(?:من|في|على|إلى|الى|عن|مع|ب|ل|و|أن|إن|الذي|التي|بسبب|نتيجة|حتى|كما)$/u.test(lastPart) &&
+        !/[.!؟؛:]$/.test(lastPart);
+      if (endsWithConnector) {
+        previousParts[previousParts.length - 1] = lastPart + " " + firstPart;
+        nextParts.shift();
+        previousPage.text = previousParts.join("\n\n");
+        nextPage.text = nextParts.join("\n\n");
+      }
+    }
 
     const headingPattern = /^(?:تعريف|مفهوم|أهمية|اهمية|أسباب|الاسباب|الأسباب|الآلية|الاليه|آلية|الاعراض|الأعراض|أعراض|انواع|أنواع|مراحل|تشخيص|العلاج|علاج|الوقاية|مضاعفات|ملاحظة|مثال|خصائص|وظائف|التركيب|التصنيف|الفرق بين|أولاً|اولا|ثانياً|ثانيا|ثالثاً|ثالثا|رابعاً|رابعا|خامساً|خامسا)\b/i;
     const bulletPattern = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)]\s|[أ-ي][.)]\s)/;
