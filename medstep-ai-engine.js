@@ -554,7 +554,15 @@
 
     pages.forEach(function (page) {
       const knownHeadingPattern = /(?:فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)\s*:\s*(?:Hemoglobin\s+Lepore|Combind\s+Disorders|Allergy\s*&\s*Hypersensitivity|Immediate\s+Reaction\s+Hypersensitivity|Anaphylaxis|Cytotoxic\s+Hypersensitivity|Immune-Complex\s+Hypersensitivity|Delayed\s+Reaction\s+Hypersensitivity)/giu;
-      const pageText = page.text.replace(/(ينتج\s+عن)\s*\n\s*ت(?=\s*\n)/u, "$1");
+      const pageText = page.text.split("\n").filter(function (line, index, lines) {
+        if (line.trim() !== "ت") return true;
+        for (let previous = index - 1; previous >= 0; previous--) {
+          const value = lines[previous].trim();
+          if (!value) continue;
+          return value !== "ينتج عن";
+        }
+        return true;
+      }).join("\n");
       const rawLines = pageText.split("\n").flatMap(function (sourceLine) {
         let line = sourceLine.trim();
         if (!line) return [""];
