@@ -693,6 +693,50 @@
     return scored.slice(0, topK);
   }
 
+
+  async function diagnosePdfPage(source, pageNumber) {
+    if (!window.pdfjsLib) throw new Error("مكتبة PDF غير جاهزة.");
+    const requestedPage = Math.max(1, Math.floor(Number(pageNumber) || 1));
+    const bytes = await toPdfBytes(source);
+    const loadingTask = window.pdfjsLib.getDocument({ data: bytes });
+    const pdf = await loadingTask.promise;
+    try {
+      if (requestedPage > pdf.numPages) throw new Error("رقم الصفحة أكبر من عدد صفحات الملف (" + pdf.numPages + ").");
+      const page = await pdf.getPage(requestedPage);
+      const content = await page.getTextContent();
+      const items = (content.items || []).filter(function (item) {
+        return item && typeof item.str === "string" && item.str.trim();
+      });
+      const rawText = items.map(function (item) { return item.str; }).join(" | ");
+      const extractedText = extractPageText(content.items || []);
+      const organized = organizeText(extractedText);
+      const itemDetails = items.slice(0, 100).map(function (item, index) {
+        return {
+          n: index + 1,
+          str: item.str,
+          dir: item.dir || "",
+          x: Number(item.transform && item.transform[4]) || 0,
+          y: Number(item.transform && item.transform[5]) || 0,
+          width: Number(item.width) || 0,
+          height: Number(item.height) || 0,
+          fontName: item.fontName || ""
+        };
+      });
+      return {
+        pageNumber: requestedPage,
+        pageCount: pdf.numPages,
+        itemCount: items.length,
+        rawText: rawText,
+        extractedText: extractedText,
+        organizedText: organized.text,
+        itemDetails: itemDetails,
+        omittedItems: Math.max(0, items.length - itemDetails.length)
+      };
+    } finally {
+      try { await pdf.destroy(); } catch (error) {}
+    }
+  }
+
   window.MedStepAIEngine = Object.freeze({
     version: 1,
     normalizeText: normalizeText,
@@ -703,6 +747,7 @@
     deleteLectureIndex: deleteLectureIndex,
     getLectureContent: getLectureContent,
     organizeText: organizeText,
+    diagnosePdfPage: diagnosePdfPage,
     searchLecture: searchLecture
   });
 })();
