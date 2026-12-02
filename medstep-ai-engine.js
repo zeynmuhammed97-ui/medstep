@@ -554,7 +554,8 @@
 
     pages.forEach(function (page) {
       const knownHeadingPattern = /(?:فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)\s*:\s*(?:Hemoglobin\s+Lepore|Combind\s+Disorders|Allergy\s*&\s*Hypersensitivity|Immediate\s+Reaction\s+Hypersensitivity|Anaphylaxis|Cytotoxic\s+Hypersensitivity|Immune-Complex\s+Hypersensitivity|Delayed\s+Reaction\s+Hypersensitivity)/giu;
-      const pageText = page.text.replace(/(ينتج\\s+عن)\\s*\\n\\s*ت(?=\\s*\\n)/u, "$1");\n      const rawLines = pageText.split("\n").flatMap(function (sourceLine) {
+      const pageText = page.text.replace(/(ينتج\s+عن)\s*\n\s*ت(?=\s*\n)/u, "$1");
+      const rawLines = pageText.split("\n").flatMap(function (sourceLine) {
         let line = sourceLine.trim();
         if (!line) return [""];
         // Remove decorative bullet-only lines and a stray glyph after "ينتج عن".
