@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261202-12" />
+  <link rel="stylesheet" href="style.css?v=20261202-13" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -89,6 +89,24 @@
 
   </aside>
 
+  <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
+    <section id="medstepAIDialog" class="medstep-ai-dialog" role="dialog" aria-modal="true" aria-labelledby="medstepAITitle">
+      <header class="medstep-ai-modal-header">
+        <div class="medstep-ai-modal-brand"><span class="medstep-ai-brand-mark" aria-hidden="true">✦</span><div><h2 id="medstepAITitle">MedStep AI</h2><p>مساحة البحث المحلي في محاضراتك</p></div></div>
+        <div class="medstep-ai-modal-actions"><button type="button" class="medstep-ai-window-btn" id="medstepAIFullscreenButton" onclick="toggleMedStepAIFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button><button type="button" class="icon-btn" onclick="closeMedStepAI()" aria-label="إغلاق MedStep AI">✕</button></div>
+      </header>
+      <div class="medstep-ai-workspace">
+        <aside class="medstep-ai-context-panel"><label for="medstepAILectureSelect">المحاضرة</label><select id="medstepAILectureSelect" onchange="medStepAISelectLecture(this.value)"><option value="">اختر محاضرة</option></select>
+          <div class="medstep-ai-context-card"><strong id="medstepAILectureName">لم يتم اختيار محاضرة</strong><span id="medstepAILectureSubject">اختر محاضرة من مكتبتك للبدء</span></div>
+          <div class="medstep-ai-index-row"><button type="button" class="btn btn-primary" id="medstepAIIndexButton" onclick="medStepAIIndexLecture(medStepAICurrentLectureId)" disabled>فهرسة المحاضرة</button><span class="medstep-ai-index-meta" id="medstepAIIndexMeta">الفهرسة مطلوبة قبل البحث.</span></div>
+          <p class="medstep-ai-privacy-note">تتم الفهرسة والبحث محلياً داخل متصفحك. لا تُرسل ملفاتك إلى خدمة خارجية.</p></aside>
+        <main class="medstep-ai-chat-panel"><div class="medstep-ai-chat-heading"><div><h3>محادثة المحاضرة</h3><p id="medstepAIStatus">اختر محاضرة مفهرسة للبحث في محتواها.</p></div></div>
+          <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"><p class="lecture-details-placeholder">اختر محاضرة من القائمة، ثم افهرسها لتبدأ البحث المحلي.</p></div>
+          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">ما الذي تريد معرفته من المحاضرة؟</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="500" placeholder="مثلاً: ما أسباب حدوث الاحتشاء؟" autocomplete="off" disabled><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
+          <p class="medstep-ai-local-disclaimer">يعرض MedStep AI مقاطع مسترجعة من نص المحاضرة، وليس إجابات مولّدة بنموذج لغوي.</p></main>
+      </div>
+    </section>
+  </div>
   <div id="pdfExtractorModal" class="pdf-extractor-modal" aria-hidden="true" onclick="if(event.target===this) closePdfExtractor()">
     <section class="pdf-extractor-dialog" role="dialog" aria-modal="true" aria-labelledby="pdfExtractorTitle">
       <header class="pdf-extractor-header">
@@ -121,6 +139,7 @@
 
       <div class="header-actions">
         <button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">▶ مراجعة البطاقات</button>
+        <button type="button" class="btn medstep-ai-launch-btn" onclick="openMedStepAI()">✦ MedStep AI</button>
         <label class="palette-switch" for="paletteSelect"><span>الهوية</span><select id="paletteSelect" aria-label="اختيار الهوية اللونية" onchange="setMedStepPalette(this.value)"><option value="professional">الأزرق الطبي</option><option value="elegant">التوتي الطبي</option></select></label>
         <button type="button" id="themeToggleBtn" class="icon-btn" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع">🌙</button>
       </div>
@@ -542,7 +561,7 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261202-18"></script>
+  <script src="app.js?v=20261202-19"></script>
   <script src="medstep-ai-engine.js?v=20261202-03"></script>
   <script src="smart-planner.js?v=20261202-05"></script>
   <script src="smart-planner-workflow.js?v=20261202-05"></script>
