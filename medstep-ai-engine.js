@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 32
+          engineVersion: 33
         });
       }
     };
@@ -597,12 +597,15 @@
         });
         return expanded;
       });
-      // Join a wrapped English heading when PDF.js split its final word.
+      // Join a wrapped English heading even when PDF.js inserted an empty line.
       for (let lineIndex = 1; lineIndex < rawLines.length; lineIndex++) {
-        if (/^Reaction$/i.test(rawLines[lineIndex]) && /Transfusion\s*$/i.test(rawLines[lineIndex - 1])) {
-          rawLines[lineIndex - 1] += " Reaction";
-          rawLines.splice(lineIndex, 1);
-          lineIndex--;
+        if (!/^Reaction$/i.test(rawLines[lineIndex])) continue;
+        let previousIndex = lineIndex - 1;
+        while (previousIndex >= 0 && !rawLines[previousIndex].trim()) previousIndex--;
+        if (previousIndex >= 0 && /Transfusion\s*$/i.test(rawLines[previousIndex])) {
+          rawLines[previousIndex] += " Reaction";
+          rawLines.splice(previousIndex + 1, lineIndex - previousIndex);
+          lineIndex = previousIndex;
         }
       }
 
@@ -649,13 +652,15 @@
           "الاضطرابات المشتركة"
         ];
         const transfusionHeadings = [
-          "االنحالل الحاد", "االنحالل المتأخر",
-          "الانحلال الحاد", "الانحلال المتأخر",
+          "االختالطات المناعية", "الاختلاطات المناعية",
+          "االختالطات غير المناعية", "االختاالطات غير المناعية", "الاختلاطات غير المناعية",
+          "االختالطات االنتانية", "االختالطات اإلنتانية", "الاختلاطات الإنتانية",
+          "االنحالل الحاد", "االنحالل المتأخر", "الانحلال الحاد", "الانحلال المتأخر",
           "االرتكاس الحموي غير االنحاللي", "االرتكاس االليرجائي", "االرتكاس التأقي",
           "األذية الرئوية الحادة المرتبطة بنقل الدم", "االذية الرئوية الحادة المرتبطة بنقل الدم",
           "متالزمة الطعم ضد الثوي", "الفرفرية بعد نقل الدم",
-          "زيادة العبء الحجمي", "انخفاض حرارة الجسم", "اضطراب الشوارد",
-          "فرط حمل الحديد", "هبوط الضغط", "العدوى الفيروسية", "العدوى الجرثومية",
+          "زيادة العبء الحجمي", "انخفاض حرارة الجسم", "اضطراب الشوارد", "فرط حمل الحديد",
+          "هبوط الضغط", "العدوى الفيروسية", "العدوى الجرثومية",
           "ماذا نقصد بالتمنيع األليلي", "ماذا نقصد بالتمنيع الاليلي"
         ];
         const normalizeHeadingLabel = value => value.normalize("NFKC")
