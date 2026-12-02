@@ -340,7 +340,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 37
+          engineVersion: 38
         });
       }
     };
