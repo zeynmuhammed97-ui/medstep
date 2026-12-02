@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 33
+          engineVersion: 34
         });
       }
     };
@@ -672,7 +672,7 @@
         };
         const knownMedicalHeading = knownMedicalHeadings.some(matchesHeading) ||
           transfusionHeadings.some(matchesHeading) || /^(?:I|II|III|IV|V)\s*[-–—]\s*\S/iu.test(line);
-        const knownParagraphLead = /^(?:يحدث\s+عند\s+أشخاص\s+مؤهبين|تؤدي\s+الاستجابة\s+المناعية\s+غير\s+الملائمة)/u.test(line);
+        const knownParagraphLead = /^(?:يحدث\s+عند\s+أشخاص\s+مؤهبين|تؤدي\s+الاستجابة\s+المناعية\s+غير\s+الملائمة|ويصادف\s+أكثر\s+عند|ويزداد\s+حدوثه\s+عند)/u.test(line);
         const looksLikeHeading = !knownParagraphLead && (
           knownMedicalHeading ||
           (shortLine && (
