@@ -4010,6 +4010,23 @@ let medStepAICurrentResults = [];
 let medStepAICurrentIndex = 0;
 let medStepAICurrentLectureId = "";
 
+function medStepAIFormatExcerpt(value) {
+  const lines = String(value || "").replace(/\r/g, "").split(/\n+/).map(line => line.trim()).filter(Boolean);
+  if (!lines.length) return '<p class="medstep-ai-excerpt-line">لا يوجد نص قابل للعرض في هذا المقطع.</p>';
+  return lines.map(line => {
+    const safe = escapeHTML(line);
+    const isBullet = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/.test(line);
+    const isEnglish = /^[\x00-\x7F]+$/.test(line) && /[A-Za-z]/.test(line);
+    const isHeading = !isBullet && line.length < 105 &&
+      (/[：:]$/.test(line) || /^[A-Z][A-Za-z0-9 ,()/-]{5,}$/.test(line) ||
+       /^[\u0600-\u06FF\s]{3,90}$/.test(line) && !/[،؛.!؟]/.test(line));
+    const direction = isEnglish ? ' dir="ltr" class="medstep-ai-excerpt-line is-english"' : ' dir="auto" class="medstep-ai-excerpt-line"';
+    if (isBullet) return '<div' + direction + '><span class="medstep-ai-excerpt-bullet" aria-hidden="true">•</span><span>' + safe.replace(/^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/, "") + '</span></div>';
+    if (isHeading) return '<h5' + direction + '>' + safe + '</h5>';
+    return '<p' + direction + '>' + safe + '</p>';
+  }).join("");
+}
+
 function medStepAIRenderConversation() {
   const box = document.getElementById("medstepAIResults");
   if (!box) return;
@@ -4017,13 +4034,14 @@ function medStepAIRenderConversation() {
     box.innerHTML = '<p class="lecture-details-placeholder">اكتب سؤالك لبدء المحادثة مع مساعد المحاضرة.</p>';
     return;
   }
-  box.innerHTML = medStepAIConversation.map((message, index) => {
+  box.innerHTML = medStepAIConversation.map(message => {
     if (message.role === "user") {
-      return '<div class="medstep-ai-chat-row is-user"><div class="medstep-ai-chat-bubble">' + escapeHTML(message.text) + '</div></div>';
+      return '<div class="medstep-ai-chat-row is-user"><div class="medstep-ai-chat-bubble" dir="auto">' + escapeHTML(message.text) + '</div></div>';
     }
     const page = Number(message.pageNumber);
     const sourceLabel = Number.isFinite(page) && page > 0 ? '<span>من المحاضرة · الصفحة ' + page.toLocaleString("ar") + '</span>' : '';
-    return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true">✦</div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">مساعد MedStep ' + sourceLabel + '</div><div class="medstep-ai-chat-bubble">' + escapeHTML(message.text) + '</div>' +
+    const qualityNote = message.hasReplacementChars ? '<div class="medstep-ai-quality-note">بعض الأحرف غير واضحة في النص المستخرج من ملف PDF.</div>' : '';
+    return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true">✦</div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">مساعد MedStep ' + sourceLabel + '</div><div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + medStepAIFormatExcerpt(message.text) + '</div>' + qualityNote +
       (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : '') +
       (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : '') +
       '</div></article>';
@@ -4040,6 +4058,7 @@ function medStepAIShowNextResult() {
     pageNumber: Number(item.pageNumber) || 1,
     text: item.text || "",
     matchedTerms: item.matchedTerms || [],
+    hasReplacementChars: /\uFFFD/.test(item.text || ""),
     hasMore: medStepAICurrentIndex < medStepAICurrentResults.length - 1
   });
   if (medStepAIConversation.length > 30) medStepAIConversation = medStepAIConversation.slice(-30);
@@ -4083,6 +4102,7 @@ async function medStepAISearchLecture(lectureId) {
         pageNumber: Number(item.pageNumber) || 1,
         text: item.text || "",
         matchedTerms: item.matchedTerms || [],
+        hasReplacementChars: /\uFFFD/.test(item.text || ""),
         hasMore: medStepAICurrentResults.length > 1
       });
     }
