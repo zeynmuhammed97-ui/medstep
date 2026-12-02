@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 29
+          engineVersion: 30
         });
       }
     };
@@ -540,8 +540,10 @@
         .replace(/[،,؛:]+$/u, "")
         .trim();
       const lastToken = lastPartNormalized.split(/\s+/u).pop() || "";
-      const pageConnectors = new Set(["من","في","على","إلى","الى","عن","مع","ب","ل","و","أن","إن","الذي","التي","بسبب","نتيجة","حتى","كما","فبعد","وبعد","وعند","فإذا","وإذا","فإن","وبالتالي","فمن","ومن"]);
-      const endsWithConnector = pageConnectors.has(lastToken) && !/[.!؟؛:]$/.test(lastPart);
+      const pageConnectors = new Set(["من","في","على","إلى","الى","عن","مع","ب","ل","و","أو","او","أن","إن","الذي","التي","بسبب","نتيجة","حتى","كما","فبعد","وبعد","وعند","فإذا","وإذا","فإن","وبالتالي","فمن","ومن"]);
+      const nextLooksLikeHeading = /^(?:(?:I|II|III|IV|V)\\s*[-–—]|[^:]{2,65}\\s*:\\s*[A-Z])/u.test(firstPart);
+      const endsWithConnector = (pageConnectors.has(lastToken) || /[,،]\\s*$/u.test(lastPart)) &&
+        !/[.!؟؛:]$/.test(lastPart) && !nextLooksLikeHeading;
       if (endsWithConnector) {
         previousParts[previousParts.length - 1] = lastPart + " " + firstPart;
         nextParts.shift();
@@ -634,9 +636,21 @@
           "خضاب ليبور",
           "الاضطرابات المشتركة"
         ];
+        const transfusionHeadings = [
+          "االنحالل الحاد", "االنحالل المتأخر",
+          "الانحلال الحاد", "الانحلال المتأخر",
+          "االرتكاس الحموي غير االنحاللي", "االرتكاس االليرجائي", "االرتكاس التأقي",
+          "األذية الرئوية الحادة المرتبطة بنقل الدم", "االذية الرئوية الحادة المرتبطة بنقل الدم",
+          "متالزمة الطعم ضد الثوي", "الفرفرية بعد نقل الدم",
+          "زيادة العبء الحجمي", "انخفاض حرارة الجسم", "اضطراب الشوارد",
+          "فرط حمل الحديد", "هبوط الضغط", "العدوى الفيروسية", "العدوى الجرثومية",
+          "ماذا نقصد بالتمنيع األليلي", "ماذا نقصد بالتمنيع الاليلي"
+        ];
         const knownMedicalHeading = knownMedicalHeadings.some(heading =>
           headingKey === heading || headingKey.startsWith(heading + ":") || headingKey.startsWith(heading + "：")
-        );
+        ) || transfusionHeadings.some(heading =>
+          headingKey === heading || headingKey.startsWith(heading + ":") || headingKey.startsWith(heading + "：")
+        ) || /^(?:I|II|III|IV|V)\\s*[-–—]\\s*\\S/iu.test(line);
         const knownParagraphLead = /^(?:يحدث\s+عند\s+أشخاص\s+مؤهبين|تؤدي\s+الاستجابة\s+المناعية\s+غير\s+الملائمة)/u.test(line);
         const looksLikeHeading = !knownParagraphLead && (
           knownMedicalHeading ||
