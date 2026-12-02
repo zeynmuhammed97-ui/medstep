@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261202-13" />
+  <link rel="stylesheet" href="style.css?v=20261202-14" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -92,7 +92,7 @@
   <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
     <section id="medstepAIDialog" class="medstep-ai-dialog" role="dialog" aria-modal="true" aria-labelledby="medstepAITitle">
       <header class="medstep-ai-modal-header">
-        <div class="medstep-ai-modal-brand"><span class="medstep-ai-brand-mark" aria-hidden="true">✦</span><div><h2 id="medstepAITitle">MedStep AI</h2><p>مساحة البحث المحلي في محاضراتك</p></div></div>
+        <div class="medstep-ai-modal-brand"><span class="medstep-ai-brand-mark" aria-hidden="true">✦</span><div><h2 id="medstepAITitle">MedStep AI</h2><p>مساعد دراسي محلي لتنظيم محتوى محاضراتك</p></div></div>
         <div class="medstep-ai-modal-actions"><button type="button" class="medstep-ai-window-btn" id="medstepAIFullscreenButton" onclick="toggleMedStepAIFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button><button type="button" class="icon-btn" onclick="closeMedStepAI()" aria-label="إغلاق MedStep AI">✕</button></div>
       </header>
       <div class="medstep-ai-workspace">
@@ -102,8 +102,8 @@
           <p class="medstep-ai-privacy-note">تتم الفهرسة والبحث محلياً داخل متصفحك. لا تُرسل ملفاتك إلى خدمة خارجية.</p></aside>
         <main class="medstep-ai-chat-panel"><div class="medstep-ai-chat-heading"><div><h3>محادثة المحاضرة</h3><p id="medstepAIStatus">اختر محاضرة مفهرسة للبحث في محتواها.</p></div></div>
           <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"><p class="lecture-details-placeholder">اختر محاضرة من القائمة، ثم افهرسها لتبدأ البحث المحلي.</p></div>
-          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">ما الذي تريد معرفته من المحاضرة؟</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="500" placeholder="مثلاً: ما أسباب حدوث الاحتشاء؟" autocomplete="off" disabled><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
-          <p class="medstep-ai-local-disclaimer">يعرض MedStep AI مقاطع مسترجعة من نص المحاضرة، وليس إجابات مولّدة بنموذج لغوي.</p></main>
+          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">اكتب طلبك للمحاضرة</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="500" placeholder="مثلاً: رتّب المحاضرة كاملة أو نظّم فقرة عن الاحتشاء" autocomplete="off" disabled><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
+          <p class="medstep-ai-local-disclaimer">يمكنك البحث أو طلب تنظيم فقرة أو المحاضرة كاملة. التنظيم محلي بنيوي ويحافظ على نص المصدر؛ لا يستخدم نموذجاً لغوياً خارجياً.</p></main>
       </div>
     </section>
   </div>
@@ -561,8 +561,8 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261202-19"></script>
-  <script src="medstep-ai-engine.js?v=20261202-03"></script>
+  <script src="app.js?v=20261202-20"></script>
+  <script src="medstep-ai-engine.js?v=20261202-04"></script>
   <script src="smart-planner.js?v=20261202-05"></script>
   <script src="smart-planner-workflow.js?v=20261202-05"></script>
   <script src="smart-planner-calendar.js?v=20261202-01"></script>
