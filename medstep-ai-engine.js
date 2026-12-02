@@ -377,6 +377,122 @@
     return true;
   }
 
+  function mergeChunkSequence(chunks) {
+    let output = "";
+    chunks.forEach(function (chunk) {
+      const next = String(chunk.text || "").trim();
+      if (!next) return;
+      if (!output) {
+        output = next;
+        return;
+      }
+
+      // Long chunks created from a single oversized paragraph overlap by
+      // CHUNK_OVERLAP characters. Remove only a strong exact overlap; otherwise
+      // preserve the source text rather than risk deleting meaningful content.
+      const maxOverlap = Math.min(CHUNK_OVERLAP, output.length, next.length);
+      let overlap = 0;
+      for (let size = maxOverlap; size >= 24; size--) {
+        if (output.slice(-size) === next.slice(0, size)) {
+          overlap = size;
+          break;
+        }
+      }
+      const remainder = next.slice(overlap).trim();
+      if (!remainder) return;
+      const previousChar = output.slice(-1);
+      const nextChar = remainder.charAt(0);
+      const needsSpace = previousChar && nextChar &&
+        !/\\s/.test(previousChar) && !/\\s/.test(nextChar) &&
+        !/[،؛:.(\\[{«]$/.test(previousChar) &&
+        !/^[،؛:.)\\]}»]/.test(nextChar);
+      output += (needsSpace ? " " : "") + remainder;
+    });
+    return output.trim();
+  }
+
+  async function getLectureContent(lectureId) {
+    const id = String(lectureId || "").trim();
+    if (!id) throw new Error("معرّف المحاضرة غير صالح.");
+    const database = await openDatabase();
+
+    const result = await new Promise(function (resolve, reject) {
+      const transaction = database.transaction([CHUNK_STORE, META_STORE], "readonly");
+      const chunkRequest = transaction.objectStore(CHUNK_STORE)
+        .index("lectureId").getAll(IDBKeyRange.only(id));
+      const metaRequest = transaction.objectStore(META_STORE).get(id);
+      let chunks;
+      let metadata;
+      let chunksReady = false;
+      let metadataReady = false;
+
+      function finishIfReady() {
+        if (!chunksReady || !metadataReady) return;
+        const pageCount = Number(metadata && metadata.pageCount) || 0;
+        const byPage = new Map();
+        (chunks || []).forEach(function (chunk) {
+          const page = Number(chunk.pageNumber) || 1;
+          if (!byPage.has(page)) byPage.set(page, []);
+          byPage.get(page).push(chunk);
+        });
+
+        const pages = [];
+        for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+          const pageChunks = (byPage.get(pageNumber) || []).slice().sort(function (a, b) {
+            const aIndex = Number(String(a.id || "").split(":").pop()) || 0;
+            const bIndex = Number(String(b.id || "").split(":").pop()) || 0;
+            return aIndex - bIndex;
+          });
+          pages.push({
+            pageNumber: pageNumber,
+            text: mergeChunkSequence(pageChunks),
+            chunkCount: pageChunks.length
+          });
+        }
+
+        const fullText = pages.map(function (page) {
+          return "— الصفحة " + page.pageNumber + " —\\n" + (page.text || "");
+        }).join("\\n\\n");
+
+        resolve({
+          lectureId: id,
+          name: String((metadata && metadata.name) || ""),
+          subject: String((metadata && metadata.subject) || ""),
+          pageCount: pageCount,
+          chunkCount: (chunks || []).length,
+          characterCount: fullText.length,
+          pages: pages,
+          text: fullText
+        });
+      }
+
+      chunkRequest.onsuccess = function () {
+        chunks = chunkRequest.result || [];
+        chunksReady = true;
+        finishIfReady();
+      };
+      metaRequest.onsuccess = function () {
+        metadata = metaRequest.result || null;
+        metadataReady = true;
+        finishIfReady();
+      };
+      chunkRequest.onerror = function () {
+        reject(chunkRequest.error || new Error("تعذّر قراءة مقاطع المحاضرة."));
+      };
+      metaRequest.onerror = function () {
+        reject(metaRequest.error || new Error("تعذّر قراءة بيانات المحاضرة."));
+      };
+      transaction.onerror = function () {
+        reject(transaction.error || new Error("تعذّر استرجاع المحاضرة كاملة."));
+      };
+    });
+
+    if (!result.pageCount || !result.chunkCount) {
+      throw new Error("لا توجد محاضرة مفهرسة بهذا المعرّف. افهرس المحاضرة أولاً.");
+    }
+    return result;
+  }
+
   function searchTermForms(term) {
     const forms = new Set([term]);
     if (term.length > 4 && term.startsWith("ال")) forms.add(term.slice(2));
@@ -493,6 +609,7 @@
     getLectureStatus: getLectureStatus,
     getIndexedLectureIds: getIndexedLectureIds,
     deleteLectureIndex: deleteLectureIndex,
+    getLectureContent: getLectureContent,
     searchLecture: searchLecture
   });
 })();
