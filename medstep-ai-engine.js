@@ -122,23 +122,25 @@
   }
 
   function extractPageText(items) {
+    // Keep every PDF.js text item atomic. In particular, never estimate
+    // character-level gaps inside an LTR run: PDF.js has already decoded it.
     const positioned = (items || [])
       .filter(function (item) {
         return item && typeof item.str === "string" && item.str.trim();
       })
-      .map(function (item) {
+      .map(function (item, index) {
         return {
           text: item.str,
           x: Number(item.transform && item.transform[4]) || 0,
           y: Number(item.transform && item.transform[5]) || 0,
           width: Math.abs(Number(item.width)) || 0,
           height: Math.abs(Number(item.transform && item.transform[3])) || Number(item.height) || 10,
-          dir: item.dir === "rtl" ? "rtl" : "ltr"
+          dir: item.dir === "rtl" ? "rtl" : "ltr",
+          index: index
         };
       });
 
     const lines = [];
-    positioned.sort(function (a, b) { return b.y - a.y; });
     positioned.forEach(function (item) {
       const tolerance = Math.max(1.5, Math.min(4, item.height * 0.24));
       let line = lines.find(function (candidate) {
@@ -154,12 +156,12 @@
 
     lines.sort(function (a, b) { return b.y - a.y; });
     const renderedLines = lines.map(function (line) {
-      // PDF.js already provides mixed RTL/LTR runs in logical reading order.
-      // Preserve that order; geometry is used only to infer spaces.
-      const ordered = line.items;
-
+      // PDF.js item order is retained. Geometry is consulted only between
+      // complete items, never within a word or an LTR phrase.
+      const ordered = line.items.slice().sort(function (a, b) { return a.index - b.index; });
       let output = "";
       let previous = null;
+
       ordered.forEach(function (item) {
         const part = item.text;
         if (!part) return;
@@ -168,14 +170,28 @@
           previous = item;
           return;
         }
-        const gap = previous.dir === "ltr" && item.dir === "ltr"
-          ? item.x - (previous.x + previous.width)
-          : previous.x - (item.x + item.width);
+
+        const previousText = output;
+        const leftChar = previousText.slice(-1);
+        const rightChar = part.charAt(0);
+        const hasBoundarySpace = /\\s$/.test(previousText) || /^\\s/.test(part);
         const punctuationOnly = /^[،؛.!?:)\\]}»]+$/.test(part.trim());
-        const height = Math.max(previous.height, item.height);
-        const gapThreshold = Math.max(1.2, Math.min(3.5, height * 0.22));
-        const hasBoundarySpace = /\\s$/.test(output) || /^\\s/.test(part);
-        const needsSpace = !punctuationOnly && !hasBoundarySpace && gap > gapThreshold;
+        let needsSpace = false;
+
+        if (!hasBoundarySpace && !punctuationOnly && leftChar && rightChar) {
+          if (previous.dir === "ltr" && item.dir === "ltr") {
+            const gap = item.x - (previous.x + previous.width);
+            needsSpace = gap > Math.max(1.2, Math.min(3.5, Math.max(previous.height, item.height) * 0.22));
+          } else if (previous.dir === "rtl" && item.dir === "rtl") {
+            const gap = previous.x - (item.x + item.width);
+            needsSpace = gap > Math.max(1.2, Math.min(3.5, Math.max(previous.height, item.height) * 0.22));
+          } else {
+            // Mixed-direction boundary: add a separator only between
+            // word-like items; do not reorder or split either item.
+            needsSpace = /[\\p{L}\\p{N}]$/u.test(leftChar) && /^[\\p{L}\\p{N}]/u.test(rightChar);
+          }
+        }
+
         output += (needsSpace ? " " : "") + part;
         previous = item;
       });
@@ -192,7 +208,7 @@
       if (index > 0) {
         const previous = renderedLines[index - 1];
         const verticalGap = previous.y - line.y;
-        result += verticalGap > Math.max(previous.height, line.height) * 1.4 ? "\n\n" : "\n";
+        result += verticalGap > Math.max(previous.height, line.height) * 1.4 ? "\\n\\n" : "\\n";
       }
       result += line.text;
     });
@@ -306,7 +322,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 4
+          engineVersion: 5
         });
       }
     };
