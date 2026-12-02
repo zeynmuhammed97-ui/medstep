@@ -1,0 +1,358 @@
+(function () {
+  "use strict";
+
+  const ENGINE_VERSION = 1;
+  const TERMINAL_PUNCTUATION = /[.!؟؛:…»”'")\]}]$/u;
+  const WORD_START = /^[\p{L}\p{N}]/u;
+  const WORD_END = /[\p{L}\p{N}]$/u;
+
+  function median(values) {
+    const sorted = values.filter(Number.isFinite).slice().sort(function (a, b) { return a - b; });
+    if (!sorted.length) return 0;
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  }
+
+  function cleanText(value) {
+    return String(value || "")
+      .replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "")
+      .replace(/[ \t]+/g, " ")
+      .trim();
+  }
+
+  function itemMetrics(item, index, styles) {
+    const transform = item.transform || [];
+    const a = Number(transform[0]) || 0;
+    const b = Number(transform[1]) || 0;
+    const c = Number(transform[2]) || 0;
+    const d = Number(transform[3]) || 0;
+    const fontSize = Math.max(1, Math.hypot(a, b) || Math.hypot(c, d) || Math.abs(d) || Number(item.height) || 10);
+    const style = styles && styles[item.fontName] ? styles[item.fontName] : {};
+    const fontName = String(item.fontName || "");
+    const family = String(style.fontFamily || "");
+    const bold = /bold|black|heavy|demi|semibold/i.test(fontName + " " + family);
+    return {
+      text: String(item.str || ""),
+      x: Number(transform[4]) || 0,
+      y: Number(transform[5]) || 0,
+      width: Math.abs(Number(item.width)) || 0,
+      height: Math.max(fontSize, Math.abs(Number(item.height)) || 0),
+      fontSize: fontSize,
+      fontName: fontName,
+      fontFamily: family,
+      bold: bold,
+      dir: item.dir === "rtl" ? "rtl" : "ltr",
+      hasEOL: Boolean(item.hasEOL),
+      index: index
+    };
+  }
+
+  function groupItemsIntoLines(items) {
+    const lines = [];
+    items.forEach(function (item) {
+      const tolerance = Math.max(1.1, Math.min(3.8, item.fontSize * 0.23));
+      let best = null;
+      let bestDistance = Infinity;
+      lines.forEach(function (line) {
+        const distance = Math.abs(line.y - item.y);
+        const lineTolerance = Math.max(tolerance, Math.min(4.2, line.fontSize * 0.25));
+        if (distance <= lineTolerance && distance < bestDistance) {
+          best = line;
+          bestDistance = distance;
+        }
+      });
+      if (!best) {
+        best = { y: item.y, fontSize: item.fontSize, items: [], firstIndex: item.index };
+        lines.push(best);
+      }
+      best.items.push(item);
+      best.y = best.items.reduce(function (sum, part) { return sum + part.y; }, 0) / best.items.length;
+      best.fontSize = median(best.items.map(function (part) { return part.fontSize; }));
+      best.firstIndex = Math.min(best.firstIndex, item.index);
+    });
+
+    return lines.sort(function (a, b) {
+      if (Math.abs(a.y - b.y) > 1) return b.y - a.y;
+      return a.firstIndex - b.firstIndex;
+    });
+  }
+
+  function joinLineItems(items) {
+    const ordered = items.slice().sort(function (a, b) { return a.index - b.index; });
+    let text = "";
+    let previous = null;
+    ordered.forEach(function (item) {
+      const part = item.text;
+      if (!part) return;
+      if (!previous) {
+        text = part;
+        previous = item;
+        return;
+      }
+      const left = text.slice(-1);
+      const right = part.charAt(0);
+      const hasSpace = /\s$/u.test(text) || /^\s/u.test(part);
+      const punctuationOnly = /^[،؛.!?:)\]}»]+$/u.test(part.trim());
+      let addSpace = false;
+      if (!hasSpace && left && right && !punctuationOnly) {
+        const leftWord = WORD_END.test(left);
+        const rightWord = WORD_START.test(right);
+        if (leftWord && rightWord) {
+          if (previous.dir === item.dir && previous.dir === "ltr") {
+            const gap = item.x - (previous.x + previous.width);
+            addSpace = gap > Math.max(1.2, previous.fontSize * 0.16);
+          } else if (previous.dir === item.dir && previous.dir === "rtl") {
+            const gap = previous.x - (item.x + item.width);
+            addSpace = gap > Math.max(1.2, previous.fontSize * 0.16);
+          } else {
+            addSpace = true;
+          }
+        } else if (leftWord && /^[([{«]/u.test(right)) {
+          addSpace = true;
+        }
+      }
+      text += (addSpace ? " " : "") + part;
+      previous = item;
+    });
+    return cleanText(text)
+      .replace(/([،؛])(?=[\p{L}\p{N}])/gu, "$1 ")
+      .replace(/([:：])(?=[\p{L}\p{N}])/gu, "$1 ");
+  }
+
+  function lineBounds(line) {
+    const left = Math.min.apply(null, line.items.map(function (item) { return item.x; }));
+    const right = Math.max.apply(null, line.items.map(function (item) { return item.x + item.width; }));
+    return { left: left, right: right, width: Math.max(0, right - left) };
+  }
+
+  function classifyLine(line, context) {
+    const text = line.text;
+    const trimmed = text.trim();
+    const bounds = lineBounds(line);
+    const length = trimmed.length;
+    const endsSentence = TERMINAL_PUNCTUATION.test(trimmed);
+    const hasMarker = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s+|\d+[.)]\s+|[أ-ي][.)]\s+)/u.test(trimmed);
+    const markerOnly = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—])$/u.test(trimmed);
+    const boldRatio = line.items.filter(function (item) { return item.bold; }).length / Math.max(1, line.items.length);
+    const sizeRatio = line.fontSize / Math.max(1, context.bodyFontSize);
+    const gapBefore = Number(line.gapBefore) || 0;
+    const gapAfter = Number(line.gapAfter) || 0;
+
+    if (!trimmed || markerOnly) return { type: "empty", confidence: 1 };
+    if (hasMarker) return { type: "bullet", confidence: 0.98 };
+
+    let headingScore = 0;
+    const signals = [];
+    if (sizeRatio >= 1.32) { headingScore += 3; signals.push("larger-font"); }
+    else if (sizeRatio >= 1.17) { headingScore += 2; signals.push("larger-font"); }
+    else if (sizeRatio >= 1.08) { headingScore += 1; signals.push("slightly-larger-font"); }
+
+    if (boldRatio >= 0.65) { headingScore += 1.8; signals.push("bold"); }
+    else if (boldRatio >= 0.35) { headingScore += 0.8; signals.push("partly-bold"); }
+
+    if (gapBefore >= context.bodyFontSize * 0.72) { headingScore += 0.8; signals.push("space-before"); }
+    if (gapAfter >= context.bodyFontSize * 0.58) { headingScore += 0.5; signals.push("space-after"); }
+
+    if (length <= 72) { headingScore += 0.45; signals.push("short-line"); }
+    else if (length > 145) headingScore -= 1.5;
+
+    if (endsSentence) headingScore -= 1.2;
+    if (/[،,؛،]\s*$/u.test(trimmed)) headingScore -= 0.7;
+    if (context.pageWidth > 0) {
+      const center = (bounds.left + bounds.right) / 2;
+      const pageCenter = context.pageWidth / 2;
+      const centered = Math.abs(center - pageCenter) <= context.pageWidth * 0.12;
+      if (centered && length <= 100) { headingScore += 0.7; signals.push("centered"); }
+    }
+
+    if (headingScore >= 3.45 && !endsSentence) {
+      return { type: "heading", confidence: Math.min(0.96, 0.58 + headingScore * 0.07), signals: signals };
+    }
+    return { type: "text", confidence: Math.max(0.52, 0.92 - Math.max(0, headingScore) * 0.08), signals: signals };
+  }
+
+  function extractPageLayout(items, styles, pageWidth) {
+    const positioned = (items || []).filter(function (item) {
+      return item && typeof item.str === "string" && item.str.trim();
+    }).map(function (item, index) {
+      return itemMetrics(item, index, styles || {});
+    });
+    if (!positioned.length) return { text: "", lines: [], stats: { itemCount: 0, lineCount: 0, headingCount: 0, bulletCount: 0 } };
+
+    const rawLines = groupItemsIntoLines(positioned).map(function (line) {
+      line.text = joinLineItems(line.items);
+      line.bounds = lineBounds(line);
+      line.fontSize = median(line.items.map(function (item) { return item.fontSize; })) || 10;
+      line.boldRatio = line.items.filter(function (item) { return item.bold; }).length / Math.max(1, line.items.length);
+      return line;
+    }).filter(function (line) { return Boolean(line.text); });
+
+    const lineGaps = [];
+    for (let i = 0; i < rawLines.length - 1; i++) {
+      lineGaps.push(Math.max(0, rawLines[i].y - rawLines[i + 1].y));
+    }
+    const typicalGap = median(lineGaps.filter(function (gap) { return gap > 0; })) || median(rawLines.map(function (line) { return line.fontSize; })) * 1.2;
+    const bodyFontSize = median(rawLines.filter(function (line) {
+      return line.text.length > 24 && line.boldRatio < 0.8;
+    }).map(function (line) { return line.fontSize; })) || median(rawLines.map(function (line) { return line.fontSize; })) || 10;
+    const effectivePageWidth = Number(pageWidth) || Math.max.apply(null, positioned.map(function (item) { return item.x + item.width; }));
+
+    rawLines.forEach(function (line, index) {
+      line.gapBefore = index === 0 ? 0 : Math.max(0, rawLines[index - 1].y - line.y - rawLines[index - 1].fontSize);
+      line.gapAfter = index === rawLines.length - 1 ? 0 : Math.max(0, line.y - rawLines[index + 1].y - line.fontSize);
+      line.classification = classifyLine(line, { bodyFontSize: bodyFontSize, pageWidth: effectivePageWidth });
+      line.verticalGapFromPrevious = index === 0 ? 0 : rawLines[index - 1].y - line.y;
+    });
+
+    const outputBlocks = [];
+    let paragraphLines = [];
+    function flushParagraph() {
+      if (!paragraphLines.length) return;
+      const value = paragraphLines.map(function (line) { return line.text; }).join(" ").replace(/\s+/g, " ").trim();
+      if (value) outputBlocks.push({ type: "paragraph", text: value });
+      paragraphLines = [];
+    }
+
+    rawLines.forEach(function (line, index) {
+      const type = line.classification.type;
+      if (type === "empty") return;
+      if (type === "heading" || type === "bullet") {
+        flushParagraph();
+        outputBlocks.push({ type: type, text: line.text, confidence: line.classification.confidence });
+        return;
+      }
+
+      const previous = rawLines[index - 1];
+      const largeGap = previous && line.verticalGapFromPrevious > Math.max(typicalGap * 1.48, bodyFontSize * 1.72);
+      const startsLikeContinuation = /^[،؛,.%)\]}]/u.test(line.text);
+      if (largeGap && paragraphLines.length && !startsLikeContinuation) flushParagraph();
+      paragraphLines.push(line);
+    });
+    flushParagraph();
+
+    const headingCount = outputBlocks.filter(function (block) { return block.type === "heading"; }).length;
+    const bulletCount = outputBlocks.filter(function (block) { return block.type === "bullet"; }).length;
+    const text = outputBlocks.map(function (block) {
+      if (block.type === "heading") return "## " + block.text.replace(/^#+\s*/, "");
+      if (block.type === "bullet") return "- " + block.text.replace(/^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s*|\d+[.)]\s*|[أ-ي][.)]\s*)/u, "").trim();
+      return block.text;
+    }).join("\n\n");
+
+    return {
+      text: text,
+      blocks: outputBlocks,
+      lines: rawLines.map(function (line) {
+        return {
+          text: line.text,
+          y: Math.round(line.y * 100) / 100,
+          fontSize: Math.round(line.fontSize * 100) / 100,
+          boldRatio: Math.round(line.boldRatio * 100) / 100,
+          gapBefore: Math.round(line.gapBefore * 100) / 100,
+          gapAfter: Math.round(line.gapAfter * 100) / 100,
+          type: line.classification.type,
+          confidence: Math.round((line.classification.confidence || 0) * 100) / 100,
+          signals: line.classification.signals || []
+        };
+      }),
+      stats: {
+        itemCount: positioned.length,
+        lineCount: rawLines.length,
+        headingCount: headingCount,
+        bulletCount: bulletCount,
+        paragraphCount: outputBlocks.filter(function (block) { return block.type === "paragraph"; }).length,
+        bodyFontSize: Math.round(bodyFontSize * 100) / 100,
+        typicalLineGap: Math.round(typicalGap * 100) / 100
+      }
+    };
+  }
+
+  function organizeStoredText(sourceText) {
+    const source = String(sourceText || "").replace(/\r/g, "").replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "").trim();
+    if (!source) return { text: "", pageCount: 0, headingCount: 0, bulletCount: 0, paragraphCount: 0 };
+
+    const pagePattern = /(?:^|\n)\s*[—–-]\s*الصفحة\s+(\d+)\s*[—–-]\s*(?:\n|$)/g;
+    const markers = [];
+    let match;
+    while ((match = pagePattern.exec(source)) !== null) {
+      markers.push({ number: Number(match[1]), start: match.index, bodyStart: pagePattern.lastIndex });
+    }
+    const pages = markers.length ? markers.map(function (entry, index) {
+      return {
+        number: entry.number,
+        text: source.slice(entry.bodyStart, index + 1 < markers.length ? markers[index + 1].start : source.length).trim()
+      };
+    }) : [{ number: 0, text: source }];
+
+    let headingCount = 0;
+    let bulletCount = 0;
+    let paragraphCount = 0;
+    const rendered = pages.map(function (page) {
+      const lines = page.text.split("\n");
+      const output = [];
+      let paragraph = [];
+      function flush() {
+        const value = paragraph.join(" ").replace(/\s+/g, " ").trim();
+        if (value) {
+          output.push(value);
+          paragraphCount++;
+        }
+        paragraph = [];
+      }
+      lines.forEach(function (raw) {
+        const line = cleanText(raw);
+        if (!line) { flush(); return; }
+        if (/^#{1,6}\s+/.test(line)) {
+          flush();
+          output.push("## " + line.replace(/^#{1,6}\s+/, "").trim());
+          headingCount++;
+          return;
+        }
+        if (/^(?:[-*+]\s+|[•●▪◦✓✔➢➤❖◆►]\s*)/.test(line)) {
+          flush();
+          output.push("- " + line.replace(/^(?:[-*+]\s+|[•●▪◦✓✔➢➤❖◆►]\s*)/, "").trim());
+          bulletCount++;
+          return;
+        }
+        paragraph.push(line);
+      });
+      flush();
+      return { number: page.number, text: output.join("\n\n") };
+    });
+
+    // Join only a clear sentence continuation across a page boundary.
+    for (let i = 0; i < rendered.length - 1; i++) {
+      const current = rendered[i];
+      const next = rendered[i + 1];
+      const currentLines = current.text.split("\n\n").filter(Boolean);
+      const nextLines = next.text.split("\n\n").filter(Boolean);
+      if (!currentLines.length || !nextLines.length) continue;
+      const last = currentLines[currentLines.length - 1];
+      const first = nextLines[0];
+      const isStructured = /^##\s|^-\s/.test(last) || /^##\s|^-\s/.test(first);
+      if (!isStructured && !TERMINAL_PUNCTUATION.test(last) && first.length > 12) {
+        currentLines[currentLines.length - 1] = last + " " + first;
+        nextLines.shift();
+        current.text = currentLines.join("\n\n");
+        next.text = nextLines.join("\n\n");
+      }
+    }
+
+    const text = rendered.map(function (page) {
+      return (page.number ? "— الصفحة " + page.number + " —\n" : "") + page.text;
+    }).join("\n\n").trim();
+
+    return {
+      text: text,
+      pageCount: pages.length,
+      headingCount: headingCount,
+      bulletCount: bulletCount,
+      paragraphCount: paragraphCount
+    };
+  }
+
+  window.MedStepAILayoutEngine = Object.freeze({
+    version: ENGINE_VERSION,
+    extractPageLayout: extractPageLayout,
+    organizeStoredText: organizeStoredText
+  });
+})();
