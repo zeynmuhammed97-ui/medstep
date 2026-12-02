@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 27
+          engineVersion: 28
         });
       }
     };
@@ -616,8 +616,20 @@
           return;
         }
         const shortLine = line.length <= 78;
-        const headingKey = line.replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
-        const knownMedicalHeading = /^(?:فرط\s+الحساسية\s+(?:والارج|العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر|المتاخر)|(?:التأق|التاق)|خضاب\s+ليبور|الاضطرابات\s+المشتركة)(?:\s*[:：].*)?$/iu.test(headingKey);
+        const headingKey = line.normalize("NFKC").replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
+        const knownMedicalHeadings = [
+          "فرط الحساسية العاجل",
+          "فرط الحساسية السام للخلايا",
+          "فرط الحساسية بالمعقد المناعي",
+          "فرط الحساسية المتأخر",
+          "فرط الحساسية والارج",
+          "التاق",
+          "خضاب ليبور",
+          "الاضطرابات المشتركة"
+        ];
+        const knownMedicalHeading = knownMedicalHeadings.some(heading =>
+          headingKey === heading || headingKey.startsWith(heading + ":") || headingKey.startsWith(heading + "：")
+        );
         const knownParagraphLead = /^(?:يحدث\s+عند\s+أشخاص\s+مؤهبين|تؤدي\s+الاستجابة\s+المناعية\s+غير\s+الملائمة)/u.test(line);
         const looksLikeHeading = !knownParagraphLead && (
           knownMedicalHeading ||
