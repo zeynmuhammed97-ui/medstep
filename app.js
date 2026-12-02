@@ -3877,6 +3877,22 @@ function renderLectureDetails() {
       <div class="lecture-quiz-history">${lectureQuizResults.slice(0,5).map(result => `<div><span>${escapeHTML(new Date(result.completedAt).toLocaleDateString("ar"))}</span><strong>${result.score}/${result.total} · ${result.percentage}%</strong></div>`).join("")}</div>`
       : '<p class="lecture-details-empty">لم تُسجّل نتائج لهذه المحاضرة بعد. أجرِ اختباراً مرتبطاً بها لتظهر نتائجك هنا.</p>'}
     </section>
+    <section class="lecture-details-section medstep-ai-section" id="medstepAISection" data-lecture-id="${escapeAttr(lecture.id)}">
+      <div class="lecture-details-section-head"><h4>✨ MedStep AI · مساعد المحاضرة</h4><span class="lecture-details-count" id="medstepAIStatus">غير مفهرسة</span></div>
+      <p class="lecture-details-muted">يفهرس نص المحاضرة محلياً على جهازك، ثم يبحث عن المقاطع الأقرب لسؤالك مع إظهار أرقام الصفحات. لا تُرسل المحاضرة إلى أي خدمة خارجية.</p>
+      <div class="medstep-ai-index-row">
+        <button type="button" class="btn btn-primary" id="medstepAIIndexButton" onclick="medStepAIIndexLecture(&quot;${escapeAttr(lecture.id)}&quot;)" ${fileAvailable ? "" : "disabled"}>فهرسة المحاضرة</button>
+        <span class="medstep-ai-index-meta" id="medstepAIIndexMeta">الفهرسة مطلوبة قبل البحث.</span>
+      </div>
+      <form class="medstep-ai-search-form" onsubmit="event.preventDefault();medStepAISearchLecture(&quot;${escapeAttr(lecture.id)}&quot;)">
+        <label for="medstepAIQuestion">ما الذي تريد معرفته من المحاضرة؟</label>
+        <div class="medstep-ai-search-controls">
+          <input id="medstepAIQuestion" type="search" maxlength="500" placeholder="مثلاً: ما أسباب حدوث الاحتشاء؟" autocomplete="off">
+          <button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>ابحث</button>
+        </div>
+      </form>
+      <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"><p class="lecture-details-placeholder">بعد فهرسة المحاضرة، اكتب سؤالك لعرض المقاطع ذات الصلة.</p></div>
+    </section>
     <section class="lecture-details-section lecture-summary-editor">
       <div class="lecture-details-section-head"><h4>📝 ملخص المحاضرة</h4><span class="lecture-details-count" id="lectureSummaryStatus">قابل للتحرير</span></div>
       <p class="lecture-details-muted">اكتب أهم الأفكار والنقاط التي تريد تذكرها. يُحفظ الملخص في هذا المتصفح ويمكنك تعديله لاحقاً.</p>
@@ -3908,9 +3924,121 @@ function renderLectureDetails() {
     ${renderLectureDetailsGroup("🗓️ مهام الدراسة", linkedTasks.length, linkedTasks.map(task => `<article class="lecture-details-row ${task.completed ? "is-completed" : ""}"><div><strong>${escapeHTML(task.title || "مهمة دراسية")}</strong><small>${Math.max(0, Number(task.duration) || 0)} دقيقة · الموعد: ${escapeHTML(task.date || "غير محدد")}</small></div><button type="button" class="btn-small-ghost" onclick="toggleStudyTask('${escapeAttr(task.id)}');renderLectureDetails()">${task.completed ? "إلغاء الإنجاز" : "تم الإنجاز"}</button></article>`).join(""), "لا توجد مهام مرتبطة بهذه المحاضرة.")}
   `;
   const summaryInput = document.getElementById("lectureSummaryInput"), summaryStatus = document.getElementById("lectureSummaryStatus"), summarySavedAt = document.getElementById("lectureSummarySavedAt");
+  medStepAIRefreshLectureStatus(lecture.id);
   if (summaryInput) summaryInput.value = savedSummary?.text || "";
   if (summaryStatus) summaryStatus.textContent = savedSummary ? "محفوظ" : "قابل للتحرير";
   if (summarySavedAt && savedSummary?.updatedAt) summarySavedAt.textContent = "آخر حفظ: " + new Date(savedSummary.updatedAt).toLocaleString("ar");
+}
+
+// =====================================
+// MedStep AI — local lecture indexing and retrieval
+// =====================================
+async function medStepAIIndexLecture(lectureId) {
+  const id = String(lectureId);
+  const lecture = lectures.find(item => String(item.id) === id);
+  const section = document.getElementById("medstepAISection");
+  if (!lecture || !section || section.dataset.lectureId !== id) return;
+  const button = document.getElementById("medstepAIIndexButton");
+  const status = document.getElementById("medstepAIStatus");
+  const meta = document.getElementById("medstepAIIndexMeta");
+  const searchButton = document.getElementById("medstepAISearchButton");
+  const source = lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl;
+  if (!source) {
+    if (meta) meta.textContent = "الملف غير متاح. أعد رفع المحاضرة من جهازك أولاً.";
+    return;
+  }
+  if (!window.MedStepAIEngine) {
+    if (meta) meta.textContent = "محرك MedStep AI لم يحمّل. حدّث الصفحة وحاول مجدداً.";
+    return;
+  }
+  if (button) { button.disabled = true; button.textContent = "جارٍ فهرسة المحاضرة…"; }
+  if (status) status.textContent = "قيد الفهرسة";
+  if (meta) meta.textContent = "يجري استخراج النص وتقسيمه حسب الصفحات. اترك الصفحة مفتوحة.";
+  if (searchButton) searchButton.disabled = true;
+  try {
+    const result = await window.MedStepAIEngine.indexPdf(id, source, {
+      name: lecture.name || "",
+      subject: lecture.subject || "",
+      sourceName: lecture.name || ""
+    });
+    if (!document.getElementById("medstepAISection") || document.getElementById("medstepAISection").dataset.lectureId !== id) return;
+    if (status) status.textContent = "مفهرسة";
+    if (meta) meta.textContent = result.pageCount + " صفحة · " + result.chunkCount + " مقطع · " + result.characterCount.toLocaleString("ar") + " حرف";
+    if (searchButton) searchButton.disabled = false;
+    const results = document.getElementById("medstepAIResults");
+    if (results) results.innerHTML = '<p class="lecture-details-placeholder">اكتملت الفهرسة. اكتب سؤالاً للبحث داخل المحاضرة.</p>';
+  } catch (error) {
+    console.error("MedStep AI indexing error:", error);
+    if (status) status.textContent = "تعذّرت الفهرسة";
+    if (meta) meta.textContent = error && error.message ? error.message : "حدث خطأ غير متوقع أثناء الفهرسة.";
+  } finally {
+    const currentButton = document.getElementById("medstepAIIndexButton");
+    if (currentButton && document.getElementById("medstepAISection")?.dataset.lectureId === id) {
+      currentButton.disabled = !source;
+      currentButton.textContent = "إعادة فهرسة المحاضرة";
+    }
+  }
+}
+
+async function medStepAIRefreshLectureStatus(lectureId) {
+  const id = String(lectureId);
+  if (!window.MedStepAIEngine) return;
+  try {
+    const record = await window.MedStepAIEngine.getLectureStatus(id);
+    const section = document.getElementById("medstepAISection");
+    if (!section || section.dataset.lectureId !== id) return;
+    const status = document.getElementById("medstepAIStatus");
+    const meta = document.getElementById("medstepAIIndexMeta");
+    const searchButton = document.getElementById("medstepAISearchButton");
+    if (record) {
+      if (status) status.textContent = "مفهرسة";
+      if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
+      if (searchButton) searchButton.disabled = false;
+    } else {
+      if (status) status.textContent = "غير مفهرسة";
+      if (meta) meta.textContent = "الفهرسة مطلوبة قبل البحث.";
+      if (searchButton) searchButton.disabled = true;
+    }
+  } catch (error) {
+    const meta = document.getElementById("medstepAIIndexMeta");
+    if (meta) meta.textContent = "تعذّر قراءة حالة الفهرسة المحلية.";
+  }
+}
+
+async function medStepAISearchLecture(lectureId) {
+  const id = String(lectureId);
+  const question = document.getElementById("medstepAIQuestion")?.value.trim() || "";
+  const resultsBox = document.getElementById("medstepAIResults");
+  const button = document.getElementById("medstepAISearchButton");
+  if (!resultsBox || !question) {
+    if (resultsBox) resultsBox.innerHTML = '<p class="lecture-details-placeholder">اكتب سؤالاً أولاً.</p>';
+    return;
+  }
+  if (!window.MedStepAIEngine) {
+    resultsBox.innerHTML = '<p class="lecture-details-placeholder">محرك البحث غير متاح حالياً. حدّث الصفحة وحاول مجدداً.</p>';
+    return;
+  }
+  if (button) { button.disabled = true; button.textContent = "جارٍ البحث…"; }
+  resultsBox.innerHTML = '<p class="lecture-details-placeholder">نبحث في المقاطع المفهرسة محلياً…</p>';
+  try {
+    const results = await window.MedStepAIEngine.searchLecture(id, question, { limit: 8 });
+    if (!document.getElementById("medstepAISection") || document.getElementById("medstepAISection").dataset.lectureId !== id) return;
+    if (!results.length) {
+      resultsBox.innerHTML = '<p class="lecture-details-placeholder">لم نعثر على مقاطع تطابق كلمات السؤال. جرّب صياغة أخرى أو استخدم كلمات واردة في المحاضرة.</p>';
+      return;
+    }
+    resultsBox.innerHTML = '<div class="medstep-ai-results-heading">المقاطع الأقرب لسؤالك — ليست إجابة مولّدة، بل مقتطفات من نص المحاضرة:</div>' +
+      results.map((item, index) => '<article class="medstep-ai-result"><div class="medstep-ai-result-head"><strong>نتيجة ' + (index + 1) + '</strong><span>الصفحة ' + Number(item.pageNumber).toLocaleString("ar") + '</span></div><p>' + escapeHTML(item.text) + '</p><small>الكلمات المطابقة: ' + escapeHTML((item.matchedTerms || []).join("، ")) + '</small></article>').join("");
+  } catch (error) {
+    console.error("MedStep AI search error:", error);
+    resultsBox.innerHTML = '<p class="lecture-details-placeholder">' + escapeHTML(error && error.message ? error.message : "حدث خطأ أثناء البحث.") + '</p>';
+  } finally {
+    const currentButton = document.getElementById("medstepAISearchButton");
+    if (currentButton && document.getElementById("medstepAISection")?.dataset.lectureId === id) {
+      currentButton.disabled = false;
+      currentButton.textContent = "ابحث";
+    }
+  }
 }
 
 // =====================================
