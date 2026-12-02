@@ -154,27 +154,9 @@
 
     lines.sort(function (a, b) { return b.y - a.y; });
     const renderedLines = lines.map(function (line) {
-      const rtlCount = line.items.filter(function (item) { return item.dir === "rtl"; }).length;
-      const baseDirection = rtlCount >= line.items.length - rtlCount ? "rtl" : "ltr";
-      line.items.sort(function (a, b) {
-        return baseDirection === "rtl" ? b.x - a.x : a.x - b.x;
-      });
-
-      const ordered = [];
-      let run = [];
-      let runDirection = null;
-      function flushRun() {
-        if (!run.length) return;
-        if (runDirection !== baseDirection) run.reverse();
-        ordered.push.apply(ordered, run);
-        run = [];
-      }
-      line.items.forEach(function (item) {
-        if (run.length && item.dir !== runDirection) flushRun();
-        if (!run.length) runDirection = item.dir;
-        run.push(item);
-      });
-      flushRun();
+      // PDF.js already provides mixed RTL/LTR runs in logical reading order.
+      // Preserve that order; geometry is used only to infer spaces.
+      const ordered = line.items;
 
       let output = "";
       let previous = null;
@@ -186,21 +168,20 @@
           previous = item;
           return;
         }
-        const currentDirection = item.dir === previous.dir ? item.dir : baseDirection;
-        const gap = currentDirection === "rtl"
-          ? previous.x - (item.x + item.width)
-          : item.x - (previous.x + previous.width);
-        const punctuationOnly = /^[،؛.!?:)\]}»]+$/.test(part.trim());
+        const gap = previous.dir === "ltr" && item.dir === "ltr"
+          ? item.x - (previous.x + previous.width)
+          : previous.x - (item.x + item.width);
+        const punctuationOnly = /^[،؛.!?:)\\]}»]+$/.test(part.trim());
         const height = Math.max(previous.height, item.height);
         const gapThreshold = Math.max(1.2, Math.min(3.5, height * 0.22));
-        const hasBoundarySpace = /\s$/.test(output) || /^\s/.test(part);
+        const hasBoundarySpace = /\\s$/.test(output) || /^\\s/.test(part);
         const needsSpace = !punctuationOnly && !hasBoundarySpace && gap > gapThreshold;
         output += (needsSpace ? " " : "") + part;
         previous = item;
       });
 
       return {
-        text: output.replace(/[ \t]+/g, " ").trim(),
+        text: output.replace(/[ \\t]+/g, " ").trim(),
         y: line.y,
         height: line.items.reduce(function (max, item) { return Math.max(max, item.height); }, 0) || 10
       };
@@ -325,7 +306,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 2
+          engineVersion: 3
         });
       }
     };
