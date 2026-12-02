@@ -572,7 +572,7 @@
         // Split inline list items and repeated HbS pattern labels even when
         // PDF.js placed several visual lines inside one extracted text line.
         const inlineParts = line
-          .split(/(?=(?:فرط\s+الحساسية\s+و?الأرج|فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة|النمط\s+HbS\s*\/\s*β|توقف\s+إنتاج\s+في\s+السلسلتين|وقف\s+إنتاج\s+في\s+السلسلتين|زيادة\s+في\s+إنتاج\s+السلسلة|تختلف\s+هذه\s+الحالة|يكون\s+الشكل\s+متماثل|الشكل\s+متخالف\s+الأمشاج))/u)
+          .split(/(?=(?:فرط\s+الحساسية\s+و?الأرج|فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة|النمط\s+HbS\s*\/\s*β|تزيادة\s+في\s+إنتاج\s+السلس(?:لة|ة)|تختلف\s+هذه\s+الحالة|يكون\s+الشكل\s+متماثل|الشكل\s+متخالف\s+الأمشاج))/u)
           .map(function (part) { return part.trim(); })
           .filter(Boolean);
         const expanded = [];
@@ -604,9 +604,9 @@
         if (/^(?:تختلف\s+هذه\s+الحالة|يكون\s+الشكل|الشكل\s+متخالف|أما\s+الشكل|يجب\s+أن\s+ننوه|أشيع\s+هذه\s+الاضطرابات|وجود\s+طفرة|من\s+الأمثلة\s+الأخرى)/u.test(line)) {
           flushCurrent();
         }
-        if (/^(?:النمط\s+HbS\s*\/\s*β[0+]?|توقف\s+إنتاج\s+في\s+السلسلتين|وقف\s+إنتاج\s+في\s+السلسلتين|زيادة\s+في\s+إنتاج\s+السلسلة)/u.test(line)) {
+        if (/^(?:النمط\s+HbS\s*\/\s*β[0+]?|تزيادة\s+في\s+إنتاج\s+السلس(?:لة|ة))/u.test(line)) {
           flushCurrent();
-          const bulletText = line.replace(/^وقف(?=\s+إنتاج\s+في\s+السلسلتين)/u, "توقف");
+          const bulletText = line;
           blocks.push({ type: "bullet", text: bulletText });
           return;
         }
