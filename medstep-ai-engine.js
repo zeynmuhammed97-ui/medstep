@@ -325,6 +325,14 @@
     return true;
   }
 
+  function searchTermForms(term) {
+    const forms = new Set([term]);
+    if (term.length > 4 && term.startsWith("ال")) forms.add(term.slice(2));
+    if (term.length > 5 && term.endsWith("ات")) forms.add(term.slice(0, -2) + "ه");
+    if (term.length > 5 && /ون$|ين$/.test(term)) forms.add(term.slice(0, -2));
+    return Array.from(forms).filter(Boolean);
+  }
+
   async function searchLecture(lectureId, query, options) {
     const id = String(lectureId);
     const terms = tokenize(query);
@@ -340,40 +348,81 @@
     });
     if (!chunks.length) return [];
 
+    // Re-tokenize the stored text so improvements to Arabic normalization also
+    // apply to indexes created before this engine version.
+    const prepared = chunks.map(function (chunk) {
+      const tokens = tokenize(chunk.text || "");
+      return Object.assign({}, chunk, { tokens: tokens, length: tokens.length });
+    });
+
     const documentFrequency = new Map();
-    chunks.forEach(function (chunk) {
-      const unique = new Set(chunk.tokens || []);
+    prepared.forEach(function (chunk) {
+      const unique = new Set(chunk.tokens);
       unique.forEach(function (term) {
         documentFrequency.set(term, (documentFrequency.get(term) || 0) + 1);
       });
     });
 
-    const averageLength = chunks.reduce(function (sum, chunk) { return sum + (chunk.length || 0); }, 0) / chunks.length || 1;
-    const totalDocuments = chunks.length;
+    const averageLength = prepared.reduce(function (sum, chunk) { return sum + chunk.length; }, 0) / prepared.length || 1;
+    const totalDocuments = prepared.length;
     const scored = [];
 
-    chunks.forEach(function (chunk) {
+    prepared.forEach(function (chunk) {
       const tokenCounts = new Map();
-      (chunk.tokens || []).forEach(function (term) {
+      chunk.tokens.forEach(function (term) {
         tokenCounts.set(term, (tokenCounts.get(term) || 0) + 1);
       });
       let score = 0;
-      terms.forEach(function (term) {
-        const frequency = tokenCounts.get(term) || 0;
-        if (!frequency) return;
-        const docsWithTerm = documentFrequency.get(term) || 0;
+      const matched = new Set();
+
+      terms.forEach(function (queryTerm) {
+        const forms = searchTermForms(queryTerm);
+        let bestFrequency = 0;
+        let bestTerm = "";
+
+        forms.forEach(function (form) {
+          tokenCounts.forEach(function (frequency, indexedTerm) {
+            const closeMatch = indexedTerm === form ||
+              (form.length >= 4 && indexedTerm.length >= 4 &&
+                (indexedTerm.startsWith(form) || form.startsWith(indexedTerm)));
+            if (closeMatch && frequency > bestFrequency) {
+              bestFrequency = frequency;
+              bestTerm = indexedTerm;
+            }
+          });
+        });
+
+        if (!bestFrequency) return;
+        matched.add(queryTerm);
+        const docsWithTerm = documentFrequency.get(bestTerm) || 0;
         const inverseFrequency = Math.log(1 + (totalDocuments - docsWithTerm + 0.5) / (docsWithTerm + 0.5));
         const k1 = 1.2;
         const b = 0.75;
         const length = chunk.length || 1;
-        score += inverseFrequency * ((frequency * (k1 + 1)) / (frequency + k1 * (1 - b + b * length / averageLength)));
+        score += inverseFrequency * ((bestFrequency * (k1 + 1)) / (bestFrequency + k1 * (1 - b + b * length / averageLength)));
       });
+
+      // If stemming/prefix matching did not score a chunk, use a conservative
+      // normalized phrase/substring fallback for Arabic compound word forms.
+      if (score === 0) {
+        const normalizedChunk = normalizeText(chunk.text || "");
+        const normalizedTerms = terms.map(function (term) {
+          return searchTermForms(term).find(function (form) {
+            return normalizedChunk.includes(form);
+          });
+        }).filter(Boolean);
+        if (normalizedTerms.length) {
+          score = normalizedTerms.length / terms.length;
+          normalizedTerms.forEach(function (term) { matched.add(term); });
+        }
+      }
+
       if (score > 0) {
         scored.push({
           pageNumber: chunk.pageNumber,
           text: chunk.text,
           score: Number(score.toFixed(4)),
-          matchedTerms: terms.filter(function (term) { return tokenCounts.has(term); })
+          matchedTerms: Array.from(matched)
         });
       }
     });
