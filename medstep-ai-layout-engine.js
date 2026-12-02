@@ -1,8 +1,8 @@
 (function () {
   "use strict";
 
-  const ENGINE_VERSION = 4;
-  const TERMINAL_PUNCTUATION = /[.!؟؛:…»”'")\]}]$/u;
+  const ENGINE_VERSION = 5;
+  const TERMINAL_PUNCTUATION = /[.!؟؛…»”'\")\\]}]$/u;
   const WORD_START = /^[\p{L}\p{N}]/u;
   const WORD_END = /[\p{L}\p{N}]$/u;
 
