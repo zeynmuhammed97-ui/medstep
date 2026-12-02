@@ -4098,8 +4098,22 @@ function medStepAIFormatExcerpt(value) {
     const trimmed = line.trim();
     const explicitHeading = /^##\s+/.test(trimmed);
     const cleanLine = trimmed.replace(/^##\s+/, "");
-    const headingKey = cleanLine.normalize("NFKC").replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
-    const arabicMedicalHeading = /^(?:فرط\s+الحساسية\s+(?:والارج|العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التاق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)(?:\s*[:：].*)?$/u.test(headingKey);
+    const headingKey = cleanLine.normalize("NFKC")
+      .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\u200B-\u200D\uFEFF]/g, "")
+      .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
+    const knownArabicHeadings = [
+      "فرط الحساسية والارج",
+      "فرط الحساسية العاجل",
+      "فرط الحساسية السام للخلايا",
+      "فرط الحساسية بالمعقد المناعي",
+      "فرط الحساسية المتأخر",
+      "التاق",
+      "خضاب ليبور",
+      "الاضطرابات المشتركة"
+    ];
+    const arabicMedicalHeading = knownArabicHeadings.some(heading =>
+      headingKey === heading || headingKey.startsWith(heading + ":") || headingKey.startsWith(heading + "：")
+    );
     const isBullet = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/.test(cleanLine);
     const isEnglish = /^[\x00-\x7F]+$/.test(cleanLine) && /[A-Za-z]/.test(cleanLine);
     const isHeading = explicitHeading || arabicMedicalHeading || (!isBullet && isEnglish && cleanLine.length <= 72 &&
