@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const ENGINE_VERSION = 3;
+  const ENGINE_VERSION = 4;
   const TERMINAL_PUNCTUATION = /[.!؟؛:…»”'")\]}]$/u;
   const WORD_START = /^[\p{L}\p{N}]/u;
   const WORD_END = /[\p{L}\p{N}]$/u;
@@ -131,7 +131,7 @@
     const trimmed = text.trim();
     const bounds = lineBounds(line);
     const length = trimmed.length;
-    const endsSentence = TERMINAL_PUNCTUATION.test(trimmed);
+    const endsSentence = /[.!؟؛…»”'")\]}]$/u.test(trimmed);
     const hasMarker = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s+|\d+[.)]\s+|[أ-ي][.)]\s+)/u.test(trimmed);
     const markerOnly = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—])$/u.test(trimmed);
     const contentItems = line.items.filter(function (item) { return !item.marker; });
