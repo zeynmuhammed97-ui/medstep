@@ -4278,3 +4278,14 @@ body.pdf-reader-open{overflow:hidden}
 .medstep-ai-next{justify-self:start;display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);color:var(--accent-purple);font:inherit;font-size:.72rem;font-weight:800;cursor:pointer}
 .medstep-ai-next:hover{background:color-mix(in srgb,var(--accent-purple) 8%,var(--panel-bg))}
 @media(max-width:520px){.medstep-ai-results{max-height:480px}.medstep-ai-chat-row.is-user .medstep-ai-chat-bubble{margin-inline-start:22px}.medstep-ai-chat-content{max-width:calc(100% - 38px)}}
+
+
+/* Readable structure and bidirectional text in MedStep AI excerpts */
+.medstep-ai-excerpt{display:grid;gap:7px;text-align:start;unicode-bidi:plaintext;direction:auto}
+.medstep-ai-excerpt p,.medstep-ai-excerpt h5{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.medstep-ai-excerpt p{font-size:.84rem;line-height:1.95}
+.medstep-ai-excerpt h5{padding:3px 0;color:var(--accent-purple);font-size:.88rem;font-weight:850;line-height:1.7}
+.medstep-ai-excerpt .medstep-ai-excerpt-line{display:flex;gap:8px;align-items:flex-start;direction:rtl;text-align:start;unicode-bidi:plaintext;line-height:1.9}
+.medstep-ai-excerpt .medstep-ai-excerpt-line.is-english{display:block;direction:ltr;text-align:left}
+.medstep-ai-excerpt-bullet{flex:0 0 auto;color:var(--accent-purple);font-weight:900}
+.medstep-ai-quality-note{padding:7px 9px;border-inline-start:3px solid #d49a32;border-radius:6px;background:color-mix(in srgb,#d49a32 9%,var(--panel-bg));color:var(--text-muted);font-size:.68rem;line-height:1.6}
