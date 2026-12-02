@@ -493,6 +493,95 @@
     return result;
   }
 
+  function organizeText(sourceText) {
+    const source = String(sourceText || "").replace(/\r/g, "").trim();
+    if (!source) return { text: "", pageCount: 0, headingCount: 0, bulletCount: 0, paragraphCount: 0 };
+
+    const pagePattern = /(?:^|\n)\s*[—–-]\s*الصفحة\s+(\d+)\s*[—–-]\s*(?:\n|$)/g;
+    const pageStarts = [];
+    let pageMatch;
+    while ((pageMatch = pagePattern.exec(source)) !== null) {
+      pageStarts.push({ number: Number(pageMatch[1]), start: pageMatch.index, bodyStart: pagePattern.lastIndex });
+    }
+
+    const pages = pageStarts.length
+      ? pageStarts.map(function (entry, index) {
+          return {
+            pageNumber: entry.number,
+            text: source.slice(entry.bodyStart, index + 1 < pageStarts.length ? pageStarts[index + 1].start : source.length).trim()
+          };
+        })
+      : [{ pageNumber: 0, text: source }];
+
+    const headingPattern = /^(?:تعريف|مفهوم|أهمية|اهمية|أسباب|الاسباب|الأسباب|الآلية|الاليه|آلية|الاعراض|الأعراض|أعراض|انواع|أنواع|مراحل|تشخيص|العلاج|علاج|الوقاية|مضاعفات|ملاحظة|مثال|خصائص|وظائف|التركيب|التصنيف|الفرق بين|أولاً|اولا|ثانياً|ثانيا|ثالثاً|ثالثا|رابعاً|رابعا|خامساً|خامسا)\b/i;
+    const bulletPattern = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)]\s|[أ-ي][.)]\s)/;
+    let headingCount = 0;
+    let bulletCount = 0;
+    let paragraphCount = 0;
+    const renderedPages = [];
+
+    pages.forEach(function (page) {
+      const rawLines = page.text.split("\n").map(function (line) { return line.trim(); });
+      const blocks = [];
+      let current = [];
+
+      function flushCurrent() {
+        const value = current.join(" ").replace(/\s+/g, " ").trim();
+        if (value) blocks.push({ type: "paragraph", text: value });
+        current = [];
+      }
+
+      rawLines.forEach(function (line) {
+        if (!line) {
+          flushCurrent();
+          return;
+        }
+        if (bulletPattern.test(line)) {
+          flushCurrent();
+          blocks.push({ type: "bullet", text: line.replace(bulletPattern, "").trim() });
+          return;
+        }
+        const shortLine = line.length <= 78;
+        const looksLikeHeading = shortLine && (
+          headingPattern.test(line) ||
+          /[:：]$/.test(line) ||
+          /^\d+[.)]\s*\S.{0,65}$/.test(line) ||
+          (/^[\p{L}\s()/-]+$/u.test(line) && line.split(/\s+/).length <= 7 && !/[،؛,.؟!]$/.test(line))
+        );
+        if (looksLikeHeading) {
+          flushCurrent();
+          blocks.push({ type: "heading", text: line.replace(/[:：]\s*$/, "").trim() });
+          return;
+        }
+        current.push(line);
+      });
+      flushCurrent();
+
+      const formatted = blocks.map(function (block) {
+        if (block.type === "heading") {
+          headingCount++;
+          return "## " + block.text;
+        }
+        if (block.type === "bullet") {
+          bulletCount++;
+          return "• " + block.text;
+        }
+        paragraphCount++;
+        return block.text;
+      }).join("\n\n");
+
+      renderedPages.push((page.pageNumber ? "— الصفحة " + page.pageNumber + " —\n\n" : "") + formatted);
+    });
+
+    return {
+      text: renderedPages.join("\n\n"),
+      pageCount: pages.length,
+      headingCount: headingCount,
+      bulletCount: bulletCount,
+      paragraphCount: paragraphCount
+    };
+  }
+
   function searchTermForms(term) {
     const forms = new Set([term]);
     if (term.length > 4 && term.startsWith("ال")) forms.add(term.slice(2));
@@ -610,6 +699,7 @@
     getIndexedLectureIds: getIndexedLectureIds,
     deleteLectureIndex: deleteLectureIndex,
     getLectureContent: getLectureContent,
+    organizeText: organizeText,
     searchLecture: searchLecture
   });
 })();
