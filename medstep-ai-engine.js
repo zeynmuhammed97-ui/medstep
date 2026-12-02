@@ -226,6 +226,7 @@
     const bytes = await toPdfBytes(source);
     const loadingTask = window.pdfjsLib.getDocument({ data: bytes });
     const pdf = await loadingTask.promise;
+    const pageCount = pdf.numPages;
     const allChunks = [];
     let extractedCharacters = 0;
 
@@ -277,7 +278,7 @@
     await transactionDone(transaction);
     return {
       lectureId: id,
-      pageCount: pdf.numPages,
+      pageCount: pageCount,
       chunkCount: allChunks.length,
       characterCount: extractedCharacters,
       indexedAt: new Date().toISOString()
