@@ -4144,14 +4144,15 @@ function medStepAIShowNextResult() {
 
 function medStepAIClassifyRequest(question) {
   const value = String(question || "").trim();
-  const normalized = value.toLocaleLowerCase("ar").replace(/[إأآ]/g, "ا").replace(/[ًٌٍَُِّْـ]/g, "");
+  const normalized = value.toLocaleLowerCase("ar").replace(/[إأآ]/g, "ا").replace(/ة/g, "ه").replace(/[ًٌٍَُِّْـ]/g, "");
   const organize = /(?:رتب|نظم|نسق|اعادة تنظيم|اعاده تنظيم|تنظيم|اجعل.*مرتب|بشكل مفهوم|بشكل منظم)/.test(normalized);
   const wholeLecture = /(?:المحاضره كلها|المحاضره كامله|كامل المحاضره|كل المحاضره|المحاضره بالكامل|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized);
   const cleanedTopic = value
     .replace(/^(?:من فضلك\s*)?(?:رتب|نظم|نسق|اعادة تنظيم|إعادة تنظيم|نظم لي|رتب لي|رتبلي|نظملي)\s*/i, "")
     .replace(/(?:المحاضرة|المحاضره)\s*(?:كاملة|كامله|كلها|بالكامل)/gi, "")
     .replace(/(?:الفقرة|المقطع|الجزء)\s*(?:المتعلقة|المتعلق|عن|حول|بخصوص)?\s*/gi, "")
-    .replace(/^(?:المتعلقة بـ|المتعلق بـ|عن|حول|بخصوص)\s*/i, "")
+    .replace(/^(?:المتعلقة بـ|المتعلق بـ|الخاصة بـ|الخاص بـ|عن|حول|بخصوص)\s*/i, "")
+    .replace(/^ب(?=ال)/, "")
     .replace(/[؟?!،,:؛.]+$/g, "")
     .trim();
   return { organize: organize, wholeLecture: wholeLecture, topic: cleanedTopic };
