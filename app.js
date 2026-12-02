@@ -3878,7 +3878,7 @@ function renderLectureDetails() {
       : '<p class="lecture-details-empty">لم تُسجّل نتائج لهذه المحاضرة بعد. أجرِ اختباراً مرتبطاً بها لتظهر نتائجك هنا.</p>'}
     </section>
     <section class="lecture-details-section medstep-ai-section" id="medstepAISection" data-lecture-id="${escapeAttr(lecture.id)}">
-      <div class="lecture-details-section-head"><h4>✨ MedStep AI · مساعد المحاضرة</h4><span class="lecture-details-count" id="medstepAIStatus">غير مفهرسة</span></div>
+      <div class="lecture-details-section-head medstep-ai-section-head"><h4>✨ MedStep AI · مساعد المحاضرة</h4><div class="medstep-ai-head-actions"><span class="lecture-details-count" id="medstepAIStatus">غير مفهرسة</span><button type="button" class="medstep-ai-expand-btn" id="medstepAIExpandButton" onclick="toggleMedStepAIExpanded()" aria-expanded="false" aria-controls="medstepAISection" title="توسيع المحادثة"><span aria-hidden="true">⛶</span><span class="medstep-ai-expand-label">توسيع</span></button></div></div>
       <p class="lecture-details-muted">يفهرس نص المحاضرة محلياً على جهازك، ثم يبحث عن المقاطع الأقرب لسؤالك مع إظهار أرقام الصفحات. لا تُرسل المحاضرة إلى أي خدمة خارجية.</p>
       <div class="medstep-ai-index-row">
         <button type="button" class="btn btn-primary" id="medstepAIIndexButton" onclick="medStepAIIndexLecture(&quot;${escapeAttr(lecture.id)}&quot;)" ${fileAvailable ? "" : "disabled"}>فهرسة المحاضرة</button>
@@ -4009,6 +4009,28 @@ let medStepAIConversation = [];
 let medStepAICurrentResults = [];
 let medStepAICurrentIndex = 0;
 let medStepAICurrentLectureId = "";
+
+function toggleMedStepAIExpanded(force) {
+  const section = document.getElementById("medstepAISection");
+  const button = document.getElementById("medstepAIExpandButton");
+  if (!section || !button) return;
+  const expanded = typeof force === "boolean" ? force : !section.classList.contains("is-expanded");
+  section.classList.toggle("is-expanded", expanded);
+  button.setAttribute("aria-expanded", String(expanded));
+  button.title = expanded ? "العودة للوضع الجانبي" : "توسيع المحادثة";
+  const label = button.querySelector(".medstep-ai-expand-label");
+  if (label) label.textContent = expanded ? "تصغير" : "توسيع";
+  const icon = button.querySelector("[aria-hidden='true']");
+  if (icon) icon.textContent = expanded ? "↙" : "⛶";
+  document.body.classList.toggle("medstep-ai-expanded-open", expanded);
+}
+
+if (!window.medStepAIExpandEscapeBound) {
+  window.medStepAIExpandEscapeBound = true;
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") toggleMedStepAIExpanded(false);
+  });
+}
 
 function medStepAIFormatInlineText(value) {
   const parts = String(value || "").split(/([A-Za-z][A-Za-z0-9_.+/%-]*|[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+)/g);
