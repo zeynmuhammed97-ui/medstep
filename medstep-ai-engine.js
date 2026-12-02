@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 23
+          engineVersion: 24
         });
       }
     };
@@ -505,7 +505,7 @@
   }
 
   function organizeText(sourceText) {
-    const source = String(sourceText || "").replace(/\r/g, "").replace(/(\d)\s*[،,]\s*(\d+)\s*%/g, "$1.$2%").replace(/(\d+)\.(?=%)/g, "$1").replace(/^\s*[•●▪◦✓✔➢➤❖◆►]\s*$/gm, "").trim();
+    const source = String(sourceText || "").replace(/\r/g, "").replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "").replace(/(\d)\s*[،,]\s*(\d+)\s*%/g, "$1.$2%").replace(/(\d+)\.(?=%)/g, "$1").replace(/^\s*[•●▪◦✓✔➢➤❖◆►]+\s*$/gm, "").trim();
     if (!source) return { text: "", pageCount: 0, headingCount: 0, bulletCount: 0, paragraphCount: 0 };
 
     const pagePattern = /(?:^|\n)\s*[—–-]\s*الصفحة\s+(\d+)\s*[—–-]\s*(?:\n|$)/g;
@@ -564,7 +564,7 @@
         return true;
       }).join("\n");
       const rawLines = pageText.split("\n").flatMap(function (sourceLine) {
-        let line = sourceLine.trim();
+        let line = sourceLine.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "").trim();
         if (!line) return [""];
         // Remove decorative bullet-only lines and a stray glyph after "ينتج عن".
         if (/^[•●▪◦✓✔➢➤❖◆►]+$/u.test(line)) return [];
