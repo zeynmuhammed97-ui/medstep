@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const ENGINE_VERSION = 1;
+  const ENGINE_VERSION = 2;
   const TERMINAL_PUNCTUATION = /[.!؟؛:…»”'")\]}]$/u;
   const WORD_START = /^[\p{L}\p{N}]/u;
   const WORD_END = /[\p{L}\p{N}]$/u;
@@ -165,8 +165,8 @@
     if (boldRatio >= 0.65) { headingScore += 1.8; signals.push("bold"); }
     else if (boldRatio >= 0.35) { headingScore += 0.8; signals.push("partly-bold"); }
 
-    if (gapBefore >= context.bodyFontSize * 0.72) { headingScore += 0.8; signals.push("space-before"); }
-    if (gapAfter >= context.bodyFontSize * 0.58) { headingScore += 0.5; signals.push("space-after"); }
+    if (gapBefore >= context.bodyFontSize * 0.24) { headingScore += 0.8; signals.push("space-before"); }
+    if (gapAfter >= context.bodyFontSize * 0.24) { headingScore += 0.5; signals.push("space-after"); }
 
     if (length <= 72) { headingScore += 0.45; signals.push("short-line"); }
     else if (length > 145) headingScore -= 1.5;
@@ -180,7 +180,7 @@
       if (centered && length <= 100) { headingScore += 0.7; signals.push("centered"); }
     }
 
-    if (headingScore >= 3.3 && !endsSentence) {
+    if (headingScore >= 2.8 && !endsSentence) {
       return { type: "heading", confidence: Math.min(0.96, 0.58 + headingScore * 0.07), signals: signals };
     }
     return { type: "text", confidence: Math.max(0.52, 0.92 - Math.max(0, headingScore) * 0.08), signals: signals };
@@ -207,7 +207,7 @@
       lineGaps.push(Math.max(0, rawLines[i].y - rawLines[i + 1].y));
     }
     const sortedGaps = lineGaps.filter(function (gap) { return gap > 0; }).sort(function (a, b) { return a - b; });
-    const lowerGapCluster = sortedGaps.slice(0, Math.max(1, Math.ceil(sortedGaps.length * 0.3)));
+    const lowerGapCluster = sortedGaps.slice(0, Math.max(1, Math.ceil(sortedGaps.length * 0.35)));
     const typicalGap = median(lowerGapCluster) || median(rawLines.map(function (line) { return line.fontSize; })) * 1.2;
 
     const fontCounts = {};
@@ -262,7 +262,7 @@
         previousBlock.text = (previousBlock.text + " " + line.text).replace(/\s+/g, " ").trim();
         return;
       }
-      const largeGap = previous && line.verticalGapFromPrevious > Math.max(typicalGap * 1.22, bodyFontSize * 1.24);
+      const largeGap = previous && line.verticalGapFromPrevious > Math.max(typicalGap * 1.16, bodyFontSize * 1.18);
       const startsLikeContinuation = /^[،؛,.%)\]}]/u.test(line.text);
       if (largeGap && paragraphLines.length && !startsLikeContinuation) flushParagraph();
       paragraphLines.push(line);
