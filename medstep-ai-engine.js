@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 20
+          engineVersion: 21
         });
       }
     };
@@ -557,6 +557,9 @@
       const rawLines = page.text.split("\n").flatMap(function (sourceLine) {
         const line = sourceLine.trim();
         if (!line) return [""];
+        // Standalone decorative bullets often come from PDF page markers,
+        // not from a real list item; discard them.
+        if (/^[•●▪◦✓✔➢➤❖◆►]+$/u.test(line)) return [];
         // Split inline list items and repeated HbS pattern labels even when
         // PDF.js placed several visual lines inside one extracted text line.
         const inlineParts = line
@@ -604,7 +607,7 @@
           return;
         }
         const shortLine = line.length <= 78;
-        const knownMedicalHeading = /^(?:فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)\s*:/iu.test(line);
+        const knownMedicalHeading = /^(?:فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)(?:\s*:\s*(?:Hemoglobin\s+Lepore|Combind\s+Disorders|Allergy\s*&\s*Hypersensitivity|Immediate\s+Reaction\s+Hypersensitivity|Anaphylaxis|Cytotoxic\s+Hypersensitivity|Immune-Complex\s+Hypersensitivity|Delayed\s+Reaction\s+Hypersensitivity))?\s*:?$/iu.test(line);
         const looksLikeHeading = shortLine && (
           knownMedicalHeading ||
           headingPattern.test(line) ||
