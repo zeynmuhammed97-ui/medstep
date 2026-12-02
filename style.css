@@ -4261,3 +4261,20 @@ body.pdf-reader-open{overflow:hidden}
 .medstep-ai-result p{margin:0;color:var(--text-main);font-size:.84rem;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
 .medstep-ai-result small{display:block;margin-top:8px;color:var(--text-muted);font-size:.7rem}
 @media(max-width:520px){.medstep-ai-search-controls{flex-direction:column}.medstep-ai-search-controls button{width:100%}.medstep-ai-index-row>.btn{width:100%}}
+
+
+/* MedStep AI conversational search */
+.medstep-ai-results{display:flex;flex-direction:column;gap:14px;max-height:560px;overflow-y:auto;padding:8px 3px;scroll-behavior:smooth}
+.medstep-ai-chat-row{display:flex;gap:9px;align-items:flex-start;max-width:100%}
+.medstep-ai-chat-row.is-user{justify-content:flex-start}
+.medstep-ai-chat-row.is-user .medstep-ai-chat-bubble{margin-inline-start:38px;background:color-mix(in srgb,var(--accent-purple) 13%,var(--panel-bg));border-color:color-mix(in srgb,var(--accent-purple) 30%,var(--panel-border))}
+.medstep-ai-chat-row.is-assistant{justify-content:flex-start}
+.medstep-ai-chat-avatar{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--accent-purple) 15%,var(--panel-bg));color:var(--accent-purple);font-weight:900}
+.medstep-ai-chat-content{min-width:0;max-width:min(760px,calc(100% - 40px));display:grid;gap:7px}
+.medstep-ai-chat-label{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:var(--text-main);font-size:.74rem;font-weight:800}
+.medstep-ai-chat-label span{color:var(--accent-purple);font-size:.68rem;font-weight:700}
+.medstep-ai-chat-bubble{padding:12px 14px;border:1px solid var(--panel-border);border-radius:13px;background:var(--bg-soft);color:var(--text-main);font-size:.84rem;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere}
+.medstep-ai-chat-matches{color:var(--text-muted);font-size:.68rem;line-height:1.6}
+.medstep-ai-next{justify-self:start;display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);color:var(--accent-purple);font:inherit;font-size:.72rem;font-weight:800;cursor:pointer}
+.medstep-ai-next:hover{background:color-mix(in srgb,var(--accent-purple) 8%,var(--panel-bg))}
+@media(max-width:520px){.medstep-ai-results{max-height:480px}.medstep-ai-chat-row.is-user .medstep-ai-chat-bubble{margin-inline-start:22px}.medstep-ai-chat-content{max-width:calc(100% - 38px)}}
