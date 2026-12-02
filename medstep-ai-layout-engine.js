@@ -33,6 +33,7 @@
     const bold = /bold|black|heavy|demi|semibold/i.test(fontName + " " + family);
     return {
       text: String(item.str || ""),
+      marker: /^(?:[-–—•●▪◦✓✔➢➤❖◆►])$/.test(String(item.str || "").trim()),
       x: Number(transform[4]) || 0,
       y: Number(transform[5]) || 0,
       width: Math.abs(Number(item.width)) || 0,
@@ -81,7 +82,7 @@
     const ordered = items.slice().sort(function (a, b) { return a.index - b.index; });
     let text = "";
     let previous = null;
-    ordered.forEach(function (item) {
+    ordered.filter(function (item) { return !item.marker; }).forEach(function (item) {
       const part = item.text;
       if (!part) return;
       if (!previous) {
@@ -133,16 +134,30 @@
     const endsSentence = TERMINAL_PUNCTUATION.test(trimmed);
     const hasMarker = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s+|\d+[.)]\s+|[أ-ي][.)]\s+)/u.test(trimmed);
     const markerOnly = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—])$/u.test(trimmed);
-    const boldRatio = line.items.filter(function (item) { return item.bold; }).length / Math.max(1, line.items.length);
+    const contentItems = line.items.filter(function (item) { return !item.marker; });
+    const boldRatio = contentItems.filter(function (item) { return item.bold; }).length / Math.max(1, contentItems.length);
     const sizeRatio = line.fontSize / Math.max(1, context.bodyFontSize);
+    const dominantFontNames = context.dominantFontNames || [];
+    const nonBodyFontRatio = contentItems.filter(function (item) {
+      return item.fontName && dominantFontNames.indexOf(item.fontName) === -1;
+    }).length / Math.max(1, contentItems.length);
+    const hasSeparateMarker = line.items.some(function (item) { return item.marker; });
     const gapBefore = Number(line.gapBefore) || 0;
     const gapAfter = Number(line.gapAfter) || 0;
 
     if (!trimmed || markerOnly) return { type: "empty", confidence: 1 };
-    if (hasMarker) return { type: "bullet", confidence: 0.98 };
+    if (hasMarker || hasSeparateMarker) return { type: "bullet", confidence: 0.98 };
 
     let headingScore = 0;
     const signals = [];
+    if (nonBodyFontRatio >= 0.8 && length <= 110) {
+      headingScore += 2.25;
+      signals.push("distinct-font");
+    } else if (nonBodyFontRatio >= 0.5 && length <= 85) {
+      headingScore += 1.35;
+      signals.push("partly-distinct-font");
+    }
+
     if (sizeRatio >= 1.32) { headingScore += 3; signals.push("larger-font"); }
     else if (sizeRatio >= 1.17) { headingScore += 2; signals.push("larger-font"); }
     else if (sizeRatio >= 1.08) { headingScore += 1; signals.push("slightly-larger-font"); }
@@ -165,7 +180,7 @@
       if (centered && length <= 100) { headingScore += 0.7; signals.push("centered"); }
     }
 
-    if (headingScore >= 3.45 && !endsSentence) {
+    if (headingScore >= 3.3 && !endsSentence) {
       return { type: "heading", confidence: Math.min(0.96, 0.58 + headingScore * 0.07), signals: signals };
     }
     return { type: "text", confidence: Math.max(0.52, 0.92 - Math.max(0, headingScore) * 0.08), signals: signals };
@@ -191,7 +206,17 @@
     for (let i = 0; i < rawLines.length - 1; i++) {
       lineGaps.push(Math.max(0, rawLines[i].y - rawLines[i + 1].y));
     }
-    const typicalGap = median(lineGaps.filter(function (gap) { return gap > 0; })) || median(rawLines.map(function (line) { return line.fontSize; })) * 1.2;
+    const sortedGaps = lineGaps.filter(function (gap) { return gap > 0; }).sort(function (a, b) { return a - b; });
+    const lowerGapCluster = sortedGaps.slice(0, Math.max(1, Math.ceil(sortedGaps.length * 0.3)));
+    const typicalGap = median(lowerGapCluster) || median(rawLines.map(function (line) { return line.fontSize; })) * 1.2;
+
+    const fontCounts = {};
+    positioned.forEach(function (item) {
+      if (item.fontName) fontCounts[item.fontName] = (fontCounts[item.fontName] || 0) + 1;
+    });
+    const dominantFontNames = Object.keys(fontCounts).sort(function (a, b) {
+      return fontCounts[b] - fontCounts[a];
+    }).slice(0, 1);
     const bodyFontSize = median(rawLines.filter(function (line) {
       return line.text.length > 24 && line.boldRatio < 0.8;
     }).map(function (line) { return line.fontSize; })) || median(rawLines.map(function (line) { return line.fontSize; })) || 10;
@@ -200,7 +225,11 @@
     rawLines.forEach(function (line, index) {
       line.gapBefore = index === 0 ? 0 : Math.max(0, rawLines[index - 1].y - line.y - rawLines[index - 1].fontSize);
       line.gapAfter = index === rawLines.length - 1 ? 0 : Math.max(0, line.y - rawLines[index + 1].y - line.fontSize);
-      line.classification = classifyLine(line, { bodyFontSize: bodyFontSize, pageWidth: effectivePageWidth });
+      line.classification = classifyLine(line, {
+        bodyFontSize: bodyFontSize,
+        pageWidth: effectivePageWidth,
+        dominantFontNames: dominantFontNames
+      });
       line.verticalGapFromPrevious = index === 0 ? 0 : rawLines[index - 1].y - line.y;
     });
 
@@ -223,7 +252,7 @@
       }
 
       const previous = rawLines[index - 1];
-      const largeGap = previous && line.verticalGapFromPrevious > Math.max(typicalGap * 1.48, bodyFontSize * 1.72);
+      const largeGap = previous && line.verticalGapFromPrevious > Math.max(typicalGap * 1.22, bodyFontSize * 1.24);
       const startsLikeContinuation = /^[،؛,.%)\]}]/u.test(line.text);
       if (largeGap && paragraphLines.length && !startsLikeContinuation) flushParagraph();
       paragraphLines.push(line);
@@ -251,7 +280,9 @@
           gapAfter: Math.round(line.gapAfter * 100) / 100,
           type: line.classification.type,
           confidence: Math.round((line.classification.confidence || 0) * 100) / 100,
-          signals: line.classification.signals || []
+          signals: line.classification.signals || [],
+          fontNames: Array.from(new Set(line.items.map(function (item) { return item.fontName; }).filter(Boolean))),
+          hasSeparateMarker: line.items.some(function (item) { return item.marker; })
         };
       }),
       stats: {
@@ -261,7 +292,8 @@
         bulletCount: bulletCount,
         paragraphCount: outputBlocks.filter(function (block) { return block.type === "paragraph"; }).length,
         bodyFontSize: Math.round(bodyFontSize * 100) / 100,
-        typicalLineGap: Math.round(typicalGap * 100) / 100
+        typicalLineGap: Math.round(typicalGap * 100) / 100,
+        dominantFontNames: dominantFontNames
       }
     };
   }
