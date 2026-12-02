@@ -133,16 +133,14 @@
           y: Number(item.transform && item.transform[5]) || 0,
           width: Math.abs(Number(item.width)) || 0,
           height: Math.abs(Number(item.transform && item.transform[3])) || Number(item.height) || 10,
-          dir: item.dir || "ltr",
-          hasEOL: Boolean(item.hasEOL)
+          dir: item.dir === "rtl" ? "rtl" : "ltr"
         };
       });
 
     const lines = [];
     positioned.sort(function (a, b) { return b.y - a.y; });
-
     positioned.forEach(function (item) {
-      const tolerance = Math.max(2, Math.min(5, item.height * 0.3));
+      const tolerance = Math.max(1.5, Math.min(4, item.height * 0.24));
       let line = lines.find(function (candidate) {
         return Math.abs(candidate.y - item.y) <= tolerance;
       });
@@ -157,13 +155,30 @@
     lines.sort(function (a, b) { return b.y - a.y; });
     const renderedLines = lines.map(function (line) {
       const rtlCount = line.items.filter(function (item) { return item.dir === "rtl"; }).length;
-      const ltrCount = line.items.length - rtlCount;
-      const rtl = rtlCount >= ltrCount;
-      line.items.sort(function (a, b) { return rtl ? b.x - a.x : a.x - b.x; });
+      const baseDirection = rtlCount >= line.items.length - rtlCount ? "rtl" : "ltr";
+      line.items.sort(function (a, b) {
+        return baseDirection === "rtl" ? b.x - a.x : a.x - b.x;
+      });
+
+      const ordered = [];
+      let run = [];
+      let runDirection = null;
+      function flushRun() {
+        if (!run.length) return;
+        if (runDirection !== baseDirection) run.reverse();
+        ordered.push.apply(ordered, run);
+        run = [];
+      }
+      line.items.forEach(function (item) {
+        if (run.length && item.dir !== runDirection) flushRun();
+        if (!run.length) runDirection = item.dir;
+        run.push(item);
+      });
+      flushRun();
 
       let output = "";
       let previous = null;
-      line.items.forEach(function (item) {
+      ordered.forEach(function (item) {
         const part = item.text;
         if (!part) return;
         if (!previous) {
@@ -171,27 +186,16 @@
           previous = item;
           return;
         }
-
-        const previousText = previous.text;
-        const currentText = part;
-        const previousIsFragment = previousText.trim().length <= 2 && !/\s/.test(previousText);
-        const currentIsFragment = currentText.trim().length <= 2 && !/\s/.test(currentText);
-        const punctuationOnly = /^[،؛.!?:)\]}»»]+$/.test(currentText.trim());
-        let gap = 0;
-
-        if (rtl) {
-          gap = previous.x - (item.x + item.width);
-        } else {
-          gap = item.x - (previous.x + previous.width);
-        }
-
-        const gapThreshold = Math.max(1.5, Math.min(4, Math.max(previous.height, item.height) * 0.2));
-        const needsSpace = !punctuationOnly &&
-          !/\s$/.test(output) &&
-          !/^\s/.test(currentText) &&
-          ((!previousIsFragment || !currentIsFragment) || gap > gapThreshold);
-
-        output += (needsSpace ? " " : "") + currentText;
+        const currentDirection = item.dir === previous.dir ? item.dir : baseDirection;
+        const gap = currentDirection === "rtl"
+          ? previous.x - (item.x + item.width)
+          : item.x - (previous.x + previous.width);
+        const punctuationOnly = /^[،؛.!?:)\]}»]+$/.test(part.trim());
+        const height = Math.max(previous.height, item.height);
+        const gapThreshold = Math.max(1.2, Math.min(3.5, height * 0.22));
+        const hasBoundarySpace = /\s$/.test(output) || /^\s/.test(part);
+        const needsSpace = !punctuationOnly && !hasBoundarySpace && gap > gapThreshold;
+        output += (needsSpace ? " " : "") + part;
         previous = item;
       });
 
@@ -207,8 +211,7 @@
       if (index > 0) {
         const previous = renderedLines[index - 1];
         const verticalGap = previous.y - line.y;
-        const paragraphGap = verticalGap > Math.max(previous.height, line.height) * 1.35;
-        result += paragraphGap ? "\n\n" : "\n";
+        result += verticalGap > Math.max(previous.height, line.height) * 1.4 ? "\n\n" : "\n";
       }
       result += line.text;
     });
@@ -322,7 +325,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 1
+          engineVersion: 2
         });
       }
     };
