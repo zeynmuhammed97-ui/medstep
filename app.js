@@ -4055,19 +4055,28 @@ async function medStepAIRefreshLectureStatus(lectureId) {
     const meta = document.getElementById("medstepAIIndexMeta");
     const searchButton = document.getElementById("medstepAISearchButton");
     const question = document.getElementById("medstepAIQuestion");
-    if (record) {
+    if (record && Number(record.engineVersion || 1) >= 2) {
       if (status) status.textContent = "مفهرسة";
       if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
       if (searchButton) searchButton.disabled = false;
       if (question) question.disabled = false;
+    } else if (record) {
+      if (status) status.textContent = "تحتاج إعادة فهرسة";
+      if (meta) meta.textContent = "تم تحسين استخراج النص العربي. أعد فهرسة هذه المحاضرة لتطبيق الإصلاح.";
+      if (searchButton) searchButton.disabled = true;
+      if (question) question.disabled = true;
     } else {
       if (status) status.textContent = "غير مفهرسة";
       if (meta) meta.textContent = "الفهرسة مطلوبة قبل البحث.";
       if (searchButton) searchButton.disabled = true;
       if (question) question.disabled = true;
     }
-  } catch (error) { const meta = document.getElementById("medstepAIIndexMeta"); if (id === medStepAICurrentLectureId && meta) meta.textContent = "تعذّر قراءة حالة الفهرسة المحلية."; }
+  } catch (error) {
+    const meta = document.getElementById("medstepAIIndexMeta");
+    if (id === medStepAICurrentLectureId && meta) meta.textContent = "تعذّر قراءة حالة الفهرسة المحلية.";
+  }
 }
+
 function medStepAIFormatInlineText(value) {
   const parts = String(value || "").split(/([A-Za-z][A-Za-z0-9_.+/%-]*|[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+)/g);
   return parts.map(part => {
