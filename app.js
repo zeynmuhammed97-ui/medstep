@@ -4111,9 +4111,14 @@ function medStepAIFormatExcerpt(value) {
       "خضاب ليبور",
       "الاضطرابات المشتركة"
     ];
-    const arabicMedicalHeading = knownArabicHeadings.some(heading =>
-      headingKey === heading || headingKey.startsWith(heading + ":") || headingKey.startsWith(heading + "：")
-    );
+    const arabicMedicalHeading = knownArabicHeadings.some(heading => {
+      const normalizedHeading = heading.normalize("NFKC")
+        .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\u200B-\u200D\uFEFF]/g, "")
+        .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
+      return headingKey === normalizedHeading ||
+        headingKey.startsWith(normalizedHeading + ":") ||
+        headingKey.startsWith(normalizedHeading + "：");
+    });
     const isBullet = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/.test(cleanLine);
     const isEnglish = /^[\x00-\x7F]+$/.test(cleanLine) && /[A-Za-z]/.test(cleanLine);
     const isHeading = explicitHeading || arabicMedicalHeading || (!isBullet && isEnglish && cleanLine.length <= 72 &&
