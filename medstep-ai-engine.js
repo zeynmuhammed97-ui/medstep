@@ -573,11 +573,11 @@
           return;
         }
 
-        const bulletMatch = line.match(/^(?:[-*+]\\s+|[•●▪◦✓✔➢➤❖◆►]\\s*|\\d+[.)]\\s+|[أ-ي][.)]\\s+)(.+)$/u);
+        const bulletMatch = line.match(/^(?:[-*+]\s+|[•●▪◦✓✔➢➤❖◆►]\s*|\\d+[.)]\s+|[أ-ي][.)]\s+)(.+)$/u);
         if (pendingBullet || bulletMatch) {
           flushParagraph();
           const value = (bulletMatch ? bulletMatch[1] : line)
-            .replace(/^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—])\\s*/u, "")
+            .replace(/^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—])\s*/u, "")
             .trim();
           if (value) blocks.push({ type: "bullet", text: value });
           pendingBullet = false;
