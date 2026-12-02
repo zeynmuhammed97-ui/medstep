@@ -4240,3 +4240,24 @@ body.pdf-reader-open{overflow:hidden}
 .spsettings-status{min-height:18px;margin:0;color:var(--text-muted);font-size:.69rem}
 @media(max-width:680px){.spsettings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.spsettings-panel{padding:14px}}
 @media(max-width:420px){.spsettings-grid{grid-template-columns:1fr}.spsettings-heading{flex-direction:column}}
+
+
+/* MedStep AI local lecture assistant */
+.medstep-ai-section{border-color:color-mix(in srgb,var(--accent-purple) 42%,var(--panel-border));background:linear-gradient(145deg,color-mix(in srgb,var(--accent-purple) 5%,var(--panel-bg)),var(--panel-bg) 58%)}
+.medstep-ai-index-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.medstep-ai-index-meta{color:var(--text-muted);font-size:.76rem;line-height:1.7}
+.medstep-ai-search-form{display:flex;flex-direction:column;gap:8px;margin-top:5px}
+.medstep-ai-search-form>label{font-size:.8rem;font-weight:750;color:var(--text-main)}
+.medstep-ai-search-controls{display:flex;gap:8px;align-items:stretch}
+.medstep-ai-search-controls input{flex:1;min-width:0;padding:11px 13px;border:1px solid var(--panel-border);border-radius:11px;background:var(--input-bg,var(--bg-soft));color:var(--text-main);font:inherit;font-size:.85rem}
+.medstep-ai-search-controls input:focus{outline:2px solid color-mix(in srgb,var(--accent-purple) 42%,transparent);outline-offset:1px}
+.medstep-ai-search-controls button{flex:0 0 auto}
+.medstep-ai-results{display:flex;flex-direction:column;gap:9px}
+.medstep-ai-results-heading{font-size:.76rem;color:var(--text-muted);line-height:1.7}
+.medstep-ai-result{padding:12px;border:1px solid var(--panel-border);border-radius:11px;background:var(--bg-soft)}
+.medstep-ai-result-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.medstep-ai-result-head strong{font-size:.8rem}
+.medstep-ai-result-head span{padding:4px 8px;border-radius:7px;background:var(--panel-bg);color:var(--accent-purple);font-size:.72rem;font-weight:800}
+.medstep-ai-result p{margin:0;color:var(--text-main);font-size:.84rem;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.medstep-ai-result small{display:block;margin-top:8px;color:var(--text-muted);font-size:.7rem}
+@media(max-width:520px){.medstep-ai-search-controls{flex-direction:column}.medstep-ai-search-controls button{width:100%}.medstep-ai-index-row>.btn{width:100%}}
