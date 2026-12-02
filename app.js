@@ -4022,7 +4022,8 @@ function medStepAIRenderConversation() {
       return '<div class="medstep-ai-chat-row is-user"><div class="medstep-ai-chat-bubble">' + escapeHTML(message.text) + '</div></div>';
     }
     const page = Number(message.pageNumber);
-    return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true">✦</div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">مساعد MedStep <span>من المحاضرة · الصفحة ' + page.toLocaleString("ar") + '</span></div><div class="medstep-ai-chat-bubble">' + escapeHTML(message.text) + '</div>' +
+    const sourceLabel = Number.isFinite(page) && page > 0 ? '<span>من المحاضرة · الصفحة ' + page.toLocaleString("ar") + '</span>' : '';
+    return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true">✦</div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">مساعد MedStep ' + sourceLabel + '</div><div class="medstep-ai-chat-bubble">' + escapeHTML(message.text) + '</div>' +
       (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : '') +
       (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : '') +
       '</div></article>';
