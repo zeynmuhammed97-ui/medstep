@@ -4409,3 +4409,46 @@ body.medstep-ai-expanded-open{overflow:hidden}
 .medstep-ai-excerpt .medstep-ai-excerpt-line.is-bullet{
   padding-inline-start:5px;
 }
+
+
+/* MedStep AI — compact, action-first workspace */
+.medstep-ai-workspace-compact{display:flex;flex-direction:column;min-height:0;flex:1;background:var(--panel-bg)}
+.medstep-ai-lecturebar{display:grid;grid-template-columns:minmax(190px,1.05fr) minmax(180px,1fr) minmax(210px,1.1fr);align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--panel-border);background:var(--bg-soft)}
+.medstep-ai-lecture-select-wrap{display:grid;gap:4px;min-width:0}
+.medstep-ai-lecture-select-wrap label{font-size:.66rem;color:var(--text-muted);font-weight:750}
+.medstep-ai-lecture-select-wrap select{width:100%;min-width:0;min-height:35px;padding:6px 9px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-main);font:inherit;font-size:.72rem}
+.medstep-ai-lecture-identity{display:grid;gap:3px;min-width:0}
+.medstep-ai-lecture-identity strong{font-size:.75rem;color:var(--text-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.medstep-ai-lecture-identity span{font-size:.65rem;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.medstep-ai-index-actions{display:flex;align-items:center;gap:8px;min-width:0}
+.medstep-ai-index-actions .btn{min-height:34px;padding:6px 10px;font-size:.68rem;white-space:nowrap}
+.medstep-ai-index-actions .medstep-ai-index-meta{font-size:.63rem;line-height:1.45}
+.medstep-ai-workspace-compact .medstep-ai-chat-panel{flex:1;min-height:0;padding:12px 18px;gap:9px}
+.medstep-ai-workspace-compact .medstep-ai-chat-heading h3{font-size:.86rem}
+.medstep-ai-quick-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:2px 0 9px;border-bottom:1px solid var(--panel-border)}
+.medstep-ai-quick-tools>span{margin-inline-end:4px;color:var(--text-muted);font-size:.66rem;font-weight:750}
+.medstep-ai-quick-tools button{display:inline-flex;align-items:center;gap:5px;min-height:29px;padding:4px 9px;border:1px solid var(--panel-border);border-radius:7px;background:transparent;color:var(--text-main);font:inherit;font-size:.67rem;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.medstep-ai-quick-tools button:hover{border-color:var(--accent-purple);background:color-mix(in srgb,var(--accent-purple) 7%,var(--panel-bg));color:var(--accent-purple)}
+.medstep-ai-quick-tools button span{font-size:.95rem;line-height:1}
+.medstep-ai-workspace-compact .medstep-ai-results{flex:1;min-height:120px;padding:8px 2px}
+.medstep-ai-workspace-compact .medstep-ai-search-form{gap:6px;padding-top:9px}
+.medstep-ai-workspace-compact .medstep-ai-search-form>label{font-size:.7rem}
+.medstep-ai-workspace-compact .medstep-ai-search-controls input{min-height:40px;padding:8px 11px;font-size:.78rem}
+.medstep-ai-workspace-compact .medstep-ai-search-controls button{min-width:76px;padding:7px 13px;font-size:.72rem}
+.medstep-ai-workspace-compact .medstep-ai-local-disclaimer{font-size:.61rem}
+@media(max-width:760px){
+ .medstep-ai-lecturebar{grid-template-columns:minmax(0,1fr) auto;gap:7px 10px;padding:9px 11px}
+ .medstep-ai-lecture-select-wrap{grid-column:1/-1}
+ .medstep-ai-lecture-identity{grid-column:1;grid-row:2}
+ .medstep-ai-index-actions{grid-column:2;grid-row:2;justify-content:flex-end}
+ .medstep-ai-workspace-compact .medstep-ai-chat-panel{padding:10px 12px}
+}
+@media(max-width:430px){
+ .medstep-ai-lecturebar{grid-template-columns:1fr;gap:7px}
+ .medstep-ai-lecture-select-wrap,.medstep-ai-lecture-identity,.medstep-ai-index-actions{grid-column:1;grid-row:auto}
+ .medstep-ai-index-actions{justify-content:flex-start;flex-wrap:wrap}
+ .medstep-ai-index-actions .medstep-ai-index-meta{flex:1 1 120px}
+ .medstep-ai-quick-tools{gap:5px}
+ .medstep-ai-quick-tools>span{width:100%;margin:0 0 1px}
+ .medstep-ai-quick-tools button{flex:1;justify-content:center;padding-inline:6px}
+}
