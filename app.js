@@ -4078,9 +4078,12 @@ async function medStepAIRefreshLectureStatus(lectureId) {
 }
 
 function medStepAIFormatInlineText(value) {
-  const parts = String(value || "").split(/([A-Za-z][A-Za-z0-9_.+/%-]*|[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+)/g);
+  // Keep each contiguous Latin phrase inside one LTR isolation context.
+  // Wrapping individual English words can let the surrounding RTL paragraph
+  // reorder spaces and punctuation between adjacent medical terms.
+  const parts = String(value || "").split(/([A-Za-z0-9][A-Za-z0-9_.+/%-]*(?:\\s+[A-Za-z0-9][A-Za-z0-9_.+/%-]*)*|[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+)/g);
   return parts.map(part => {
-    if (/^[A-Za-z][A-Za-z0-9_.+/%-]*$/.test(part) || /^[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+$/.test(part)) {
+    if (/^[A-Za-z0-9][A-Za-z0-9_.+/%-]*(?:\\s+[A-Za-z0-9][A-Za-z0-9_.+/%-]*)*$/.test(part) || /^[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+$/.test(part)) {
       return '<bdi dir="ltr" class="medstep-ai-inline-ltr">' + escapeHTML(part) + '</bdi>';
     }
     return escapeHTML(part);
