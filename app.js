@@ -4102,16 +4102,29 @@ function medStepAIFormatExcerpt(value) {
 function medStepAIRenderConversation() {
   const box = document.getElementById("medstepAIResults");
   if (!box) return;
-  if (!medStepAIConversation.length) { box.innerHTML = '<p class="lecture-details-placeholder">اكتب سؤالك لبدء البحث داخل المحاضرة المحددة.</p>'; return; }
+  if (!medStepAIConversation.length) {
+    box.innerHTML = '<p class="lecture-details-placeholder">اكتب سؤالك أو اطلب تنظيم فقرة أو المحاضرة كاملة.</p>';
+    return;
+  }
   box.innerHTML = medStepAIConversation.map(message => {
     if (message.role === "user") return '<div class="medstep-ai-chat-row is-user"><div class="medstep-ai-chat-bubble" dir="auto">' + escapeHTML(message.text) + '</div></div>';
     const page = Number(message.pageNumber);
-    const sourceLabel = Number.isFinite(page) && page > 0 ? '<span>من المحاضرة · الصفحة ' + page.toLocaleString("ar") + '</span>' : "";
+    let sourceLabel = "";
+    if (message.pageCount) sourceLabel = '<span>المحاضرة كاملة · ' + Number(message.pageCount).toLocaleString("ar") + ' صفحة</span>';
+    else if (message.sourcePages?.length) sourceLabel = '<span>الصفحات ' + escapeHTML(message.sourcePages.join("، ")) + '</span>';
+    else if (Number.isFinite(page) && page > 0) sourceLabel = '<span>من المحاضرة · الصفحة ' + page.toLocaleString("ar") + '</span>';
     const qualityNote = message.hasReplacementChars ? '<div class="medstep-ai-quality-note">بعض الأحرف غير واضحة في النص المستخرج من ملف PDF.</div>' : "";
-    return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true">✦</div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">مساعد MedStep ' + sourceLabel + '</div><div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + medStepAIFormatExcerpt(message.text) + '</div>' + qualityNote + (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "") + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
+    const organizationMeta = message.organized
+      ? '<div class="medstep-ai-organization-meta">تنظيم بنيوي محلي · ' +
+        Number(message.headingCount || 0).toLocaleString("ar") + ' عناوين · ' +
+        Number(message.paragraphCount || 0).toLocaleString("ar") + ' فقرات · ' +
+        Number(message.bulletCount || 0).toLocaleString("ar") + ' نقاط</div>'
+      : "";
+    return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true">✦</div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">مساعد MedStep ' + sourceLabel + '</div><div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + medStepAIFormatExcerpt(message.text) + '</div>' + organizationMeta + qualityNote + (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "") + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
   }).join("");
   box.scrollTop = box.scrollHeight;
 }
+
 function medStepAIShowNextResult() {
   if (medStepAICurrentIndex >= medStepAICurrentResults.length - 1) return;
   medStepAICurrentIndex += 1;
