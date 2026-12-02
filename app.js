@@ -4099,7 +4099,7 @@ function medStepAIFormatExcerpt(value) {
     const explicitHeading = /^##\s+/.test(trimmed);
     const cleanLine = trimmed.replace(/^##\s+/, "");
     const headingKey = cleanLine.normalize("NFKC")
-      .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\u200B-\u200D\uFEFF]/g, "")
+      .replace(/[\p{Cf}\u200B-\u200D\uFEFF]/gu, "")
       .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
     const knownArabicHeadings = [
       "فرط الحساسية والارج",
@@ -4113,7 +4113,7 @@ function medStepAIFormatExcerpt(value) {
     ];
     const arabicMedicalHeading = knownArabicHeadings.some(heading => {
       const normalizedHeading = heading.normalize("NFKC")
-        .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\u200B-\u200D\uFEFF]/g, "")
+        .replace(/[\p{Cf}\u200B-\u200D\uFEFF]/gu, "")
         .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
       return headingKey === normalizedHeading ||
         headingKey.startsWith(normalizedHeading + ":") ||
