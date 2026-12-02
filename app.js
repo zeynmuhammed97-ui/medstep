@@ -4055,7 +4055,7 @@ async function medStepAIRefreshLectureStatus(lectureId) {
     const meta = document.getElementById("medstepAIIndexMeta");
     const searchButton = document.getElementById("medstepAISearchButton");
     const question = document.getElementById("medstepAIQuestion");
-    if (record && Number(record.engineVersion || 1) >= 25) {
+    if (record && Number(record.engineVersion || 1) >= 29) {
       if (status) status.textContent = "مفهرسة";
       if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
       if (searchButton) searchButton.disabled = false;
@@ -4099,8 +4099,8 @@ function medStepAIFormatExcerpt(value) {
     const explicitHeading = /^#{1,6}\s+/.test(trimmed);
     const cleanLine = trimmed.replace(/^#{1,6}\s+/, "");
     const headingKey = cleanLine.normalize("NFKC")
-      .replace(/[\p{Cf}\u200B-\u200D\uFEFF]/gu, "")
-      .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
+      .replace(/[\\p{Cf}\\u200B-\\u200D\\uFEFF\\u064B-\\u065F\\u0670]/gu, "")
+      .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\\s*[:：]\\s*/g, ":").replace(/\\s+/g, " ").trim();
     const knownArabicHeadings = [
       "فرط الحساسية والارج",
       "فرط الحساسية العاجل",
