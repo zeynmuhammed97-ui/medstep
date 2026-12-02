@@ -205,7 +205,10 @@
       });
 
       return {
-        text: output.replace(/[ \t]+/g, " ").trim(),
+        text: output
+          .replace(/[ \t]+/g, " ")
+          .replace(/([،؛])(?=[\p{L}\p{N}])/gu, "$1 ")
+          .trim(),
         y: line.y,
         height: line.items.reduce(function (max, item) { return Math.max(max, item.height); }, 0) || 10
       };
@@ -216,7 +219,7 @@
       if (index > 0) {
         const previous = renderedLines[index - 1];
         const verticalGap = previous.y - line.y;
-        result += verticalGap > Math.max(previous.height, line.height) * 1.4 ? "\n\n" : "\n";
+        result += verticalGap > Math.max(previous.height, line.height) * 1.05 ? "\n\n" : "\n";
       }
       result += line.text;
     });
@@ -330,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 9
+          engineVersion: 10
         });
       }
     };
