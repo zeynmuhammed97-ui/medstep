@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 21
+          engineVersion: 22
         });
       }
     };
@@ -555,15 +555,15 @@
     pages.forEach(function (page) {
       const knownHeadingPattern = /(?:فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)\s*:\s*(?:Hemoglobin\s+Lepore|Combind\s+Disorders|Allergy\s*&\s*Hypersensitivity|Immediate\s+Reaction\s+Hypersensitivity|Anaphylaxis|Cytotoxic\s+Hypersensitivity|Immune-Complex\s+Hypersensitivity|Delayed\s+Reaction\s+Hypersensitivity)/giu;
       const rawLines = page.text.split("\n").flatMap(function (sourceLine) {
-        const line = sourceLine.trim();
+        let line = sourceLine.trim();
         if (!line) return [""];
-        // Standalone decorative bullets often come from PDF page markers,
-        // not from a real list item; discard them.
+        // Remove decorative bullet-only lines and a stray glyph after "ينتج عن".
         if (/^[•●▪◦✓✔➢➤❖◆►]+$/u.test(line)) return [];
+        if (line === "ت" && /ينتج\s+عن\s*$/.test(page.text.slice(0, page.text.indexOf(sourceLine)))) return [];
         // Split inline list items and repeated HbS pattern labels even when
         // PDF.js placed several visual lines inside one extracted text line.
         const inlineParts = line
-          .split(/(?=(?:النمط\s+HbS\s*\/\s*β|توقف\s+إنتاج\s+في\s+السلسلتين|وقف\s+إنتاج\s+في\s+السلسلتين|زيادة\s+في\s+إنتاج\s+السلسلة|تختلف\s+هذه\s+الحالة|يكون\s+الشكل\s+متماثل|الشكل\s+متخالف\s+الأمشاج))/u)
+          .split(/(?=(?:فرط\s+الحساسية\s+و?الأرج|فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة|النمط\s+HbS\s*\/\s*β|توقف\s+إنتاج\s+في\s+السلسلتين|وقف\s+إنتاج\s+في\s+السلسلتين|زيادة\s+في\s+إنتاج\s+السلسلة|تختلف\s+هذه\s+الحالة|يكون\s+الشكل\s+متماثل|الشكل\s+متخالف\s+الأمشاج))/u)
           .map(function (part) { return part.trim(); })
           .filter(Boolean);
         const expanded = [];
@@ -607,7 +607,7 @@
           return;
         }
         const shortLine = line.length <= 78;
-        const knownMedicalHeading = /^(?:فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)(?:\s*:\s*(?:Hemoglobin\s+Lepore|Combind\s+Disorders|Allergy\s*&\s*Hypersensitivity|Immediate\s+Reaction\s+Hypersensitivity|Anaphylaxis|Cytotoxic\s+Hypersensitivity|Immune-Complex\s+Hypersensitivity|Delayed\s+Reaction\s+Hypersensitivity))?\s*:?$/iu.test(line);
+        const knownMedicalHeading = /^(?:فرط\s+الحساسية\s+(?:و?الأرج|العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)(?:\s*:\s*(?:Hemoglobin\s+Lepore|Combind\s+Disorders|Allergy\s*&\s*Hypersensitivity|Immediate\s+Reaction\s+Hypersensitivity|Anaphylaxis|Cytotoxic\s+Hypersensitivity|Immune-Complex\s+Hypersensitivity|Delayed\s+Reaction\s+Hypersensitivity))?\s*:?$/iu.test(line);
         const looksLikeHeading = shortLine && (
           knownMedicalHeading ||
           headingPattern.test(line) ||
