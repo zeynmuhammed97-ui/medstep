@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 35
+          engineVersion: 36
         });
       }
     };
@@ -575,6 +575,7 @@
       }).join("\n");
       const rawLines = pageText.split("\n").flatMap(function (sourceLine) {
         let line = sourceLine.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "").trim();
+        line = line.replace(/^\\#\s*/, "#");
         if (!line) return [""];
         // Remove decorative bullet-only lines and a stray glyph after "ينتج عن".
         if (/^[•●▪◦✓✔➢➤❖◆►]+$/u.test(line)) return [];
@@ -626,7 +627,10 @@
         if (/^(?:تختلف\s+هذه\s+الحالة|يكون\s+الشكل|الشكل\s+متخالف|أما\s+الشكل|يجب\s+أن\s+ننوه|أشيع\s+هذه\s+الاضطرابات|وجود\s+طفرة|من\s+الأمثلة\s+الأخرى)/u.test(line)) {
           flushCurrent();
         }
-        if (/^(?:نقل\s+الدم\s+من\s+أقارب\s+الدرجة\s+الأولى|نقل\s+الدم\s+إلى\s+المرضى\s+المثبطين\s+مناعيا|نقل\s+الدم\s+لمرضى\s+اللمفومات)/u.test(line)) {
+        const normalizedListLine = line.replace(/[أإآٱ]/g, "ا").replace(/\s+/g, " ").trim();
+        if (/^نقل\s+الدم\s+من\s+.*الدرجة\s+.*ولى/u.test(normalizedListLine) ||
+            /^نقل\s+الدم\s+الى\s+المرضى\s+المثبطين\s+مناعيا/u.test(normalizedListLine) ||
+            /^نقل\s+الدم\s+لمرضى\s+اللمفومات/u.test(normalizedListLine)) {
           flushCurrent();
           blocks.push({ type: "bullet", text: line });
           return;
@@ -643,7 +647,7 @@
           return;
         }
         const shortLine = line.length <= 78;
-        const headingKey = line.normalize("NFKC")
+        const headingKey = line.replace(/^#\\s*/, "").normalize("NFKC")
           .replace(/[\p{Cf}\u200B-\u200D\uFEFF\u064B-\u065F\u0670]/gu, "")
           .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s*[:：]\s*/g, ":").replace(/\s+/g, " ").trim();
         const knownMedicalHeadings = [
@@ -697,7 +701,7 @@
       const formatted = blocks.map(function (block) {
         if (block.type === "heading") {
           headingCount++;
-          return "## " + block.text;
+          return "## " + block.text.replace(/^#\\s*/, "");
         }
         if (block.type === "bullet") {
           bulletCount++;
