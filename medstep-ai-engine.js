@@ -403,9 +403,9 @@
       const previousChar = output.slice(-1);
       const nextChar = remainder.charAt(0);
       const needsSpace = previousChar && nextChar &&
-        !/\\s/.test(previousChar) && !/\\s/.test(nextChar) &&
-        !/[،؛:.(\\[{«]$/.test(previousChar) &&
-        !/^[،؛:.)\\]}»]/.test(nextChar);
+        !/\s/.test(previousChar) && !/\s/.test(nextChar) &&
+        !/[،؛:.(\[{«]$/.test(previousChar) &&
+        !/^[،؛:.)\]}»]/.test(nextChar);
       output += (needsSpace ? " " : "") + remainder;
     });
     return output.trim();
@@ -451,8 +451,8 @@
         }
 
         const fullText = pages.map(function (page) {
-          return "— الصفحة " + page.pageNumber + " —\\n" + (page.text || "");
-        }).join("\\n\\n");
+          return "— الصفحة " + page.pageNumber + " —\n" + (page.text || "");
+        }).join("\n\n");
 
         resolve({
           lectureId: id,
