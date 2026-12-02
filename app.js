@@ -5591,6 +5591,63 @@ renderManualQuizzes();
 
 
 // Quick actions for the compact MedStep AI toolbar.
+
+async function medStepAIRunExtractionDiagnostic() {
+  const id = medStepAICurrentLectureId;
+  const lecture = lectures.find(item => String(item.id) === String(id));
+  const pageInput = document.getElementById("medstepAIDiagnosticPage");
+  const output = document.getElementById("medstepAIDiagnosticOutput");
+  const button = document.getElementById("medstepAIDiagnosticButton");
+  if (!lecture || !output || !window.MedStepAIEngine?.diagnosePdfPage) return;
+  const source = lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl;
+  if (!source) { output.value = "ملف المحاضرة غير متاح. أعد رفعه من جهازك أولاً."; return; }
+  const pageNumber = Math.max(1, Number(pageInput?.value) || 1);
+  if (button) { button.disabled = true; button.textContent = "جارٍ الفحص…"; }
+  output.value = "يجري استخراج بيانات الصفحة محلياً…";
+  try {
+    const result = await window.MedStepAIEngine.diagnosePdfPage(source, pageNumber);
+    if (id !== medStepAICurrentLectureId) return;
+    const sections = [
+      "تشخيص MedStep AI المؤقت",
+      "الصفحة: " + result.pageNumber + " من " + result.pageCount,
+      "عدد عناصر النص: " + result.itemCount,
+      "",
+      "===== 1) النص الخام بترتيب PDF.js =====",
+      result.rawText || "[لا يوجد نص]",
+      "",
+      "===== 2) النص بعد extractPageText =====",
+      result.extractedText || "[لا يوجد نص]",
+      "",
+      "===== 3) النص بعد organizeText =====",
+      result.organizedText || "[لا يوجد نص]",
+      "",
+      "===== 4) بيانات عناصر PDF.js (أول 100 عنصر) =====",
+      JSON.stringify(result.itemDetails, null, 2),
+      result.omittedItems ? ("\nتم إغفال " + result.omittedItems + " عنصر إضافي لتقليل حجم التقرير.") : ""
+    ];
+    output.value = sections.join("\n");
+  } catch (error) {
+    output.value = "تعذّر التشخيص: " + (error?.message || "خطأ غير معروف");
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "استخراج التشخيص"; }
+  }
+}
+
+function medStepAICopyDiagnostic() {
+  const output = document.getElementById("medstepAIDiagnosticOutput");
+  if (!output || !output.value) return;
+  output.focus();
+  output.select();
+  try {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(output.value).then(() => {
+        const button = document.getElementById("medstepAICopyDiagnosticButton");
+        if (button) { const old = button.textContent; button.textContent = "تم النسخ"; setTimeout(() => button.textContent = old, 1400); }
+      }).catch(() => {});
+    }
+  } catch (error) {}
+}
+
 function medStepAIUseQuickAction(action) {
   const input = document.getElementById("medstepAIQuestion");
   if (!input) return;
