@@ -306,7 +306,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 3
+          engineVersion: 4
         });
       }
     };
@@ -528,9 +528,9 @@
         const shortLine = line.length <= 78;
         const looksLikeHeading = shortLine && (
           headingPattern.test(line) ||
-          /[:：]$/.test(line) ||
+          (line.length <= 55 && /[:：]$/.test(line) && !/[،,؛;]/.test(line)) ||
           /^\d+[.)]\s*\S.{0,65}$/.test(line) ||
-          (/^[\p{L}\s()/-]+$/u.test(line) && line.split(/\s+/).length <= 7 && !/[،؛,.؟!]$/.test(line))
+          (/^[\p{L}\s()/-]+$/u.test(line) && line.split(/\s+/).length <= 7 && !/[،,؛,.؟!]$/.test(line))
         );
         if (looksLikeHeading) {
           flushCurrent();
