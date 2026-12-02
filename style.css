@@ -4386,3 +4386,26 @@ body.medstep-ai-expanded-open{overflow:hidden}
 .medstep-ai-modal.is-fullscreen-fallback{padding:0}.medstep-ai-modal.is-fullscreen-fallback .medstep-ai-dialog{width:100%;height:100%;border-radius:0}
 @media(max-width:760px){.medstep-ai-modal{padding:0}.medstep-ai-dialog{width:100%;height:100%;max-height:none;border-radius:0}.medstep-ai-workspace{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.medstep-ai-context-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:11px;border-inline-end:0;border-bottom:1px solid var(--panel-border)}.medstep-ai-context-panel>label{grid-column:1/-1}.medstep-ai-context-card{min-width:0}.medstep-ai-context-panel .medstep-ai-index-row{align-content:start}.medstep-ai-privacy-note{grid-column:1/-1;margin:0;padding-top:6px}.medstep-ai-chat-panel{padding:12px;gap:8px}.medstep-ai-modal-header{padding:11px 13px}}
 @media(max-width:430px){.medstep-ai-context-panel{grid-template-columns:1fr}.medstep-ai-context-panel>label,.medstep-ai-privacy-note{grid-column:auto}.medstep-ai-context-panel .medstep-ai-index-row{display:flex;align-items:center}.medstep-ai-context-panel .medstep-ai-index-row button{width:auto;white-space:nowrap}}
+
+/* MedStep AI structured local organization metadata */
+.medstep-ai-organization-meta{
+  width:fit-content;
+  max-width:100%;
+  padding:6px 9px;
+  border:1px solid var(--panel-border);
+  border-radius:8px;
+  background:var(--bg-soft);
+  color:var(--text-muted);
+  font-size:.66rem;
+  line-height:1.6;
+}
+.medstep-ai-excerpt h5{
+  margin-top:5px;
+  padding:7px 10px;
+  border-inline-start:3px solid var(--accent-purple);
+  border-radius:5px;
+  background:color-mix(in srgb,var(--accent-purple) 7%,var(--bg-soft));
+}
+.medstep-ai-excerpt .medstep-ai-excerpt-line.is-bullet{
+  padding-inline-start:5px;
+}
