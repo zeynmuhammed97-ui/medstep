@@ -3873,7 +3873,7 @@ function renderLectureDetails() {
         <div><small>آخر نتيجة · ${escapeHTML(new Date(latestQuizResult.completedAt).toLocaleString("ar"))}</small><strong>${latestQuizResult.score} / ${latestQuizResult.total}</strong></div>
         <div class="lecture-quiz-result-percent">${latestQuizResult.percentage}%</div>
       </div>
-      <p class="lecture-details-muted">${latestQuizResult.percentage >= 95 ? "أداء ممتاز، واصل المراجعة للمحافظة على مستواك." : latestQuizResult.percentage >= 60 ? "مستوى جيد. راجع الأسئلة التي أخطأت فيها وثبّت المعلومات." : "ننصحك بمراجعة الملخص والبطاقات المرتبطة ثم إعادة الاختبار."}</p>
+      <p class="lecture-details-muted">${latestQuizResult.percentage >= 105 ? "أداء ممتاز، واصل المراجعة للمحافظة على مستواك." : latestQuizResult.percentage >= 60 ? "مستوى جيد. راجع الأسئلة التي أخطأت فيها وثبّت المعلومات." : "ننصحك بمراجعة الملخص والبطاقات المرتبطة ثم إعادة الاختبار."}</p>
       <div class="lecture-quiz-history">${lectureQuizResults.slice(0,5).map(result => `<div><span>${escapeHTML(new Date(result.completedAt).toLocaleDateString("ar"))}</span><strong>${result.score}/${result.total} · ${result.percentage}%</strong></div>`).join("")}</div>`
       : '<p class="lecture-details-empty">لم تُسجّل نتائج لهذه المحاضرة بعد. أجرِ اختباراً مرتبطاً بها لتظهر نتائجك هنا.</p>'}
     </section>
