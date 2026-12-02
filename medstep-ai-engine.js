@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 17
+          engineVersion: 18
         });
       }
     };
@@ -557,21 +557,21 @@
       const rawLines = page.text.split("\n").flatMap(function (sourceLine) {
         const line = sourceLine.trim();
         if (!line) return [""];
-        // Split repeated sickle-cell / thalassemia pattern labels into
-        // separate list entries without changing their wording or symbols.
-        const patternParts = line.split(/(?=النمط\s+HbS\s*\/\s*β)/u).map(function (part) { return part.trim(); }).filter(Boolean);
+        // Split inline list items and repeated HbS pattern labels even when
+        // PDF.js placed several visual lines inside one extracted text line.
+        const inlineParts = line
+          .split(/(?=(?:النمط\s+HbS\s*\/\s*β|توقف\s+إنتاج\s+في\s+السلسلتين|وقف\s+إنتاج\s+في\s+السلسلتين|زيادة\s+في\s+إنتاج\s+السلسلة))/u)
+          .map(function (part) { return part.trim(); })
+          .filter(Boolean);
         const expanded = [];
-        patternParts.forEach(function (part) {
-          const matches = Array.from(part.matchAll(knownHeadingPattern));
-          if (!matches.length) { expanded.push(part); return; }
-          let cursor = 0;
-          matches.forEach(function (match) {
-            const start = match.index;
-            if (start > cursor && part.slice(cursor, start).trim()) expanded.push(part.slice(cursor, start).trim());
-            expanded.push(match[0].trim());
-            cursor = start + match[0].length;
+        inlineParts.forEach(function (part) {
+          const dashParts = part.split(/(?=\s+[-–—]\s*(?:توقف\s+إنتاج|زيادة\s+في\s+إنتاج))/u)
+            .map(function (value) { return value.trim(); })
+            .filter(Boolean);
+          dashParts.forEach(function (dashPart) {
+            const cleaned = dashPart.replace(/^[-–—]\s*/, "").trim();
+            if (cleaned) expanded.push(cleaned);
           });
-          if (cursor < part.length && part.slice(cursor).trim()) expanded.push(part.slice(cursor).trim());
         });
         return expanded;
       });
@@ -589,9 +589,10 @@
           flushCurrent();
           return;
         }
-        if (/^النمط\s+HbS\s*\/\s*β[0+]?/u.test(line)) {
+        if (/^(?:النمط\s+HbS\s*\/\s*β[0+]?|توقف\s+إنتاج\s+في\s+السلسلتين|وقف\s+إنتاج\s+في\s+السلسلتين|زيادة\s+في\s+إنتاج\s+السلسلة)/u.test(line)) {
           flushCurrent();
-          blocks.push({ type: "bullet", text: line });
+          const bulletText = line.replace(/^وقف(?=\s+إنتاج\s+في\s+السلسلتين)/u, "توقف");
+          blocks.push({ type: "bullet", text: bulletText });
           return;
         }
         if (bulletPattern.test(line)) {
