@@ -118,6 +118,17 @@
             <button type="button" onclick="medStepAIUseQuickAction('organize-topic')" title="ترتيب فقرة محددة"><span aria-hidden="true">¶</span> تنظيم فقرة</button>
             <button type="button" onclick="medStepAIUseQuickAction('search')" title="البحث في المحاضرة"><span aria-hidden="true">⌕</span> بحث</button>
           </nav>
+          <details class="medstep-ai-diagnostic">
+            <summary>أداة تشخيص استخراج النص (مؤقتة)</summary>
+            <p>اختر رقم الصفحة لعرض النص الخام من PDF.js، ثم النص بعد الاستخراج والتنظيم. تبقى البيانات على جهازك.</p>
+            <div class="medstep-ai-diagnostic-controls">
+              <label for="medstepAIDiagnosticPage">رقم الصفحة</label>
+              <input id="medstepAIDiagnosticPage" type="number" min="1" value="1">
+              <button type="button" id="medstepAIDiagnosticButton" onclick="medStepAIRunExtractionDiagnostic()">استخراج التشخيص</button>
+              <button type="button" id="medstepAICopyDiagnosticButton" onclick="medStepAICopyDiagnostic()">نسخ التقرير</button>
+            </div>
+            <textarea id="medstepAIDiagnosticOutput" rows="12" readonly placeholder="سيظهر تقرير التشخيص هنا…" dir="auto"></textarea>
+          </details>
           <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"><p class="lecture-details-placeholder">اختر محاضرة من القائمة، ثم افهرسها لتبدأ البحث المحلي.</p></div>
           <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">اكتب طلبك للمحاضرة</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="500" placeholder="مثلاً: رتّب المحاضرة كاملة أو اسأل عن موضوع محدد" autocomplete="off" disabled><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
           <p class="medstep-ai-local-disclaimer">تتم الفهرسة والبحث والتنظيم محلياً داخل متصفحك، دون إرسال ملفاتك إلى خدمة خارجية.</p>
@@ -579,8 +590,8 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261202-22"></script>
-  <script src="medstep-ai-engine.js?v=20261202-05"></script>
+  <script src="app.js?v=20261202-23"></script>
+  <script src="medstep-ai-engine.js?v=20261202-06"></script>
   <script src="smart-planner.js?v=20261202-05"></script>
   <script src="smart-planner-workflow.js?v=20261202-05"></script>
   <script src="smart-planner-calendar.js?v=20261202-01"></script>
