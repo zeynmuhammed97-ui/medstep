@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 15
+          engineVersion: 16
         });
       }
     };
@@ -546,7 +546,7 @@
     }
 
     const headingPattern = /^(?:تعريف|مفهوم|أهمية|اهمية|أسباب|الاسباب|الأسباب|الآلية|الاليه|آلية|الاعراض|الأعراض|أعراض|انواع|أنواع|مراحل|تشخيص|العلاج|علاج|الوقاية|مضاعفات|ملاحظة|مثال|خصائص|وظائف|التركيب|التصنيف|الفرق بين|أولاً|اولا|ثانياً|ثانيا|ثالثاً|ثالثا|رابعاً|رابعا|خامساً|خامسا)\b/i;
-    const bulletPattern = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)]\s|[أ-ي][.)]\s)/;
+    const bulletPattern = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s*\S|\d+[.)]\s|[أ-ي][.)]\s)/;
     let headingCount = 0;
     let bulletCount = 0;
     let paragraphCount = 0;
@@ -557,18 +557,23 @@
       const rawLines = page.text.split("\n").flatMap(function (sourceLine) {
         const line = sourceLine.trim();
         if (!line) return [""];
-        const matches = Array.from(line.matchAll(knownHeadingPattern));
-        if (!matches.length) return [line];
-        const pieces = [];
-        let cursor = 0;
-        matches.forEach(function (match) {
-          const start = match.index;
-          if (start > cursor && line.slice(cursor, start).trim()) pieces.push(line.slice(cursor, start).trim());
-          pieces.push(match[0].trim());
-          cursor = start + match[0].length;
+        // Split repeated sickle-cell / thalassemia pattern labels into
+        // separate list entries without changing their wording or symbols.
+        const patternParts = line.split(/(?=النمط\\s+HbS\\s*\\/\\s*β)/u).map(function (part) { return part.trim(); }).filter(Boolean);
+        const expanded = [];
+        patternParts.forEach(function (part) {
+          const matches = Array.from(part.matchAll(knownHeadingPattern));
+          if (!matches.length) { expanded.push(part); return; }
+          let cursor = 0;
+          matches.forEach(function (match) {
+            const start = match.index;
+            if (start > cursor && part.slice(cursor, start).trim()) expanded.push(part.slice(cursor, start).trim());
+            expanded.push(match[0].trim());
+            cursor = start + match[0].length;
+          });
+          if (cursor < part.length && part.slice(cursor).trim()) expanded.push(part.slice(cursor).trim());
         });
-        if (cursor < line.length && line.slice(cursor).trim()) pieces.push(line.slice(cursor).trim());
-        return pieces;
+        return expanded;
       });
       const blocks = [];
       let current = [];
@@ -581,11 +586,7 @@
 
       rawLines.forEach(function (line) {
         if (!line) {
-          // PDF.js may encode ordinary wrapped lines as blank-line-separated
-          // blocks. Keep them in one paragraph unless the preceding line
-          // clearly ends a sentence or introduces a heading.
-          const previousLine = current.length ? current[current.length - 1] : "";
-          if (/[.!؟؛:]$/.test(previousLine)) flushCurrent();
+          flushCurrent();
           return;
         }
         if (bulletPattern.test(line)) {
