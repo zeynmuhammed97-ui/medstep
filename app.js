@@ -4055,14 +4055,14 @@ async function medStepAIRefreshLectureStatus(lectureId) {
     const meta = document.getElementById("medstepAIIndexMeta");
     const searchButton = document.getElementById("medstepAISearchButton");
     const question = document.getElementById("medstepAIQuestion");
-    if (record && Number(record.engineVersion || 1) >= 2) {
+    if (record && Number(record.engineVersion || 1) >= 3) {
       if (status) status.textContent = "مفهرسة";
       if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
       if (searchButton) searchButton.disabled = false;
       if (question) question.disabled = false;
     } else if (record) {
       if (status) status.textContent = "تحتاج إعادة فهرسة";
-      if (meta) meta.textContent = "تم تحسين استخراج النص العربي. أعد فهرسة هذه المحاضرة لتطبيق الإصلاح.";
+      if (meta) meta.textContent = "تم تحديث ترتيب النصوص المختلطة عربي/إنجليزي. أعد فهرسة هذه المحاضرة لتطبيق الإصلاح.";
       if (searchButton) searchButton.disabled = true;
       if (question) question.disabled = true;
     } else {
