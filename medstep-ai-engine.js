@@ -647,7 +647,7 @@
           return;
         }
         const shortLine = line.length <= 78;
-        const headingKey = line.replace(/^#\\s*/, "").normalize("NFKC")
+        const headingKey = line.replace(/^#\s*/, "").normalize("NFKC")
           .replace(/[\p{Cf}\u200B-\u200D\uFEFF\u064B-\u065F\u0670]/gu, "")
           .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s*[:：]\s*/g, ":").replace(/\s+/g, " ").trim();
         const knownMedicalHeadings = [
@@ -701,7 +701,7 @@
       const formatted = blocks.map(function (block) {
         if (block.type === "heading") {
           headingCount++;
-          return "## " + block.text.replace(/^#\\s*/, "");
+          return "## " + block.text.replace(/^#\s*/, "");
         }
         if (block.type === "bullet") {
           bulletCount++;
