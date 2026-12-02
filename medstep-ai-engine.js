@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 26
+          engineVersion: 27
         });
       }
     };
@@ -617,7 +617,7 @@
         }
         const shortLine = line.length <= 78;
         const headingKey = line.replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
-        const knownMedicalHeading = /^(?:فرط\s+الحساسية\s+(?:والارج|العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)(?:\s*[:：].*)?$/iu.test(headingKey);
+        const knownMedicalHeading = /^(?:فرط\s+الحساسية\s+(?:والارج|العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر|المتاخر)|(?:التأق|التاق)|خضاب\s+ليبور|الاضطرابات\s+المشتركة)(?:\s*[:：].*)?$/iu.test(headingKey);
         const knownParagraphLead = /^(?:يحدث\s+عند\s+أشخاص\s+مؤهبين|تؤدي\s+الاستجابة\s+المناعية\s+غير\s+الملائمة)/u.test(line);
         const looksLikeHeading = !knownParagraphLead && (
           knownMedicalHeading ||
