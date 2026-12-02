@@ -4010,20 +4010,32 @@ let medStepAICurrentResults = [];
 let medStepAICurrentIndex = 0;
 let medStepAICurrentLectureId = "";
 
+function medStepAIFormatInlineText(value) {
+  const parts = String(value || "").split(/([A-Za-z][A-Za-z0-9_.+/%-]*|[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+)/g);
+  return parts.map(part => {
+    if (/^[A-Za-z][A-Za-z0-9_.+/%-]*$/.test(part) || /^[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+$/.test(part)) {
+      return '<bdi dir="ltr" class="medstep-ai-inline-ltr">' + escapeHTML(part) + '</bdi>';
+    }
+    return escapeHTML(part);
+  }).join("");
+}
+
 function medStepAIFormatExcerpt(value) {
-  const lines = String(value || "").replace(/\r/g, "").split(/\n+/).map(line => line.trim()).filter(Boolean);
-  if (!lines.length) return '<p class="medstep-ai-excerpt-line">لا يوجد نص قابل للعرض في هذا المقطع.</p>';
+  const lines = String(value || "").replace(/\r/g, "").split("\n");
+  if (!lines.some(line => line.trim())) return '<p class="medstep-ai-excerpt-line">لا يوجد نص قابل للعرض في هذا المقطع.</p>';
   return lines.map(line => {
-    const safe = escapeHTML(line);
-    const isBullet = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/.test(line);
-    const isEnglish = /^[\x00-\x7F]+$/.test(line) && /[A-Za-z]/.test(line);
-    const isHeading = !isBullet && line.length < 105 &&
-      (/[：:]$/.test(line) || /^[A-Z][A-Za-z0-9 ,()/-]{5,}$/.test(line) ||
-       /^[\u0600-\u06FF\s]{3,90}$/.test(line) && !/[،؛.!؟]/.test(line));
-    const direction = isEnglish ? ' dir="ltr" class="medstep-ai-excerpt-line is-english"' : ' dir="auto" class="medstep-ai-excerpt-line"';
-    if (isBullet) return '<div' + direction + '><span class="medstep-ai-excerpt-bullet" aria-hidden="true">•</span><span>' + safe.replace(/^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/, "") + '</span></div>';
-    if (isHeading) return '<h5' + direction + '>' + safe + '</h5>';
-    return '<p' + direction + '>' + safe + '</p>';
+    if (!line.trim()) return '<div class="medstep-ai-paragraph-gap" aria-hidden="true"></div>';
+    const trimmed = line.trim();
+    const isBullet = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/.test(trimmed);
+    const isEnglish = /^[\x00-\x7F]+$/.test(trimmed) && /[A-Za-z]/.test(trimmed);
+    const isHeading = !isBullet && trimmed.length <= 72 &&
+      (/[：:]$/.test(trimmed) || /^[A-Z][A-Za-z0-9 ,()/-]{5,}$/.test(trimmed));
+    const content = medStepAIFormatInlineText(trimmed.replace(/^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/, ""));
+    if (isBullet) {
+      return '<div dir="rtl" class="medstep-ai-excerpt-line is-bullet"><span class="medstep-ai-excerpt-bullet" aria-hidden="true">•</span><span>' + content + '</span></div>';
+    }
+    if (isHeading) return '<h5 dir="' + (isEnglish ? "ltr" : "rtl") + '" class="medstep-ai-excerpt-line' + (isEnglish ? " is-english" : "") + '">' + content + '</h5>';
+    return '<p dir="' + (isEnglish ? "ltr" : "rtl") + '" class="medstep-ai-excerpt-line' + (isEnglish ? " is-english" : "") + '">' + content + '</p>';
   }).join("");
 }
 
