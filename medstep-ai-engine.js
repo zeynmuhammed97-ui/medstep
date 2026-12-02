@@ -559,7 +559,7 @@
         if (!line) return [""];
         // Split repeated sickle-cell / thalassemia pattern labels into
         // separate list entries without changing their wording or symbols.
-        const patternParts = line.split(/(?=النمط\\s+HbS\\s*\\/\\s*β)/u).map(function (part) { return part.trim(); }).filter(Boolean);
+        const patternParts = line.split(/(?=النمط\s+HbS\s*\/\s*β)/u).map(function (part) { return part.trim(); }).filter(Boolean);
         const expanded = [];
         patternParts.forEach(function (part) {
           const matches = Array.from(part.matchAll(knownHeadingPattern));
