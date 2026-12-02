@@ -4098,9 +4098,11 @@ function medStepAIFormatExcerpt(value) {
     const trimmed = line.trim();
     const explicitHeading = /^##\s+/.test(trimmed);
     const cleanLine = trimmed.replace(/^##\s+/, "");
+    const headingKey = cleanLine.normalize("NFKC").replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
+    const arabicMedicalHeading = /^(?:فرط\s+الحساسية\s+(?:والارج|العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التاق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)(?:\s*[:：].*)?$/u.test(headingKey);
     const isBullet = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/.test(cleanLine);
     const isEnglish = /^[\x00-\x7F]+$/.test(cleanLine) && /[A-Za-z]/.test(cleanLine);
-    const isHeading = explicitHeading || (!isBullet && isEnglish && cleanLine.length <= 72 &&
+    const isHeading = explicitHeading || arabicMedicalHeading || (!isBullet && isEnglish && cleanLine.length <= 72 &&
       /^[A-Z][A-Za-z0-9 ,()/-]{5,}$/.test(cleanLine));
     const contentText = cleanLine.replace(/^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/, "").trim();
     if (isBullet && !contentText) return "";
@@ -4108,11 +4110,10 @@ function medStepAIFormatExcerpt(value) {
     if (isBullet) {
       return '<div dir="rtl" class="medstep-ai-excerpt-line is-bullet"><span class="medstep-ai-excerpt-bullet" aria-hidden="true">•</span><span>' + content + '</span></div>';
     }
-    if (isHeading) return '<h5 dir="' + (isEnglish ? "ltr" : "rtl") + '" class="medstep-ai-excerpt-line' + (isEnglish ? " is-english" : "") + '">' + content + '</h5>';
+    if (isHeading) return '<h5 dir="' + (isEnglish ? "ltr" : "rtl") + '" class="medstep-ai-excerpt-line is-heading' + (isEnglish ? " is-english" : "") + '">' + content + '</h5>';
     return '<p dir="' + (isEnglish ? "ltr" : "rtl") + '" class="medstep-ai-excerpt-line' + (isEnglish ? " is-english" : "") + '">' + content + '</p>';
   }).join("");
 }
-
 function medStepAIRenderConversation() {
   const box = document.getElementById("medstepAIResults");
   if (!box) return;
