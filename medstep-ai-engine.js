@@ -174,8 +174,8 @@
         const previousText = output;
         const leftChar = previousText.slice(-1);
         const rightChar = part.charAt(0);
-        const hasBoundarySpace = /\\s$/.test(previousText) || /^\\s/.test(part);
-        const punctuationOnly = /^[،؛.!?:)\\]}»]+$/.test(part.trim());
+        const hasBoundarySpace = /\s$/.test(previousText) || /^\s/.test(part);
+        const punctuationOnly = /^[،؛.!?:)\]}»]+$/.test(part.trim());
         let needsSpace = false;
 
         if (!hasBoundarySpace && !punctuationOnly && leftChar && rightChar) {
@@ -188,7 +188,7 @@
           } else {
             // Mixed-direction boundary: add a separator only between
             // word-like items; do not reorder or split either item.
-            needsSpace = /[\\p{L}\\p{N}]$/u.test(leftChar) && /^[\\p{L}\\p{N}]/u.test(rightChar);
+            needsSpace = /[\p{L}\p{N}]$/u.test(leftChar) && /^[\p{L}\p{N}]/u.test(rightChar);
           }
         }
 
@@ -197,7 +197,7 @@
       });
 
       return {
-        text: output.replace(/[ \\t]+/g, " ").trim(),
+        text: output.replace(/[ \t]+/g, " ").trim(),
         y: line.y,
         height: line.items.reduce(function (max, item) { return Math.max(max, item.height); }, 0) || 10
       };
@@ -208,7 +208,7 @@
       if (index > 0) {
         const previous = renderedLines[index - 1];
         const verticalGap = previous.y - line.y;
-        result += verticalGap > Math.max(previous.height, line.height) * 1.4 ? "\\n\\n" : "\\n";
+        result += verticalGap > Math.max(previous.height, line.height) * 1.4 ? "\n\n" : "\n";
       }
       result += line.text;
     });
@@ -322,7 +322,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 5
+          engineVersion: 6
         });
       }
     };
