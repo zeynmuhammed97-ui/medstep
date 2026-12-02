@@ -536,10 +536,10 @@
       const lastPart = previousParts[previousParts.length - 1];
       const firstPart = nextParts[0];
       const lastPartNormalized = lastPart
-        .replace(/[\\p{Cf}\\u200B-\\u200D\\uFEFF\\u064B-\\u065F\\u0670]/gu, "")
+        .replace(/[\p{Cf}\u200B-\u200D\uFEFF\u064B-\u065F\u0670]/gu, "")
         .replace(/[،,؛:]+$/u, "")
         .trim();
-      const lastToken = lastPartNormalized.split(/\\s+/u).pop() || "";
+      const lastToken = lastPartNormalized.split(/\s+/u).pop() || "";
       const pageConnectors = new Set(["من","في","على","إلى","الى","عن","مع","ب","ل","و","أن","إن","الذي","التي","بسبب","نتيجة","حتى","كما","فبعد","وبعد","وعند","فإذا","وإذا","فإن","وبالتالي","فمن","ومن"]);
       const endsWithConnector = pageConnectors.has(lastToken) && !/[.!؟؛:]$/.test(lastPart);
       if (endsWithConnector) {
@@ -622,8 +622,8 @@
         }
         const shortLine = line.length <= 78;
         const headingKey = line.normalize("NFKC")
-          .replace(/[\\p{Cf}\\u200B-\\u200D\\uFEFF\\u064B-\\u065F\\u0670]/gu, "")
-          .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\\s*[:：]\\s*/g, ":").replace(/\\s+/g, " ").trim();
+          .replace(/[\p{Cf}\u200B-\u200D\uFEFF\u064B-\u065F\u0670]/gu, "")
+          .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s*[:：]\s*/g, ":").replace(/\s+/g, " ").trim();
         const knownMedicalHeadings = [
           "فرط الحساسية العاجل",
           "فرط الحساسية السام للخلايا",
