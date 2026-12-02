@@ -4512,3 +4512,16 @@ body.medstep-ai-expanded-open{overflow:hidden}
   .medstep-ai-diagnostic-controls { align-items: stretch; }
   .medstep-ai-diagnostic-controls button { flex: 1 1 auto; }
 }
+
+/* Make recognized MedStep AI headings clearly distinct from paragraph text */
+.medstep-ai-excerpt .medstep-ai-excerpt-line.is-heading{
+  margin:10px 0 5px;
+  padding:5px 9px;
+  border-inline-start:3px solid var(--accent-purple);
+  border-radius:5px;
+  background:color-mix(in srgb,var(--accent-purple) 8%,var(--panel-bg));
+  color:var(--text-primary);
+  font-size:1rem;
+  font-weight:900;
+  line-height:1.7;
+}
