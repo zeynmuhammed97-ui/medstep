@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 18
+          engineVersion: 19
         });
       }
     };
@@ -560,7 +560,7 @@
         // Split inline list items and repeated HbS pattern labels even when
         // PDF.js placed several visual lines inside one extracted text line.
         const inlineParts = line
-          .split(/(?=(?:النمط\s+HbS\s*\/\s*β|توقف\s+إنتاج\s+في\s+السلسلتين|وقف\s+إنتاج\s+في\s+السلسلتين|زيادة\s+في\s+إنتاج\s+السلسلة))/u)
+          .split(/(?=(?:النمط\s+HbS\s*\/\s*β|توقف\s+إنتاج\s+في\s+السلسلتين|وقف\s+إنتاج\s+في\s+السلسلتين|زيادة\s+في\s+إنتاج\s+السلسلة|تختلف\s+هذه\s+الحالة|يكون\s+الشكل\s+متماثل|الشكل\s+متخالف\s+الأمشاج))/u)
           .map(function (part) { return part.trim(); })
           .filter(Boolean);
         const expanded = [];
@@ -569,7 +569,7 @@
             .map(function (value) { return value.trim(); })
             .filter(Boolean);
           dashParts.forEach(function (dashPart) {
-            const cleaned = dashPart.replace(/^[-–—]\s*/, "").trim();
+            const cleaned = dashPart.replace(/^[-–—]\s*/, "").replace(/\s*[-–—]\s*$/, "").trim();
             if (cleaned) expanded.push(cleaned);
           });
         });
