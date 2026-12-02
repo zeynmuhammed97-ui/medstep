@@ -1,0 +1,396 @@
+/* MedStep AI local lecture index and retrieval engine.
+   No external AI APIs, paid services, analytics, or network requests. */
+(function () {
+  "use strict";
+
+  const DB_NAME = "medstep_ai_local";
+  const DB_VERSION = 1;
+  const CHUNK_STORE = "lecture_chunks";
+  const META_STORE = "lecture_meta";
+  const MAX_CHUNK_CHARS = 1100;
+  const CHUNK_OVERLAP = 140;
+
+  let dbPromise = null;
+
+  const STOP_WORDS = new Set([
+    "من", "في", "على", "الى", "إلى", "عن", "مع", "هذا", "هذه", "ذلك",
+    "تلك", "هو", "هي", "هم", "هن", "كان", "كانت", "يكون", "تكون",
+    "ما", "ماذا", "متى", "اين", "أين", "كيف", "هل", "لم", "لن", "لا",
+    "ثم", "او", "أو", "و", "ف", "ب", "ل", "الذي", "التي", "الذين",
+    "اللاتي", "كل", "بعض", "أي", "اي", "كما", "قد", "بعد", "قبل",
+    "بين", "عند", "حتى", "اذا", "إذا", "أن", "إن", "ان", "there",
+    "where", "when", "what", "which", "with", "from", "into", "that",
+    "this", "are", "was", "were", "the", "and", "for", "has", "have"
+  ]);
+
+  function normalizeText(value) {
+    return String(value || "")
+      .toLocaleLowerCase("ar")
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+      .replace(/[أإآٱ]/g, "ا")
+      .replace(/[ىئ]/g, "ي")
+      .replace(/ة/g, "ه")
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function tokenize(value) {
+    return normalizeText(value)
+      .split(" ")
+      .filter(function (word) {
+        return word.length > 1 && !STOP_WORDS.has(word);
+      });
+  }
+
+  function openDatabase() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      if (!("indexedDB" in window)) {
+        reject(new Error("هذا المتصفح لا يدعم التخزين المحلي المطلوب."));
+        return;
+      }
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = function () {
+        const database = request.result;
+        if (!database.objectStoreNames.contains(CHUNK_STORE)) {
+          const chunks = database.createObjectStore(CHUNK_STORE, { keyPath: "id" });
+          chunks.createIndex("lectureId", "lectureId", { unique: false });
+          chunks.createIndex("lecturePage", ["lectureId", "pageNumber"], { unique: false });
+        }
+        if (!database.objectStoreNames.contains(META_STORE)) {
+          database.createObjectStore(META_STORE, { keyPath: "lectureId" });
+        }
+      };
+      request.onsuccess = function () {
+        const database = request.result;
+        database.onversionchange = function () {
+          database.close();
+          dbPromise = null;
+        };
+        resolve(database);
+      };
+      request.onerror = function () {
+        reject(request.error || new Error("تعذّر فتح قاعدة بيانات الفهرسة."));
+      };
+      request.onblocked = function () {
+        reject(new Error("أغلق علامات MedStep الأخرى ثم أعد المحاولة."));
+      };
+    });
+    return dbPromise;
+  }
+
+  function transactionDone(transaction) {
+    return new Promise(function (resolve, reject) {
+      transaction.oncomplete = function () { resolve(); };
+      transaction.onerror = function () {
+        reject(transaction.error || new Error("تعذّر حفظ الفهرس."));
+      };
+      transaction.onabort = function () {
+        reject(transaction.error || new Error("تم إلغاء حفظ الفهرس."));
+      };
+    });
+  }
+
+  function readDataUrl(dataUrl) {
+    const comma = String(dataUrl).indexOf(",");
+    if (comma < 0) throw new Error("صيغة الملف المحفوظ غير صالحة.");
+    const header = String(dataUrl).slice(0, comma);
+    const payload = String(dataUrl).slice(comma + 1);
+    if (/;base64/i.test(header)) {
+      const binary = atob(payload);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes;
+    }
+    return new TextEncoder().encode(decodeURIComponent(payload));
+  }
+
+  async function toPdfBytes(source) {
+    if (source instanceof ArrayBuffer) return new Uint8Array(source);
+    if (source instanceof Uint8Array) return source;
+    if (typeof source === "string" && source.startsWith("data:")) return readDataUrl(source);
+    if (source && typeof source.arrayBuffer === "function") {
+      return new Uint8Array(await source.arrayBuffer());
+    }
+    if (typeof source === "string" && source.startsWith("blob:")) {
+      const response = await fetch(source);
+      if (!response.ok) throw new Error("تعذّر الوصول إلى ملف المحاضرة الحالي. أعد اختياره من جهازك.");
+      return new Uint8Array(await response.arrayBuffer());
+    }
+    throw new Error("لم يتم توفير ملف PDF صالح للفهرسة.");
+  }
+
+  function extractPageText(items) {
+    const positioned = (items || [])
+      .filter(function (item) {
+        return item && typeof item.str === "string" && item.str.trim();
+      })
+      .map(function (item) {
+        return {
+          text: item.str.trim(),
+          x: Number(item.transform && item.transform[4]) || 0,
+          y: Number(item.transform && item.transform[5]) || 0,
+          height: Math.abs(Number(item.transform && item.transform[3])) || Number(item.height) || 10,
+          dir: item.dir || "ltr",
+          hasEOL: Boolean(item.hasEOL)
+        };
+      });
+
+    const lines = [];
+    positioned.sort(function (a, b) { return b.y - a.y; });
+
+    positioned.forEach(function (item) {
+      const tolerance = Math.max(2, Math.min(5, item.height * 0.3));
+      let line = lines.find(function (candidate) {
+        return Math.abs(candidate.y - item.y) <= tolerance;
+      });
+      if (!line) {
+        line = { y: item.y, items: [] };
+        lines.push(line);
+      }
+      line.items.push(item);
+      line.y = line.items.reduce(function (sum, part) { return sum + part.y; }, 0) / line.items.length;
+    });
+
+    lines.sort(function (a, b) { return b.y - a.y; });
+    return lines.map(function (line) {
+      const rtlCount = line.items.filter(function (item) { return item.dir === "rtl"; }).length;
+      const ltrCount = line.items.length - rtlCount;
+      const rtl = rtlCount >= ltrCount;
+      line.items.sort(function (a, b) { return rtl ? b.x - a.x : a.x - b.x; });
+      return line.items.map(function (item) { return item.text; }).join(" ").replace(/\s+/g, " ").trim();
+    }).filter(Boolean).join("\n");
+  }
+
+  function splitIntoChunks(text, lectureId, pageNumber) {
+    const source = String(text || "").trim();
+    if (!source) return [];
+    const paragraphs = source.split(/\n{2,}/).map(function (part) {
+      return part.replace(/\s+/g, " ").trim();
+    }).filter(Boolean);
+    const units = paragraphs.length ? paragraphs : [source.replace(/\s+/g, " ").trim()];
+    const chunks = [];
+    let current = "";
+
+    function pushCurrent() {
+      const value = current.trim();
+      if (!value) return;
+      chunks.push({
+        id: String(lectureId) + ":" + pageNumber + ":" + chunks.length,
+        lectureId: String(lectureId),
+        pageNumber: pageNumber,
+        text: value,
+        normalized: normalizeText(value),
+        tokens: tokenize(value),
+        length: tokenize(value).length
+      });
+      current = "";
+    }
+
+    units.forEach(function (unit) {
+      if (unit.length > MAX_CHUNK_CHARS) {
+        if (current) pushCurrent();
+        let offset = 0;
+        while (offset < unit.length) {
+          const end = Math.min(unit.length, offset + MAX_CHUNK_CHARS);
+          const part = unit.slice(offset, end).trim();
+          if (part) {
+            chunks.push({
+              id: String(lectureId) + ":" + pageNumber + ":" + chunks.length,
+              lectureId: String(lectureId),
+              pageNumber: pageNumber,
+              text: part,
+              normalized: normalizeText(part),
+              tokens: tokenize(part),
+              length: tokenize(part).length
+            });
+          }
+          if (end >= unit.length) break;
+          offset = Math.max(offset + 1, end - CHUNK_OVERLAP);
+        }
+        return;
+      }
+      if (current && current.length + unit.length + 2 > MAX_CHUNK_CHARS) pushCurrent();
+      current = current ? current + "\n\n" + unit : unit;
+    });
+    if (current) pushCurrent();
+    return chunks;
+  }
+
+  async function indexPdf(lectureId, source, metadata) {
+    const id = String(lectureId || "").trim();
+    if (!id) throw new Error("معرّف المحاضرة غير صالح.");
+    if (!window.pdfjsLib) throw new Error("مكتبة PDF غير جاهزة. أعد تحميل الصفحة وحاول مجدداً.");
+
+    const bytes = await toPdfBytes(source);
+    const loadingTask = window.pdfjsLib.getDocument({ data: bytes });
+    const pdf = await loadingTask.promise;
+    const allChunks = [];
+    let extractedCharacters = 0;
+
+    try {
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const pageText = extractPageText(content.items);
+        extractedCharacters += pageText.length;
+        allChunks.push.apply(allChunks, splitIntoChunks(pageText, id, pageNumber));
+        if (page.cleanup) page.cleanup();
+      }
+    } finally {
+      try { await pdf.destroy(); } catch (error) {}
+    }
+
+    if (!extractedCharacters) {
+      throw new Error("لم يُعثر على نص قابل للاستخراج. قد تكون المحاضرة صوراً ممسوحة ضوئياً، ولا يدعم الإصدار الحالي OCR.");
+    }
+
+    const database = await openDatabase();
+    const transaction = database.transaction([CHUNK_STORE, META_STORE], "readwrite");
+    const chunkStore = transaction.objectStore(CHUNK_STORE);
+    const metaStore = transaction.objectStore(META_STORE);
+    const existingRequest = chunkStore.index("lectureId").openCursor(IDBKeyRange.only(id));
+
+    existingRequest.onsuccess = function () {
+      const cursor = existingRequest.result;
+      if (cursor) {
+        cursor.delete();
+        cursor.continue();
+      } else {
+        allChunks.forEach(function (chunk) { chunkStore.put(chunk); });
+        metaStore.put({
+          lectureId: id,
+          name: String((metadata && metadata.name) || ""),
+          subject: String((metadata && metadata.subject) || ""),
+          pageCount: pdf.numPages,
+          chunkCount: allChunks.length,
+          characterCount: extractedCharacters,
+          sourceName: String((metadata && metadata.sourceName) || ""),
+          sourceSize: bytes.byteLength,
+          indexedAt: new Date().toISOString(),
+          engineVersion: 1
+        });
+      }
+    };
+
+    await transactionDone(transaction);
+    return {
+      lectureId: id,
+      pageCount: pdf.numPages,
+      chunkCount: allChunks.length,
+      characterCount: extractedCharacters,
+      indexedAt: new Date().toISOString()
+    };
+  }
+
+  async function getLectureStatus(lectureId) {
+    const database = await openDatabase();
+    return new Promise(function (resolve, reject) {
+      const transaction = database.transaction(META_STORE, "readonly");
+      const request = transaction.objectStore(META_STORE).get(String(lectureId));
+      request.onsuccess = function () { resolve(request.result || null); };
+      request.onerror = function () { reject(request.error || new Error("تعذّر قراءة حالة الفهرسة.")); };
+    });
+  }
+
+  async function getIndexedLectureIds() {
+    const database = await openDatabase();
+    return new Promise(function (resolve, reject) {
+      const transaction = database.transaction(META_STORE, "readonly");
+      const request = transaction.objectStore(META_STORE).getAll();
+      request.onsuccess = function () {
+        resolve((request.result || []).map(function (item) { return item.lectureId; }));
+      };
+      request.onerror = function () { reject(request.error || new Error("تعذّر قراءة قائمة المحاضرات المفهرسة.")); };
+    });
+  }
+
+  async function deleteLectureIndex(lectureId) {
+    const id = String(lectureId);
+    const database = await openDatabase();
+    const transaction = database.transaction([CHUNK_STORE, META_STORE], "readwrite");
+    const chunkStore = transaction.objectStore(CHUNK_STORE);
+    const request = chunkStore.index("lectureId").openCursor(IDBKeyRange.only(id));
+    request.onsuccess = function () {
+      const cursor = request.result;
+      if (cursor) {
+        cursor.delete();
+        cursor.continue();
+      }
+    };
+    transaction.objectStore(META_STORE).delete(id);
+    await transactionDone(transaction);
+    return true;
+  }
+
+  async function searchLecture(lectureId, query, options) {
+    const id = String(lectureId);
+    const terms = tokenize(query);
+    if (!terms.length) return [];
+    const topK = Math.max(1, Math.min(20, Number(options && options.limit) || 6));
+    const database = await openDatabase();
+
+    const chunks = await new Promise(function (resolve, reject) {
+      const transaction = database.transaction(CHUNK_STORE, "readonly");
+      const request = transaction.objectStore(CHUNK_STORE).index("lectureId").getAll(IDBKeyRange.only(id));
+      request.onsuccess = function () { resolve(request.result || []); };
+      request.onerror = function () { reject(request.error || new Error("تعذّر البحث في فهرس المحاضرة.")); };
+    });
+    if (!chunks.length) return [];
+
+    const documentFrequency = new Map();
+    chunks.forEach(function (chunk) {
+      const unique = new Set(chunk.tokens || []);
+      unique.forEach(function (term) {
+        documentFrequency.set(term, (documentFrequency.get(term) || 0) + 1);
+      });
+    });
+
+    const averageLength = chunks.reduce(function (sum, chunk) { return sum + (chunk.length || 0); }, 0) / chunks.length || 1;
+    const totalDocuments = chunks.length;
+    const scored = [];
+
+    chunks.forEach(function (chunk) {
+      const tokenCounts = new Map();
+      (chunk.tokens || []).forEach(function (term) {
+        tokenCounts.set(term, (tokenCounts.get(term) || 0) + 1);
+      });
+      let score = 0;
+      terms.forEach(function (term) {
+        const frequency = tokenCounts.get(term) || 0;
+        if (!frequency) return;
+        const docsWithTerm = documentFrequency.get(term) || 0;
+        const inverseFrequency = Math.log(1 + (totalDocuments - docsWithTerm + 0.5) / (docsWithTerm + 0.5));
+        const k1 = 1.2;
+        const b = 0.75;
+        const length = chunk.length || 1;
+        score += inverseFrequency * ((frequency * (k1 + 1)) / (frequency + k1 * (1 - b + b * length / averageLength)));
+      });
+      if (score > 0) {
+        scored.push({
+          pageNumber: chunk.pageNumber,
+          text: chunk.text,
+          score: Number(score.toFixed(4)),
+          matchedTerms: terms.filter(function (term) { return tokenCounts.has(term); })
+        });
+      }
+    });
+
+    scored.sort(function (a, b) {
+      return b.score - a.score || a.pageNumber - b.pageNumber;
+    });
+    return scored.slice(0, topK);
+  }
+
+  window.MedStepAIEngine = Object.freeze({
+    version: 1,
+    normalizeText: normalizeText,
+    tokenize: tokenize,
+    indexPdf: indexPdf,
+    getLectureStatus: getLectureStatus,
+    getIndexedLectureIds: getIndexedLectureIds,
+    deleteLectureIndex: deleteLectureIndex,
+    searchLecture: searchLecture
+  });
+})();
