@@ -181,14 +181,19 @@
         if (!hasBoundarySpace && !punctuationOnly && leftChar && rightChar) {
           if (previous.dir === "ltr" && item.dir === "ltr") {
             const gap = item.x - (previous.x + previous.width);
-            needsSpace = gap > Math.max(1.2, Math.min(3.5, Math.max(previous.height, item.height) * 0.22));
+            needsSpace = Math.abs(gap) > Math.max(1.2, Math.min(3.5, Math.max(previous.height, item.height) * 0.22)) &&
+              /[\p{L}\p{N}]$/u.test(leftChar) && /^[\p{L}\p{N}]/u.test(rightChar);
           } else if (previous.dir === "rtl" && item.dir === "rtl") {
             const gap = previous.x - (item.x + item.width);
-            needsSpace = gap > Math.max(1.2, Math.min(3.5, Math.max(previous.height, item.height) * 0.22));
+            needsSpace = Math.abs(gap) > Math.max(1.2, Math.min(3.5, Math.max(previous.height, item.height) * 0.22)) &&
+              /[\p{L}\p{N}]$/u.test(leftChar) && /^[\p{L}\p{N}]/u.test(rightChar);
           } else {
-            // Mixed-direction boundary: add a separator only between
-            // word-like items; do not reorder or split either item.
-            needsSpace = /[\p{L}\p{N}]$/u.test(leftChar) && /^[\p{L}\p{N}]/u.test(rightChar);
+            // Mixed-direction boundary: preserve word separators around
+            // numbers, percent signs and opening brackets without reordering runs.
+            needsSpace =
+              (/[\\p{L}\\p{N}]$/u.test(leftChar) && /^[\\p{L}\\p{N}]/u.test(rightChar)) ||
+              (/[\\p{L}\\p{N}]$/u.test(leftChar) && /^[([{«]/.test(rightChar)) ||
+              (/[%٪]$/.test(leftChar) && /^[\\p{L}\\p{N}]/u.test(rightChar));
           }
         }
 
@@ -322,7 +327,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 6
+          engineVersion: 7
         });
       }
     };
