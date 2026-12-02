@@ -155,7 +155,7 @@
     });
 
     lines.sort(function (a, b) { return b.y - a.y; });
-    return lines.map(function (line) {
+    const renderedLines = lines.map(function (line) {
       const rtlCount = line.items.filter(function (item) { return item.dir === "rtl"; }).length;
       const ltrCount = line.items.length - rtlCount;
       const rtl = rtlCount >= ltrCount;
@@ -195,8 +195,24 @@
         previous = item;
       });
 
-      return output.replace(/[ \t]+/g, " ").trim();
-    }).filter(Boolean).join("\n");
+      return {
+        text: output.replace(/[ \t]+/g, " ").trim(),
+        y: line.y,
+        height: line.items.reduce(function (max, item) { return Math.max(max, item.height); }, 0) || 10
+      };
+    }).filter(function (line) { return Boolean(line.text); });
+
+    let result = "";
+    renderedLines.forEach(function (line, index) {
+      if (index > 0) {
+        const previous = renderedLines[index - 1];
+        const verticalGap = previous.y - line.y;
+        const paragraphGap = verticalGap > Math.max(previous.height, line.height) * 1.35;
+        result += paragraphGap ? "\n\n" : "\n";
+      }
+      result += line.text;
+    });
+    return result.trim();
   }
 
   function splitIntoChunks(text, lectureId, pageNumber) {
