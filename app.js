@@ -3877,22 +3877,6 @@ function renderLectureDetails() {
       <div class="lecture-quiz-history">${lectureQuizResults.slice(0,5).map(result => `<div><span>${escapeHTML(new Date(result.completedAt).toLocaleDateString("ar"))}</span><strong>${result.score}/${result.total} · ${result.percentage}%</strong></div>`).join("")}</div>`
       : '<p class="lecture-details-empty">لم تُسجّل نتائج لهذه المحاضرة بعد. أجرِ اختباراً مرتبطاً بها لتظهر نتائجك هنا.</p>'}
     </section>
-    <section class="lecture-details-section medstep-ai-section" id="medstepAISection" data-lecture-id="${escapeAttr(lecture.id)}">
-      <div class="lecture-details-section-head medstep-ai-section-head"><h4>✨ MedStep AI · مساعد المحاضرة</h4><div class="medstep-ai-head-actions"><span class="lecture-details-count" id="medstepAIStatus">غير مفهرسة</span><button type="button" class="medstep-ai-expand-btn" id="medstepAIExpandButton" onclick="toggleMedStepAIExpanded()" aria-expanded="false" aria-controls="medstepAISection" title="توسيع المحادثة"><span aria-hidden="true">⛶</span><span class="medstep-ai-expand-label">توسيع</span></button></div></div>
-      <p class="lecture-details-muted">يفهرس نص المحاضرة محلياً على جهازك، ثم يبحث عن المقاطع الأقرب لسؤالك مع إظهار أرقام الصفحات. لا تُرسل المحاضرة إلى أي خدمة خارجية.</p>
-      <div class="medstep-ai-index-row">
-        <button type="button" class="btn btn-primary" id="medstepAIIndexButton" onclick="medStepAIIndexLecture(&quot;${escapeAttr(lecture.id)}&quot;)" ${fileAvailable ? "" : "disabled"}>فهرسة المحاضرة</button>
-        <span class="medstep-ai-index-meta" id="medstepAIIndexMeta">الفهرسة مطلوبة قبل البحث.</span>
-      </div>
-      <form class="medstep-ai-search-form" onsubmit="event.preventDefault();medStepAISearchLecture(&quot;${escapeAttr(lecture.id)}&quot;)">
-        <label for="medstepAIQuestion">ما الذي تريد معرفته من المحاضرة؟</label>
-        <div class="medstep-ai-search-controls">
-          <input id="medstepAIQuestion" type="search" maxlength="500" placeholder="مثلاً: ما أسباب حدوث الاحتشاء؟" autocomplete="off">
-          <button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>ابحث</button>
-        </div>
-      </form>
-      <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"><p class="lecture-details-placeholder">بعد فهرسة المحاضرة، اكتب سؤالك لعرض المقاطع ذات الصلة.</p></div>
-    </section>
     <section class="lecture-details-section lecture-summary-editor">
       <div class="lecture-details-section-head"><h4>📝 ملخص المحاضرة</h4><span class="lecture-details-count" id="lectureSummaryStatus">قابل للتحرير</span></div>
       <p class="lecture-details-muted">اكتب أهم الأفكار والنقاط التي تريد تذكرها. يُحفظ الملخص في هذا المتصفح ويمكنك تعديله لاحقاً.</p>
@@ -3931,107 +3915,159 @@ function renderLectureDetails() {
 }
 
 // =====================================
-// MedStep AI — local lecture indexing and retrieval
+// MedStep AI — dedicated local research workspace
 // =====================================
-async function medStepAIIndexLecture(lectureId) {
-  const id = String(lectureId);
-  const lecture = lectures.find(item => String(item.id) === id);
-  const section = document.getElementById("medstepAISection");
-  if (!lecture || !section || section.dataset.lectureId !== id) return;
-  const button = document.getElementById("medstepAIIndexButton");
-  const status = document.getElementById("medstepAIStatus");
-  const meta = document.getElementById("medstepAIIndexMeta");
-  const searchButton = document.getElementById("medstepAISearchButton");
-  const source = lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl;
-  if (!source) {
-    if (meta) meta.textContent = "الملف غير متاح. أعد رفع المحاضرة من جهازك أولاً.";
-    return;
-  }
-  if (!window.MedStepAIEngine) {
-    if (meta) meta.textContent = "محرك MedStep AI لم يحمّل. حدّث الصفحة وحاول مجدداً.";
-    return;
-  }
-  if (button) { button.disabled = true; button.textContent = "جارٍ فهرسة المحاضرة…"; }
-  if (status) status.textContent = "قيد الفهرسة";
-  if (meta) meta.textContent = "يجري استخراج النص وتقسيمه حسب الصفحات. اترك الصفحة مفتوحة.";
-  if (searchButton) searchButton.disabled = true;
-  try {
-    const result = await window.MedStepAIEngine.indexPdf(id, source, {
-      name: lecture.name || "",
-      subject: lecture.subject || "",
-      sourceName: lecture.name || ""
-    });
-    if (!document.getElementById("medstepAISection") || document.getElementById("medstepAISection").dataset.lectureId !== id) return;
-    if (status) status.textContent = "مفهرسة";
-    if (meta) meta.textContent = result.pageCount + " صفحة · " + result.chunkCount + " مقطع · " + result.characterCount.toLocaleString("ar") + " حرف";
-    if (searchButton) searchButton.disabled = false;
-    const results = document.getElementById("medstepAIResults");
-    if (results) results.innerHTML = '<p class="lecture-details-placeholder">اكتملت الفهرسة. اكتب سؤالاً للبحث داخل المحاضرة.</p>';
-  } catch (error) {
-    console.error("MedStep AI indexing error:", error);
-    if (status) status.textContent = "تعذّرت الفهرسة";
-    if (meta) meta.textContent = error && error.message ? error.message : "حدث خطأ غير متوقع أثناء الفهرسة.";
-  } finally {
-    const currentButton = document.getElementById("medstepAIIndexButton");
-    if (currentButton && document.getElementById("medstepAISection")?.dataset.lectureId === id) {
-      currentButton.disabled = !source;
-      currentButton.textContent = "إعادة فهرسة المحاضرة";
-    }
-  }
-}
-
-async function medStepAIRefreshLectureStatus(lectureId) {
-  const id = String(lectureId);
-  if (!window.MedStepAIEngine) return;
-  try {
-    const record = await window.MedStepAIEngine.getLectureStatus(id);
-    const section = document.getElementById("medstepAISection");
-    if (!section || section.dataset.lectureId !== id) return;
-    const status = document.getElementById("medstepAIStatus");
-    const meta = document.getElementById("medstepAIIndexMeta");
-    const searchButton = document.getElementById("medstepAISearchButton");
-    if (record) {
-      if (status) status.textContent = "مفهرسة";
-      if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
-      if (searchButton) searchButton.disabled = false;
-    } else {
-      if (status) status.textContent = "غير مفهرسة";
-      if (meta) meta.textContent = "الفهرسة مطلوبة قبل البحث.";
-      if (searchButton) searchButton.disabled = true;
-    }
-  } catch (error) {
-    const meta = document.getElementById("medstepAIIndexMeta");
-    if (meta) meta.textContent = "تعذّر قراءة حالة الفهرسة المحلية.";
-  }
-}
-
 let medStepAIConversation = [];
 let medStepAICurrentResults = [];
 let medStepAICurrentIndex = 0;
 let medStepAICurrentLectureId = "";
+const medStepAIConversationsByLecture = {};
 
-function toggleMedStepAIExpanded(force) {
-  const section = document.getElementById("medstepAISection");
-  const button = document.getElementById("medstepAIExpandButton");
-  if (!section || !button) return;
-  const expanded = typeof force === "boolean" ? force : !section.classList.contains("is-expanded");
-  section.classList.toggle("is-expanded", expanded);
-  button.setAttribute("aria-expanded", String(expanded));
-  button.title = expanded ? "العودة للوضع الجانبي" : "توسيع المحادثة";
-  const label = button.querySelector(".medstep-ai-expand-label");
-  if (label) label.textContent = expanded ? "تصغير" : "توسيع";
-  const icon = button.querySelector("[aria-hidden='true']");
-  if (icon) icon.textContent = expanded ? "↙" : "⛶";
-  document.body.classList.toggle("medstep-ai-expanded-open", expanded);
+function openMedStepAI(preferredLectureId) {
+  const modal = document.getElementById("medstepAIModal");
+  const select = document.getElementById("medstepAILectureSelect");
+  if (!modal || !select) return;
+  const previous = select.value;
+  select.innerHTML = '<option value="">اختر محاضرة</option>' + lectures.map(item => '<option value="' + escapeAttr(item.id) + '">' + escapeHTML(item.name || "محاضرة بلا عنوان") + ' · ' + escapeHTML(resolveLectureSubject(item.subject || "غير مصنف")) + '</option>').join("");
+  const requested = String(preferredLectureId || activeLectureDetailsId || previous || localStorage.getItem("medstep_last_lecture_id") || "");
+  const target = lectures.some(item => String(item.id) === requested) ? requested : "";
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  document.body.classList.add("medstep-ai-modal-open");
+  select.value = target;
+  medStepAISelectLecture(target);
+  setTimeout(() => { if (target) document.getElementById("medstepAIQuestion")?.focus(); else select.focus(); }, 30);
 }
 
-if (!window.medStepAIExpandEscapeBound) {
-  window.medStepAIExpandEscapeBound = true;
-  document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") toggleMedStepAIExpanded(false);
-  });
+function closeMedStepAI() {
+  const modal = document.getElementById("medstepAIModal");
+  if (!modal) return;
+  if (document.fullscreenElement === document.getElementById("medstepAIDialog")) document.exitFullscreen?.().catch(() => {});
+  modal.classList.remove("open", "is-fullscreen-fallback");
+  modal.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("medstep-ai-modal-open");
 }
 
+async function toggleMedStepAIFullscreen() {
+  const modal = document.getElementById("medstepAIModal");
+  const dialog = document.getElementById("medstepAIDialog");
+  if (!modal || !dialog) return;
+  try {
+    if (document.fullscreenElement === dialog) await document.exitFullscreen();
+    else if (dialog.requestFullscreen) await dialog.requestFullscreen();
+    else modal.classList.toggle("is-fullscreen-fallback");
+  } catch (error) { modal.classList.toggle("is-fullscreen-fallback"); }
+  const active = document.fullscreenElement === dialog || modal.classList.contains("is-fullscreen-fallback");
+  const button = document.getElementById("medstepAIFullscreenButton");
+  if (button) { button.textContent = active ? "↙" : "⛶"; button.title = active ? "الخروج من ملء الشاشة" : "ملء الشاشة"; button.setAttribute("aria-label", button.title); }
+}
+
+document.addEventListener("fullscreenchange", () => {
+  const dialog = document.getElementById("medstepAIDialog");
+  const button = document.getElementById("medstepAIFullscreenButton");
+  if (!button) return;
+  const active = document.fullscreenElement === dialog;
+  button.textContent = active ? "↙" : "⛶";
+  button.title = active ? "الخروج من ملء الشاشة" : "ملء الشاشة";
+  button.setAttribute("aria-label", button.title);
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && document.getElementById("medstepAIModal")?.classList.contains("open") && !document.fullscreenElement) closeMedStepAI();
+});
+
+function medStepAISelectLecture(lectureId) {
+  const id = String(lectureId || "");
+  if (medStepAICurrentLectureId) medStepAIConversationsByLecture[medStepAICurrentLectureId] = medStepAIConversation.slice();
+  medStepAICurrentLectureId = id;
+  medStepAIConversation = (medStepAIConversationsByLecture[id] || []).slice();
+  medStepAICurrentResults = []; medStepAICurrentIndex = 0;
+  const lecture = lectures.find(item => String(item.id) === id);
+  const name = document.getElementById("medstepAILectureName");
+  const subject = document.getElementById("medstepAILectureSubject");
+  const indexButton = document.getElementById("medstepAIIndexButton");
+  const searchButton = document.getElementById("medstepAISearchButton");
+  const question = document.getElementById("medstepAIQuestion");
+  const status = document.getElementById("medstepAIStatus");
+  const meta = document.getElementById("medstepAIIndexMeta");
+  if (!lecture) {
+    if (name) name.textContent = "لم يتم اختيار محاضرة";
+    if (subject) subject.textContent = "اختر محاضرة من مكتبتك للبدء";
+    if (indexButton) { indexButton.disabled = true; indexButton.textContent = "فهرسة المحاضرة"; }
+    if (searchButton) searchButton.disabled = true;
+    if (question) question.disabled = true;
+    if (status) status.textContent = "اختر محاضرة مفهرسة للبحث في محتواها.";
+    if (meta) meta.textContent = "الفهرسة مطلوبة قبل البحث.";
+    medStepAIRenderConversation(); return;
+  }
+  if (name) name.textContent = lecture.name || "محاضرة بلا عنوان";
+  if (subject) subject.textContent = resolveLectureSubject(lecture.subject || "غير مصنف");
+  const source = lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl;
+  if (indexButton) { indexButton.disabled = !source; indexButton.textContent = "فهرسة المحاضرة"; }
+  if (question) question.disabled = true;
+  if (searchButton) searchButton.disabled = true;
+  if (status) status.textContent = "جارٍ التحقق من الفهرسة المحلية…";
+  if (meta) meta.textContent = source ? "يمكنك فهرسة الملف محلياً على جهازك." : "الملف غير متاح. أعد رفع المحاضرة من جهازك أولاً.";
+  medStepAIRenderConversation();
+  medStepAIRefreshLectureStatus(id);
+}
+
+async function medStepAIIndexLecture(lectureId) {
+  const id = String(lectureId || "");
+  const lecture = lectures.find(item => String(item.id) === id);
+  if (!lecture || id !== medStepAICurrentLectureId) return;
+  const button = document.getElementById("medstepAIIndexButton");
+  const status = document.getElementById("medstepAIStatus");
+  const meta = document.getElementById("medstepAIIndexMeta");
+  const searchButton = document.getElementById("medstepAISearchButton");
+  const question = document.getElementById("medstepAIQuestion");
+  const source = lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl;
+  if (!source) { if (meta) meta.textContent = "الملف غير متاح. أعد رفع المحاضرة من جهازك أولاً."; return; }
+  if (!window.MedStepAIEngine) { if (meta) meta.textContent = "محرك MedStep AI لم يحمّل. حدّث الصفحة وحاول مجدداً."; return; }
+  if (button) { button.disabled = true; button.textContent = "جارٍ فهرسة المحاضرة…"; }
+  if (status) status.textContent = "قيد الفهرسة";
+  if (meta) meta.textContent = "يجري استخراج النص وتقسيمه حسب الصفحات. اترك الصفحة مفتوحة.";
+  if (searchButton) searchButton.disabled = true;
+  if (question) question.disabled = true;
+  try {
+    const result = await window.MedStepAIEngine.indexPdf(id, source, { name: lecture.name || "", subject: lecture.subject || "", sourceName: lecture.name || "" });
+    if (id !== medStepAICurrentLectureId) return;
+    if (status) status.textContent = "مفهرسة";
+    if (meta) meta.textContent = result.pageCount + " صفحة · " + result.chunkCount + " مقطع · " + result.characterCount.toLocaleString("ar") + " حرف";
+    if (searchButton) searchButton.disabled = false;
+    if (question) question.disabled = false;
+    medStepAIConversation = []; medStepAIConversationsByLecture[id] = []; medStepAIRenderConversation();
+  } catch (error) {
+    console.error("MedStep AI indexing error:", error);
+    if (status) status.textContent = "تعذّرت الفهرسة";
+    if (meta) meta.textContent = error?.message || "حدث خطأ غير متوقع أثناء الفهرسة.";
+  } finally {
+    if (id === medStepAICurrentLectureId && button) { button.disabled = !source; button.textContent = "إعادة فهرسة المحاضرة"; }
+  }
+}
+
+async function medStepAIRefreshLectureStatus(lectureId) {
+  const id = String(lectureId || "");
+  if (!window.MedStepAIEngine || !id) return;
+  try {
+    const record = await window.MedStepAIEngine.getLectureStatus(id);
+    if (id !== medStepAICurrentLectureId) return;
+    const status = document.getElementById("medstepAIStatus");
+    const meta = document.getElementById("medstepAIIndexMeta");
+    const searchButton = document.getElementById("medstepAISearchButton");
+    const question = document.getElementById("medstepAIQuestion");
+    if (record) {
+      if (status) status.textContent = "مفهرسة";
+      if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
+      if (searchButton) searchButton.disabled = false;
+      if (question) question.disabled = false;
+    } else {
+      if (status) status.textContent = "غير مفهرسة";
+      if (meta) meta.textContent = "الفهرسة مطلوبة قبل البحث.";
+      if (searchButton) searchButton.disabled = true;
+      if (question) question.disabled = true;
+    }
+  } catch (error) { const meta = document.getElementById("medstepAIIndexMeta"); if (id === medStepAICurrentLectureId && meta) meta.textContent = "تعذّر قراءة حالة الفهرسة المحلية."; }
+}
 function medStepAIFormatInlineText(value) {
   const parts = String(value || "").split(/([A-Za-z][A-Za-z0-9_.+/%-]*|[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+)/g);
   return parts.map(part => {
@@ -4064,25 +4100,16 @@ function medStepAIFormatExcerpt(value) {
 function medStepAIRenderConversation() {
   const box = document.getElementById("medstepAIResults");
   if (!box) return;
-  if (!medStepAIConversation.length) {
-    box.innerHTML = '<p class="lecture-details-placeholder">اكتب سؤالك لبدء المحادثة مع مساعد المحاضرة.</p>';
-    return;
-  }
+  if (!medStepAIConversation.length) { box.innerHTML = '<p class="lecture-details-placeholder">اكتب سؤالك لبدء البحث داخل المحاضرة المحددة.</p>'; return; }
   box.innerHTML = medStepAIConversation.map(message => {
-    if (message.role === "user") {
-      return '<div class="medstep-ai-chat-row is-user"><div class="medstep-ai-chat-bubble" dir="auto">' + escapeHTML(message.text) + '</div></div>';
-    }
+    if (message.role === "user") return '<div class="medstep-ai-chat-row is-user"><div class="medstep-ai-chat-bubble" dir="auto">' + escapeHTML(message.text) + '</div></div>';
     const page = Number(message.pageNumber);
-    const sourceLabel = Number.isFinite(page) && page > 0 ? '<span>من المحاضرة · الصفحة ' + page.toLocaleString("ar") + '</span>' : '';
-    const qualityNote = message.hasReplacementChars ? '<div class="medstep-ai-quality-note">بعض الأحرف غير واضحة في النص المستخرج من ملف PDF.</div>' : '';
-    return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true">✦</div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">مساعد MedStep ' + sourceLabel + '</div><div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + medStepAIFormatExcerpt(message.text) + '</div>' + qualityNote +
-      (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : '') +
-      (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : '') +
-      '</div></article>';
+    const sourceLabel = Number.isFinite(page) && page > 0 ? '<span>من المحاضرة · الصفحة ' + page.toLocaleString("ar") + '</span>' : "";
+    const qualityNote = message.hasReplacementChars ? '<div class="medstep-ai-quality-note">بعض الأحرف غير واضحة في النص المستخرج من ملف PDF.</div>' : "";
+    return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true">✦</div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">مساعد MedStep ' + sourceLabel + '</div><div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + medStepAIFormatExcerpt(message.text) + '</div>' + qualityNote + (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "") + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
   }).join("");
   box.scrollTop = box.scrollHeight;
 }
-
 function medStepAIShowNextResult() {
   if (medStepAICurrentIndex >= medStepAICurrentResults.length - 1) return;
   medStepAICurrentIndex += 1;
@@ -4096,66 +4123,37 @@ function medStepAIShowNextResult() {
     hasMore: medStepAICurrentIndex < medStepAICurrentResults.length - 1
   });
   if (medStepAIConversation.length > 30) medStepAIConversation = medStepAIConversation.slice(-30);
+  medStepAIConversationsByLecture[medStepAICurrentLectureId] = medStepAIConversation.slice();
   medStepAIRenderConversation();
 }
 
 async function medStepAISearchLecture(lectureId) {
-  const id = String(lectureId);
+  const id = String(lectureId || "");
   const input = document.getElementById("medstepAIQuestion");
   const question = input?.value.trim() || "";
   const resultsBox = document.getElementById("medstepAIResults");
   const button = document.getElementById("medstepAISearchButton");
-  if (!resultsBox || !question) {
-    if (resultsBox) resultsBox.innerHTML = '<p class="lecture-details-placeholder">اكتب سؤالاً أولاً.</p>';
-    return;
-  }
-  if (!window.MedStepAIEngine) {
-    resultsBox.innerHTML = '<p class="lecture-details-placeholder">محرك البحث غير متاح حالياً. حدّث الصفحة وحاول مجدداً.</p>';
-    return;
-  }
+  if (!id || id !== medStepAICurrentLectureId || !question || !resultsBox) { if (resultsBox && !question) resultsBox.innerHTML = '<p class="lecture-details-placeholder">اكتب سؤالاً أولاً.</p>'; return; }
+  if (!window.MedStepAIEngine) { resultsBox.innerHTML = '<p class="lecture-details-placeholder">محرك البحث غير متاح حالياً. حدّث الصفحة وحاول مجدداً.</p>'; return; }
   if (button) { button.disabled = true; button.textContent = "جارٍ البحث…"; }
-  if (medStepAICurrentLectureId !== id) {
-    medStepAIConversation = [];
-    medStepAICurrentResults = [];
-    medStepAICurrentIndex = 0;
-    medStepAICurrentLectureId = id;
-  }
-  medStepAIConversation.push({ role: "user", text: question });
-  medStepAIRenderConversation();
+  medStepAIConversation.push({ role: "user", text: question }); medStepAIRenderConversation();
   try {
     const results = await window.MedStepAIEngine.searchLecture(id, question, { limit: 12 });
-    if (!document.getElementById("medstepAISection") || document.getElementById("medstepAISection").dataset.lectureId !== id) return;
-    medStepAICurrentResults = results || [];
-    medStepAICurrentIndex = 0;
-    if (!medStepAICurrentResults.length) {
-      medStepAIConversation.push({ role: "assistant", text: "لم أعثر على مقطع واضح مرتبط بهذه الصياغة. جرّب سؤالاً أقصر أو استخدم مصطلحاً وارداً في المحاضرة." });
-    } else {
-      const item = medStepAICurrentResults[0];
-      medStepAIConversation.push({
-        role: "assistant",
-        pageNumber: Number(item.pageNumber) || 1,
-        text: item.text || "",
-        matchedTerms: item.matchedTerms || [],
-        hasReplacementChars: /\uFFFD/.test(item.text || ""),
-        hasMore: medStepAICurrentResults.length > 1
-      });
-    }
+    if (id !== medStepAICurrentLectureId || !document.getElementById("medstepAIModal")?.classList.contains("open")) return;
+    medStepAICurrentResults = results || []; medStepAICurrentIndex = 0;
+    if (!medStepAICurrentResults.length) medStepAIConversation.push({ role: "assistant", text: "لم أعثر على مقطع واضح مرتبط بهذه الصياغة. جرّب سؤالاً أقصر أو استخدم مصطلحاً وارداً في المحاضرة." });
+    else { const item = medStepAICurrentResults[0]; medStepAIConversation.push({ role: "assistant", pageNumber: Number(item.pageNumber) || 1, text: item.text || "", matchedTerms: item.matchedTerms || [], hasReplacementChars: /\uFFFD/.test(item.text || ""), hasMore: medStepAICurrentResults.length > 1 }); }
     if (medStepAIConversation.length > 30) medStepAIConversation = medStepAIConversation.slice(-30);
-    medStepAIRenderConversation();
+    medStepAIConversationsByLecture[id] = medStepAIConversation.slice(); medStepAIRenderConversation();
     if (input) input.value = "";
   } catch (error) {
-    console.error("MedStep AI search error:", error);
-    medStepAIConversation.push({ role: "assistant", text: error && error.message ? error.message : "حدث خطأ أثناء البحث." });
-    medStepAIRenderConversation();
+    console.error("MedStep AI search error:", error); medStepAIConversation.push({ role: "assistant", text: error?.message || "حدث خطأ أثناء البحث." });
+    medStepAIConversationsByLecture[id] = medStepAIConversation.slice(); medStepAIRenderConversation();
   } finally {
     const currentButton = document.getElementById("medstepAISearchButton");
-    if (currentButton && document.getElementById("medstepAISection")?.dataset.lectureId === id) {
-      currentButton.disabled = false;
-      currentButton.textContent = "إرسال";
-    }
+    if (currentButton && id === medStepAICurrentLectureId) { currentButton.disabled = false; currentButton.textContent = "إرسال"; }
   }
 }
-
 // =====================================
 // عرض المحاضرات
 // =====================================
