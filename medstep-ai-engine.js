@@ -181,7 +181,9 @@
           const rightIsWord = /^[\p{L}\p{N}]/u.test(rightChar);
           const threshold = Math.max(1.2, Math.min(3.5, Math.max(previous.height, item.height) * 0.22));
 
-          if (!punctuationOnly && previous.dir === "ltr" && item.dir === "ltr") {
+          if (/[:：]$/.test(output) && rightIsWord) {
+            needsSpace = true;
+          } else if (!punctuationOnly && previous.dir === "ltr" && item.dir === "ltr") {
             const gap = item.x - (previous.x + previous.width);
             needsSpace = leftIsWord && rightIsWord && Math.abs(gap) > threshold;
           } else if (!punctuationOnly && previous.dir === "rtl" && item.dir === "rtl") {
@@ -195,9 +197,6 @@
               (/%|٪/.test(leftChar) && rightIsWord) ||
               (/:$/.test(output) && rightIsWord) ||
               (/[+−=]$/.test(output) && rightIsWord);
-          } else if (/[:：]$/.test(output) && rightIsWord) {
-            // A colon belongs to the preceding heading, but the next word is separate.
-            needsSpace = true;
           }
         }
 
@@ -331,7 +330,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 8
+          engineVersion: 9
         });
       }
     };
