@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 30
+          engineVersion: 31
         });
       }
     };
@@ -542,7 +542,7 @@
       const lastToken = lastPartNormalized.split(/\s+/u).pop() || "";
       const pageConnectors = new Set(["من","في","على","إلى","الى","عن","مع","ب","ل","و","أو","او","أن","إن","الذي","التي","بسبب","نتيجة","حتى","كما","فبعد","وبعد","وعند","فإذا","وإذا","فإن","وبالتالي","فمن","ومن"]);
       const nextLooksLikeHeading = /^(?:(?:I|II|III|IV|V)\\s*[-–—]|[^:]{2,65}\\s*:\\s*[A-Z])/u.test(firstPart);
-      const endsWithConnector = (pageConnectors.has(lastToken) || /[,،]\\s*$/u.test(lastPart)) &&
+      const endsWithConnector = (pageConnectors.has(lastToken) || /[,،]\s*$/u.test(lastPart)) &&
         !/[.!؟؛:]$/.test(lastPart) && !nextLooksLikeHeading;
       if (endsWithConnector) {
         previousParts[previousParts.length - 1] = lastPart + " " + firstPart;
@@ -594,6 +594,15 @@
         });
         return expanded;
       });
+      // Join a wrapped English heading when PDF.js split its final word.
+      for (let lineIndex = 1; lineIndex < rawLines.length; lineIndex++) {
+        if (/^Reaction$/i.test(rawLines[lineIndex]) && /Transfusion\\s*$/i.test(rawLines[lineIndex - 1])) {
+          rawLines[lineIndex - 1] += " Reaction";
+          rawLines.splice(lineIndex, 1);
+          lineIndex--;
+        }
+      }
+
       const blocks = [];
       let current = [];
 
@@ -650,7 +659,7 @@
           headingKey === heading || headingKey.startsWith(heading + ":") || headingKey.startsWith(heading + "：")
         ) || transfusionHeadings.some(heading =>
           headingKey === heading || headingKey.startsWith(heading + ":") || headingKey.startsWith(heading + "：")
-        ) || /^(?:I|II|III|IV|V)\\s*[-–—]\\s*\\S/iu.test(line);
+        ) || /^(?:I|II|III|IV|V)\s*[-–—]\s*\S/iu.test(line);
         const knownParagraphLead = /^(?:يحدث\s+عند\s+أشخاص\s+مؤهبين|تؤدي\s+الاستجابة\s+المناعية\s+غير\s+الملائمة)/u.test(line);
         const looksLikeHeading = !knownParagraphLead && (
           knownMedicalHeading ||
