@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 31
+          engineVersion: 32
         });
       }
     };
@@ -534,7 +534,7 @@
       const nextParts = nextPage.text.split(/\n{2,}/).map(function (part) { return part.trim(); }).filter(Boolean);
       if (!previousParts.length || !nextParts.length) continue;
       const lastPart = previousParts[previousParts.length - 1];
-      const firstPart = nextParts[0];
+      let firstPart = nextParts[0];
       const lastPartNormalized = lastPart
         .replace(/[\p{Cf}\u200B-\u200D\uFEFF\u064B-\u065F\u0670]/gu, "")
         .replace(/[،,؛:]+$/u, "")
@@ -545,6 +545,9 @@
       const endsWithConnector = (pageConnectors.has(lastToken) || /[,،]\s*$/u.test(lastPart)) &&
         !/[.!؟؛:]$/.test(lastPart) && !nextLooksLikeHeading;
       if (endsWithConnector) {
+        if (pageConnectors.has(lastToken) && firstPart.startsWith(lastToken + " ")) {
+          firstPart = firstPart.slice(lastToken.length).trimStart();
+        }
         previousParts[previousParts.length - 1] = lastPart + " " + firstPart;
         nextParts.shift();
         previousPage.text = previousParts.join("\n\n");
@@ -596,7 +599,7 @@
       });
       // Join a wrapped English heading when PDF.js split its final word.
       for (let lineIndex = 1; lineIndex < rawLines.length; lineIndex++) {
-        if (/^Reaction$/i.test(rawLines[lineIndex]) && /Transfusion\\s*$/i.test(rawLines[lineIndex - 1])) {
+        if (/^Reaction$/i.test(rawLines[lineIndex]) && /Transfusion\s*$/i.test(rawLines[lineIndex - 1])) {
           rawLines[lineIndex - 1] += " Reaction";
           rawLines.splice(lineIndex, 1);
           lineIndex--;
@@ -655,11 +658,15 @@
           "فرط حمل الحديد", "هبوط الضغط", "العدوى الفيروسية", "العدوى الجرثومية",
           "ماذا نقصد بالتمنيع األليلي", "ماذا نقصد بالتمنيع الاليلي"
         ];
-        const knownMedicalHeading = knownMedicalHeadings.some(heading =>
-          headingKey === heading || headingKey.startsWith(heading + ":") || headingKey.startsWith(heading + "：")
-        ) || transfusionHeadings.some(heading =>
-          headingKey === heading || headingKey.startsWith(heading + ":") || headingKey.startsWith(heading + "：")
-        ) || /^(?:I|II|III|IV|V)\s*[-–—]\s*\S/iu.test(line);
+        const normalizeHeadingLabel = value => value.normalize("NFKC")
+          .replace(/[\p{Cf}\u200B-\u200D\uFEFF\u064B-\u065F\u0670]/gu, "")
+          .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s*[:：]\s*/g, ":").replace(/\s+/g, " ").trim();
+        const matchesHeading = heading => {
+          const normalized = normalizeHeadingLabel(heading);
+          return headingKey === normalized || headingKey.startsWith(normalized + ":");
+        };
+        const knownMedicalHeading = knownMedicalHeadings.some(matchesHeading) ||
+          transfusionHeadings.some(matchesHeading) || /^(?:I|II|III|IV|V)\s*[-–—]\s*\S/iu.test(line);
         const knownParagraphLead = /^(?:يحدث\s+عند\s+أشخاص\s+مؤهبين|تؤدي\s+الاستجابة\s+المناعية\s+غير\s+الملائمة)/u.test(line);
         const looksLikeHeading = !knownParagraphLead && (
           knownMedicalHeading ||
