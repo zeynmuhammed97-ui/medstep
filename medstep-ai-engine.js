@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 24
+          engineVersion: 25
         });
       }
     };
@@ -616,7 +616,8 @@
           return;
         }
         const shortLine = line.length <= 78;
-        const knownMedicalHeading = /^(?:فرط\s+الحساسية\s+(?:و?الأرج|العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)(?:\s*:\s*(?:Hemoglobin\s+Lepore|Combind\s+Disorders|Allergy\s*&\s*Hypersensitivity|Immediate\s+Reaction\s+Hypersensitivity|Anaphylaxis|Cytotoxic\s+Hypersensitivity|Immune-Complex\s+Hypersensitivity|Delayed\s+Reaction\s+Hypersensitivity))?\s*:?$/iu.test(line);
+        const headingKey = line.replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s+/g, " ").trim();
+        const knownMedicalHeading = /^(?:فرط\s+الحساسية\s+(?:والارج|العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)(?:\s*:\s*.*)?$/iu.test(headingKey);
         const looksLikeHeading = shortLine && (
           knownMedicalHeading ||
           headingPattern.test(line) ||
