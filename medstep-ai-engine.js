@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 13
+          engineVersion: 14
         });
       }
     };
@@ -535,7 +535,7 @@
       if (!previousParts.length || !nextParts.length) continue;
       const lastPart = previousParts[previousParts.length - 1];
       const firstPart = nextParts[0];
-      const endsWithConnector = /(?:^|\s)(?:من|في|على|إلى|الى|عن|مع|ب|ل|و|أن|إن|الذي|التي|بسبب|نتيجة|حتى|كما)$/u.test(lastPart) &&
+      const endsWithConnector = /(?:^|\s)(?:من|في|على|إلى|الى|عن|مع|ب|ل|و|أن|إن|الذي|التي|بسبب|نتيجة|حتى|كما|فبعد|وبعد|وعند|فإذا|وإذا|فإن|وبالتالي|فمن|ومن)$/u.test(lastPart) &&
         !/[.!؟؛:]$/.test(lastPart);
       if (endsWithConnector) {
         previousParts[previousParts.length - 1] = lastPart + " " + firstPart;
@@ -581,7 +581,11 @@
 
       rawLines.forEach(function (line) {
         if (!line) {
-          flushCurrent();
+          // PDF.js may encode ordinary wrapped lines as blank-line-separated
+          // blocks. Keep them in one paragraph unless the preceding line
+          // clearly ends a sentence or introduces a heading.
+          const previousLine = current.length ? current[current.length - 1] : "";
+          if (/[.!؟؛:]$/.test(previousLine)) flushCurrent();
           return;
         }
         if (bulletPattern.test(line)) {
