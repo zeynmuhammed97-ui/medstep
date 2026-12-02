@@ -122,8 +122,6 @@
   }
 
   function extractPageText(items) {
-    // Keep every PDF.js text item atomic. In particular, never estimate
-    // character-level gaps inside an LTR run: PDF.js has already decoded it.
     const positioned = (items || [])
       .filter(function (item) {
         return item && typeof item.str === "string" && item.str.trim();
@@ -156,8 +154,8 @@
 
     lines.sort(function (a, b) { return b.y - a.y; });
     const renderedLines = lines.map(function (line) {
-      // PDF.js item order is retained. Geometry is consulted only between
-      // complete items, never within a word or an LTR phrase.
+      // Preserve PDF.js run order. Keep Arabic runs intact, while using
+      // geometry only to restore missing separators between complete items.
       const ordered = line.items.slice().sort(function (a, b) { return a.index - b.index; });
       let output = "";
       let previous = null;
@@ -171,29 +169,35 @@
           return;
         }
 
-        const previousText = output;
-        const leftChar = previousText.slice(-1);
+        const leftChar = output.slice(-1);
         const rightChar = part.charAt(0);
-        const hasBoundarySpace = /\s$/.test(previousText) || /^\s/.test(part);
-        const punctuationOnly = /^[،؛.!?:)\]}»]+$/.test(part.trim());
+        const hasBoundarySpace = /\s$/.test(output) || /^\s/.test(part);
+        const trimmedPart = part.trim();
+        const punctuationOnly = /^[،؛.!?:)\]}»]+$/.test(trimmedPart);
         let needsSpace = false;
 
-        if (!hasBoundarySpace && !punctuationOnly && leftChar && rightChar) {
-          if (previous.dir === "ltr" && item.dir === "ltr") {
+        if (!hasBoundarySpace && leftChar && rightChar) {
+          const leftIsWord = /[\p{L}\p{N}]$/u.test(leftChar);
+          const rightIsWord = /^[\p{L}\p{N}]/u.test(rightChar);
+          const threshold = Math.max(1.2, Math.min(3.5, Math.max(previous.height, item.height) * 0.22));
+
+          if (!punctuationOnly && previous.dir === "ltr" && item.dir === "ltr") {
             const gap = item.x - (previous.x + previous.width);
-            needsSpace = Math.abs(gap) > Math.max(1.2, Math.min(3.5, Math.max(previous.height, item.height) * 0.22)) &&
-              /[\p{L}\p{N}]$/u.test(leftChar) && /^[\p{L}\p{N}]/u.test(rightChar);
-          } else if (previous.dir === "rtl" && item.dir === "rtl") {
+            needsSpace = leftIsWord && rightIsWord && Math.abs(gap) > threshold;
+          } else if (!punctuationOnly && previous.dir === "rtl" && item.dir === "rtl") {
             const gap = previous.x - (item.x + item.width);
-            needsSpace = Math.abs(gap) > Math.max(1.2, Math.min(3.5, Math.max(previous.height, item.height) * 0.22)) &&
-              /[\p{L}\p{N}]$/u.test(leftChar) && /^[\p{L}\p{N}]/u.test(rightChar);
-          } else {
-            // Mixed-direction boundary: preserve word separators around
-            // numbers, percent signs and opening brackets without reordering runs.
+            needsSpace = leftIsWord && rightIsWord && Math.abs(gap) > threshold;
+          } else if (!punctuationOnly) {
+            // Mixed Arabic/Latin boundaries, numbers, percentages and brackets.
             needsSpace =
-              (/[\\p{L}\\p{N}]$/u.test(leftChar) && /^[\\p{L}\\p{N}]/u.test(rightChar)) ||
-              (/[\\p{L}\\p{N}]$/u.test(leftChar) && /^[([{«]/.test(rightChar)) ||
-              (/[%٪]$/.test(leftChar) && /^[\\p{L}\\p{N}]/u.test(rightChar));
+              (leftIsWord && rightIsWord) ||
+              (leftIsWord && /^[([{«]/.test(rightChar)) ||
+              (/%|٪/.test(leftChar) && rightIsWord) ||
+              (/:$/.test(output) && rightIsWord) ||
+              (/[+−=]$/.test(output) && rightIsWord);
+          } else if (/[:：]$/.test(output) && rightIsWord) {
+            // A colon belongs to the preceding heading, but the next word is separate.
+            needsSpace = true;
           }
         }
 
@@ -327,7 +331,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 7
+          engineVersion: 8
         });
       }
     };
