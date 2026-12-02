@@ -4055,7 +4055,7 @@ async function medStepAIRefreshLectureStatus(lectureId) {
     const meta = document.getElementById("medstepAIIndexMeta");
     const searchButton = document.getElementById("medstepAISearchButton");
     const question = document.getElementById("medstepAIQuestion");
-    if (record && Number(record.engineVersion || 1) >= 24) {
+    if (record && Number(record.engineVersion || 1) >= 25) {
       if (status) status.textContent = "مفهرسة";
       if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
       if (searchButton) searchButton.disabled = false;
@@ -4100,8 +4100,8 @@ function medStepAIFormatExcerpt(value) {
     const cleanLine = trimmed.replace(/^##\s+/, "");
     const isBullet = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/.test(cleanLine);
     const isEnglish = /^[\x00-\x7F]+$/.test(cleanLine) && /[A-Za-z]/.test(cleanLine);
-    const isHeading = explicitHeading || (!isBullet && cleanLine.length <= 72 &&
-      (/[：:]$/.test(cleanLine) || /^[A-Z][A-Za-z0-9 ,()/-]{5,}$/.test(cleanLine)));
+    const isHeading = explicitHeading || (!isBullet && isEnglish && cleanLine.length <= 72 &&
+      /^[A-Z][A-Za-z0-9 ,()/-]{5,}$/.test(cleanLine));
     const contentText = cleanLine.replace(/^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—]\s|\d+[.)-]\s)/, "").trim();
     if (isBullet && !contentText) return "";
     const content = medStepAIFormatInlineText(contentText);
