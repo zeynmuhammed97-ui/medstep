@@ -252,6 +252,16 @@
       }
 
       const previous = rawLines[index - 1];
+      const previousBlock = outputBlocks[outputBlocks.length - 1];
+      const alignedBulletContinuation = previous &&
+        previous.classification.type === "bullet" &&
+        line.verticalGapFromPrevious <= Math.max(typicalGap * 1.25, bodyFontSize * 1.18) &&
+        Math.abs(previous.bounds.right - line.bounds.right) <= bodyFontSize * 0.9 &&
+        line.text.length <= 90;
+      if (alignedBulletContinuation && previousBlock && previousBlock.type === "bullet") {
+        previousBlock.text = (previousBlock.text + " " + line.text).replace(/\s+/g, " ").trim();
+        return;
+      }
       const largeGap = previous && line.verticalGapFromPrevious > Math.max(typicalGap * 1.22, bodyFontSize * 1.24);
       const startsLikeContinuation = /^[،؛,.%)\]}]/u.test(line.text);
       if (largeGap && paragraphLines.length && !startsLikeContinuation) flushParagraph();
