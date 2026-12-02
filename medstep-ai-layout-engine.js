@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const ENGINE_VERSION = 2;
+  const ENGINE_VERSION = 3;
   const TERMINAL_PUNCTUATION = /[.!؟؛:…»”'")\]}]$/u;
   const WORD_START = /^[\p{L}\p{N}]/u;
   const WORD_END = /[\p{L}\p{N}]$/u;
@@ -146,7 +146,21 @@
     const gapAfter = Number(line.gapAfter) || 0;
 
     if (!trimmed || markerOnly) return { type: "empty", confidence: 1 };
-    if (hasMarker || hasSeparateMarker) return { type: "bullet", confidence: 0.98 };
+
+    const separateMarkers = line.items.filter(function (item) { return item.marker; });
+    const hasDashMarker = separateMarkers.some(function (item) { return /^[-–—]$/.test(item.text.trim()); });
+    const hasBulletGlyph = separateMarkers.some(function (item) { return !/^[-–—]$/.test(item.text.trim()); });
+    const looksLikeBilingualTitle = length <= 125 && /[:：]/u.test(trimmed) && /[A-Za-z]{2,}/u.test(trimmed);
+    const looksLikeShortColonTitle = length <= 95 && /[:：]\s*$/u.test(trimmed);
+
+    // A standalone dash can be a visual heading marker, not a list bullet.
+    if (hasDashMarker && (looksLikeBilingualTitle || looksLikeShortColonTitle)) {
+      return { type: "heading", confidence: 0.94, signals: ["dash-heading-marker", looksLikeBilingualTitle ? "bilingual-title" : "colon-title"] };
+    }
+    if (hasBulletGlyph || (hasMarker && !hasDashMarker) || (hasSeparateMarker && !hasDashMarker)) {
+      return { type: "bullet", confidence: 0.98 };
+    }
+    if (hasMarker && hasDashMarker) return { type: "bullet", confidence: 0.96 };
 
     let headingScore = 0;
     const signals = [];
@@ -264,7 +278,12 @@
       }
       const largeGap = previous && line.verticalGapFromPrevious > Math.max(typicalGap * 1.16, bodyFontSize * 1.18);
       const startsLikeContinuation = /^[،؛,.%)\]}]/u.test(line.text);
-      if (largeGap && paragraphLines.length && !startsLikeContinuation) flushParagraph();
+      const previousLineIsOpen = previous && !TERMINAL_PUNCTUATION.test(previous.text.trim());
+      const alignedShortContinuation = previousLineIsOpen &&
+        line.text.length <= 48 &&
+        Math.abs(previous.bounds.right - line.bounds.right) <= bodyFontSize * 0.65 &&
+        Math.abs(previous.fontSize - line.fontSize) <= bodyFontSize * 0.08;
+      if (largeGap && paragraphLines.length && !startsLikeContinuation && !alignedShortContinuation) flushParagraph();
       paragraphLines.push(line);
     });
     flushParagraph();
