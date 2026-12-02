@@ -333,7 +333,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: bytes.byteLength,
           indexedAt: new Date().toISOString(),
-          engineVersion: 11
+          engineVersion: 12
         });
       }
     };
@@ -574,8 +574,7 @@
           knownMedicalHeading ||
           headingPattern.test(line) ||
           (line.length <= 55 && /[:：]$/.test(line) && !/[،,؛;]/.test(line)) ||
-          /^\d+[.)]\s*\S.{0,65}$/.test(line) ||
-          (/^[\p{L}\s()/-]+$/u.test(line) && line.split(/\s+/).length <= 7 && !/[،,؛,.؟!]$/.test(line))
+          /^\d+[.)]\s*\S.{0,65}$/.test(line)
         );
         if (looksLikeHeading) {
           flushCurrent();
