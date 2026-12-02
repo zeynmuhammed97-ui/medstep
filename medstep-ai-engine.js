@@ -516,217 +516,130 @@
   }
 
   function organizeText(sourceText) {
-    const source = String(sourceText || "").replace(/\r/g, "").replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "").replace(/(\d)\s*[،,]\s*(\d+)\s*%/g, "$1.$2%").replace(/(\d+)\.(?=%)/g, "$1").replace(/^\s*[•●▪◦✓✔➢➤❖◆►]+\s*$/gm, "").trim();
+    const source = String(sourceText || "")
+      .replace(/\r/g, "")
+      .replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "")
+      .trim();
     if (!source) return { text: "", pageCount: 0, headingCount: 0, bulletCount: 0, paragraphCount: 0 };
 
     const pagePattern = /(?:^|\n)\s*[—–-]\s*الصفحة\s+(\d+)\s*[—–-]\s*(?:\n|$)/g;
-    const pageStarts = [];
-    let pageMatch;
-    while ((pageMatch = pagePattern.exec(source)) !== null) {
-      pageStarts.push({ number: Number(pageMatch[1]), start: pageMatch.index, bodyStart: pagePattern.lastIndex });
+    const pageMarkers = [];
+    let match;
+    while ((match = pagePattern.exec(source)) !== null) {
+      pageMarkers.push({ number: Number(match[1]), start: match.index, bodyStart: pagePattern.lastIndex });
     }
 
-    const pages = pageStarts.length
-      ? pageStarts.map(function (entry, index) {
+    const pages = pageMarkers.length
+      ? pageMarkers.map(function (marker, index) {
           return {
-            pageNumber: entry.number,
-            text: source.slice(entry.bodyStart, index + 1 < pageStarts.length ? pageStarts[index + 1].start : source.length).trim()
+            number: marker.number,
+            source: source.slice(marker.bodyStart, index + 1 < pageMarkers.length ? pageMarkers[index + 1].start : source.length).trim(),
+            blocks: []
           };
         })
-      : [{ pageNumber: 0, text: source }];
+      : [{ number: 0, source: source, blocks: [] }];
 
-    // Join a sentence split by a page boundary when the previous page
-    // clearly ends with a connecting word. Keep the next page marker for
-    // the remaining content on that page.
-    for (let pageIndex = 0; pageIndex < pages.length - 1; pageIndex++) {
-      const previousPage = pages[pageIndex];
-      const nextPage = pages[pageIndex + 1];
-      const previousParts = previousPage.text.split(/\n{2,}/).map(function (part) { return part.trim(); }).filter(Boolean);
-      const nextParts = nextPage.text.split(/\n{2,}/).map(function (part) { return part.trim(); }).filter(Boolean);
-      if (!previousParts.length || !nextParts.length) continue;
-      const lastPart = previousParts[previousParts.length - 1];
-      let firstPart = nextParts[0];
-      const lastPartNormalized = lastPart
-        .replace(/[\p{Cf}\u200B-\u200D\uFEFF\u064B-\u065F\u0670]/gu, "")
-        .replace(/[،,؛:]+$/u, "")
-        .trim();
-      const lastToken = lastPartNormalized.split(/\s+/u).pop() || "";
-      const pageConnectors = new Set(["من","في","على","إلى","الى","عن","مع","ب","ل","و","أو","او","أن","إن","الذي","التي","بسبب","نتيجة","حتى","كما","فبعد","وبعد","وعند","فإذا","وإذا","فإن","وبالتالي","فمن","ومن"]);
-      const nextLooksLikeHeading = /^(?:(?:I|II|III|IV|V)\\s*[-–—]|[^:]{2,65}\\s*:\\s*[A-Z])/u.test(firstPart);
-      const endsWithConnector = (pageConnectors.has(lastToken) || /[,،]\s*$/u.test(lastPart)) &&
-        !/[.!؟؛:]$/.test(lastPart) && !nextLooksLikeHeading;
-      if (endsWithConnector) {
-        if (pageConnectors.has(lastToken) && firstPart.startsWith(lastToken + " ")) {
-          firstPart = firstPart.slice(lastToken.length).trimStart();
+    function parsePage(page) {
+      const lines = page.source.split("\n");
+      const blocks = [];
+      let paragraph = [];
+      let pendingBullet = false;
+
+      function flushParagraph() {
+        const value = paragraph.join(" ").replace(/\s+/g, " ").trim();
+        if (value) blocks.push({ type: "paragraph", text: value });
+        paragraph = [];
+      }
+
+      lines.forEach(function (rawLine) {
+        const line = rawLine.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "").trim();
+        if (!line) {
+          flushParagraph();
+          return;
         }
-        previousParts[previousParts.length - 1] = lastPart + " " + firstPart;
-        nextParts.shift();
-        previousPage.text = previousParts.join("\n\n");
-        nextPage.text = nextParts.join("\n\n");
+
+        const headingMatch = line.match(/^#{1,6}\s+(.+)$/u);
+        if (headingMatch) {
+          flushParagraph();
+          pendingBullet = false;
+          blocks.push({ type: "heading", text: headingMatch[1].trim() });
+          return;
+        }
+
+        const markerOnly = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—])$/u.test(line);
+        if (markerOnly) {
+          flushParagraph();
+          pendingBullet = true;
+          return;
+        }
+
+        const bulletMatch = line.match(/^(?:[-*+]\\s+|[•●▪◦✓✔➢➤❖◆►]\\s*|\\d+[.)]\\s+|[أ-ي][.)]\\s+)(.+)$/u);
+        if (pendingBullet || bulletMatch) {
+          flushParagraph();
+          const value = (bulletMatch ? bulletMatch[1] : line)
+            .replace(/^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—])\\s*/u, "")
+            .trim();
+          if (value) blocks.push({ type: "bullet", text: value });
+          pendingBullet = false;
+          return;
+        }
+
+        pendingBullet = false;
+        paragraph.push(line);
+      });
+
+      flushParagraph();
+      page.blocks = blocks;
+    }
+
+    pages.forEach(parsePage);
+
+    // Join a clearly unfinished sentence across a page break, but never
+    // absorb a heading or a list item into the previous page's paragraph.
+    const connectors = new Set([
+      "من", "في", "على", "إلى", "الى", "عن", "مع", "ب", "ل", "و",
+      "أو", "او", "أن", "إن", "الذي", "التي", "بسبب", "نتيجة",
+      "حتى", "كما", "فبعد", "وبعد", "وعند", "فإذا", "وإذا", "فإن",
+      "وبالتالي", "فمن", "ومن"
+    ]);
+    for (let i = 0; i < pages.length - 1; i++) {
+      const current = pages[i].blocks;
+      const next = pages[i + 1].blocks;
+      if (!current.length || !next.length) continue;
+      const last = current[current.length - 1];
+      const first = next[0];
+      if (last.type !== "paragraph" || first.type !== "paragraph") continue;
+      const normalizedLast = last.text.replace(/[،,؛:]+$/u, "").trim();
+      const lastToken = normalizedLast.split(/\s+/u).pop() || "";
+      const hasOpenEnding = connectors.has(lastToken) || /[,،]\s*$/u.test(last.text);
+      const hasTerminal = /[.!؟؛:]$/u.test(last.text);
+      if (hasOpenEnding && !hasTerminal) {
+        last.text = (last.text + " " + first.text).replace(/\s+/g, " ").trim();
+        next.shift();
       }
     }
 
-    const headingPattern = /^(?:تعريف|مفهوم|أهمية|اهمية|أسباب|الاسباب|الأسباب|الآلية|الاليه|آلية|الاعراض|الأعراض|أعراض|انواع|أنواع|مراحل|تشخيص|العلاج|علاج|الوقاية|مضاعفات|ملاحظة|مثال|خصائص|وظائف|التركيب|التصنيف|الفرق بين|أولاً|اولا|ثانياً|ثانيا|ثالثاً|ثالثا|رابعاً|رابعا|خامساً|خامسا)\b/i;
-    const bulletPattern = /^(?:[•●▪◦✓✔➢➤❖◆►]|[-–—](?=\s*\S)|\d+[.)]\s|[أ-ي][.)]\s)/;
     let headingCount = 0;
     let bulletCount = 0;
     let paragraphCount = 0;
-    const renderedPages = [];
-
-    pages.forEach(function (page) {
-      const knownHeadingPattern = /(?:فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة)\s*:\s*(?:Hemoglobin\s+Lepore|Combind\s+Disorders|Allergy\s*&\s*Hypersensitivity|Immediate\s+Reaction\s+Hypersensitivity|Anaphylaxis|Cytotoxic\s+Hypersensitivity|Immune-Complex\s+Hypersensitivity|Delayed\s+Reaction\s+Hypersensitivity)/giu;
-      const pageText = page.text.split("\n").filter(function (line, index, lines) {
-        if (line.trim() !== "ت") return true;
-        for (let previous = index - 1; previous >= 0; previous--) {
-          const value = lines[previous].trim();
-          if (!value) continue;
-          return value !== "ينتج عن";
-        }
-        return true;
-      }).join("\n");
-      const rawLines = pageText.split("\n").flatMap(function (sourceLine) {
-        let line = sourceLine.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "").trim();
-        line = line.replace(/^\\#\s*/, "#");
-        if (!line) return [""];
-        // Remove decorative bullet-only lines and a stray glyph after "ينتج عن".
-        if (/^[•●▪◦✓✔➢➤❖◆►]+$/u.test(line)) return [];
-        if (line === "ت" && /ينتج\s+عن\s*$/.test(page.text.slice(0, page.text.indexOf(sourceLine)))) return [];
-        // Split inline list items and repeated HbS pattern labels even when
-        // PDF.js placed several visual lines inside one extracted text line.
-        const inlineParts = line
-          .split(/(?=(?:فرط\s+الحساسية\s+و?الأرج|فرط\s+الحساسية\s+(?:العاجل|السام\s+للخلايا|بالمعقد\s+المناعي|المتأخر)|التأق|خضاب\s+ليبور|الاضطرابات\s+المشتركة|النمط\s+HbS\s*\/\s*β|توقف\s+إنتاج\s+في\s+السلسلتين|زيادة\s+في\s+إنتاج\s+السلس(?:لة|ة)|تختلف\s+هذه\s+الحالة|يكون\s+الشكل\s+متماثل|الشكل\s+متخالف\s+الأمشاج))/u)
-          .map(function (part) { return part.trim(); })
-          .filter(Boolean);
-        const expanded = [];
-        inlineParts.forEach(function (part) {
-          const dashParts = part.split(/(?=\s+[-–—]\s*(?:توقف\s+إنتاج|زيادة\s+في\s+إنتاج))/u)
-            .map(function (value) { return value.trim(); })
-            .filter(Boolean);
-          dashParts.forEach(function (dashPart) {
-            const cleaned = dashPart.replace(/^[-–—]\s*/, "").replace(/\s*[-–—]\s*$/, "").trim();
-            if (cleaned) expanded.push(cleaned);
-          });
-        });
-        return expanded;
-      });
-      // Join a wrapped English heading even when PDF.js inserted an empty line.
-      for (let lineIndex = 1; lineIndex < rawLines.length; lineIndex++) {
-        if (!/^Reaction$/i.test(rawLines[lineIndex])) continue;
-        let previousIndex = lineIndex - 1;
-        while (previousIndex >= 0 && !rawLines[previousIndex].trim()) previousIndex--;
-        if (previousIndex >= 0 && /Transfusion\s*$/i.test(rawLines[previousIndex])) {
-          rawLines[previousIndex] += " Reaction";
-          rawLines.splice(previousIndex + 1, lineIndex - previousIndex);
-          lineIndex = previousIndex;
-        }
-      }
-
-      const blocks = [];
-      let current = [];
-
-      function flushCurrent() {
-        const value = current.join(" ").replace(/\s+/g, " ").trim();
-        if (value) blocks.push({ type: "paragraph", text: value });
-        current = [];
-      }
-
-      rawLines.forEach(function (line) {
-        if (!line) {
-          flushCurrent();
-          return;
-        }
-        if (/^(?:تختلف\s+هذه\s+الحالة|يكون\s+الشكل|الشكل\s+متخالف|أما\s+الشكل|يجب\s+أن\s+ننوه|أشيع\s+هذه\s+الاضطرابات|وجود\s+طفرة|من\s+الأمثلة\s+الأخرى)/u.test(line)) {
-          flushCurrent();
-        }
-        const normalizedListLine = line.replace(/[أإآٱ]/g, "ا").replace(/\s+/g, " ").trim();
-        if (/^نقل\s+الدم\s+من\s+.*الدرجة\s+.*ولى/u.test(normalizedListLine) ||
-            /^نقل\s+الدم\s+الى\s+المرضى\s+المثبطين\s+مناعيا/u.test(normalizedListLine) ||
-            /^نقل\s+الدم\s+لمرضى\s+اللمفومات/u.test(normalizedListLine)) {
-          flushCurrent();
-          blocks.push({ type: "bullet", text: line });
-          return;
-        }
-        if (/^(?:النمط\s+HbS\s*\/\s*β[0+]?|توقف\s+إنتاج\s+في\s+السلسلتين|زيادة\s+في\s+إنتاج\s+السلس(?:لة|ة))/u.test(line)) {
-          flushCurrent();
-          const bulletText = line;
-          blocks.push({ type: "bullet", text: bulletText });
-          return;
-        }
-        if (bulletPattern.test(line)) {
-          flushCurrent();
-          blocks.push({ type: "bullet", text: line.replace(bulletPattern, "").trim() });
-          return;
-        }
-        const shortLine = line.length <= 78;
-        const headingKey = line.replace(/^#\s*/, "").normalize("NFKC")
-          .replace(/[\p{Cf}\u200B-\u200D\uFEFF\u064B-\u065F\u0670]/gu, "")
-          .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s*[:：]\s*/g, ":").replace(/\s+/g, " ").trim();
-        const knownMedicalHeadings = [
-          "فرط الحساسية العاجل",
-          "فرط الحساسية السام للخلايا",
-          "فرط الحساسية بالمعقد المناعي",
-          "فرط الحساسية المتأخر",
-          "فرط الحساسية والارج",
-          "التاق",
-          "خضاب ليبور",
-          "الاضطرابات المشتركة"
-        ];
-        const transfusionHeadings = [
-          "االختالطات المناعية", "الاختلاطات المناعية",
-          "االختالطات غير المناعية", "االختاالطات غير المناعية", "الاختلاطات غير المناعية",
-          "االختالطات االنتانية", "االختالطات اإلنتانية", "الاختلاطات الإنتانية",
-          "االنحالل الحاد", "االنحالل المتأخر", "الانحلال الحاد", "الانحلال المتأخر",
-          "االرتكاس الحموي غير االنحاللي", "االرتكاس االليرجائي", "االرتكاس التأقي",
-          "األذية الرئوية الحادة المرتبطة بنقل الدم", "االذية الرئوية الحادة المرتبطة بنقل الدم",
-          "متالزمة الطعم ضد الثوي", "الفرفرية بعد نقل الدم",
-          "زيادة العبء الحجمي", "انخفاض حرارة الجسم", "اضطراب الشوارد", "فرط حمل الحديد",
-          "هبوط الضغط", "العدوى الفيروسية", "العدوى الجرثومية",
-          "ماذا نقصد بالتمنيع األليلي", "ماذا نقصد بالتمنيع الاليلي"
-        ];
-        const normalizeHeadingLabel = value => value.normalize("NFKC")
-          .replace(/[\p{Cf}\u200B-\u200D\uFEFF\u064B-\u065F\u0670]/gu, "")
-          .replace(/[أإآٱ]/g, "ا").replace(/ـ/g, "").replace(/\s*[:：]\s*/g, ":").replace(/\s+/g, " ").trim();
-        const matchesHeading = heading => {
-          const normalized = normalizeHeadingLabel(heading);
-          return headingKey === normalized || headingKey.startsWith(normalized + ":");
-        };
-        const knownMedicalHeading = knownMedicalHeadings.some(matchesHeading) ||
-          transfusionHeadings.some(matchesHeading) || /^(?:I|II|III|IV|V)\s*[-–—]\s*\S/iu.test(line);
-        const knownParagraphLead = /^(?:يحدث\s+عند\s+أشخاص\s+مؤهبين|تؤدي\s+الاستجابة\s+المناعية\s+غير\s+الملائمة|ويصادف\s+أكثر\s+عند|ويزداد\s+حدوثه\s+عند)/u.test(line);
-        const looksLikeHeading = !knownParagraphLead && (
-          knownMedicalHeading ||
-          (shortLine && (
-            headingPattern.test(line) ||
-            /^\d+[.)]\s*\S.{0,65}$/.test(line)
-          ))
-        );
-        if (looksLikeHeading) {
-          flushCurrent();
-          blocks.push({ type: "heading", text: line.replace(/[:：]\s*$/, "").trim() });
-          return;
-        }
-        current.push(line);
-      });
-      flushCurrent();
-
-      const formatted = blocks.map(function (block) {
+    const renderedPages = pages.map(function (page) {
+      const rendered = page.blocks.map(function (block) {
         if (block.type === "heading") {
           headingCount++;
-          return "## " + block.text.replace(/^#\s*/, "");
+          return "## " + block.text.replace(/^#{1,6}\s*/, "").trim();
         }
         if (block.type === "bullet") {
           bulletCount++;
-          return "• " + block.text;
+          return "- " + block.text;
         }
         paragraphCount++;
         return block.text;
       }).join("\n\n");
-
-      renderedPages.push((page.pageNumber ? "— الصفحة " + page.pageNumber + " —\n\n" : "") + formatted);
+      return (page.number ? "— الصفحة " + page.number + " —\n\n" : "") + rendered;
     });
 
     return {
-      text: renderedPages.join("\n\n"),
+      text: renderedPages.join("\n\n").trim(),
       pageCount: pages.length,
       headingCount: headingCount,
       bulletCount: bulletCount,
