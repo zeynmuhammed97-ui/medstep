@@ -95,15 +95,33 @@
         <div class="medstep-ai-modal-brand"><span class="medstep-ai-brand-mark" aria-hidden="true">✦</span><div><h2 id="medstepAITitle">MedStep AI</h2><p>مساعد دراسي محلي لتنظيم محتوى محاضراتك</p></div></div>
         <div class="medstep-ai-modal-actions"><button type="button" class="medstep-ai-window-btn" id="medstepAIFullscreenButton" onclick="toggleMedStepAIFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button><button type="button" class="icon-btn" onclick="closeMedStepAI()" aria-label="إغلاق MedStep AI">✕</button></div>
       </header>
-      <div class="medstep-ai-workspace">
-        <aside class="medstep-ai-context-panel"><label for="medstepAILectureSelect">المحاضرة</label><select id="medstepAILectureSelect" onchange="medStepAISelectLecture(this.value)"><option value="">اختر محاضرة</option></select>
-          <div class="medstep-ai-context-card"><strong id="medstepAILectureName">لم يتم اختيار محاضرة</strong><span id="medstepAILectureSubject">اختر محاضرة من مكتبتك للبدء</span></div>
-          <div class="medstep-ai-index-row"><button type="button" class="btn btn-primary" id="medstepAIIndexButton" onclick="medStepAIIndexLecture(medStepAICurrentLectureId)" disabled>فهرسة المحاضرة</button><span class="medstep-ai-index-meta" id="medstepAIIndexMeta">الفهرسة مطلوبة قبل البحث.</span></div>
-          <p class="medstep-ai-privacy-note">تتم الفهرسة والبحث محلياً داخل متصفحك. لا تُرسل ملفاتك إلى خدمة خارجية.</p></aside>
-        <main class="medstep-ai-chat-panel"><div class="medstep-ai-chat-heading"><div><h3>محادثة المحاضرة</h3><p id="medstepAIStatus">اختر محاضرة مفهرسة للبحث في محتواها.</p></div></div>
+      <div class="medstep-ai-workspace medstep-ai-workspace-compact">
+        <section class="medstep-ai-lecturebar" aria-label="المحاضرة المختارة">
+          <div class="medstep-ai-lecture-select-wrap">
+            <label for="medstepAILectureSelect">المحاضرة</label>
+            <select id="medstepAILectureSelect" onchange="medStepAISelectLecture(this.value)"><option value="">اختر محاضرة</option></select>
+          </div>
+          <div class="medstep-ai-lecture-identity">
+            <strong id="medstepAILectureName">لم يتم اختيار محاضرة</strong>
+            <span id="medstepAILectureSubject">اختر محاضرة من مكتبتك للبدء</span>
+          </div>
+          <div class="medstep-ai-index-actions">
+            <button type="button" class="btn btn-primary" id="medstepAIIndexButton" onclick="medStepAIIndexLecture(medStepAICurrentLectureId)" disabled>فهرسة المحاضرة</button>
+            <span class="medstep-ai-index-meta" id="medstepAIIndexMeta">الفهرسة مطلوبة قبل البحث.</span>
+          </div>
+        </section>
+        <main class="medstep-ai-chat-panel">
+          <div class="medstep-ai-chat-heading"><div><h3>محادثة المحاضرة</h3><p id="medstepAIStatus">اختر محاضرة مفهرسة للبحث في محتواها.</p></div></div>
+          <nav class="medstep-ai-quick-tools" aria-label="أدوات المحاضرة السريعة">
+            <span>أدوات سريعة</span>
+            <button type="button" onclick="medStepAIUseQuickAction('organize-all')" title="ترتيب المحاضرة كاملة"><span aria-hidden="true">☷</span> تنظيم المحاضرة</button>
+            <button type="button" onclick="medStepAIUseQuickAction('organize-topic')" title="ترتيب فقرة محددة"><span aria-hidden="true">¶</span> تنظيم فقرة</button>
+            <button type="button" onclick="medStepAIUseQuickAction('search')" title="البحث في المحاضرة"><span aria-hidden="true">⌕</span> بحث</button>
+          </nav>
           <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"><p class="lecture-details-placeholder">اختر محاضرة من القائمة، ثم افهرسها لتبدأ البحث المحلي.</p></div>
-          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">اكتب طلبك للمحاضرة</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="500" placeholder="مثلاً: رتّب المحاضرة كاملة أو نظّم فقرة عن الاحتشاء" autocomplete="off" disabled><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
-          <p class="medstep-ai-local-disclaimer">يمكنك البحث أو طلب تنظيم فقرة أو المحاضرة كاملة. التنظيم محلي بنيوي ويحافظ على نص المصدر؛ لا يستخدم نموذجاً لغوياً خارجياً.</p></main>
+          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">اكتب طلبك للمحاضرة</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="500" placeholder="مثلاً: رتّب المحاضرة كاملة أو اسأل عن موضوع محدد" autocomplete="off" disabled><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
+          <p class="medstep-ai-local-disclaimer">تتم الفهرسة والبحث والتنظيم محلياً داخل متصفحك، دون إرسال ملفاتك إلى خدمة خارجية.</p>
+        </main>
       </div>
     </section>
   </div>
