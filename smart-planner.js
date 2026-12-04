@@ -216,8 +216,8 @@
     const status=document.getElementById("smartScheduleStatus");if(status)status.textContent="تم اعتماد الجدول وحفظه.";
   }
   function discardSmartSchedule(){window.smartPlanPendingSchedule=null;const preview=document.getElementById("smartSchedulePreview");if(preview)preview.innerHTML="";const status=document.getElementById("smartScheduleStatus");if(status)status.textContent="تم إلغاء المعاينة دون تغيير الجدول.";}
-  function clearSmartPlanSchedule() {
-    const plan=plans.find(p=>String(p.id)===selectedPlanId);if(!plan||!window.confirm("هل تريد مسح الجدول الحالي؟ ستبقى الخطة والمحاضرات المرتبطة بها محفوظة."))return;
+  async function clearSmartPlanSchedule() {
+    const plan=plans.find(p=>String(p.id)===selectedPlanId);if(!plan||!(await window.medStepConfirm("هل تريد مسح الجدول الحالي؟ ستبقى الخطة والمحاضرات المرتبطة بها محفوظة.")))return;
     const previous=plan.tasks;plan.tasks=[];delete plan.scheduleGeneratedAt;
     if(!persistPlans()){plan.tasks=previous;return;}openSmartPlan(plan.id);
   }
@@ -226,9 +226,9 @@
     const plan=plans.find(p=>String(p.id)===String(id));if(!plan||!STATUS_LABELS[status])return;
     const previous=plan.status;plan.status=status;if(!persistPlans()){plan.status=previous;return;}renderSmartPlans();
   }
-  function deleteSmartPlan(id) {
+  async function deleteSmartPlan(id) {
     const index=plans.findIndex(p=>String(p.id)===String(id));if(index<0)return;
-    if(!window.confirm("هل تريد حذف هذه الخطة؟ لا يمكن التراجع عن الحذف."))return;
+    if(!(await window.medStepConfirm("هل تريد حذف هذه الخطة؟ لا يمكن التراجع عن الحذف.")))return;
     const removed=plans.splice(index,1)[0];if(!persistPlans()){plans.splice(index,0,removed);return;}
     if(selectedPlanId===String(id))closeSmartPlanDetails();renderSmartPlans();
   }
