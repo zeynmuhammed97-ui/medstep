@@ -4561,8 +4561,8 @@ async function sendMedStepTestNotification() {
     await registration.showNotification("MedStep", {
       body: "تم إعداد إشعارات المتصفح بنجاح.",
       tag: "medstep-test-notification",
-      icon: "./favicon.ico",
-      badge: "./favicon.ico"
+      icon: "/assets/medstep-favicon.svg",
+      badge: "/assets/medstep-favicon.svg"
     });
   } catch (error) {
     console.error("MedStep notification error:", error);
