@@ -4836,3 +4836,50 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
 .home-resume-simple .home-resume-button{margin-top:10px;padding:9px 14px;border:0;border-radius:9px;background:var(--accent-gradient);color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .home-resume-simple .home-empty-state{padding:14px;border:1px dashed var(--panel-border);border-radius:12px;background:transparent;text-align:right}
 @media(max-width:620px){#homeView>.smart-planner-stats{gap:7px}#homeView>.smart-planner-stats article{min-height:74px;padding:10px 8px}#homeView>.smart-planner-stats span{font-size:.68rem}#homeView>.smart-planner-stats strong{font-size:1.25rem}.home-resume-simple{padding:13px 0}}
+
+
+/* Clean welcome area: minimal, calm, and theme-aware */
+.home-welcome-clean{
+  min-height:0;
+  display:block;
+  padding:clamp(20px,3vw,30px);
+  border:1px solid var(--border-color,rgba(120,130,150,.18));
+  border-inline-start:4px solid var(--accent-purple,#8064d8);
+  border-radius:16px;
+  color:var(--text-primary,#252638);
+  background:var(--surface-card,var(--card-bg,#fff));
+  box-shadow:none;
+}
+.home-welcome-clean:after{display:none}
+.home-welcome-clean .home-welcome-copy{max-width:100%}
+.home-welcome-clean .home-welcome-date{
+  margin:0 0 8px!important;
+  color:var(--text-muted,#85899a)!important;
+  font-size:.82rem;
+}
+.home-welcome-clean h2{
+  margin:0!important;
+  color:var(--text-primary,#252638)!important;
+  font-size:clamp(1.35rem,2.5vw,1.8rem);
+  line-height:1.5;
+}
+.home-welcome-clean .home-welcome-description{
+  margin:5px 0 16px!important;
+  color:var(--text-secondary,#737789)!important;
+  font-size:.92rem;
+  line-height:1.7;
+}
+.home-welcome-clean .home-welcome-actions{display:block;margin:0}
+.home-welcome-clean .home-primary-action{
+  width:auto;
+  min-width:170px;
+  min-height:44px;
+  padding:10px 20px;
+  border:0;
+  border-radius:10px;
+  box-shadow:none;
+}
+@media(max-width:600px){
+  .home-welcome-clean{padding:19px 16px;border-radius:14px}
+  .home-welcome-clean .home-primary-action{width:100%}
+}
