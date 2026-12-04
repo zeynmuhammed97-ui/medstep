@@ -4621,31 +4621,54 @@ function renderLectures() {
   }).join("");
 }
 
-function deleteLecture(id) {
-  if (!confirm("هل أنت متأكد من حذف هذا الملف؟")) {
+let pendingLectureDeleteId = null;
+
+function openLectureDeleteConfirm(id) {
+  const lecture = lectures.find(item => String(item.id) === String(id));
+  if (!lecture) return;
+  pendingLectureDeleteId = String(id);
+  const dialog = document.getElementById("lectureDeleteConfirm");
+  if (!dialog) {
+    pendingLectureDeleteId = null;
     return;
   }
+  const name = document.getElementById("lectureDeleteConfirmName");
+  if (name) name.textContent = lecture.name || "هذه المحاضرة";
+  dialog.hidden = false;
+  document.getElementById("lectureDeleteConfirmAccept")?.focus();
+}
 
+function closeLectureDeleteConfirm() {
+  const dialog = document.getElementById("lectureDeleteConfirm");
+  if (dialog) dialog.hidden = true;
+  pendingLectureDeleteId = null;
+}
+
+function confirmDeleteLecture() {
+  if (!pendingLectureDeleteId) return;
+  const id = pendingLectureDeleteId;
   const previousLectures = [...lectures];
-
-  lectures = lectures.filter(
-    lec => String(lec.id) !== String(id)
-  );
+  lectures = lectures.filter(lec => String(lec.id) !== id);
 
   if (!saveLecturesToStorage()) {
     lectures = previousLectures;
+    closeLectureDeleteConfirm();
     return;
   }
 
-  const fileUrl = sessionLectureUrls.get(String(id));
-
+  const fileUrl = sessionLectureUrls.get(id);
   if (fileUrl) {
     URL.revokeObjectURL(fileUrl);
-    sessionLectureUrls.delete(String(id));
+    sessionLectureUrls.delete(id);
   }
 
-  if (activeLectureDetailsId === String(id)) closeLectureDetails();
+  closeLectureDeleteConfirm();
+  if (activeLectureDetailsId === id) closeLectureDetails();
   renderLectures();
+}
+
+function deleteLecture(id) {
+  openLectureDeleteConfirm(id);
 }
 
 // =====================================
