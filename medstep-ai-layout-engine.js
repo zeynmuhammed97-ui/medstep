@@ -136,10 +136,10 @@
 
     baselineLines.forEach(function (line) {
       const arabicItems = line.items.filter(function (item) {
-        return /\\p{Script=Arabic}/u.test(item.text);
+        return /\p{Script=Arabic}/u.test(item.text);
       });
       const singleGlyphCount = arabicItems.filter(function (item) {
-        const letters = item.text.replace(/\\p{M}/gu, "");
+        const letters = item.text.replace(/\p{M}/gu, "");
         return Array.from(letters).length === 1;
       }).length;
       const glyphRatio = singleGlyphCount / Math.max(1, arabicItems.length);
@@ -154,10 +154,10 @@
 
       rebuiltLineCount++;
       const marks = line.items.filter(function (item) {
-        return /^\\p{M}+$/u.test(item.text);
+        return /^\p{M}+$/u.test(item.text);
       });
       const baseItems = line.items.filter(function (item) {
-        return !/^\\p{M}+$/u.test(item.text);
+        return !/^\p{M}+$/u.test(item.text);
       });
 
       // Zero-width Arabic diacritics are often separate PDF.js items.
