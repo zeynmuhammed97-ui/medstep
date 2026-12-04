@@ -352,8 +352,8 @@
         <div class="subject-edit-row">
           <select id="subject" onchange="renderCardLectureOptions()"></select>
           <div class="subject-action-buttons">
-            <button type="button" class="btn-small-ghost" onclick="addSubjectFromSelect('subject')">➕ إضافة مادة</button>
-            <button type="button" class="btn-small-ghost" onclick="renameSelectedSubject()">✏️ تعديل الاسم</button>
+            <button type="button" class="btn-small-ghost" onclick="addSubjectFromSelect('subject')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> إضافة مادة</button>
+            <button type="button" class="btn-small-ghost" onclick="renameSelectedSubject()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-.8 4.8L8 20l11-11a2.1 2.1 0 0 0-3-3Z"/><path d="m14.5 7.5 3 3"/></svg> تعديل الاسم</button>
           </div>
         </div>
       </div>
@@ -378,7 +378,7 @@
 
       <div class="image-upload-box">
         <div class="image-upload-row">
-          <label for="cardImageInput" class="btn-upload-image">🖼️ إرفاق صورة للبطاقة</label>
+          <label for="cardImageInput" class="btn-upload-image"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg> إرفاق صورة للبطاقة</label>
           <input type="file" id="cardImageInput" accept="image/*" onchange="handleCardImageSelect(event)" hidden />
           <span id="imageStatusText" class="image-status">لم يتم اختيار صورة</span>
           <button type="button" id="clearImageBtn" class="btn-remove-img" style="display: none;" onclick="clearCardImage()">إزالة الصورة</button>
