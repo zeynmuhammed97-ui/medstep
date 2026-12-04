@@ -4987,3 +4987,6 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
     will-change: auto;
   }
 }
+
+/* Ensure the home layout grid never overrides hidden page views. */
+.app-view.home-minimal:not(.active) { display: none !important; }
