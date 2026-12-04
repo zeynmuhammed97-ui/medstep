@@ -5904,3 +5904,9 @@ body.medstep-dialog-open { overflow:hidden; }
 .timer-controls { justify-content:center; }
 .timer-btn { min-height:34px; }
 @media(max-width:420px) { .timer-flip-digit { width:49px; height:58px; } .timer-flip-top,.timer-flip-bottom,.timer-flip-flap { font-size:1.85rem; } }
+
+.card-add-dialog .subject-action-buttons button,
+.card-add-dialog .btn-upload-image { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.card-add-dialog .subject-action-buttons svg,
+.card-add-dialog .btn-upload-image svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+.card-add-dialog .btn-upload-image { cursor:pointer; }
