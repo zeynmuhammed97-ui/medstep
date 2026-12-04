@@ -172,6 +172,14 @@ export default {
       }
     }
 
+    if (request.method === "GET" && url.pathname === "/diagnostics/status") {
+      return json({
+        success: true,
+        diagnosticsConfigured: Boolean(env.DIAGNOSTICS),
+        githubTokenConfigured: Boolean(env.GITHUB_TOKEN)
+      });
+    }
+
     if (request.method === "GET" && url.pathname === "/diagnostics/latest") {
       try {
         if (!env.DIAGNOSTICS) {
