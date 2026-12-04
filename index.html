@@ -208,39 +208,48 @@
       </nav>
       <main class="workspace-main">
         <div id="homeView" class="app-view active">
-          <section class="home-welcome-panel">
+          <section class="home-welcome-panel home-welcome-simple">
             <div class="home-welcome-copy">
               <span class="home-eyebrow">MEDSTEP · YOUR STUDY SPACE</span>
               <p id="homeWelcomeDate" class="home-welcome-date"></p>
-              <h2>جاهز لخطوة جديدة في دراستك؟</h2>
-              <p class="home-welcome-description">رتّب أولوياتك، راجع ما حان موعده، وتقدّم خطوة بخطوة.</p>
+              <h2>أهلاً بك في MedStep</h2>
+              <p class="home-welcome-description">جاهز تبدأ دراستك؟ اختر من أدواتك وابدأ خطوتك القادمة.</p>
               <div class="home-welcome-actions">
-                <button type="button" class="home-primary-action" onclick="startReview()">ابدأ المراجعة الآن <span aria-hidden="true">←</span></button>
-                <button type="button" class="home-secondary-action" onclick="showAppView('planner')">افتح خطة الدراسة</button>
+                <button type="button" class="home-primary-action" onclick="startReview()">ابدأ الدراسة <span aria-hidden="true">←</span></button>
               </div>
             </div>
             <div class="home-welcome-mark" aria-hidden="true"><span>✚</span><small>LEARN · REVIEW · GROW</small></div>
           </section>
-          <section class="home-dashboard-grid" aria-label="ملخص الدراسة">
-            <article class="home-metric-card home-metric-due"><span class="home-metric-icon"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg></span><span class="home-metric-label">بطاقات جاهزة للمراجعة</span><strong id="homeDueCards">0</strong><small id="homeDueHint">ابدأ بتثبيت معلوماتك</small></article>
-            <article class="home-metric-card"><span class="home-metric-icon"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span><span class="home-metric-label">مهام اليوم</span><strong id="homeTasksCount">0</strong><small id="homeTasksHint">لا توجد مهام متبقية</small></article>
-            <article class="home-metric-card"><span class="home-metric-icon"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg></span><span class="home-metric-label">محاضراتك</span><strong id="homeLecturesCount">0</strong><small>في مكتبتك الدراسية</small></article>
+
+          <section class="home-shortcuts-section" aria-label="روابط سريعة">
+            <div class="home-simple-heading"><h3>روابط سريعة</h3><span aria-hidden="true">✦</span></div>
+            <div class="home-shortcuts-grid">
+              <button type="button" class="home-shortcut-card home-shortcut-lectures" onclick="openDrawerTab('lect')">
+                <span class="home-shortcut-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg></span>
+                <strong>مكتبة المحاضرات</strong><span class="home-shortcut-arrow" aria-hidden="true">←</span>
+              </button>
+              <button type="button" class="home-shortcut-card home-shortcut-cards" onclick="showAppView('cards')">
+                <span class="home-shortcut-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="14" height="16" rx="2"/><path d="M7 8h6M7 12h6M7 16h3M17 8h4v12h-4"/></svg></span>
+                <strong>البطاقات</strong><span class="home-shortcut-arrow" aria-hidden="true">←</span>
+              </button>
+              <button type="button" class="home-shortcut-card home-shortcut-quizzes" onclick="showAppView('quizzes')">
+                <span class="home-shortcut-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24"><path d="M9 5H5v16h14V5h-4"/><path d="M9 3h6v4H9z"/><path d="m9 14 2 2 4-4"/></svg></span>
+                <strong>الاختبارات</strong><span class="home-shortcut-arrow" aria-hidden="true">←</span>
+              </button>
+              <button type="button" class="home-shortcut-card home-shortcut-planner" onclick="showAppView('planner')">
+                <span class="home-shortcut-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>
+                <strong>خطة الدراسة</strong><span class="home-shortcut-arrow" aria-hidden="true">←</span>
+              </button>
+            </div>
           </section>
-          <section class="home-progress-panel">
-            <div class="home-panel-heading"><div><span class="home-section-eyebrow">TODAY'S PROGRESS</span><h3>إنجازك اليوم</h3></div><strong id="homeProgressPercent">0%</strong></div>
-            <div class="home-progress-track"><span id="homeProgressBar"></span></div>
-            <p id="homeProgressCaption">ابدأ بمهمة صغيرة لتسجل أول إنجاز اليوم.</p>
-          </section>
-          <section class="home-content-grid">
-            <article class="home-content-card home-today-card">
-              <div class="home-panel-heading"><div><span class="home-section-eyebrow">YOUR PRIORITIES</span><h3>أولويات اليوم</h3></div><button type="button" class="home-text-link" onclick="showAppView('planner')">كل المهام ←</button></div>
-              <div id="homeTodayTasks" class="home-today-tasks"></div>
-            </article>
-            <article class="home-content-card home-resume-card">
-              <div class="home-panel-heading"><div><span class="home-section-eyebrow">PICK UP WHERE YOU LEFT OFF</span><h3>تابع دراستك</h3></div><span class="home-resume-icon">↗</span></div>
-              <div id="homeRecentLecture" class="home-recent-lecture"></div>
-              <button type="button" class="home-library-link" onclick="openDrawerTab('lect')">استعراض مكتبة المحاضرات <span>←</span></button>
-            </article>
+
+          <section class="home-content-card home-resume-card home-resume-simple">
+            <div class="home-panel-heading">
+              <div><span class="home-section-eyebrow">CONTINUE LEARNING</span><h3>تابع دراستك</h3></div>
+              <span class="home-resume-icon" aria-hidden="true">↗</span>
+            </div>
+            <div id="homeRecentLecture" class="home-recent-lecture"></div>
+            <button type="button" class="home-library-link" onclick="openDrawerTab('lect')">استعراض مكتبة المحاضرات <span>←</span></button>
           </section>
           <section id="reviewSection" class="card-panel review-section" style="display: none;">
       <div class="section-head">
