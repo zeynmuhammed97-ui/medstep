@@ -4532,7 +4532,7 @@ function renderLectures() {
             <span class="lecture-folder-name" title="${escapeAttr(lec.name)}">${escapeHTML(lec.name)}</span>
             <span class="lecture-folder-meta">${escapeHTML(lec.sizeKB)} KB</span>
             <div class="lecture-folder-context" role="group" aria-label="خيارات المحاضرة">
-              <button type="button" class="lecture-folder-delete" onclick="event.stopPropagation();deleteLecture('${escapeAttr(lec.id)}')">حذف المحاضرة</button>
+              <button type="button" class="lecture-folder-delete" aria-label="حذف المحاضرة" title="حذف المحاضرة" onclick="event.stopPropagation();deleteLecture('${escapeAttr(lec.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg></button>
             </div>
           </article>
         `).join("")}
