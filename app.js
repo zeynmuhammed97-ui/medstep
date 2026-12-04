@@ -4546,12 +4546,28 @@ async function setMedStepNotifications(enabled) {
   applyMedStepPreferences();
 }
 
-function sendMedStepTestNotification() {
-  if (!("Notification" in window) || Notification.permission !== "granted" || !medStepPreferences.notifications) {
+async function sendMedStepTestNotification() {
+  if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+    alert("هذا المتصفح لا يدعم إشعارات الويب المطلوبة. جرّب فتح MedStep في Chrome.");
+    return;
+  }
+  if (Notification.permission !== "granted" || !medStepPreferences.notifications) {
     alert("فعّل السماح بإشعارات المتصفح أولاً.");
     return;
   }
-  new Notification("MedStep", { body: "تم إعداد إشعارات المتصفح بنجاح." });
+  try {
+    const registration = await navigator.serviceWorker.register("./sw.js");
+    await navigator.serviceWorker.ready;
+    await registration.showNotification("MedStep", {
+      body: "تم إعداد إشعارات المتصفح بنجاح.",
+      tag: "medstep-test-notification",
+      icon: "./favicon.ico",
+      badge: "./favicon.ico"
+    });
+  } catch (error) {
+    console.error("MedStep notification error:", error);
+    alert("تعذّر إرسال الإشعار. تأكد من فتح الموقع في Chrome وأنه غير محظور من إعدادات الهاتف.");
+  }
 }
 
 function syncThemeIcon() {
