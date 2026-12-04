@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261205-lecture-details-more2" />
+  <link rel="stylesheet" href="style.css?v=20261205-lecture-library-controls3" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -291,12 +291,12 @@
 
       <div class="lecture-library-tools">
         <div class="field-group">
-          <label for="lectureSubjectInput">إضافة الملفات إلى مادة</label>
+          <label for="lectureSubjectInput">المادة</label>
           <div class="lecture-subject-edit-row">
-            <select id="lectureSubjectInput"></select>
+            <select id="lectureSubjectInput" aria-label="اختيار مادة المحاضرة"></select>
             <div class="subject-action-buttons">
-              <button type="button" class="btn-small-ghost" onclick="addLectureSubject()">➕ إضافة مادة</button>
-              <button type="button" class="btn-small-ghost" onclick="renameLectureSubject()">✏️ تعديل الاسم</button>
+              <button type="button" class="btn-small-ghost subject-icon-action" onclick="addLectureSubject()" aria-label="إضافة مادة" title="إضافة مادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+              <button type="button" class="btn-small-ghost subject-icon-action" onclick="renameLectureSubject()" aria-label="تعديل اسم المادة" title="تعديل اسم المادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z"/></svg></button>
             </div>
           </div>
         </div>
@@ -722,7 +722,7 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261205-lecture-details-more2"></script>
+  <script src="app.js?v=20261205-lecture-library-controls3"></script>
   <script src="medstep-ai-engine.js?v=20261203-45"></script>
   <script src="medstep-ai-layout-engine.js?v=20261204-05"></script>
   <script src="smart-planner.js?v=20261202-05"></script>
