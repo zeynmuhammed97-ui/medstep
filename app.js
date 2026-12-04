@@ -3826,6 +3826,109 @@ function saveLectureQuizResult(quiz, questions, answers, score) {
   }
 }
 
+function returnToLectureDetails(lectureId) {
+  showAppView("lectures");
+  openLectureDetails(String(lectureId || ""));
+}
+
+function openLectureRelatedCards(lectureId) {
+  const lecture = lectures.find(item => String(item.id) === String(lectureId));
+  if (!lecture) return;
+  const linked = cards.filter(card => String(card.lectureId || "") === String(lecture.id));
+  showAppView("cards");
+  const search = document.getElementById("cardSearchInput");
+  if (search) search.value = "";
+  currentFilter = "الكل";
+  cardLibrarySubject = String(linked[0]?.subject || resolveLectureSubject(lecture.subject || "عام"));
+  cardLibraryLectureId = String(lecture.id);
+  renderCards();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function openLectureRelatedQuizzes(lectureId) {
+  const lecture = lectures.find(item => String(item.id) === String(lectureId));
+  if (!lecture) return;
+  const linked = manualQuizzes.filter(quiz => String(quiz.lectureId || "") === String(lecture.id));
+  showAppView("quizzes");
+  manualQuizLibrarySubject = String(linked[0]?.subject || resolveLectureSubject(lecture.subject || "عام"));
+  manualQuizLibraryLectureId = String(lecture.id);
+  renderManualQuizzes();
+  document.getElementById("manualQuizList")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderLectureRelatedResults(lectureId) {
+  const lecture = lectures.find(item => String(item.id) === String(lectureId));
+  const view = document.getElementById("statsView");
+  const anchor = document.getElementById("statsSection");
+  if (!lecture || !view || !anchor) return;
+  let panel = document.getElementById("lectureRelatedResultsPanel");
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.id = "lectureRelatedResultsPanel";
+    panel.className = "lecture-context-panel";
+    view.insertBefore(panel, anchor);
+  }
+  const results = getLectureQuizResults()
+    .filter(result => String(result.lectureId || "") === String(lecture.id))
+    .sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime());
+  const rows = results.map(result => {
+    const date = result.completedAt ? new Date(result.completedAt).toLocaleString("ar") : "تاريخ غير محدد";
+    return '<article class="lecture-context-row"><div><strong>' +
+      escapeHTML(result.title || "اختبار") + '</strong><small>' + escapeHTML(date) +
+      '</small></div><span>' + Number(result.score || 0) + ' / ' + Number(result.total || 0) +
+      ' · ' + Number(result.percentage || 0) + '%</span></article>';
+  }).join("");
+  panel.innerHTML = '<div class="lecture-context-heading"><div><h3>نتائج اختبارات المحاضرة</h3><p>' +
+    escapeHTML(lecture.name || "محاضرة بلا عنوان") + '</p></div><button type="button" class="btn-small-ghost" onclick="returnToLectureDetails(&quot;' +
+    escapeAttr(lecture.id) + '&quot;)">العودة للمحاضرة</button></div>' +
+    (rows || '<p class="lecture-context-empty">لا توجد نتائج مسجلة لهذه المحاضرة حتى الآن.</p>');
+}
+
+function openLectureRelatedResults(lectureId) {
+  showAppView("stats");
+  renderLectureRelatedResults(lectureId);
+  document.getElementById("lectureRelatedResultsPanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderLectureRelatedTasks(lectureId) {
+  const lecture = lectures.find(item => String(item.id) === String(lectureId));
+  const view = document.getElementById("plannerView");
+  const anchor = view?.querySelector(".smart-plans-section");
+  if (!lecture || !view) return;
+  let panel = document.getElementById("lectureRelatedTasksPanel");
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.id = "lectureRelatedTasksPanel";
+    panel.className = "lecture-context-panel";
+    if (anchor) view.insertBefore(panel, anchor);
+    else view.appendChild(panel);
+  }
+  const tasks = studyPlan
+    .filter(task => String(task.lectureId || "") === String(lecture.id))
+    .sort((a, b) => Number(a.completed) - Number(b.completed) ||
+      String(a.date || a.scheduledDate || "").localeCompare(String(b.date || b.scheduledDate || "")));
+  const rows = tasks.map(task => {
+    const dateValue = task.date || task.scheduledDate || "";
+    const dateLabel = dateValue ? new Date(dateValue + "T00:00:00").toLocaleDateString("ar") : "موعد غير محدد";
+    return '<article class="lecture-context-row ' + (task.completed ? "is-completed" : "") +
+      '"><div><strong>' + escapeHTML(task.title || "مهمة دراسية") + '</strong><small>' +
+      escapeHTML(dateLabel) + ' · ' + Math.max(0, Number(task.duration) || 0) +
+      ' دقيقة</small></div><button type="button" class="btn-small-ghost" onclick="toggleStudyTask(&quot;' +
+      escapeAttr(task.id) + '&quot;);renderLectureRelatedTasks(&quot;' + escapeAttr(lecture.id) +
+      '&quot;)">' + (task.completed ? "إلغاء الإنجاز" : "تم الإنجاز") + '</button></article>';
+  }).join("");
+  panel.innerHTML = '<div class="lecture-context-heading"><div><h3>مهام المحاضرة</h3><p>' +
+    escapeHTML(lecture.name || "محاضرة بلا عنوان") + '</p></div><button type="button" class="btn-small-ghost" onclick="returnToLectureDetails(&quot;' +
+    escapeAttr(lecture.id) + '&quot;)">العودة للمحاضرة</button></div>' +
+    (rows || '<p class="lecture-context-empty">لا توجد مهام مرتبطة بهذه المحاضرة بعد.</p>');
+}
+
+function openLectureRelatedTasks(lectureId) {
+  showAppView("planner");
+  renderLectureRelatedTasks(lectureId);
+  document.getElementById("lectureRelatedTasksPanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function renderLectureDetails() {
   const panel = document.getElementById("lectureDetailsPanel");
   if (!panel || !activeLectureDetailsId) return;
@@ -3835,90 +3938,66 @@ function renderLectureDetails() {
   const linkedCards = cards.filter(card => String(card.lectureId || "") === String(lecture.id));
   const linkedQuizzes = manualQuizzes.filter(quiz => String(quiz.lectureId || "") === String(lecture.id));
   const linkedTasks = studyPlan.filter(task => String(task.lectureId || "") === String(lecture.id));
-  const completedTasks = linkedTasks.filter(task => task.completed).length;
-  const progress = linkedTasks.length ? Math.round(completedTasks / linkedTasks.length * 100) : 0;
-  const sizeLabel = Number.isFinite(Number(lecture.sizeKB)) ? Number(lecture.sizeKB).toLocaleString("ar") + " KB" : "غير محدد";
+  const linkedResults = getLectureQuizResults().filter(result => String(result.lectureId || "") === String(lecture.id));
+  const sizeLabel = Number.isFinite(Number(lecture.sizeKB))
+    ? Number(lecture.sizeKB).toLocaleString("ar") + " KB"
+    : "غير محدد";
   const typeLabel = escapeHTML(lecture.type || "ملف محاضرة");
   const fileAvailable = Boolean(lecture.sessionUrl || sessionLectureUrls.get(String(lecture.id)) || lecture.dataUrl);
-
   const savedSummary = getLectureSummaries()[String(lecture.id)] || null;
-  const lectureQuizResults = getLectureQuizResults().filter(result => String(result.lectureId) === String(lecture.id));
-  const latestQuizResult = lectureQuizResults[0] || null;
-  const studySteps = getLectureStudySteps()[String(lecture.id)] || {};
-  const studyStepItems = [
-    ["read", "قراءة ملف المحاضرة", "أنهيت قراءة المحتوى الأساسي"],
-    ["summary", "مراجعة الملخص", "راجعت أهم الأفكار والنقاط"],
-    ["quiz", "حل اختبار المحاضرة", "اختبرت فهمك للمعلومات"],
-    ["cards", "مراجعة البطاقات", "راجعت بطاقات هذه المحاضرة"]
-  ];
-  const completedStudySteps = studyStepItems.filter(([key]) => studySteps[key]).length;
-  const studyProgress = Math.round(completedStudySteps / studyStepItems.length * 100);
 
   panel.hidden = false;
-  panel.innerHTML = `
-    <div class="lecture-details-top">
-      <button type="button" class="btn-small-ghost" onclick="closeLectureDetails()">← العودة إلى مكتبة المحاضرات</button>
-      <span class="lecture-details-subject">${escapeHTML(resolveLectureSubject(lecture.subject || "غير مصنف"))}</span>
-    </div>
-    <section class="lecture-details-hero">
-      <div class="lecture-details-file-icon">📄</div>
-      <div class="lecture-details-title">
-        <h3>${escapeHTML(lecture.name || "محاضرة بلا عنوان")}</h3>
-        <p>${typeLabel} · ${sizeLabel}</p>
-      </div>
-      <button type="button" class="btn btn-primary" onclick="openLecture('${escapeAttr(lecture.id)}')" ${fileAvailable ? "" : "disabled"}>${fileAvailable ? "فتح ملف المحاضرة" : "الملف غير متاح حالياً"}</button>
-    </section>
-    <section class="lecture-details-section">
-      <div class="lecture-details-section-head"><h4>📊 إنجاز المحاضرة</h4><strong>${completedTasks} / ${linkedTasks.length} مهمة مكتملة</strong></div>
-      <div class="lecture-details-resource-stats"><span><strong>${linkedCards.length}</strong> بطاقة مراجعة</span><span><strong>${linkedQuizzes.length}</strong> اختبار</span><span><strong>${linkedTasks.length}</strong> مهمة</span></div>
-      <div class="planner-progress-track"><div class="planner-progress-fill" style="width:${progress}%"></div></div>
-      <p class="lecture-details-muted">${linkedTasks.length ? "إنجاز المهام المرتبطة: " + progress + "%" : "أضف مهاماً للمحاضرة لتتابع نسبة إنجازها."}</p>
-    </section>
-    <section class="lecture-details-section lecture-quiz-results">
-      <div class="lecture-details-section-head"><h4>📈 نتائج اختبارات المحاضرة</h4><span class="lecture-details-count">${lectureQuizResults.length} محاولة</span></div>
-      ${latestQuizResult ? `<div class="lecture-quiz-latest-result">
-        <div><small>آخر نتيجة · ${escapeHTML(new Date(latestQuizResult.completedAt).toLocaleString("ar"))}</small><strong>${latestQuizResult.score} / ${latestQuizResult.total}</strong></div>
-        <div class="lecture-quiz-result-percent">${latestQuizResult.percentage}%</div>
-      </div>
-      <p class="lecture-details-muted">${latestQuizResult.percentage >= 105 ? "أداء ممتاز، واصل المراجعة للمحافظة على مستواك." : latestQuizResult.percentage >= 60 ? "مستوى جيد. راجع الأسئلة التي أخطأت فيها وثبّت المعلومات." : "ننصحك بمراجعة الملخص والبطاقات المرتبطة ثم إعادة الاختبار."}</p>
-      <div class="lecture-quiz-history">${lectureQuizResults.slice(0,5).map(result => `<div><span>${escapeHTML(new Date(result.completedAt).toLocaleDateString("ar"))}</span><strong>${result.score}/${result.total} · ${result.percentage}%</strong></div>`).join("")}</div>`
-      : '<p class="lecture-details-empty">لم تُسجّل نتائج لهذه المحاضرة بعد. أجرِ اختباراً مرتبطاً بها لتظهر نتائجك هنا.</p>'}
-    </section>
-    <section class="lecture-details-section lecture-summary-editor">
-      <div class="lecture-details-section-head"><h4>📝 ملخص المحاضرة</h4><span class="lecture-details-count" id="lectureSummaryStatus">قابل للتحرير</span></div>
-      <p class="lecture-details-muted">اكتب أهم الأفكار والنقاط التي تريد تذكرها. يُحفظ الملخص في هذا المتصفح ويمكنك تعديله لاحقاً.</p>
-      <textarea id="lectureSummaryInput" class="lecture-summary-input" rows="7" maxlength="30000" placeholder="اكتب ملخص المحاضرة هنا..."></textarea>
-      <div class="lecture-summary-actions"><span id="lectureSummarySavedAt" class="lecture-details-muted"></span><button type="button" class="btn btn-primary" onclick="saveLectureSummary(&quot;${escapeAttr(lecture.id)}&quot;)">حفظ الملخص</button></div>
-    </section>
-    <section class="lecture-details-section lecture-study-checklist">
-      <div class="lecture-details-section-head"><h4>🧭 مسار دراسة المحاضرة</h4><strong>${completedStudySteps} / 4 خطوات</strong></div>
-      <div class="lecture-study-progress-track" role="progressbar" aria-label="تقدم دراسة المحاضرة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${studyProgress}"><span style="width:${studyProgress}%"></span></div>
-      <p class="lecture-details-muted">${studyProgress === 100 ? "أحسنت! أكملت خطوات دراسة هذه المحاضرة." : "علّم على كل خطوة بعد إنجازها لتتابع تقدمك."}</p>
-      <div class="lecture-study-steps">
-        ${studyStepItems.map(([key, title, description]) => `<label class="lecture-study-step ${studySteps[key] ? "is-done" : ""}">
-          <input type="checkbox" ${studySteps[key] ? "checked" : ""} onchange="toggleLectureStudyStep(&quot;${escapeAttr(lecture.id)}&quot;,&quot;${key}&quot;)">
-          <span class="lecture-study-step-copy"><strong>${title}</strong><small>${description}</small></span>
-          <span class="lecture-study-step-status">${studySteps[key] ? "مكتملة" : "لم تنجز"}</span>
-        </label>`).join("")}
-      </div>
-    </section>
-    <section class="lecture-details-section lecture-workflow-section">
-      <div class="lecture-details-section-head"><h4>🚀 تابع دراسة هذه المحاضرة</h4><span class="lecture-details-count">إجراءات سريعة</span></div>
-      <div class="lecture-workflow-actions">
-        <button type="button" onclick="prepareLectureAction(&quot;card&quot;,&quot;${escapeAttr(lecture.id)}&quot;)"><span>＋</span><strong>إضافة بطاقة</strong><small>اربط سؤالاً وجواباً بالمحاضرة</small></button>
-        <button type="button" onclick="prepareLectureAction(&quot;quiz&quot;,&quot;${escapeAttr(lecture.id)}&quot;)"><span>✎</span><strong>إنشاء اختبار</strong><small>جهّز أسئلة خاصة بالمحاضرة</small></button>
-        <button type="button" onclick="prepareLectureAction(&quot;task&quot;,&quot;${escapeAttr(lecture.id)}&quot;)"><span>✓</span><strong>إضافة مهمة</strong><small>أضف خطوة إلى خطتك الدراسية</small></button>
-      </div>
-    </section>
-    ${renderLectureDetailsGroup("🧠 الاختبارات المرتبطة", linkedQuizzes.length, linkedQuizzes.map(quiz => `<article class="lecture-details-row"><div><strong>${escapeHTML(quiz.title || "اختبار بلا عنوان")}</strong><small>${Array.isArray(quiz.questions) ? quiz.questions.length : 0} سؤال</small></div><button type="button" class="btn-small-ghost" onclick="startManualQuiz('${escapeAttr(quiz.id)}')">ابدأ</button></article>`).join(""), "لا توجد اختبارات مرتبطة بهذه المحاضرة.")}
-    ${renderLectureDetailsGroup("🗂️ البطاقات المرتبطة", linkedCards.length, linkedCards.map((card,index) => `<article class="lecture-details-card"><strong>${index+1}. ${escapeHTML(card.question || "بطاقة بلا سؤال")}</strong><p>${escapeHTML(card.answer || "")}</p></article>`).join(""), "لا توجد بطاقات مرتبطة بهذه المحاضرة.")}
-    ${renderLectureDetailsGroup("🗓️ مهام الدراسة", linkedTasks.length, linkedTasks.map(task => `<article class="lecture-details-row ${task.completed ? "is-completed" : ""}"><div><strong>${escapeHTML(task.title || "مهمة دراسية")}</strong><small>${Math.max(0, Number(task.duration) || 0)} دقيقة · الموعد: ${escapeHTML(task.date || "غير محدد")}</small></div><button type="button" class="btn-small-ghost" onclick="toggleStudyTask('${escapeAttr(task.id)}');renderLectureDetails()">${task.completed ? "إلغاء الإنجاز" : "تم الإنجاز"}</button></article>`).join(""), "لا توجد مهام مرتبطة بهذه المحاضرة.")}
-  `;
-  const summaryInput = document.getElementById("lectureSummaryInput"), summaryStatus = document.getElementById("lectureSummaryStatus"), summarySavedAt = document.getElementById("lectureSummarySavedAt");
-  medStepAIRefreshLectureStatus(lecture.id);
+  panel.innerHTML =
+    '<div class="lecture-details-top">' +
+      '<button type="button" class="btn-small-ghost" onclick="closeLectureDetails()">← العودة إلى مكتبة المحاضرات</button>' +
+      '<span class="lecture-details-subject">' + escapeHTML(resolveLectureSubject(lecture.subject || "غير مصنف")) + '</span>' +
+    '</div>' +
+    '<section class="lecture-details-hero">' +
+      '<div class="lecture-details-file-icon" aria-hidden="true">📄</div>' +
+      '<div class="lecture-details-title"><h3>' + escapeHTML(lecture.name || "محاضرة بلا عنوان") +
+      '</h3><p>' + typeLabel + ' · ' + sizeLabel + '</p></div>' +
+      '<button type="button" class="btn btn-primary" onclick="openLecture(&quot;' + escapeAttr(lecture.id) +
+      '&quot;)" ' + (fileAvailable ? "" : "disabled") + '>' +
+      (fileAvailable ? "فتح ملف المحاضرة" : "الملف غير متاح حالياً") + '</button>' +
+    '</section>' +
+    '<details class="lecture-summary-disclosure">' +
+      '<summary><span><strong>ملخص المحاضرة</strong><small>' +
+      (savedSummary ? "يوجد ملخص محفوظ" : "اكتب ملخصك واحفظه هنا") +
+      '</small></span><span class="lecture-summary-chevron" aria-hidden="true">⌄</span></summary>' +
+      '<div class="lecture-summary-content">' +
+        '<textarea id="lectureSummaryInput" class="lecture-summary-input" rows="7" maxlength="30000" placeholder="اكتب أهم الأفكار والنقاط التي تريد تذكرها..."></textarea>' +
+        '<div class="lecture-summary-actions"><span id="lectureSummarySavedAt" class="lecture-details-muted"></span>' +
+        '<button type="button" class="btn btn-primary" onclick="saveLectureSummary(&quot;' + escapeAttr(lecture.id) + '&quot;)">حفظ الملخص</button>' +
+        '<span id="lectureSummaryStatus" class="lecture-details-muted" aria-live="polite"></span></div>' +
+      '</div>' +
+    '</details>' +
+    '<section class="lecture-details-section lecture-details-quick-actions">' +
+      '<h4>أدوات الدراسة</h4>' +
+      '<div class="lecture-workflow-actions">' +
+        '<button type="button" onclick="prepareLectureAction(&quot;card&quot;,&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>＋</span><strong>إضافة بطاقة</strong></button>' +
+        '<button type="button" onclick="prepareLectureAction(&quot;quiz&quot;,&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>✎</span><strong>إنشاء اختبار</strong></button>' +
+        '<button type="button" onclick="prepareLectureAction(&quot;task&quot;,&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>✓</span><strong>إضافة مهمة</strong></button>' +
+      '</div>' +
+    '</section>' +
+    '<section class="lecture-related-links" aria-label="المحتوى المرتبط بالمحاضرة">' +
+      '<h4>المحتوى المرتبط</h4>' +
+      '<div class="lecture-related-link-grid">' +
+        '<button type="button" onclick="openLectureRelatedCards(&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>البطاقات</span><strong>' + linkedCards.length + '</strong></button>' +
+        '<button type="button" onclick="openLectureRelatedQuizzes(&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>الاختبارات</span><strong>' + linkedQuizzes.length + '</strong></button>' +
+        '<button type="button" onclick="openLectureRelatedResults(&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>النتائج</span><strong>' + linkedResults.length + '</strong></button>' +
+        '<button type="button" onclick="openLectureRelatedTasks(&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>المهام</span><strong>' + linkedTasks.length + '</strong></button>' +
+      '</div>' +
+    '</section>';
+
+  const summaryInput = document.getElementById("lectureSummaryInput");
+  const summaryStatus = document.getElementById("lectureSummaryStatus");
+  const summarySavedAt = document.getElementById("lectureSummarySavedAt");
   if (summaryInput) summaryInput.value = savedSummary?.text || "";
-  if (summaryStatus) summaryStatus.textContent = savedSummary ? "محفوظ" : "قابل للتحرير";
-  if (summarySavedAt && savedSummary?.updatedAt) summarySavedAt.textContent = "آخر حفظ: " + new Date(savedSummary.updatedAt).toLocaleString("ar");
+  if (summaryStatus) summaryStatus.textContent = savedSummary ? "محفوظ" : "";
+  if (summarySavedAt && savedSummary?.updatedAt) {
+    summarySavedAt.textContent = "آخر حفظ: " + new Date(savedSummary.updatedAt).toLocaleString("ar");
+  }
+  medStepAIRefreshLectureStatus(lecture.id);
 }
 
 // =====================================
