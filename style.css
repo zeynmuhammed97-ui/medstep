@@ -5050,14 +5050,21 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
 .lecture-library-view .card-panel{padding:clamp(12px,2vw,20px)}
 .lecture-library-view .section-head{margin-bottom:12px}
 .lecture-library-view .upload-dropzone{
-  display:flex;align-items:center;justify-content:center;gap:8px;
-  width:max-content;max-width:100%;min-height:42px;margin:0 0 14px;
-  padding:9px 16px;border:1px solid var(--accent-purple);
-  border-radius:11px;background:var(--accent-purple);color:#fff;
-  font-size:.84rem;font-weight:800;text-align:center;
-  box-shadow:0 3px 10px rgba(95,70,170,.12);
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  width:auto;max-width:100%;min-height:34px;margin:0 0 12px;
+  padding:6px 11px;border:1px solid var(--panel-border);
+  border-radius:8px;background:transparent;color:var(--text-primary);
+  font-size:.8rem;font-weight:650;text-align:center;
+  box-shadow:none;cursor:pointer;transition:background .15s ease,border-color .15s ease;
 }
-.lecture-library-view .upload-dropzone:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.lecture-library-view .upload-dropzone:hover{
+  background:var(--bg-soft);border-color:var(--accent-purple);transform:none;filter:none
+}
+.lecture-library-view .upload-dropzone-icon{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:17px;height:17px;border-radius:5px;
+  background:var(--accent-purple);color:#fff;font-size:1rem;line-height:1
+}
 .lecture-library-view .lecture-library-tools{
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(150px,.8fr);
   align-items:end;gap:10px;margin:0 0 18px;padding:12px;
