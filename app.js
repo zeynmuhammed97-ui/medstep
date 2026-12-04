@@ -1636,6 +1636,10 @@ function closeCardAddModal() {
   document.getElementById("openCardAddButton")?.focus();
 }
 
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && document.getElementById("cardAddModal")?.hidden === false) closeCardAddModal();
+});
+
 function saveCard() {
   const qEl = document.getElementById("question");
   const aEl = document.getElementById("answer");
