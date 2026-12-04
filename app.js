@@ -4518,9 +4518,9 @@ try {
 
 try {
   const savedPalette = localStorage.getItem(STORAGE_KEYS.palette);
-  setMedStepPalette(savedPalette === "elegant" ? "elegant" : "professional");
+  setMedStepPalette(savedPalette || "vibrant");
 } catch (e) {
-  setMedStepPalette("professional");
+  setMedStepPalette("vibrant");
 }
 
 // =====================================
