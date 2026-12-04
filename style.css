@@ -4965,3 +4965,25 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
 .home-minimal-stats-row span{font-size:.74rem}
 .lecture-library-view>.card-panel{width:100%;min-width:0}
 .lecture-library-view .lecture-library-tools{margin-top:16px}
+
+/* Smooth page transitions for the four main study shortcuts */
+@keyframes medstepPageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.app-view.view-enter.active {
+  animation: medstepPageEnter .38s cubic-bezier(.22, 1, .36, 1) both;
+  will-change: opacity, transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-view.view-enter.active {
+    animation: none;
+    will-change: auto;
+  }
+}
