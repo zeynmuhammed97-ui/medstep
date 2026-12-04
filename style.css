@@ -5532,3 +5532,113 @@ body:not(.light-mode) .lecture-library-view .lecture-folder-delete{color:#f87171
   .lecture-summary-coming-soon{min-height:49px;padding:8px 10px}
   .lecture-more-content{padding:9px}
 }
+
+
+/* Compact subject picker with accessible plus and pencil icon buttons. */
+.lecture-library-view .lecture-library-tools{
+  gap:8px;
+  padding:9px;
+}
+.lecture-library-view .lecture-library-tools .field-group{
+  gap:4px;
+}
+.lecture-library-view .lecture-library-tools .field-group:first-child{
+  min-width:0;
+}
+.lecture-library-view .lecture-library-tools label{
+  font-size:.69rem;
+  line-height:1.25;
+}
+.lecture-library-view .lecture-subject-edit-row{
+  display:flex;
+  flex-wrap:nowrap;
+  align-items:center;
+  gap:5px;
+  min-width:0;
+}
+.lecture-library-view .lecture-subject-edit-row>select{
+  flex:1 1 110px;
+  width:100%;
+  min-width:0;
+  min-height:33px;
+  padding:5px 8px;
+  font-size:.75rem;
+}
+.lecture-library-view .subject-action-buttons{
+  display:flex;
+  flex:0 0 auto;
+  align-items:center;
+  gap:4px;
+}
+.lecture-library-view .subject-action-buttons .subject-icon-action{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:32px;
+  height:32px;
+  min-width:32px;
+  min-height:32px;
+  padding:0;
+  border:1px solid var(--panel-border);
+  border-radius:8px;
+  background:var(--panel-bg);
+  color:var(--text-muted);
+  box-shadow:none;
+}
+.lecture-library-view .subject-action-buttons .subject-icon-action:hover{
+  color:var(--accent-purple);
+  border-color:var(--accent-purple);
+  background:var(--bg-soft);
+}
+.lecture-library-view .subject-icon-action svg{
+  width:16px;
+  height:16px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.9;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+@media(max-width:760px){
+  .lecture-library-view .lecture-library-tools{
+    gap:7px;
+    padding:8px;
+  }
+}
+@media(max-width:520px){
+  .lecture-library-view .lecture-library-tools{
+    padding:8px;
+    gap:8px;
+  }
+  .lecture-library-view .lecture-library-tools .field-group:first-child{
+    grid-column:auto;
+  }
+  .lecture-library-view .lecture-subject-edit-row{
+    flex-wrap:nowrap;
+  }
+  .lecture-library-view .lecture-subject-edit-row>select{
+    flex:1 1 auto;
+    min-width:0;
+  }
+  .lecture-library-view .subject-action-buttons{
+    width:auto;
+  }
+  .lecture-library-view .subject-action-buttons .subject-icon-action{
+    flex:0 0 32px;
+  }
+}
+
+/* Keep the delete action hidden until long-press or right-click, but reliably clickable. */
+.lecture-library-view .lecture-folder-tile.menu-open .lecture-folder-context{
+  display:flex !important;
+  pointer-events:auto;
+}
+.lecture-library-view .lecture-folder-context{
+  pointer-events:none;
+}
+.lecture-library-view .lecture-folder-delete{
+  position:relative;
+  z-index:3;
+  pointer-events:auto;
+  touch-action:manipulation;
+}
