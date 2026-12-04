@@ -5249,7 +5249,7 @@ function renderManualQuizzes() {
     return '<article class="manual-quiz-card"><div><span class="manual-quiz-subject">'+escapeHTML(q.subject || "عام")+'</span><h4>'+escapeHTML(q.title)+'</h4>'+lectureLabel+'<p>'+q.questions.length+' سؤال</p></div><div class="manual-quiz-actions"><button type="button" class="btn btn-primary" onclick="startManualQuiz(&quot;'+escapeAttr(q.id)+'&quot;)">ابدأ الاختبار</button><button type="button" class="btn-small-ghost" onclick="deleteManualQuiz(&quot;'+escapeAttr(q.id)+'&quot;)">حذف</button></div></article>';
   }).join("") : '<p class="card-library-empty">لا توجد اختبارات في هذا القسم.</p>';
 }
-async async function deleteManualQuiz(id) { if(!(await medStepConfirm("هل تريد حذف هذا الاختبار؟")))return;const old=manualQuizzes;manualQuizzes=manualQuizzes.filter(q=>String(q.id)!==String(id));if(!persistManualQuizzes())manualQuizzes=old;renderManualQuizzes(); }
+async function deleteManualQuiz(id) { if(!(await medStepConfirm("هل تريد حذف هذا الاختبار؟")))return;const old=manualQuizzes;manualQuizzes=manualQuizzes.filter(q=>String(q.id)!==String(id));if(!persistManualQuizzes())manualQuizzes=old;renderManualQuizzes(); }
 function startManualQuiz(id) {
   const quiz = manualQuizzes.find(item => String(item.id) === String(id));
   if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) return;
