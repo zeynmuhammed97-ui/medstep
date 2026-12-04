@@ -3722,7 +3722,7 @@ let activeLectureDetailsId = null;
 function closeLectureDetails() {
   activeLectureDetailsId = null;
   const panel = document.getElementById("lectureDetailsPanel");
-  const tools = document.querySelector("#tabLect .lecture-library-tools");
+  const tools = document.querySelector("#lecturesView .lecture-library-tools");
   const list = document.getElementById("lecturesList");
   if (panel) panel.hidden = true;
   if (tools) tools.hidden = false;
@@ -3735,7 +3735,7 @@ function openLectureDetails(id) {
   const lecture = lectures.find(item => String(item.id) === String(id));
   if (!lecture) return;
   activeLectureDetailsId = String(lecture.id);
-  const tools = document.querySelector("#tabLect .lecture-library-tools");
+  const tools = document.querySelector("#lecturesView .lecture-library-tools");
   const list = document.getElementById("lecturesList");
   if (tools) tools.hidden = true;
   if (list) list.hidden = true;
