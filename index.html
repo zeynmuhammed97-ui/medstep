@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261204-page-transition2" />
+  <link rel="stylesheet" href="style.css?v=20261205-home-return1" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -279,6 +279,8 @@
 
     </section></div>
         <div id="lecturesView" class="app-view lecture-library-view">
+<div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"></path><path d="M5 9v11h14V9"></path><path d="M9 20v-6h6v6"></path></svg><span>الرئيسية</span></button></div>
+
           <section class="card-panel">
             <div class="section-head"><div><h2>مكتبة المحاضرات</h2><p class="stats-subtitle">أضف محاضراتك ونظّمها وافتح تفاصيل كل محاضرة.</p></div></div>
             
@@ -324,7 +326,9 @@
     
           </section>
         </div>
-        <div id="cardsView" class="app-view"><section class="card-panel">
+        <div id="cardsView" class="app-view">
+<div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"></path><path d="M5 9v11h14V9"></path><path d="M9 20v-6h6v6"></path></svg><span>الرئيسية</span></button></div>
+<section class="card-panel">
       <h2>📝 إضافة بطاقة جديدة</h2>
 
       <div class="field-group">
@@ -383,7 +387,9 @@
       <div id="cardLibraryNav" class="card-library-nav"></div>
       <div id="cards" class="card-library-list"></div>
     </section></div>
-        <div id="quizzesView" class="app-view"><section id="quizSetupSection" class="card-panel quiz-setup-section">
+        <div id="quizzesView" class="app-view">
+<div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"></path><path d="M5 9v11h14V9"></path><path d="M9 20v-6h6v6"></path></svg><span>الرئيسية</span></button></div>
+<section id="quizSetupSection" class="card-panel quiz-setup-section">
       <div class="section-head"><div><h2>🧠 توليد اختبارات من المحاضرات</h2><p class="stats-subtitle">استخرج النص من ملف PDF وأنشئ اختباراً مرتبطاً بالمحاضرة</p></div><span class="quiz-type-badge">AI · MCQ</span></div>
       <div class="quiz-setup-grid">
         <div class="field-group"><label for="quizLectureSelect">المحاضرة</label><select id="quizLectureSelect" onchange="updateQuizSetupSummary()"><option value="">اختر محاضرة</option></select></div>
@@ -434,6 +440,8 @@
     </section></div>
 
         <div id="plannerView" class="app-view smart-planner-view">
+<div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"></path><path d="M5 9v11h14V9"></path><path d="M9 20v-6h6v6"></path></svg><span>الرئيسية</span></button></div>
+
   <section class="smart-planner-hero">
     <div class="smart-planner-hero-copy">
       <span class="smart-planner-eyebrow">MEDSTEP · SMART STUDY PLANNER</span>
