@@ -59,6 +59,7 @@ async function handleDiagnosticUpload(request, env) {
 
   const token = crypto.randomUUID();
   await env.DIAGNOSTICS.put("report:" + token, serialized, { expirationTtl: 600 });
+  await env.DIAGNOSTICS.put("latest", token, { expirationTtl: 600 });
   const reportUrl = new URL("/diagnostics/" + token, request.url).toString();
   return json({ success: true, reportUrl, expiresInSeconds: 600 });
 }
@@ -99,6 +100,22 @@ export default {
       } catch (error) {
         console.error("Diagnostic upload error:", error?.message);
         return json({ success: false, error: "تعذّر حفظ تقرير التشخيص." }, 500);
+      }
+    }
+
+    if (request.method === "GET" && url.pathname === "/diagnostics/latest") {
+      try {
+        if (!env.DIAGNOSTICS) {
+          return json({ success: false, error: "تخزين التشخيص غير مربوط بعد." }, 503);
+        }
+        const latestToken = await env.DIAGNOSTICS.get("latest");
+        if (!latestToken) {
+          return json({ success: false, error: "لا يوجد تقرير تشخيص حديث." }, 404);
+        }
+        return await handleDiagnosticRead(latestToken, env);
+      } catch (error) {
+        console.error("Latest diagnostic read error:", error?.message);
+        return json({ success: false, error: "تعذّرت قراءة آخر تقرير تشخيص." }, 500);
       }
     }
 
