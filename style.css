@@ -4922,3 +4922,35 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
   .home-welcome-clean{align-items:flex-start;flex-direction:column;gap:10px;padding:4px 0 16px}
   .home-welcome-clean .home-primary-action{width:auto}
 }
+
+
+/* Minimal home page: plain layout, compact links, and no dashboard cards. */
+.home-minimal{display:grid;gap:25px;max-width:900px;margin-inline:auto}
+.home-minimal-welcome{padding:8px 0 18px;border-bottom:1px solid var(--panel-border)}
+.home-minimal-welcome h2{margin:0;color:var(--text-main);font-size:1.45rem;font-weight:750;line-height:1.5}
+.home-minimal-welcome p{margin:4px 0 14px;color:var(--text-muted);font-size:.9rem}
+.home-minimal-welcome .home-primary-action{display:inline-flex;align-items:center;gap:12px;min-height:40px;padding:8px 15px;border:0;border-radius:9px;background:var(--accent-purple);color:#fff;box-shadow:none}
+.home-minimal-tools h3,.home-minimal-resume h3,.home-minimal-stats h3{margin:0 0 12px;color:var(--text-main);font-size:1rem;font-weight:750}
+.home-minimal-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+.home-minimal-links button{display:flex;align-items:center;gap:11px;min-height:48px;padding:8px 2px;border:0;border-bottom:1px solid var(--panel-border);border-radius:0;background:transparent;color:var(--text-main);text-align:start;font:inherit;font-size:.9rem;cursor:pointer;box-shadow:none}
+.home-minimal-links button:hover{color:var(--accent-purple);background:transparent;transform:none}
+.home-minimal-links .lucide-icon{width:19px;height:19px;flex:0 0 19px;color:var(--text-muted);stroke:currentColor}
+.home-minimal-resume{padding:0;margin:0}
+.home-minimal-resume .home-recent-lecture{display:block;min-height:0}
+.home-minimal-resume .home-recent-file{gap:10px;padding:10px 0;border:0;border-bottom:1px solid var(--panel-border);border-radius:0;background:transparent}
+.home-minimal-resume .home-file-icon{width:30px;height:30px;flex-basis:30px;border-radius:7px;background:transparent;color:var(--text-muted);font-size:1rem}
+.home-minimal-resume .home-resume-button{margin:8px 0 0;padding:5px 0;background:transparent;color:var(--accent-purple);font-size:.82rem}
+.home-minimal-resume .home-empty-state{padding:5px 0}
+.home-minimal-stats{display:block;margin:0;padding:14px 0 0;border-top:1px solid var(--panel-border)}
+.home-minimal-stats-row{display:flex;flex-wrap:wrap;gap:10px 26px}
+.home-minimal-stats-row article{display:flex;align-items:baseline;gap:7px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.home-minimal-stats-row strong{color:var(--text-main);font-size:1rem;font-weight:750}
+.home-minimal-stats-row span{color:var(--text-muted);font-size:.78rem}
+@media(max-width:620px){
+ .home-minimal{gap:21px}
+ .home-minimal-welcome{padding:4px 0 16px}
+ .home-minimal-welcome h2{font-size:1.25rem}
+ .home-minimal-links{grid-template-columns:1fr;column-gap:0}
+ .home-minimal-links button{min-height:45px}
+ .home-minimal-stats-row{gap:9px 17px}
+}
