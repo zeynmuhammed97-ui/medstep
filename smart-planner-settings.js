@@ -74,17 +74,17 @@
   function importBackup(event){
     const file=event.target?.files?.[0];if(!file)return;
     const reader=new FileReader();
-    reader.onload=()=>{
+    reader.onload=async()=>{
       const previous={};let changed=false;
       try{
         const backup=JSON.parse(reader.result);
         if(!validBackup(backup))throw new Error("invalid planner backup");
-        if(!window.confirm("ستُستبدل بيانات المخطط الذكي والمؤقت والتذكيرات الحالية بالبيانات الموجودة في الملف. بقية بيانات MedStep لن تتغير. هل تريد المتابعة؟")){status("تم إلغاء الاستعادة؛ لم تتغير بياناتك.");return;}
+        if(!(await window.medStepConfirm("ستُستبدل بيانات المخطط الذكي والمؤقت والتذكيرات الحالية بالبيانات الموجودة في الملف. بقية بيانات MedStep لن تتغير. هل تريد المتابعة؟"))){status("تم إلغاء الاستعادة؛ لم تتغير بياناتك.");return;}
         KEYS.forEach(key=>{const v=localStorage.getItem(key);if(v!==null)previous[key]=v;});
         KEYS.forEach(key=>localStorage.removeItem(key));changed=true;
         Object.entries(backup.data).forEach(([key,value])=>localStorage.setItem(key,value));
         status("تمت استعادة بيانات المخطط. سيتم تحديث الصفحة الآن.");
-        window.alert("تمت استعادة نسخة المخطط الذكي بنجاح.");
+        window.medStepAlert("تمت استعادة نسخة المخطط الذكي بنجاح.");
         window.location.reload();
       }catch(error){
         if(changed){try{KEYS.forEach(key=>localStorage.removeItem(key));Object.entries(previous).forEach(([key,value])=>localStorage.setItem(key,value));}catch(_){}}
