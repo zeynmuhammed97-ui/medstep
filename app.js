@@ -3944,7 +3944,6 @@ function renderLectureDetails() {
     : "غير محدد";
   const typeLabel = escapeHTML(lecture.type || "ملف محاضرة");
   const fileAvailable = Boolean(lecture.sessionUrl || sessionLectureUrls.get(String(lecture.id)) || lecture.dataUrl);
-  const savedSummary = getLectureSummaries()[String(lecture.id)] || null;
 
   panel.hidden = false;
   panel.innerHTML =
@@ -3952,51 +3951,41 @@ function renderLectureDetails() {
       '<button type="button" class="btn-small-ghost" onclick="closeLectureDetails()">← العودة إلى مكتبة المحاضرات</button>' +
       '<span class="lecture-details-subject">' + escapeHTML(resolveLectureSubject(lecture.subject || "غير مصنف")) + '</span>' +
     '</div>' +
-    '<section class="lecture-details-hero">' +
+    '<section class="lecture-details-hero lecture-details-hero-compact">' +
       '<div class="lecture-details-file-icon" aria-hidden="true">📄</div>' +
       '<div class="lecture-details-title"><h3>' + escapeHTML(lecture.name || "محاضرة بلا عنوان") +
-      '</h3><p>' + typeLabel + ' · ' + sizeLabel + '</p></div>' +
-      '<button type="button" class="btn btn-primary" onclick="openLecture(&quot;' + escapeAttr(lecture.id) +
+      '</h3><p>' + typeLabel + ' <span aria-hidden="true">·</span> ' + sizeLabel + '</p></div>' +
+      '<button type="button" class="btn btn-primary lecture-open-file-button" onclick="openLecture(&quot;' + escapeAttr(lecture.id) +
       '&quot;)" ' + (fileAvailable ? "" : "disabled") + '>' +
-      (fileAvailable ? "فتح ملف المحاضرة" : "الملف غير متاح حالياً") + '</button>' +
+      (fileAvailable ? "فتح المحاضرة" : "الملف غير متاح") + '</button>' +
     '</section>' +
-    '<details class="lecture-summary-disclosure">' +
-      '<summary><span><strong>ملخص المحاضرة</strong><small>' +
-      (savedSummary ? "يوجد ملخص محفوظ" : "اكتب ملخصك واحفظه هنا") +
-      '</small></span><span class="lecture-summary-chevron" aria-hidden="true">⌄</span></summary>' +
-      '<div class="lecture-summary-content">' +
-        '<textarea id="lectureSummaryInput" class="lecture-summary-input" rows="7" maxlength="30000" placeholder="اكتب أهم الأفكار والنقاط التي تريد تذكرها..."></textarea>' +
-        '<div class="lecture-summary-actions"><span id="lectureSummarySavedAt" class="lecture-details-muted"></span>' +
-        '<button type="button" class="btn btn-primary" onclick="saveLectureSummary(&quot;' + escapeAttr(lecture.id) + '&quot;)">حفظ الملخص</button>' +
-        '<span id="lectureSummaryStatus" class="lecture-details-muted" aria-live="polite"></span></div>' +
-      '</div>' +
-    '</details>' +
-    '<section class="lecture-details-section lecture-details-quick-actions">' +
-      '<h4>أدوات الدراسة</h4>' +
-      '<div class="lecture-workflow-actions">' +
-        '<button type="button" onclick="prepareLectureAction(&quot;card&quot;,&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>＋</span><strong>إضافة بطاقة</strong></button>' +
-        '<button type="button" onclick="prepareLectureAction(&quot;quiz&quot;,&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>✎</span><strong>إنشاء اختبار</strong></button>' +
-        '<button type="button" onclick="prepareLectureAction(&quot;task&quot;,&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>✓</span><strong>إضافة مهمة</strong></button>' +
-      '</div>' +
+    '<section class="lecture-summary-coming-soon" aria-label="ملخص المحاضرة">' +
+      '<div><strong>ملخص المحاضرة</strong><small>ميزة قيد التطوير</small></div>' +
+      '<button type="button" disabled aria-disabled="true">قريباً</button>' +
     '</section>' +
-    '<section class="lecture-related-links" aria-label="المحتوى المرتبط بالمحاضرة">' +
-      '<h4>المحتوى المرتبط</h4>' +
-      '<div class="lecture-related-link-grid">' +
-        '<button type="button" onclick="openLectureRelatedCards(&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>البطاقات</span><strong>' + linkedCards.length + '</strong></button>' +
-        '<button type="button" onclick="openLectureRelatedQuizzes(&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>الاختبارات</span><strong>' + linkedQuizzes.length + '</strong></button>' +
-        '<button type="button" onclick="openLectureRelatedResults(&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>النتائج</span><strong>' + linkedResults.length + '</strong></button>' +
-        '<button type="button" onclick="openLectureRelatedTasks(&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>المهام</span><strong>' + linkedTasks.length + '</strong></button>' +
+    '<details class="lecture-more-disclosure">' +
+      '<summary><span><strong>المزيد</strong><small>أدوات الدراسة والمحتوى المرتبط</small></span><span class="lecture-summary-chevron" aria-hidden="true">⌄</span></summary>' +
+      '<div class="lecture-more-content">' +
+        '<section class="lecture-details-section lecture-details-quick-actions">' +
+          '<h4>أدوات الدراسة</h4>' +
+          '<div class="lecture-workflow-actions">' +
+            '<button type="button" onclick="prepareLectureAction(&quot;card&quot;,&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>＋</span><strong>إضافة بطاقة</strong></button>' +
+            '<button type="button" onclick="prepareLectureAction(&quot;quiz&quot;,&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>✎</span><strong>إنشاء اختبار</strong></button>' +
+            '<button type="button" onclick="prepareLectureAction(&quot;task&quot;,&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>✓</span><strong>إضافة مهمة</strong></button>' +
+          '</div>' +
+        '</section>' +
+        '<section class="lecture-related-links" aria-label="المحتوى المرتبط بالمحاضرة">' +
+          '<h4>المحتوى المرتبط</h4>' +
+          '<div class="lecture-related-link-grid">' +
+            '<button type="button" onclick="openLectureRelatedCards(&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>البطاقات</span><strong>' + linkedCards.length + '</strong></button>' +
+            '<button type="button" onclick="openLectureRelatedQuizzes(&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>الاختبارات</span><strong>' + linkedQuizzes.length + '</strong></button>' +
+            '<button type="button" onclick="openLectureRelatedResults(&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>النتائج</span><strong>' + linkedResults.length + '</strong></button>' +
+            '<button type="button" onclick="openLectureRelatedTasks(&quot;' + escapeAttr(lecture.id) + '&quot;)"><span>المهام</span><strong>' + linkedTasks.length + '</strong></button>' +
+          '</div>' +
+        '</section>' +
       '</div>' +
-    '</section>';
+    '</details>';
 
-  const summaryInput = document.getElementById("lectureSummaryInput");
-  const summaryStatus = document.getElementById("lectureSummaryStatus");
-  const summarySavedAt = document.getElementById("lectureSummarySavedAt");
-  if (summaryInput) summaryInput.value = savedSummary?.text || "";
-  if (summaryStatus) summaryStatus.textContent = savedSummary ? "محفوظ" : "";
-  if (summarySavedAt && savedSummary?.updatedAt) {
-    summarySavedAt.textContent = "آخر حفظ: " + new Date(savedSummary.updatedAt).toLocaleString("ar");
-  }
   medStepAIRefreshLectureStatus(lecture.id);
 }
 
