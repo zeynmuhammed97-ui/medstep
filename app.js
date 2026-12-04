@@ -4357,6 +4357,87 @@ function handleLectureTileClick(event, id) {
   openLectureDetails(id);
 }
 
+function populateLectureThumbnailSettings() {
+  const select = document.getElementById("settingsLectureThumbnailSelect");
+  if (!select) return;
+  const current = select.value;
+  const sorted = [...lectures].sort((a,b) => String(a.name || "").localeCompare(String(b.name || ""), "ar"));
+  select.innerHTML = '<option value="">اختر محاضرة</option>' + sorted.map(item =>
+    `<option value="${escapeAttr(item.id)}">${escapeHTML(item.name || "محاضرة بلا عنوان")} — ${escapeHTML(resolveLectureSubject(item.subject || "غير مصنف"))}</option>`
+  ).join("");
+  if (sorted.some(item => String(item.id) === current)) select.value = current;
+  updateLectureThumbnailPreview();
+}
+
+function updateLectureThumbnailPreview() {
+  const select = document.getElementById("settingsLectureThumbnailSelect");
+  const image = document.getElementById("settingsLectureThumbnailPreview");
+  const preview = document.getElementById("settingsLectureThumbnailPreviewWrap");
+  const clear = document.getElementById("settingsLectureThumbnailClear");
+  const lecture = lectures.find(item => String(item.id) === String(select?.value || ""));
+  if (!lecture?.thumbnailDataUrl) {
+    if (preview) preview.hidden = true;
+    if (image) image.removeAttribute("src");
+    if (clear) clear.disabled = !lecture;
+    return;
+  }
+  if (image) image.src = lecture.thumbnailDataUrl;
+  if (preview) preview.hidden = false;
+  if (clear) clear.disabled = false;
+}
+
+function handleLectureThumbnailSelect(event) {
+  const file = event.target?.files?.[0];
+  const lectureId = document.getElementById("settingsLectureThumbnailSelect")?.value;
+  if (!file || !lectureId) return;
+  if (!file.type.startsWith("image/")) {
+    alert("يرجى اختيار صورة صالحة.");
+    event.target.value = "";
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const img = new Image();
+    img.onload = function () {
+      const maxDim = 480;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) { alert("تعذّر تجهيز الصورة."); return; }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.68);
+      const previous = [...lectures];
+      const lecture = lectures.find(item => String(item.id) === String(lectureId));
+      if (!lecture) return;
+      lecture.thumbnailDataUrl = dataUrl;
+      if (!saveLecturesToStorage()) { lectures = previous; return; }
+      renderLectures();
+      updateLectureThumbnailPreview();
+      if (event.target) event.target.value = "";
+    };
+    img.onerror = () => alert("تعذّرت قراءة الصورة المختارة.");
+    img.src = e.target.result;
+  };
+  reader.onerror = () => alert("تعذّر قراءة ملف الصورة.");
+  reader.readAsDataURL(file);
+}
+
+function clearLectureThumbnail() {
+  const select = document.getElementById("settingsLectureThumbnailSelect");
+  const lectureId = select?.value;
+  const lecture = lectures.find(item => String(item.id) === String(lectureId || ""));
+  if (!lecture || !lecture.thumbnailDataUrl) return;
+  const previous = [...lectures];
+  delete lecture.thumbnailDataUrl;
+  if (!saveLecturesToStorage()) { lectures = previous; return; }
+  renderLectures();
+  updateLectureThumbnailPreview();
+  const input = document.getElementById("settingsLectureThumbnailInput");
+  if (input) input.value = "";
+}
+
 function renderLectures() {
   renderHomeDashboard();
   renderLectureProgressStats();
@@ -4432,7 +4513,9 @@ function renderLectures() {
             onpointerleave="cancelLectureLongPress()"
             onpointercancel="cancelLectureLongPress()"
             oncontextmenu="showLectureDeleteMenu(event)">
-            <svg class="lecture-folder-icon" viewBox="0 0 112 88" aria-hidden="true">
+            ${lec.thumbnailDataUrl
+              ? `<img class="lecture-file-thumbnail" src="${lec.thumbnailDataUrl}" alt="صورة مصغرة لمحاضرة ${escapeAttr(lec.name)}" loading="lazy">`
+              : `<svg class="lecture-folder-icon" viewBox="0 0 112 88" aria-hidden="true">
               <defs>
                 <linearGradient id="folderBack" x1="0" y1="0" x2="0.9" y2="1">
                   <stop offset="0" stop-color="#FFE982"/><stop offset="1" stop-color="#E9A900"/>
@@ -4445,7 +4528,7 @@ function renderLectures() {
               <path d="M8 32a9 9 0 0 1 9-9h78a9 9 0 0 1 9 9v39a9 9 0 0 1-9 9H17a9 9 0 0 1-9-9z" fill="url(#folderFront)"/>
               <path d="M13 34a6 6 0 0 1 6-6h76a6 6 0 0 1 6 6" fill="none" stroke="#FFF5B9" stroke-width="3" stroke-linecap="round" opacity=".8"/>
               <path d="M13 43h82" stroke="#FFF1A6" stroke-width="1.5" opacity=".32"/>
-            </svg>
+            </svg>`}
             <span class="lecture-folder-name" title="${escapeAttr(lec.name)}">${escapeHTML(lec.name)}</span>
             <span class="lecture-folder-meta">${escapeHTML(lec.sizeKB)} KB</span>
             <div class="lecture-folder-context" role="group" aria-label="خيارات المحاضرة">
@@ -5660,6 +5743,7 @@ function showAppView(viewName) {
     else button.removeAttribute("aria-current");
   });
   if (viewName === "quizzes" && typeof initQuizSetup === "function") initQuizSetup();
+  if (viewName === "settings" && typeof populateLectureThumbnailSettings === "function") populateLectureThumbnailSettings();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
