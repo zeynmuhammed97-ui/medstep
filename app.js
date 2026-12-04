@@ -5626,9 +5626,17 @@ function showAppView(viewName) {
     settings: document.getElementById("settingsView")
   };
   if (!views[viewName]) return;
+  const animatedPageViews = new Set(["lectures", "cards", "quizzes", "planner"]);
   Object.entries(views).forEach(([name, element]) => {
-    if (element) element.classList.toggle("active", name === viewName);
+    if (!element) return;
+    element.classList.remove("view-enter");
+    element.classList.toggle("active", name === viewName);
   });
+  if (animatedPageViews.has(viewName)) {
+    const targetView = views[viewName];
+    void targetView.offsetWidth;
+    targetView.classList.add("view-enter");
+  }
   document.querySelectorAll(".main-nav-btn[data-view]").forEach(button => {
     const active = button.dataset.view === viewName;
     button.classList.toggle("active", active);
