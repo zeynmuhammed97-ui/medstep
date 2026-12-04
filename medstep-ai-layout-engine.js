@@ -185,12 +185,20 @@
       });
       const fontSize = median(spatial.map(function (item) { return item.fontSize; })) || 10;
       const adjacentGaps = [];
+      const gapSamples = [];
       for (let i = 1; i < spatial.length; i++) {
         const previous = spatial[i - 1];
         const current = spatial[i];
         if (previous.dir !== current.dir) continue;
         const gap = current.x - (previous.x + previous.width);
-        if (Number.isFinite(gap) && gap >= 0) adjacentGaps.push(gap);
+        if (Number.isFinite(gap) && gap >= 0) {
+          adjacentGaps.push(gap);
+          gapSamples.push({
+            left: previous.text,
+            right: current.text,
+            gap: Math.round(gap * 100) / 100
+          });
+        }
       }
       adjacentGaps.sort(function (a, b) { return a - b; });
       const lowerGapSample = adjacentGaps.slice(0, Math.max(1, Math.ceil(adjacentGaps.length * 0.65)));
@@ -225,6 +233,7 @@
         p90: Math.round(percentile(0.90) * 100) / 100,
         currentWordGap: Math.round(wordGap * 100) / 100,
         gapsAboveThreshold: adjacentGaps.filter(function (gap) { return gap > wordGap; }).length,
+        gapSamples: gapSamples.slice(0, 40),
         bins: bins
       });
       const runs = [];
