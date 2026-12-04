@@ -5628,21 +5628,83 @@ body:not(.light-mode) .lecture-library-view .lecture-folder-delete{color:#f87171
   }
 }
 
-/* Keep the delete action hidden until long-press or right-click, but reliably clickable. */
-.lecture-library-view .lecture-folder-tile.menu-open .lecture-folder-context{
-  display:flex !important;
-  pointer-events:auto;
-}
-.lecture-library-view .lecture-folder-context{
-  pointer-events:none;
-}
-.lecture-library-view .lecture-folder-delete{
+/* Stable per-lecture actions menu: visible trigger, anchored popup, touch-friendly target. */
+.lecture-library-view .lecture-folder-tile{
   position:relative;
-  z-index:3;
-  pointer-events:auto;
+  padding-inline-end:46px;
+}
+.lecture-library-view .lecture-folder-menu-trigger{
+  position:absolute;
+  inset-inline-end:8px;
+  top:50%;
+  transform:translateY(-50%);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:32px;
+  height:32px;
+  min-width:32px;
+  padding:0;
+  border:1px solid var(--panel-border);
+  border-radius:9px;
+  background:var(--panel-bg);
+  color:var(--text-muted);
+  cursor:pointer;
+  z-index:4;
   touch-action:manipulation;
 }
-
+.lecture-library-view .lecture-folder-menu-trigger svg{width:17px;height:17px}
+.lecture-library-view .lecture-folder-menu-trigger:hover,
+.lecture-library-view .lecture-folder-menu-trigger[aria-expanded="true"]{
+  color:var(--accent-purple);
+  border-color:var(--accent-purple);
+  background:var(--bg-soft);
+}
+.lecture-library-view .lecture-folder-context{
+  display:none;
+  position:absolute;
+  inset-inline-end:8px;
+  top:calc(50% + 21px);
+  z-index:8;
+  min-width:148px;
+  padding:5px;
+  border:1px solid var(--panel-border);
+  border-radius:11px;
+  background:var(--panel-bg);
+  box-shadow:0 10px 28px rgba(0,0,0,.16);
+}
+.lecture-library-view .lecture-folder-tile.menu-open .lecture-folder-context{display:block}
+.lecture-library-view .lecture-folder-delete{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:8px;
+  width:100%;
+  min-height:38px;
+  padding:7px 10px;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:#dc2626;
+  font:inherit;
+  font-size:.78rem;
+  font-weight:750;
+  text-align:right;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.lecture-library-view .lecture-folder-delete svg{
+  width:16px;height:16px;flex:0 0 16px;
+  fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round
+}
+.lecture-library-view .lecture-folder-delete:hover{background:rgba(220,38,38,.10)}
+body:not(.light-mode) .lecture-library-view .lecture-folder-delete{color:#f87171}
+@media(max-width:520px){
+  .lecture-library-view .lecture-folder-tile{padding-inline-end:44px}
+  .lecture-library-view .lecture-folder-menu-trigger{width:30px;height:30px;min-width:30px}
+  .lecture-library-view .lecture-folder-context{top:calc(50% + 19px)}
+}
 
 /* In-app subject picker and reliable lecture-details return */
 .lecture-details-panel[hidden],
