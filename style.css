@@ -4996,3 +4996,25 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
 .page-home-return .btn-small-ghost{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:7px 12px;color:var(--text-muted);background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:10px;transition:color .18s ease,border-color .18s ease,transform .18s ease}
 .page-home-return .btn-small-ghost:hover{color:var(--accent-purple);border-color:var(--accent-purple);transform:translateY(-1px)}
 .page-home-return .lucide-icon{width:17px;height:17px}
+
+
+/* Subject cover thumbnails in the lecture library */
+.lecture-group-title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.lecture-subject-cover {
+  width: 62px;
+  height: 52px;
+  flex: 0 0 62px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--panel-border);
+  background: var(--bg-soft);
+}
+.lecture-group-heading h4 { margin: 0; }
+@media (max-width: 520px) {
+  .lecture-subject-cover { width: 54px; height: 48px; flex-basis: 54px; }
+}
