@@ -5398,3 +5398,7 @@ body:not(.light-mode) .lecture-library-view .lecture-folder-delete{color:#f87171
   .lecture-related-link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lecture-context-row { align-items: flex-start; }
 }
+
+
+/* Use the PDF reader's confirmation design for lecture deletion, centered over the app. */
+.lecture-delete-confirm{position:fixed;inset:0;z-index:10000}
