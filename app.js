@@ -84,7 +84,63 @@ function renderLectureSubjectOptions() {
     filterSelect.value = currentFilter === "الكل" || subjects.includes(currentFilter) || currentFilter === "غير مصنف"
       ? currentFilter : "الكل";
   }
+  syncLectureSubjectPickerButtons();
 }
+
+function syncLectureSubjectPickerButtons() {
+  const uploadSelect = document.getElementById("lectureSubjectInput");
+  const filterSelect = document.getElementById("lectureFilterSelect");
+  const uploadButton = document.getElementById("lectureSubjectPickerButton");
+  const filterButton = document.getElementById("lectureFilterPickerButton");
+  if (uploadButton && uploadSelect) uploadButton.querySelector("[data-picker-value]").textContent = uploadSelect.selectedOptions[0]?.textContent || "اختر المادة";
+  if (filterButton && filterSelect) filterButton.querySelector("[data-picker-value]").textContent = filterSelect.selectedOptions[0]?.textContent || "كل المواد";
+}
+
+let activeLecturePickerSelectId = null;
+
+function openLectureSubjectPicker(selectId) {
+  const select = document.getElementById(selectId);
+  const modal = document.getElementById("lectureSubjectPickerModal");
+  const title = document.getElementById("lectureSubjectPickerTitle");
+  const options = document.getElementById("lectureSubjectPickerOptions");
+  if (!select || !modal || !options) return;
+  activeLecturePickerSelectId = selectId;
+  if (title) title.textContent = selectId === "lectureFilterSelect" ? "عرض مادة محددة" : "اختيار مادة المحاضرة";
+  options.innerHTML = [...select.options].map(option =>
+    `<button type="button" class="lecture-picker-option${option.value === select.value ? " is-selected" : ""}" data-value="${escapeAttr(option.value)}" onclick="selectLectureSubjectOption(this.dataset.value)">
+      <span>${escapeHTML(option.textContent)}</span><span class="lecture-picker-check" aria-hidden="true">${option.value === select.value ? "✓" : ""}</span>
+    </button>`
+  ).join("");
+  modal.hidden = false;
+  modal.setAttribute("aria-hidden", "false");
+  document.body.classList.add("lecture-picker-open");
+  modal.querySelector(".lecture-picker-close")?.focus();
+}
+
+function closeLectureSubjectPicker() {
+  const modal = document.getElementById("lectureSubjectPickerModal");
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  modal.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("lecture-picker-open");
+  const triggerId = activeLecturePickerSelectId === "lectureFilterSelect" ? "lectureFilterPickerButton" : "lectureSubjectPickerButton";
+  document.getElementById(triggerId)?.focus();
+  activeLecturePickerSelectId = null;
+}
+
+function selectLectureSubjectOption(value) {
+  const select = document.getElementById(activeLecturePickerSelectId || "");
+  if (!select) return;
+  select.value = value;
+  const isFilter = select.id === "lectureFilterSelect";
+  closeLectureSubjectPicker();
+  syncLectureSubjectPickerButtons();
+  if (isFilter) renderLectures();
+}
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeLectureSubjectPicker();
+});
 
 function addLectureSubject() {
   const select = document.getElementById("lectureSubjectInput");
@@ -3724,9 +3780,17 @@ function closeLectureDetails() {
   const panel = document.getElementById("lectureDetailsPanel");
   const tools = document.querySelector("#lecturesView .lecture-library-tools");
   const list = document.getElementById("lecturesList");
-  if (panel) panel.hidden = true;
+  if (panel) {
+    panel.hidden = true;
+    panel.style.display = "none";
+  }
   if (tools) tools.hidden = false;
   if (list) list.hidden = false;
+  showAppView("lectures");
+  requestAnimationFrame(() => {
+    if (panel) panel.style.removeProperty("display");
+    (tools || list)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
 }
 
 function openLectureDetails(id) {
@@ -3739,6 +3803,11 @@ function openLectureDetails(id) {
   const list = document.getElementById("lecturesList");
   if (tools) tools.hidden = true;
   if (list) list.hidden = true;
+  const detailsPanel = document.getElementById("lectureDetailsPanel");
+  if (detailsPanel) {
+    detailsPanel.hidden = false;
+    detailsPanel.style.removeProperty("display");
+  }
   renderLectureDetails();
   const panel = document.getElementById("lectureDetailsPanel");
   panel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
