@@ -5474,13 +5474,29 @@ function resumeHomeLecture(id) {
   openLectureDetails(id);
 }
 
+
+function toggleMainNavigation(force) {
+  const isMobile = window.matchMedia("(max-width: 760px)").matches;
+  const toggle = document.getElementById("mainNavigationToggle");
+  if (isMobile) {
+    const shouldOpen = typeof force === "boolean" ? force : !document.body.classList.contains("main-nav-open");
+    document.body.classList.toggle("main-nav-open", shouldOpen);
+    if (toggle) toggle.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+  } else {
+    if (typeof force === "boolean" && force === false) return;
+    document.body.classList.toggle("main-nav-collapsed");
+    if (toggle) toggle.setAttribute("aria-expanded", document.body.classList.contains("main-nav-collapsed") ? "true" : "false");
+  }
+}
+
 function showAppView(viewName) {
   const views = {
     home: document.getElementById("homeView"),
     stats: document.getElementById("statsView"),
     cards: document.getElementById("cardsView"),
     quizzes: document.getElementById("quizzesView"),
-    planner: document.getElementById("plannerView")
+    planner: document.getElementById("plannerView"),
+    settings: document.getElementById("settingsView")
   };
   if (!views[viewName]) return;
   Object.entries(views).forEach(([name, element]) => {
