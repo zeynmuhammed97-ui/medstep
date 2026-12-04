@@ -4557,6 +4557,13 @@ function toggleLectureActions(event) {
 // area, then this listener toggles the menu. Outside clicks close open menus.
 if (!window.__medStepLectureMenuListener) {
   document.addEventListener("click", event => {
+    const deleteButton = event.target?.closest?.(".lecture-folder-delete");
+    if (deleteButton) {
+      event.preventDefault();
+      event.stopPropagation();
+      deleteLecture(deleteButton.dataset.lectureId || "");
+      return;
+    }
     if (event.target?.closest?.(".lecture-folder-menu-trigger")) {
       toggleLectureActions(event);
       return;
@@ -4748,7 +4755,7 @@ function renderLectures() {
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="19" r="1.6" fill="currentColor"/></svg>
             </button>
             <div class="lecture-folder-context" role="group" aria-label="خيارات المحاضرة">
-              <button type="button" class="lecture-folder-delete" onclick="event.stopPropagation();deleteLecture('${escapeAttr(lec.id)}')">
+              <button type="button" class="lecture-folder-delete" data-lecture-id="${escapeAttr(lec.id)}">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>
                 <span>حذف المحاضرة</span>
               </button>
@@ -4807,8 +4814,30 @@ function confirmDeleteLecture() {
   renderLectures();
 }
 
-function deleteLecture(id) {
-  openLectureDeleteConfirm(id);
+async function deleteLecture(id) {
+  const lecture = lectures.find(item => String(item.id) === String(id));
+  if (!lecture) return;
+  const accepted = await medStepConfirm(
+    "هل تريد حذف «" + (lecture.name || "هذه المحاضرة") + "» من المكتبة؟ لا يمكن التراجع عن هذا الإجراء.",
+    "تأكيد حذف المحاضرة"
+  );
+  if (!accepted) return;
+
+  const previousLectures = [...lectures];
+  lectures = lectures.filter(item => String(item.id) !== String(id));
+  if (!saveLecturesToStorage()) {
+    lectures = previousLectures;
+    return;
+  }
+
+  const fileUrl = sessionLectureUrls.get(String(id));
+  if (fileUrl) {
+    URL.revokeObjectURL(fileUrl);
+    sessionLectureUrls.delete(String(id));
+  }
+  if (activeLectureDetailsId === String(id)) closeLectureDetails();
+  closeLectureDeleteMenus();
+  renderLectures();
 }
 
 // =====================================
