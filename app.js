@@ -4472,8 +4472,12 @@ function syncThemeIcon() {
   if (!btn) return;
 
   const isLight = document.body.classList.contains("light-mode");
-  btn.textContent = isLight ? "🌙" : "☀️";
-  btn.title = isLight ? "تفعيل الوضع الليلي" : "تفعيل الوضع النهاري";
+  const icon = btn.querySelector(".settings-theme-icon");
+  const label = btn.querySelector(".settings-theme-label");
+  if (icon) icon.textContent = isLight ? "🌙" : "☀️";
+  else btn.textContent = isLight ? "🌙" : "☀️";
+  if (label) label.textContent = isLight ? "تفعيل الوضع الداكن" : "تفعيل الوضع الفاتح";
+  btn.title = isLight ? "تفعيل الوضع الداكن" : "تفعيل الوضع الفاتح";
   btn.setAttribute("aria-label", btn.title);
 }
 
@@ -4493,7 +4497,10 @@ function toggleDarkMode() {
 }
 
 function setMedStepPalette(palette) {
-  const selectedPalette = palette === "elegant" ? "elegant" : "professional";
+  const legacyMap = { professional: "vibrant", elegant: "violet" };
+  const requestedPalette = legacyMap[palette] || palette;
+  const allowedPalettes = ["violet", "vibrant", "bold"];
+  const selectedPalette = allowedPalettes.includes(requestedPalette) ? requestedPalette : "vibrant";
   document.body.dataset.palette = selectedPalette;
   const selector = document.getElementById("paletteSelect");
   if (selector) selector.value = selectedPalette;
