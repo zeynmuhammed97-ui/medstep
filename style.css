@@ -4587,3 +4587,6 @@ body.main-nav-collapsed .main-navigation-close { display:none; }
   .settings-select-wrap, .settings-select-wrap select { width:100%; }
   .settings-theme-button { width:100%; justify-content:center; }
 }
+
+/* Replace legacy navigation heading with the new compact heading */
+.main-navigation::before { content:none !important; display:none !important; }
