@@ -4545,7 +4545,6 @@ function toggleLectureActions(event) {
   const trigger = event.target?.closest?.(".lecture-folder-menu-trigger");
   if (!trigger) return;
   event.preventDefault();
-  event.stopPropagation();
   const tile = trigger.closest(".lecture-folder-tile");
   if (!tile) return;
   const willOpen = !tile.classList.contains("menu-open");
@@ -4554,14 +4553,18 @@ function toggleLectureActions(event) {
   trigger.setAttribute("aria-expanded", String(willOpen));
 }
 
-// Delegated capture listener keeps the options button working even after
-// lecture tiles are rebuilt dynamically by renderLectures().
+// Use bubbling delegation: the tile's own click handler ignores the options
+// area, then this listener toggles the menu. Outside clicks close open menus.
 if (!window.__medStepLectureMenuListener) {
   document.addEventListener("click", event => {
     if (event.target?.closest?.(".lecture-folder-menu-trigger")) {
       toggleLectureActions(event);
+      return;
     }
-  }, true);
+    if (!event.target?.closest?.(".lecture-folder-tile")) {
+      closeLectureDeleteMenus();
+    }
+  });
   window.__medStepLectureMenuListener = true;
 }
 
