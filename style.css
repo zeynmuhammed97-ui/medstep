@@ -5141,3 +5141,92 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
 .lecture-library-view .lecture-folder-delete svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .lecture-library-view .lecture-folder-delete:hover{background:rgba(220,38,38,.18);transform:scale(1.04)}
 body:not(.light-mode) .lecture-library-view .lecture-folder-delete{color:#f87171;border-color:rgba(248,113,113,.25);background:rgba(248,113,113,.12)}
+
+
+/* Refined compact subject controls and always-visible lecture delete action */
+.lecture-library-view .lecture-subject-edit-row{
+  display:flex;
+  align-items:center;
+  gap:7px;
+}
+.lecture-library-view .lecture-subject-edit-row > select{
+  flex:1 1 160px;
+  min-width:0;
+  min-height:36px;
+}
+.lecture-library-view .subject-action-buttons{
+  display:flex;
+  flex:0 0 auto;
+  flex-wrap:nowrap;
+  align-items:center;
+  gap:6px;
+}
+.lecture-library-view .subject-action-buttons .btn-small-ghost{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-width:0;
+  min-height:34px;
+  padding:6px 9px;
+  border:1px solid var(--panel-border);
+  border-radius:8px;
+  background:var(--panel-bg);
+  color:var(--text-primary);
+  font-size:.76rem;
+  font-weight:700;
+  line-height:1.2;
+  white-space:nowrap;
+  box-shadow:none;
+}
+.lecture-library-view .subject-action-buttons .btn-small-ghost:hover{
+  border-color:var(--accent);
+  background:var(--bg-soft);
+}
+.lecture-library-view .lecture-folder-tile{
+  padding-left:43px;
+}
+.lecture-library-view .lecture-folder-context{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:absolute;
+  top:50%;
+  left:8px;
+  right:auto;
+  inset-inline-start:8px;
+  inset-inline-end:auto;
+  transform:translateY(-50%);
+  z-index:2;
+  padding:0;
+  border:0;
+  background:transparent;
+  box-shadow:none;
+}
+.lecture-library-view .lecture-folder-delete{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:27px;
+  height:27px;
+  min-width:27px;
+  padding:0;
+}
+@media(max-width:520px){
+  .lecture-library-view .lecture-subject-edit-row{
+    flex-wrap:wrap;
+  }
+  .lecture-library-view .lecture-subject-edit-row > select{
+    flex:1 1 100%;
+  }
+  .lecture-library-view .subject-action-buttons{
+    width:100%;
+    display:flex;
+  }
+  .lecture-library-view .subject-action-buttons .btn-small-ghost{
+    flex:1 1 0;
+  }
+  .lecture-library-view .lecture-folder-tile{
+    padding-left:42px;
+  }
+}
