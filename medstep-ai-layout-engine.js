@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const ENGINE_VERSION = 8;
+  const ENGINE_VERSION = 9;
   const TERMINAL_PUNCTUATION = /[.!؟؛…»”'")\]\}]$/u;
   const WORD_START = /^[\p{L}\p{N}]/u;
   const WORD_END = /[\p{L}\p{N}]$/u;
@@ -183,7 +183,21 @@
         return a.x - b.x || a.index - b.index;
       });
       const fontSize = median(spatial.map(function (item) { return item.fontSize; })) || 10;
-      const wordGap = Math.max(1.35, fontSize * 0.25);
+      const adjacentGaps = [];
+      for (let i = 1; i < spatial.length; i++) {
+        const previous = spatial[i - 1];
+        const current = spatial[i];
+        if (previous.dir !== current.dir) continue;
+        const gap = current.x - (previous.x + previous.width);
+        if (Number.isFinite(gap) && gap >= 0) adjacentGaps.push(gap);
+      }
+      adjacentGaps.sort(function (a, b) { return a - b; });
+      const lowerGapSample = adjacentGaps.slice(0, Math.max(1, Math.ceil(adjacentGaps.length * 0.65)));
+      const typicalGlyphGap = median(lowerGapSample);
+      const wordGap = Math.max(
+        fontSize * 0.09,
+        Math.min(fontSize * 0.24, typicalGlyphGap * 1.8 + 0.45)
+      );
       const runs = [];
       let run = null;
 
@@ -280,10 +294,10 @@
     let headingScore = 0;
     const signals = [];
     if (nonBodyFontRatio >= 0.8 && length <= 110) {
-      headingScore += 2.25;
+      headingScore += 1.35;
       signals.push("distinct-font");
     } else if (nonBodyFontRatio >= 0.5 && length <= 85) {
-      headingScore += 1.35;
+      headingScore += 0.75;
       signals.push("partly-distinct-font");
     }
 
@@ -294,10 +308,10 @@
     if (boldRatio >= 0.65) { headingScore += 1.8; signals.push("bold"); }
     else if (boldRatio >= 0.35) { headingScore += 0.8; signals.push("partly-bold"); }
 
-    if (gapBefore >= context.bodyFontSize * 0.24) { headingScore += 0.8; signals.push("space-before"); }
-    if (gapAfter >= context.bodyFontSize * 0.24) { headingScore += 0.5; signals.push("space-after"); }
+    if (gapBefore >= context.bodyFontSize * 0.24) { headingScore += 0.4; signals.push("space-before"); }
+    if (gapAfter >= context.bodyFontSize * 0.24) { headingScore += 0.25; signals.push("space-after"); }
 
-    if (length <= 72) { headingScore += 0.45; signals.push("short-line"); }
+    if (length <= 72) { headingScore += 0.15; signals.push("short-line"); }
     else if (length > 145) headingScore -= 1.5;
 
     if (looksLikeBilingualTitle) {
@@ -318,10 +332,10 @@
       const center = (bounds.left + bounds.right) / 2;
       const pageCenter = context.pageWidth / 2;
       const centered = Math.abs(center - pageCenter) <= context.pageWidth * 0.12;
-      if (centered && length <= 100) { headingScore += 0.7; signals.push("centered"); }
+      if (centered && length <= 100) { headingScore += 0.3; signals.push("centered"); }
     }
 
-    if (headingScore >= 2.8 && !endsSentence) {
+    if (headingScore >= 3.0 && !endsSentence) {
       return { type: "heading", confidence: Math.min(0.96, 0.58 + headingScore * 0.07), signals: signals };
     }
     return { type: "text", confidence: Math.max(0.52, 0.92 - Math.max(0, headingScore) * 0.08), signals: signals };
