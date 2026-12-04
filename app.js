@@ -4399,10 +4399,25 @@ function renderLectures() {
     groups[subject].push(lec);
   });
 
-  listEl.innerHTML = Object.entries(groups).map(([subject, items]) => `
+  const subjectCoverImages = {
+    "تشريح 1": "https://commons.wikimedia.org/wiki/Special:FilePath/Internal_organs.svg",
+    "تشريح 2": "https://commons.wikimedia.org/wiki/Special:FilePath/Internal_organs.svg",
+    "فيزيولوجيا": "https://commons.wikimedia.org/wiki/Special:FilePath/Heart_circulation_diagram.svg",
+    "نسج": "https://commons.wikimedia.org/wiki/Special:FilePath/Histologia.jpg",
+    "كيمياء حيوية": "https://commons.wikimedia.org/wiki/Special:FilePath/Protein_structure_examples.png",
+    "باثولوجيا": "https://commons.wikimedia.org/wiki/Special:FilePath/Whole_slide_image_of_H%26E_stained_breast_tumour_tissue.png",
+    "فارماكولوجيا": "https://commons.wikimedia.org/wiki/Special:FilePath/Capsules.jpg"
+  };
+  const subjectCoverFallback = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Crect width='120' height='90' rx='14' fill='%23eee8ff'/%3E%3Cpath d='M60 20v50M35 45h50' stroke='%23765bd6' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E";
+  listEl.innerHTML = Object.entries(groups).map(([subject, items]) => {
+    const cover = subjectCoverImages[subject] || subjectCoverFallback;
+    return `
     <section class="lecture-subject-group">
       <div class="lecture-group-heading">
-        <h4>📚 ${escapeHTML(subject)}</h4>
+        <div class="lecture-group-title">
+          <img class="lecture-subject-cover" src="${cover}" alt="صورة مادة ${escapeAttr(subject)}" loading="lazy" onerror="this.onerror=null;this.src='${subjectCoverFallback}'">
+          <h4>${escapeHTML(subject)}</h4>
+        </div>
         <span>${items.length} محاضرة</span>
       </div>
       <div class="lecture-group-items">
@@ -4440,7 +4455,8 @@ function renderLectures() {
         `).join("")}
       </div>
     </section>
-  `).join("");
+  `;
+  }).join("");
 }
 
 function deleteLecture(id) {
