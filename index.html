@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261205-lecture-library-controls3" />
+  <link rel="stylesheet" href="style.css?v=20261205-lecture-picker-return1" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -293,7 +293,8 @@
         <div class="field-group">
           <label for="lectureSubjectInput">المادة</label>
           <div class="lecture-subject-edit-row">
-            <select id="lectureSubjectInput" aria-label="اختيار مادة المحاضرة"></select>
+            <button type="button" id="lectureSubjectPickerButton" class="lecture-picker-trigger" onclick="openLectureSubjectPicker('lectureSubjectInput')" aria-haspopup="dialog" aria-controls="lectureSubjectPickerModal"><span data-picker-value>اختر المادة</span><span class="lecture-picker-chevron" aria-hidden="true">⌄</span></button>
+            <select id="lectureSubjectInput" aria-label="اختيار مادة المحاضرة" hidden></select>
             <div class="subject-action-buttons">
               <button type="button" class="btn-small-ghost subject-icon-action" onclick="addLectureSubject()" aria-label="إضافة مادة" title="إضافة مادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
               <button type="button" class="btn-small-ghost subject-icon-action" onclick="renameLectureSubject()" aria-label="تعديل اسم المادة" title="تعديل اسم المادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z"/></svg></button>
@@ -305,8 +306,9 @@
           <input type="search" id="lectureSearchInput" class="search-input" placeholder="ابحث باسم المحاضرة..." oninput="renderLectures()" />
         </div>
         <div class="field-group">
-          <label for="lectureFilterSelect">عرض مادة محددة</label>
-          <select id="lectureFilterSelect" onchange="renderLectures()">
+          <label for="lectureFilterPickerButton">عرض مادة محددة</label>
+          <button type="button" id="lectureFilterPickerButton" class="lecture-picker-trigger" onclick="openLectureSubjectPicker('lectureFilterSelect')" aria-haspopup="dialog" aria-controls="lectureSubjectPickerModal"><span data-picker-value>كل المواد</span><span class="lecture-picker-chevron" aria-hidden="true">⌄</span></button>
+          <select id="lectureFilterSelect" onchange="renderLectures()" hidden>
             <option value="الكل">كل المواد</option>
             <option value="تشريح 1">تشريح 1</option>
             <option value="تشريح 2">تشريح 2</option>
@@ -323,6 +325,16 @@
 
       <div id="lecturesList" class="lectures-list"></div>
       <section id="lectureDetailsPanel" class="lecture-details-panel" hidden aria-live="polite"></section>
+      <section id="lectureSubjectPickerModal" class="lecture-picker-modal" hidden aria-hidden="true" onclick="if(event.target===this)closeLectureSubjectPicker()">
+        <div class="lecture-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="lectureSubjectPickerTitle">
+          <div class="lecture-picker-heading">
+            <h3 id="lectureSubjectPickerTitle">اختيار المادة</h3>
+            <button type="button" class="lecture-picker-close" aria-label="إغلاق" onclick="closeLectureSubjectPicker()">×</button>
+          </div>
+          <div id="lectureSubjectPickerOptions" class="lecture-picker-options"></div>
+        </div>
+      </section>
+
     
           </section>
         </div>
@@ -722,7 +734,7 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261205-lecture-library-controls3"></script>
+  <script src="app.js?v=20261205-lecture-picker-return1"></script>
   <script src="medstep-ai-engine.js?v=20261203-45"></script>
   <script src="medstep-ai-layout-engine.js?v=20261204-05"></script>
   <script src="smart-planner.js?v=20261202-05"></script>
