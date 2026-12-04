@@ -5131,6 +5131,9 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
 
 /* Compact red icon-only delete control in lecture list */
 .lecture-library-view .lecture-folder-context{right:8px;left:auto;}
+.lecture-library-view .lecture-folder-tile.menu-open .lecture-folder-context{
+  display:flex;
+}
 .lecture-library-view .lecture-folder-delete{
   display:inline-flex;align-items:center;justify-content:center;
   width:27px;height:27px;min-width:27px;padding:0;
@@ -5188,7 +5191,7 @@ body:not(.light-mode) .lecture-library-view .lecture-folder-delete{color:#f87171
   padding-left:43px;
 }
 .lecture-library-view .lecture-folder-context{
-  display:flex;
+  display:none;
   align-items:center;
   justify-content:center;
   position:absolute;
