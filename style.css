@@ -5194,7 +5194,7 @@ body:not(.light-mode) .lecture-library-view .lecture-folder-delete{color:#f87171
   top:50%;
   left:8px;
   right:auto;
-  inset-inline-start:8px;
+  inset-inline-start:auto;
   inset-inline-end:auto;
   transform:translateY(-50%);
   z-index:2;
