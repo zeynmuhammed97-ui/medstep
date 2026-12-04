@@ -60,8 +60,77 @@ async function handleDiagnosticUpload(request, env) {
   const token = crypto.randomUUID();
   await env.DIAGNOSTICS.put("report:" + token, serialized, { expirationTtl: 600 });
   await env.DIAGNOSTICS.put("latest", token, { expirationTtl: 600 });
+  let github = { success: false, error: "GitHub token is not configured." };
+  try {
+    github = await uploadDiagnosticToGitHub(report, env);
+  } catch (error) {
+    console.error("GitHub diagnostic upload error:", error?.message);
+    github = { success: false, error: "GitHub upload could not be completed." };
+  }
   const reportUrl = new URL("/diagnostics/" + token, request.url).toString();
-  return json({ success: true, reportUrl, expiresInSeconds: 600 });
+  return json({
+    success: true,
+    reportUrl,
+    expiresInSeconds: 600,
+    githubSaved: github.success,
+    githubUrl: github.url || null,
+    githubError: github.success ? null : github.error
+  });
+}
+
+async function uploadDiagnosticToGitHub(report, env) {
+  if (!env.GITHUB_TOKEN) {
+    return { success: false, error: "GitHub token is not configured." };
+  }
+
+  const owner = "zeynmuhammed97-ui";
+  const repo = "medstep-diagnostics";
+  const path = "diagnostics/latest.json";
+  const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+  const headers = {
+    "Accept": "application/vnd.github+json",
+    "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
+    "X-GitHub-Api-Version": "2022-11-28",
+    "Content-Type": "application/json"
+  };
+
+  let existingSha = null;
+  const current = await fetch(apiUrl, { headers });
+  if (current.ok) {
+    const currentFile = await current.json();
+    existingSha = currentFile.sha || null;
+  } else if (current.status !== 404) {
+    return { success: false, error: `GitHub read failed (${current.status}).` };
+  }
+
+  const bytes = new TextEncoder().encode(JSON.stringify(report, null, 2));
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+
+  const payload = {
+    message: "Update latest MedStep diagnostic report",
+    content: btoa(binary)
+  };
+  if (existingSha) payload.sha = existingSha;
+
+  const saved = await fetch(apiUrl, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify(payload)
+  });
+
+  if (!saved.ok) {
+    const detail = await saved.text();
+    console.error("GitHub diagnostic save failed:", saved.status, detail.slice(0, 500));
+    return { success: false, error: `GitHub save failed (${saved.status}).` };
+  }
+
+  return {
+    success: true,
+    url: `https://github.com/${owner}/${repo}/blob/main/${path}`
+  };
 }
 
 async function handleDiagnosticRead(token, env) {
