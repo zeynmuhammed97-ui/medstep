@@ -17,9 +17,9 @@ function inPeriod(v){const d=dateOf(v),c=cutoff();return !!d&&(!c||d>=c)}
 function subjectOK(v){return filters.subject==="all"||String(v||"غير مصنف")===filters.subject}
 function sessions(){return plans().flatMap(p=>(Array.isArray(p.sessions)?p.sessions:[]).map(s=>({...s,planId:String(p.id),planTitle:p.title||"خطة بلا اسم",subject:p.subject||"غير مصنف"})))}
 function mount(){
- const stats=$("statsSection"),home=$("homeView");
+ const stats=$("statsSection"),planner=$("plannerView");
  if(stats&&!$("smartPlanAnalytics")){const x=document.createElement("section");x.id="smartPlanAnalytics";x.className="spa-section";stats.appendChild(x)}
- if(home&&!$("homeSmartPlanSummary")){const x=document.createElement("section");x.id="homeSmartPlanSummary";x.className="spa-home-card";x.innerHTML='<div><span class="spa-eyebrow">SMART PLANNER</span><h3>ملخص خططك الذكية</h3><p id="spaHomeCaption">تابع وقتك وإنجازك عبر جميع الخطط.</p></div><div class="spa-home-metrics"><div><strong id="spaHomePlans">0</strong><small>خطط نشطة</small></div><div><strong id="spaHomeProgress">—</strong><small>إنجاز المهام</small></div><div><strong id="spaHomeTime">0 د</strong><small>دراسة فعلية</small></div></div><button type="button" onclick="showAppView(\'stats\')">عرض التحليلات ←</button>';const a=home.querySelector(".home-progress-panel");if(a)a.after(x);else home.prepend(x)}
+ if(planner&&!$("homeSmartPlanSummary")){const x=document.createElement("section");x.id="homeSmartPlanSummary";x.className="spa-home-card";x.innerHTML='<div><span class="spa-eyebrow">SMART PLANNER</span><h3>ملخص خططك الذكية</h3><p id="spaHomeCaption">تابع وقتك وإنجازك عبر جميع الخطط.</p></div><div class="spa-home-metrics"><div><strong id="spaHomePlans">0</strong><small>خطط نشطة</small></div><div><strong id="spaHomeProgress">—</strong><small>إنجاز المهام</small></div><div><strong id="spaHomeTime">0 د</strong><small>دراسة فعلية</small></div></div><button type="button" onclick="showAppView(\'stats\')">عرض التحليلات ←</button>';const a=planner.querySelector(".smart-planner-hero");if(a)a.after(x);else planner.prepend(x)}
  render();
  const sv=$("statsView");if(sv)new MutationObserver(()=>{if(sv.classList.contains("active"))render()}).observe(sv,{attributes:true,attributeFilter:["class"]});
  window.addEventListener("storage",e=>{if(e.key===PLAN_KEY||e.key===QUIZ_KEY)render()});
