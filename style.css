@@ -4883,3 +4883,42 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
   .home-welcome-clean{padding:19px 16px;border-radius:14px}
   .home-welcome-clean .home-primary-action{width:100%}
 }
+
+
+/* Ultra-simple welcome: no card, description, date, or decoration */
+.home-welcome-clean{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  min-height:0;
+  padding:8px 0 18px;
+  border:0;
+  border-radius:0;
+  border-bottom:1px solid var(--border-color,rgba(120,130,150,.18));
+  color:var(--text-primary,#252638);
+  background:transparent;
+  box-shadow:none;
+}
+.home-welcome-clean:before,
+.home-welcome-clean:after{display:none!important}
+.home-welcome-clean h2{
+  margin:0!important;
+  color:var(--text-primary,#252638)!important;
+  font-size:clamp(1.2rem,2vw,1.55rem);
+  line-height:1.5;
+}
+.home-welcome-clean .home-primary-action{
+  width:auto;
+  min-width:0;
+  min-height:40px;
+  padding:8px 16px;
+  border:0;
+  border-radius:9px;
+  box-shadow:none;
+  white-space:nowrap;
+}
+@media(max-width:600px){
+  .home-welcome-clean{align-items:flex-start;flex-direction:column;gap:10px;padding:4px 0 16px}
+  .home-welcome-clean .home-primary-action{width:auto}
+}
