@@ -104,7 +104,7 @@
       if(task){changes.push({task,date:task.date});task.date=move.to;}
     });
     if(!changes.length){proposals.delete(String(id));render(id);return;}
-    if(!savePlans(all)){changes.forEach(x=>x.task.date=x.date);window.alert("تعذّر حفظ الجدول. لم يتم تطبيق التعديلات.");return;}
+    if(!savePlans(all)){changes.forEach(x=>x.task.date=x.date);window.medStepAlert("تعذّر حفظ الجدول. لم يتم تطبيق التعديلات.");return;}
     proposals.delete(String(id));render(id);
   }
   function mount(){
