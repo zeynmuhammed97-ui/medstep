@@ -4590,3 +4590,106 @@ body.main-nav-collapsed .main-navigation-close { display:none; }
 
 /* Replace legacy navigation heading with the new compact heading */
 .main-navigation::before { content:none !important; display:none !important; }
+
+
+/* MedStep 3-theme system: light and dark variants */
+body[data-palette="violet"] {
+  --bg-gradient: linear-gradient(135deg,#f5f0ff 0%,#eee9ff 48%,#fff1f7 100%);
+  --panel-bg: rgba(255,255,255,.96);
+  --panel-border: rgba(118,82,200,.20);
+  --bg-soft: rgba(118,82,200,.075);
+  --text-main: #30264a;
+  --text-muted: #756b91;
+  --accent-pink: #e879b9;
+  --accent-purple: #7652c8;
+  --accent-gradient: linear-gradient(120deg,#7652c8 0%,#9270df 55%,#e879b9 100%);
+  --shadow: 0 12px 30px rgba(76,53,132,.11);
+}
+body:not(.light-mode)[data-palette="violet"] {
+  --bg-gradient: linear-gradient(135deg,#171329 0%,#292044 52%,#382447 100%);
+  --panel-bg: #28213d;
+  --panel-border: rgba(190,160,255,.22);
+  --bg-soft: rgba(190,160,255,.10);
+  --text-main: #f7f2ff;
+  --text-muted: #c9bddf;
+  --accent-pink: #f18bc6;
+  --accent-purple: #b49af4;
+  --accent-gradient: linear-gradient(120deg,#7652c8 0%,#a16cda 55%,#e879b9 100%);
+  --shadow: 0 12px 30px rgba(0,0,0,.28);
+}
+body[data-palette="vibrant"] {
+  --bg-gradient: linear-gradient(135deg,#fff8e9 0%,#effaf7 52%,#edf4ff 100%);
+  --panel-bg: rgba(255,255,255,.97);
+  --panel-border: rgba(13,148,136,.20);
+  --bg-soft: rgba(13,148,136,.075);
+  --text-main: #203746;
+  --text-muted: #657d86;
+  --accent-pink: #f97316;
+  --accent-purple: #0d9488;
+  --accent-gradient: linear-gradient(120deg,#0d9488 0%,#2563eb 58%,#f97316 100%);
+  --shadow: 0 12px 30px rgba(20,92,96,.10);
+}
+body:not(.light-mode)[data-palette="vibrant"] {
+  --bg-gradient: linear-gradient(135deg,#10272e 0%,#123b43 52%,#183a58 100%);
+  --panel-bg: #193a43;
+  --panel-border: rgba(83,218,198,.22);
+  --bg-soft: rgba(83,218,198,.10);
+  --text-main: #effcfb;
+  --text-muted: #b6d5d3;
+  --accent-pink: #ff9a55;
+  --accent-purple: #55d4c1;
+  --accent-gradient: linear-gradient(120deg,#0d9488 0%,#327de2 58%,#f97316 100%);
+  --shadow: 0 12px 30px rgba(0,0,0,.28);
+}
+body[data-palette="bold"] {
+  --bg-gradient: linear-gradient(135deg,#f5f9df 0%,#f3edff 52%,#eaf7ff 100%);
+  --panel-bg: rgba(255,255,255,.97);
+  --panel-border: rgba(103,58,183,.20);
+  --bg-soft: rgba(103,58,183,.075);
+  --text-main: #302747;
+  --text-muted: #766b8e;
+  --accent-pink: #e94e9b;
+  --accent-purple: #673ab7;
+  --accent-gradient: linear-gradient(120deg,#673ab7 0%,#e94e9b 58%,#38bdf8 100%);
+  --shadow: 0 12px 30px rgba(74,51,120,.11);
+}
+body:not(.light-mode)[data-palette="bold"] {
+  --bg-gradient: linear-gradient(135deg,#1c1830 0%,#302044 52%,#19364a 100%);
+  --panel-bg: #2b2440;
+  --panel-border: rgba(205,151,255,.22);
+  --bg-soft: rgba(205,151,255,.10);
+  --text-main: #fbf7ff;
+  --text-muted: #d0c2df;
+  --accent-pink: #ff78b9;
+  --accent-purple: #bd9af6;
+  --accent-gradient: linear-gradient(120deg,#8054d6 0%,#e94e9b 58%,#38bdf8 100%);
+  --shadow: 0 12px 30px rgba(0,0,0,.28);
+}
+body[data-palette="violet"],
+body[data-palette="vibrant"],
+body[data-palette="bold"] {
+  background: var(--bg-gradient) !important;
+  background-image: var(--bg-gradient) !important;
+  background-attachment: fixed !important;
+  color: var(--text-main) !important;
+}
+body[data-palette="violet"] .settings-section-card,
+body[data-palette="vibrant"] .settings-section-card,
+body[data-palette="bold"] .settings-section-card {
+  background: var(--panel-bg);
+  color: var(--text-main);
+  border-color: var(--panel-border);
+  box-shadow: var(--shadow);
+}
+body[data-palette="violet"] .settings-section-heading p,
+body[data-palette="vibrant"] .settings-section-heading p,
+body[data-palette="bold"] .settings-section-heading p {
+  color: var(--text-muted);
+}
+body[data-palette="violet"] .settings-select-wrap select,
+body[data-palette="vibrant"] .settings-select-wrap select,
+body[data-palette="bold"] .settings-select-wrap select {
+  background: var(--panel-bg);
+  color: var(--text-main);
+  border-color: var(--panel-border);
+}
