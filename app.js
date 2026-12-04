@@ -5054,12 +5054,16 @@ function updateTimerDisplay() {
   digits.forEach((digit, index) => {
     const node = digitNodes[index];
     if (!node || node.dataset.value === digit) return;
+    const previousDigit = node.dataset.value;
     node.dataset.value = digit;
-    node.querySelectorAll(".timer-flip-value").forEach(part => { part.textContent = digit; });
+    node.querySelector(".timer-flip-top .timer-flip-value").textContent = digit;
+    node.querySelector(".timer-flip-bottom .timer-flip-value").textContent = digit;
+    const flapValue = node.querySelector(".timer-flip-flap .timer-flip-value");
+    flapValue.textContent = previousDigit;
     node.classList.remove("is-flipping");
     void node.offsetWidth;
     node.classList.add("is-flipping");
-    window.setTimeout(() => node.classList.remove("is-flipping"), 560);
+    window.setTimeout(() => { flapValue.textContent = digit; node.classList.remove("is-flipping"); }, 500);
   });
   display.setAttribute("aria-label", `${Math.floor(safeSeconds / 60)} دقيقة و${safeSeconds % 60} ثانية متبقية`);
 }
@@ -5252,7 +5256,7 @@ function renderManualQuizzes() {
     box.innerHTML = subjects.length ? subjects.map(subject => {
       const count = manualQuizzes.filter(q => String(q.subject || "عام") === subject).length;
       return `<button type="button" class="card-library-row" onclick="openManualQuizSubject('${escapeAttr(subject)}')">
-        <span class="card-library-row-icon">📁</span>
+        <span class="card-library-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></span>
         <span class="card-library-row-title">${escapeHTML(subject)}</span>
         <span class="card-library-row-count">${count} اختبار</span>
         <span class="card-library-chevron">‹</span>
@@ -5276,14 +5280,14 @@ function renderManualQuizzes() {
       .filter(([key]) => key !== "__unlinked__")
       .sort((a, b) => String(a[1].lecture?.name || "").localeCompare(String(b[1].lecture?.name || ""), "ar"))
       .map(([key, group]) => `<button type="button" class="card-library-row" onclick="openManualQuizLecture('${escapeAttr(key)}')">
-        <span class="card-library-row-icon">📄</span>
+        <span class="card-library-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v6h5M9 13h6M9 17h6"/></svg></span>
         <span class="card-library-row-title">${escapeHTML(group.lecture?.name || "محاضرة بلا عنوان")}</span>
         <span class="card-library-row-count">${group.quizzes.length} اختبار</span>
         <span class="card-library-chevron">‹</span>
       </button>`);
     const unlinked = groups.get("__unlinked__");
     if (unlinked) rows.push(`<button type="button" class="card-library-row" onclick="openManualQuizLecture('__unlinked__')">
-      <span class="card-library-row-icon">📚</span>
+      <span class="card-library-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h3v16H5zM11 4h3v16h-3zM17 4h3v16h-3z"/></svg></span>
       <span class="card-library-row-title">اختبارات غير مرتبطة بمحاضرة</span>
       <span class="card-library-row-count">${unlinked.quizzes.length} اختبار</span>
       <span class="card-library-chevron">‹</span>
