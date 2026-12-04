@@ -4751,3 +4751,43 @@ body {
 @media (max-width:760px) {
   .settings-backup-actions > * { width: 100%; text-align: center; }
 }
+
+
+
+/* MedStep visual refinement — Lucide-style inline icons and unified controls */
+.lucide-icon{display:block;width:1.15em;height:1.15em;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.main-nav-btn>.lucide-icon,.main-navigation .main-nav-btn svg{width:19px;height:19px;flex:0 0 19px}
+.home-metric-icon .lucide-icon{width:20px;height:20px}
+.analytics-kpi-icon .lucide-icon{width:19px;height:19px}
+.settings-section-icon .lucide-icon{width:21px;height:21px}
+.icon-btn>.lucide-icon{width:19px;height:19px}
+.settings-theme-icon .lucide-icon{width:17px;height:17px}
+.btn,.btn-small-ghost,.icon-btn,.main-nav-btn,.home-primary-action,.home-secondary-action,.home-text-link,.pdf-tool-icon{
+  -webkit-tap-highlight-color:transparent;
+  transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:3px solid color-mix(in srgb,var(--accent-purple) 48%,transparent);
+  outline-offset:2px;
+}
+.btn,.btn-small-ghost,.icon-btn,.main-nav-btn,.settings-theme-button{
+  border-radius:12px;
+}
+.btn{font-weight:750;letter-spacing:0}
+.btn:hover,.btn-small-ghost:hover,.icon-btn:hover,.main-nav-btn:hover{transform:translateY(-1px)}
+.card-panel,.home-metric-card,.home-progress-panel,.home-content-card,.analytics-panel,.settings-section-card{
+  border-radius:18px;
+}
+.home-metric-icon,.analytics-kpi-icon,.settings-section-icon{
+  display:inline-grid;place-items:center;
+}
+.home-metric-icon{border-radius:12px}
+.settings-section-icon{border-radius:12px}
+.section-head h2,.home-panel-heading h3,.analytics-panel-heading h3,.settings-section-heading h3{
+  letter-spacing:-.015em;
+}
+@media(max-width:600px){
+  .btn{min-height:42px}
+  .icon-btn{min-width:40px;min-height:40px}
+  .home-metric-icon{width:34px;height:34px}
+}
