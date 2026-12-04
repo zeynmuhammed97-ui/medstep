@@ -5731,3 +5731,58 @@ body.medstep-dialog-open { overflow:hidden; }
   .medstep-dialog-overlay { align-items:center; padding:14px; }
   .medstep-dialog { width:100%; padding:19px; border-radius:17px; }
 }
+
+
+/* Keep the lecture subject picker and its icon actions inside the tools panel. */
+.lecture-library-view .lecture-subject-edit-row{
+  display:flex;
+  align-items:center;
+  flex-wrap:nowrap;
+  gap:6px;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+}
+.lecture-library-view .lecture-subject-edit-row > .lecture-picker-trigger{
+  display:flex;
+  flex:1 1 0;
+  align-items:center;
+  justify-content:space-between;
+  width:auto;
+  min-width:0;
+  max-width:100%;
+  overflow:hidden;
+  white-space:nowrap;
+  box-sizing:border-box;
+}
+.lecture-library-view .lecture-subject-edit-row > select[hidden]{
+  display:none !important;
+}
+.lecture-library-view .lecture-subject-edit-row > .subject-action-buttons{
+  display:flex;
+  flex:0 0 auto;
+  width:auto;
+  min-width:max-content;
+  align-items:center;
+  gap:4px;
+}
+.lecture-library-view .lecture-subject-edit-row > .subject-action-buttons .subject-icon-action{
+  flex:0 0 32px;
+  width:32px;
+  min-width:32px;
+  max-width:32px;
+}
+@media(max-width:520px){
+  .lecture-library-view .lecture-subject-edit-row{
+    flex-direction:row;
+    flex-wrap:nowrap;
+  }
+  .lecture-library-view .lecture-subject-edit-row > .lecture-picker-trigger{
+    flex:1 1 0;
+  }
+  .lecture-library-view .lecture-subject-edit-row > .subject-action-buttons{
+    flex:0 0 auto;
+    width:auto;
+  }
+}
