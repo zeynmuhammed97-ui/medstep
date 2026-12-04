@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const ENGINE_VERSION = 7;
+  const ENGINE_VERSION = 8;
   const TERMINAL_PUNCTUATION = /[.!؟؛…»”'")\]\}]$/u;
   const WORD_START = /^[\p{L}\p{N}]/u;
   const WORD_END = /[\p{L}\p{N}]$/u;
@@ -126,6 +126,121 @@
     return { left: left, right: right, width: Math.max(0, right - left) };
   }
 
+  // Some PDFs expose Arabic text as one positioned glyph per PDF.js item.
+  // Rebuild those lines from geometry before structural classification.
+  function rebuildGlyphItems(positioned) {
+    const baselineLines = groupItemsIntoLines(positioned);
+    const rebuiltItems = [];
+    let rebuiltLineCount = 0;
+    let nextIndex = 0;
+
+    baselineLines.forEach(function (line) {
+      const arabicItems = line.items.filter(function (item) {
+        return /\\p{Script=Arabic}/u.test(item.text);
+      });
+      const singleGlyphCount = arabicItems.filter(function (item) {
+        const letters = item.text.replace(/\\p{M}/gu, "");
+        return Array.from(letters).length === 1;
+      }).length;
+      const glyphRatio = singleGlyphCount / Math.max(1, arabicItems.length);
+
+      if (arabicItems.length < 8 || glyphRatio < 0.58) {
+        line.items.forEach(function (item) {
+          item.index = nextIndex++;
+          rebuiltItems.push(item);
+        });
+        return;
+      }
+
+      rebuiltLineCount++;
+      const marks = line.items.filter(function (item) {
+        return /^\\p{M}+$/u.test(item.text);
+      });
+      const baseItems = line.items.filter(function (item) {
+        return !/^\\p{M}+$/u.test(item.text);
+      });
+
+      // Zero-width Arabic diacritics are often separate PDF.js items.
+      // Attach each to its nearest glyph before reversing the visual RTL run.
+      marks.forEach(function (mark) {
+        let nearest = null;
+        let distance = Infinity;
+        baseItems.forEach(function (base) {
+          const current = Math.abs((base.x + base.width / 2) - mark.x);
+          if (current < distance) {
+            distance = current;
+            nearest = base;
+          }
+        });
+        if (nearest && distance <= Math.max(4, nearest.fontSize * 0.65)) {
+          nearest.text += mark.text;
+        } else {
+          baseItems.push(mark);
+        }
+      });
+
+      const spatial = baseItems.slice().sort(function (a, b) {
+        return a.x - b.x || a.index - b.index;
+      });
+      const fontSize = median(spatial.map(function (item) { return item.fontSize; })) || 10;
+      const wordGap = Math.max(1.35, fontSize * 0.25);
+      const runs = [];
+      let run = null;
+
+      spatial.forEach(function (item) {
+        const right = item.x + item.width;
+        const gap = run ? item.x - run.right : Infinity;
+        const sameDirection = run && run.dir === item.dir;
+        if (!run || !sameDirection || gap > wordGap) {
+          run = {
+            dir: item.dir,
+            items: [item],
+            left: item.x,
+            right: right
+          };
+          runs.push(run);
+        } else {
+          run.items.push(item);
+          run.left = Math.min(run.left, item.x);
+          run.right = Math.max(run.right, right);
+        }
+      });
+
+      // Arabic lines are read from the rightmost run to the leftmost.
+      // Characters inside an Arabic glyph run are likewise reversed by x;
+      // Latin runs retain their normal left-to-right order.
+      runs.sort(function (a, b) {
+        return b.right - a.right || b.left - a.left;
+      });
+
+      runs.forEach(function (currentRun) {
+        const ordered = currentRun.items.slice().sort(function (a, b) {
+          return currentRun.dir === "rtl"
+            ? b.x - a.x || b.index - a.index
+            : a.x - b.x || a.index - b.index;
+        });
+        const text = ordered.map(function (item) { return item.text; }).join("");
+        if (!text) return;
+        rebuiltItems.push({
+          text: text,
+          x: currentRun.left,
+          y: median(currentRun.items.map(function (item) { return item.y; })),
+          width: Math.max(0, currentRun.right - currentRun.left),
+          height: Math.max.apply(null, currentRun.items.map(function (item) { return item.height; })),
+          fontSize: median(currentRun.items.map(function (item) { return item.fontSize; })) || fontSize,
+          fontName: currentRun.items[0].fontName,
+          fontFamily: currentRun.items[0].fontFamily,
+          bold: currentRun.items.some(function (item) { return item.bold; }),
+          dir: currentRun.dir,
+          hasEOL: currentRun.items.some(function (item) { return item.hasEOL; }),
+          index: nextIndex++
+        });
+      });
+    });
+
+    return { items: rebuiltItems, lineCount: rebuiltLineCount };
+  }
+
   function classifyLine(line, context) {
     const text = line.text;
     const trimmed = text.trim();
@@ -213,13 +328,15 @@
   }
 
   function extractPageLayout(items, styles, pageWidth) {
-    const positioned = (items || []).filter(function (item) {
+    const originalPositioned = (items || []).filter(function (item) {
       return item && typeof item.str === "string" && item.str.trim();
     }).map(function (item, index) {
       return itemMetrics(item, index, styles || {});
     });
-    if (!positioned.length) return { text: "", lines: [], stats: { itemCount: 0, lineCount: 0, headingCount: 0, bulletCount: 0 } };
+    if (!originalPositioned.length) return { text: "", lines: [], stats: { itemCount: 0, lineCount: 0, headingCount: 0, bulletCount: 0 } };
 
+    const rebuilt = rebuildGlyphItems(originalPositioned);
+    const positioned = rebuilt.items;
     const rawLines = groupItemsIntoLines(positioned).map(function (line) {
       line.text = joinLineItems(line.items);
       line.bounds = lineBounds(line);
@@ -356,7 +473,8 @@
         };
       }),
       stats: {
-        itemCount: positioned.length,
+        itemCount: originalPositioned.length,
+      reconstructedGlyphLines: rebuilt.lineCount,
         lineCount: rawLines.length,
         headingCount: headingCount,
         bulletCount: bulletCount,
