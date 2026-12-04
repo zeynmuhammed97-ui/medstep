@@ -5044,3 +5044,79 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
   .settings-thumbnail-preview { width: 100%; grid-template-columns: 92px 1fr; align-items: center; text-align: right; }
   .settings-thumbnail-preview img { width: 92px; height: 72px; }
 }
+
+
+/* MedStep lecture library: compact list layout */
+.lecture-library-view .card-panel{padding:clamp(12px,2vw,20px)}
+.lecture-library-view .section-head{margin-bottom:12px}
+.lecture-library-view .upload-dropzone{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  width:max-content;max-width:100%;min-height:42px;margin:0 0 14px;
+  padding:9px 16px;border:1px solid var(--accent-purple);
+  border-radius:11px;background:var(--accent-purple);color:#fff;
+  font-size:.84rem;font-weight:800;text-align:center;
+  box-shadow:0 3px 10px rgba(95,70,170,.12);
+}
+.lecture-library-view .upload-dropzone:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.lecture-library-view .lecture-library-tools{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(150px,.8fr);
+  align-items:end;gap:10px;margin:0 0 18px;padding:12px;
+  border:1px solid var(--panel-border);border-radius:13px;background:var(--bg-soft)
+}
+.lecture-library-view .lecture-library-tools .field-group{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0}
+.lecture-library-view .lecture-library-tools label{font-size:.76rem;font-weight:750;color:var(--text-muted)}
+.lecture-library-view .lecture-subject-edit-row{display:flex;gap:6px;min-width:0}
+.lecture-library-view .lecture-subject-edit-row select{flex:1 1 120px;min-width:0;width:100%}
+.lecture-library-view .subject-action-buttons{display:flex;gap:5px;flex-wrap:nowrap}
+.lecture-library-view .subject-action-buttons button{min-height:38px;padding:6px 9px;font-size:.73rem;white-space:nowrap}
+.lecture-library-view .lecture-library-tools input,
+.lecture-library-view .lecture-library-tools select{min-height:38px;padding:7px 10px;border-radius:9px;font-size:.82rem}
+.lecture-library-view .lecture-subject-group{margin:0 0 16px;padding:13px;border:1px solid var(--panel-border);border-radius:14px;background:var(--panel-bg)}
+.lecture-library-view .lecture-group-heading{margin-bottom:9px;padding-bottom:9px}
+.lecture-library-view .lecture-group-title{gap:9px}
+.lecture-library-view .lecture-subject-cover{width:42px;height:38px;flex-basis:42px;border-radius:9px}
+.lecture-library-view .lecture-group-heading h4{font-size:.9rem}
+.lecture-library-view .lecture-group-heading>span{font-size:.72rem}
+.lecture-library-view .lecture-group-items{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.lecture-library-view .lecture-folder-tile{
+  display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
+  gap:11px;width:100%;min-height:62px;padding:8px 10px;
+  border:1px solid var(--panel-border);border-radius:11px;
+  background:var(--bg-soft);text-align:right;transform:none
+}
+.lecture-library-view .lecture-folder-tile:hover,
+.lecture-library-view .lecture-folder-tile:focus-visible{
+  background:var(--panel-bg);border-color:var(--accent-purple);transform:none
+}
+.lecture-library-view .lecture-folder-icon{
+  display:block;width:40px;height:34px;flex:0 0 40px;filter:none
+}
+.lecture-library-view .lecture-file-thumbnail{
+  width:44px;height:40px;flex:0 0 44px;border-radius:8px
+}
+.lecture-library-view .lecture-folder-name{
+  flex:1;min-width:0;width:auto;display:block;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:.83rem;line-height:1.35;text-align:right
+}
+.lecture-library-view .lecture-folder-meta{
+  flex:0 0 auto;font-size:.68rem;white-space:nowrap
+}
+.lecture-library-view .lecture-folder-context{top:50%;transform:translateY(-50%)}
+.lecture-library-view .lecture-empty-state{padding:24px 12px}
+@media(max-width:760px){
+ .lecture-library-view .lecture-library-tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .lecture-library-view .lecture-library-tools .field-group:first-child{grid-column:1/-1}
+}
+@media(max-width:520px){
+ .lecture-library-view .card-panel{padding:11px}
+ .lecture-library-view .upload-dropzone{width:100%;min-height:40px;margin-bottom:11px}
+ .lecture-library-view .lecture-library-tools{grid-template-columns:minmax(0,1fr);gap:9px;padding:10px}
+ .lecture-library-view .lecture-library-tools .field-group:first-child{grid-column:auto}
+ .lecture-library-view .lecture-subject-edit-row{flex-direction:row;align-items:stretch}
+ .lecture-library-view .subject-action-buttons button{width:auto;min-width:0}
+ .lecture-library-view .lecture-subject-group{padding:10px;margin-bottom:11px}
+ .lecture-library-view .lecture-folder-tile{min-height:58px;padding:7px 8px}
+ .lecture-library-view .lecture-folder-icon{width:36px;height:31px;flex-basis:36px}
+ .lecture-library-view .lecture-file-thumbnail{width:40px;height:38px;flex-basis:40px}
+}
