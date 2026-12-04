@@ -37,6 +37,7 @@ function renderMedStepDialog() {
   if (cancel) cancel.hidden = item.kind === "alert";
   if (accept) accept.textContent = item.kind === "alert" ? "حسناً" : item.kind === "confirm" ? "تأكيد" : "حفظ";
   overlay.hidden = false;
+  overlay.setAttribute("aria-hidden", "false");
   document.body.classList.add("medstep-dialog-open");
   requestAnimationFrame(() => {
     if (item.kind === "prompt") input?.focus();
@@ -52,7 +53,10 @@ function resolveMedStepDialog(accepted) {
     : item.kind === "confirm" ? Boolean(accepted)
     : accepted ? (input?.value ?? "") : null;
   const overlay = document.getElementById("medStepDialogOverlay");
-  if (overlay) overlay.hidden = true;
+  if (overlay) {
+    overlay.hidden = true;
+    overlay.setAttribute("aria-hidden", "true");
+  }
   document.body.classList.remove("medstep-dialog-open");
   medStepDialogActive = null;
   item.resolve(result);
@@ -68,6 +72,9 @@ function medStepConfirm(message, title) {
 function medStepPrompt(message, defaultValue = "", options = {}) {
   return medStepDialog({ kind: "prompt", message, defaultValue, ...options });
 }
+window.medStepAlert = medStepAlert;
+window.medStepConfirm = medStepConfirm;
+window.medStepPrompt = medStepPrompt;
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && medStepDialogActive) {
