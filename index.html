@@ -168,24 +168,26 @@
       </div>
 
       <div class="header-actions">
-        <button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">▶ مراجعة البطاقات</button>
-        <button type="button" class="btn medstep-ai-launch-btn" onclick="openMedStepAI()">✦ MedStep AI</button>
-        <label class="palette-switch" for="paletteSelect"><span>الهوية</span><select id="paletteSelect" aria-label="اختيار الهوية اللونية" onchange="setMedStepPalette(this.value)"><option value="professional">الأزرق الطبي</option><option value="elegant">التوتي الطبي</option></select></label>
-        <button type="button" id="themeToggleBtn" class="icon-btn" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع">🌙</button>
+        <button type="button" id="mainNavigationToggle" class="icon-btn main-navigation-toggle" onclick="toggleMainNavigation()" title="فتح القائمة" aria-label="فتح القائمة" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">مراجعة البطاقات</button>
+        <button type="button" class="btn medstep-ai-launch-btn" onclick="openMedStepAI()">MedStep AI</button>
       </div>
     </header>
     <div class="workspace-layout">
-      <nav class="main-navigation" aria-label="التنقل الرئيسي">
-        <button type="button" class="main-nav-btn active" data-view="home" onclick="showAppView('home')">🏠 الرئيسية</button>
-        <button type="button" class="main-nav-btn" data-view="stats" onclick="showAppView('stats')">📊 الإحصائيات</button>
-        <button type="button" class="main-nav-btn" data-view="cards" onclick="showAppView('cards')">🗂️ البطاقات</button>
-        <button type="button" class="main-nav-btn" data-view="quizzes" onclick="showAppView('quizzes')">🧠 الاختبارات</button>
-        <button type="button" class="main-nav-btn" data-view="planner" onclick="showAppView('planner')">🗓️ مخطط الدراسة</button>
-        <button type="button" class="main-nav-btn" onclick="openDrawerTab('pdf')">📄 استخراج النصوص</button>
-        <button type="button" class="main-nav-btn" onclick="openDrawerTab('trans')">📚 المحاضرات والمترجم</button>
-      
+      <div class="main-navigation-backdrop" id="mainNavigationBackdrop" onclick="toggleMainNavigation(false)" aria-hidden="true"></div>
+      <nav class="main-navigation" id="mainNavigation" aria-label="التنقل الرئيسي">
+        <div class="main-navigation-heading"><span>مساحة الدراسة</span><button type="button" class="main-navigation-close" onclick="toggleMainNavigation(false)" aria-label="إغلاق القائمة">×</button></div>
+        <button type="button" class="main-nav-btn active" data-view="home" onclick="showAppView('home');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button>
+        <button type="button" class="main-nav-btn" data-view="stats" onclick="showAppView('stats');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M8 16v-5m5 5V7m5 9v-8"/></svg><span>الإحصائيات</span></button>
+        <button type="button" class="main-nav-btn" data-view="cards" onclick="showAppView('cards');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/></svg><span>البطاقات</span></button>
+        <button type="button" class="main-nav-btn" data-view="quizzes" onclick="showAppView('quizzes');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l1 2h3v15H4V6h3z"/><path d="m8 13 2.5 2.5L16 10"/></svg><span>الاختبارات</span></button>
+        <button type="button" class="main-nav-btn" data-view="planner" onclick="showAppView('planner');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><span>مخطط الدراسة</span></button>
+        <button type="button" class="main-nav-btn" onclick="openDrawerTab('pdf');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7m-7 4h7"/></svg><span>استخراج النصوص</span></button>
+        <button type="button" class="main-nav-btn" onclick="openDrawerTab('trans');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg><span>المحاضرات والمترجم</span></button>
         <details class="nav-backup-item">
-          <summary>🛡️ حماية التقدم الدراسي</summary>
+          <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span>حماية التقدم الدراسي</span></summary>
           <div class="nav-backup-content">
             <p>احفظ نسخة من بياناتك واستعدها عند الحاجة.</p>
             <div class="medstep-backup-info">
@@ -193,15 +195,17 @@
               <span>المحاضرات والبطاقات وسجل المراجعة والإعدادات ومخطط الدراسة والمواد.</span>
             </div>
             <div class="medstep-backup-actions">
-              <button type="button" class="btn btn-primary" onclick="exportFullMedStepBackup()">⬇ تنزيل نسخة احتياطية كاملة</button>
-              <label class="btn btn-ghost medstep-restore-label">⬆ استعادة نسخة احتياطية
+              <button type="button" class="btn btn-primary" onclick="exportFullMedStepBackup()">تنزيل نسخة احتياطية كاملة</button>
+              <label class="btn btn-ghost medstep-restore-label">استعادة نسخة احتياطية
                 <input type="file" accept=".json,application/json" onchange="importFullMedStepBackup(event)" hidden>
               </label>
             </div>
             <p id="medstepBackupStatus" class="quiz-settings-status" aria-live="polite">ننصحك بتنزيل نسخة احتياطية بعد كل جلسة دراسة مهمة.</p>
           </div>
         </details>
-</nav>
+        <div class="main-navigation-spacer"></div>
+        <button type="button" class="main-nav-btn settings-nav-btn" data-view="settings" onclick="showAppView('settings');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a7.7 7.7 0 0 1-1.5.9L16 21h-3l-.3-1.8a7.7 7.7 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7.7 7.7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a7.7 7.7 0 0 1 1.5-.9L13 8h3l.3 1.8a7.7 7.7 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7.7 7.7 0 0 1 0 1.5z"/></svg><span>الإعدادات</span></button>
+      </nav>
       <main class="workspace-main">
         <div id="homeView" class="app-view active">
           <section class="home-welcome-panel">
@@ -479,7 +483,35 @@
   <section id="smartPlannerSettings" class="spsettings-panel" aria-labelledby="smartPlannerSettingsTitle"></section>
 </div>
         </div>
-      </main>
+      
+        <section id="settingsView" class="app-view medstep-settings-view" aria-labelledby="settingsPageTitle">
+          <header class="settings-page-heading">
+            <span class="settings-eyebrow">MEDSTEP · PREFERENCES</span>
+            <h2 id="settingsPageTitle">الإعدادات</h2>
+            <p>خصص تجربة الدراسة بالطريقة التي تناسبك.</p>
+          </header>
+          <section class="settings-section-card" aria-labelledby="settingsAppearanceTitle">
+            <div class="settings-section-heading">
+              <span class="settings-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.5-3.3 1.7 1.7 0 0 1 1.3-2.8H18a3 3 0 0 0 3-3c0-5-4-8.9-9-8.9Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="11" cy="6.8" r="1"/><circle cx="16" cy="8" r="1"/></svg></span>
+              <div><h3 id="settingsAppearanceTitle">المظهر والألوان</h3><p>الخيارات الحالية للمظهر، وسيتم توسيعها في المرحلة التالية.</p></div>
+            </div>
+            <div class="settings-control-row">
+              <div><strong>الهوية اللونية الحالية</strong><small>اختر إحدى الهويتين المتاحتين حالياً.</small></div>
+              <label class="settings-select-wrap" for="paletteSelect"><span class="sr-only">اختيار الهوية اللونية</span><select id="paletteSelect" aria-label="اختيار الهوية اللونية" onchange="setMedStepPalette(this.value)"><option value="professional">الأزرق الطبي</option><option value="elegant">التوتي الطبي</option></select></label>
+            </div>
+            <div class="settings-control-row">
+              <div><strong>الوضع الفاتح والداكن</strong><small>بدّل بين الوضعين حسب راحتك.</small></div>
+              <button type="button" id="themeToggleBtn" class="settings-theme-button" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع"><span class="settings-theme-icon" aria-hidden="true">◐</span><span class="settings-theme-label">تبديل المظهر</span></button>
+            </div>
+          </section>
+          <section class="settings-section-card settings-coming-next">
+            <div class="settings-section-heading">
+              <span class="settings-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="9" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="19" r="2"/></svg></span>
+              <div><h3>المزيد من التخصيص قريباً</h3><p>سنضيف إعدادات الخطوط والقراءة وتفضيلات الدراسة والبيانات ضمن هذه الصفحة، بعد مراجعة الخيارات الموجودة حالياً للحفاظ عليها.</p></div>
+            </div>
+          </section>
+        </section>
+</main>
     </div></div>
 
 
