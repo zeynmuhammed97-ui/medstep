@@ -4954,3 +4954,14 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
  .home-minimal-links button{min-height:45px}
  .home-minimal-stats-row{gap:9px 17px}
 }
+
+
+/* Keep the home plan overview as inline text, not a dashboard card. */
+.home-minimal-stats{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.home-minimal-stats h3{margin:0 0 8px;font-size:.84rem;font-weight:650;color:var(--text-muted)}
+.home-minimal-stats-row{gap:7px 22px}
+.home-minimal-stats-row article{gap:5px}
+.home-minimal-stats-row strong{font-size:.9rem;font-weight:700}
+.home-minimal-stats-row span{font-size:.74rem}
+.lecture-library-view>.card-panel{width:100%;min-width:0}
+.lecture-library-view .lecture-library-tools{margin-top:16px}
