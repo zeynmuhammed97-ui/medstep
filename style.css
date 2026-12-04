@@ -5402,3 +5402,133 @@ body:not(.light-mode) .lecture-library-view .lecture-folder-delete{color:#f87171
 
 /* Use the PDF reader's confirmation design for lecture deletion, centered over the app. */
 .lecture-delete-confirm{position:fixed;inset:0;z-index:10000}
+
+
+/* Refined lecture details: compact file action, coming-soon summary, and collapsed More panel. */
+.lecture-details-hero-compact{
+  display:grid;
+  grid-template-columns:42px minmax(0,1fr) auto;
+  align-items:center;
+  gap:11px;
+  padding:11px 13px;
+  border-radius:13px;
+  background:var(--panel-bg);
+}
+.lecture-details-hero-compact .lecture-details-file-icon{
+  width:40px;
+  height:40px;
+  border:1px solid var(--panel-border);
+  border-radius:10px;
+  font-size:1.25rem;
+}
+.lecture-details-hero-compact .lecture-details-title h3{
+  margin:0 0 3px;
+  font-size:.91rem;
+  line-height:1.45;
+}
+.lecture-details-hero-compact .lecture-details-title p{
+  font-size:.71rem;
+  line-height:1.4;
+}
+.lecture-open-file-button{
+  min-height:35px;
+  padding:7px 12px;
+  border-radius:9px;
+  font-size:.78rem;
+  white-space:nowrap;
+  box-shadow:none;
+}
+.lecture-open-file-button:disabled{opacity:.55;cursor:not-allowed}
+.lecture-summary-coming-soon{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-height:52px;
+  padding:9px 13px;
+  border:1px solid var(--panel-border);
+  border-radius:12px;
+  background:var(--bg-soft);
+}
+.lecture-summary-coming-soon>div{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.lecture-summary-coming-soon strong{font-size:.83rem;color:var(--text-main)}
+.lecture-summary-coming-soon small{font-size:.71rem;color:var(--text-muted)}
+.lecture-summary-coming-soon button{
+  min-width:68px;
+  min-height:29px;
+  padding:4px 10px;
+  border:1px solid var(--panel-border);
+  border-radius:8px;
+  background:var(--panel-bg);
+  color:var(--text-muted);
+  font:inherit;
+  font-size:.72rem;
+  font-weight:750;
+  cursor:not-allowed;
+  opacity:1;
+}
+.lecture-more-disclosure{
+  overflow:hidden;
+  border:1px solid var(--panel-border);
+  border-radius:13px;
+  background:var(--panel-bg);
+}
+.lecture-more-disclosure>summary{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-height:54px;
+  padding:10px 14px;
+  cursor:pointer;
+  list-style:none;
+}
+.lecture-more-disclosure>summary::-webkit-details-marker{display:none}
+.lecture-more-disclosure>summary>span:first-child{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+}
+.lecture-more-disclosure>summary strong{font-size:.87rem;color:var(--text-main)}
+.lecture-more-disclosure>summary small{font-size:.72rem;color:var(--text-muted)}
+.lecture-more-disclosure[open]>summary{
+  border-bottom:1px solid var(--panel-border);
+  background:var(--bg-soft);
+}
+.lecture-more-disclosure[open]>.lecture-summary-chevron{transform:rotate(180deg)}
+.lecture-more-content{
+  display:grid;
+  gap:10px;
+  padding:11px;
+}
+.lecture-more-content .lecture-details-quick-actions,
+.lecture-more-content .lecture-related-links{
+  margin:0;
+  padding:11px;
+  border-radius:10px;
+}
+.lecture-more-content .lecture-details-quick-actions .lecture-workflow-actions button{
+  min-height:40px;
+  padding:7px 8px;
+  border-radius:9px;
+}
+.lecture-more-content .lecture-related-link-grid button{padding:8px 9px}
+@media(max-width:520px){
+  .lecture-details-hero-compact{
+    grid-template-columns:36px minmax(0,1fr);
+    gap:9px;
+    padding:10px;
+  }
+  .lecture-details-hero-compact .lecture-details-file-icon{width:36px;height:36px}
+  .lecture-details-hero-compact .lecture-open-file-button{
+    grid-column:1/-1;
+    width:100%;
+    min-height:36px;
+  }
+  .lecture-summary-coming-soon{min-height:49px;padding:8px 10px}
+  .lecture-more-content{padding:9px}
+}
