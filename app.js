@@ -2242,6 +2242,11 @@ function switchTab(tab) {
 }
 
 function openDrawerTab(tab) {
+  if (tab === "lect") {
+    showAppView("lectures");
+    return;
+  }
+
   if (tab === "pdf") {
     openPdfExtractor();
     return;
@@ -5585,7 +5590,7 @@ function renderHomeDashboard() {
 }
 
 function resumeHomeLecture(id) {
-  openDrawerTab("lect");
+  showAppView("lectures");
   openLectureDetails(id);
 }
 
@@ -5613,6 +5618,7 @@ function showAppView(viewName) {
   }
   const views = {
     home: document.getElementById("homeView"),
+    lectures: document.getElementById("lecturesView"),
     stats: document.getElementById("statsView"),
     cards: document.getElementById("cardsView"),
     quizzes: document.getElementById("quizzesView"),
