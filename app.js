@@ -5605,6 +5605,12 @@ function toggleMainNavigation(force) {
 }
 
 function showAppView(viewName) {
+  // Close the mobile navigation drawer before switching the visible workspace.
+  if (window.matchMedia("(max-width: 760px)").matches) {
+    document.body.classList.remove("main-nav-open");
+    const navigationToggle = document.getElementById("mainNavigationToggle");
+    if (navigationToggle) navigationToggle.setAttribute("aria-expanded", "false");
+  }
   const views = {
     home: document.getElementById("homeView"),
     stats: document.getElementById("statsView"),
