@@ -5018,3 +5018,29 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
 @media (max-width: 520px) {
   .lecture-subject-cover { width: 54px; height: 48px; flex-basis: 54px; }
 }
+
+
+/* Per-lecture thumbnail controls and display */
+.lecture-file-thumbnail {
+  width: 76px;
+  height: 62px;
+  flex: 0 0 76px;
+  object-fit: cover;
+  border-radius: 11px;
+  border: 1px solid var(--panel-border);
+  background: var(--bg-soft);
+}
+.settings-lecture-thumbnail-control { align-items: flex-start; gap: 16px; }
+.settings-lecture-thumbnail-fields { display: grid; gap: 10px; flex: 1; min-width: 0; }
+.settings-lecture-thumbnail-fields select { width: 100%; min-width: 0; }
+.settings-thumbnail-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.settings-thumbnail-upload { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.settings-thumbnail-preview { width: 112px; flex: 0 0 112px; display: grid; gap: 6px; text-align: center; color: var(--text-muted); font-size: .72rem; }
+.settings-thumbnail-preview[hidden] { display: none !important; }
+.settings-thumbnail-preview img { width: 112px; height: 86px; object-fit: cover; border-radius: 12px; border: 1px solid var(--panel-border); }
+@media (max-width: 520px) {
+  .lecture-file-thumbnail { width: 62px; height: 54px; flex-basis: 62px; }
+  .settings-lecture-thumbnail-control { flex-direction: column; }
+  .settings-thumbnail-preview { width: 100%; grid-template-columns: 92px 1fr; align-items: center; text-align: right; }
+  .settings-thumbnail-preview img { width: 92px; height: 72px; }
+}
