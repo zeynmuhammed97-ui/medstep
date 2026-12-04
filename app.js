@@ -5804,6 +5804,8 @@ function showAppView(viewName) {
     settings: document.getElementById("settingsView")
   };
   if (!views[viewName]) return;
+  if (viewName !== "stats") document.getElementById("lectureRelatedResultsPanel")?.remove();
+  if (viewName !== "planner") document.getElementById("lectureRelatedTasksPanel")?.remove();
   const animatedPageViews = new Set(["lectures", "cards", "quizzes", "planner"]);
   Object.entries(views).forEach(([name, element]) => {
     if (!element) return;
