@@ -9,7 +9,7 @@
   const $ = id => document.getElementById(id);
   const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function plans(){ try { const x=JSON.parse(localStorage.getItem(KEY)); return Array.isArray(x)?x:[]; } catch(_){ return []; } }
-  function save(list){ try { localStorage.setItem(KEY,JSON.stringify(list)); return true; } catch(_){ alert("تعذّر حفظ التغييرات. تحقق من مساحة التخزين."); return false; } }
+  function save(list){ try { localStorage.setItem(KEY,JSON.stringify(list)); return true; } catch(_){ window.medStepAlert("تعذّر حفظ التغييرات. تحقق من مساحة التخزين."); return false; } }
   function current(id){ return plans().find(p=>String(p.id)===String(id)); }
   function update(id,fn){ const all=plans(), p=all.find(x=>String(x.id)===String(id)); if(!p)return false; fn(p); const ok=save(all); if(ok)window.renderSmartPlannerAnalytics?.(); return ok; }
   function dateLabel(value){ if(!value)return "بلا موعد"; const d=new Date(value+"T00:00:00"); return Number.isNaN(d.getTime())?value:d.toLocaleDateString("ar",{weekday:"short",day:"numeric",month:"short"}); }
@@ -57,12 +57,12 @@
       if(ok){root.dataset.editing="";renderWorkflow(id);}
     });
     $("spwCancelEdit")?.addEventListener("click",()=>{root.dataset.editing="";renderWorkflow(id);});
-    root.querySelectorAll("[data-spw-action]").forEach(btn=>btn.addEventListener("click",()=>{
+    root.querySelectorAll("[data-spw-action]").forEach(btn=>btn.addEventListener("click",async()=>{
       const taskId=btn.dataset.id,action=btn.dataset.spwAction;
       if(action==="start"){startTimer(id,taskId);return;}
       if(action==="edit"){root.dataset.editing=taskId;renderWorkflow(id);return;}
       if(action==="toggle"){update(id,p=>{const t=p.tasks.find(x=>String(x.id)===taskId);if(t){t.completed=!t.completed;if(t.completed)p.lastActivityAt=new Date().toISOString();}});window.smartPlannerOnTaskChanged?.(id,taskId);renderWorkflow(id);return;}
-      if(action==="delete"&&confirm("حذف هذه المهمة؟")){update(id,p=>{p.tasks=p.tasks.filter(x=>String(x.id)!==taskId);});renderWorkflow(id);}
+      if(action==="delete"&&await window.medStepConfirm("حذف هذه المهمة؟")){update(id,p=>{p.tasks=p.tasks.filter(x=>String(x.id)!==taskId);});renderWorkflow(id);}
     }));
     $("spwPause")?.addEventListener("click",togglePause);
     $("spwFinish")?.addEventListener("click",finishTimer);
@@ -74,15 +74,15 @@
     }));
   }
   function clamp(v,min,max){return Math.max(min,Math.min(max,Number(v)||min));}
-  function startTimer(planId,taskId){
-    if(timer){if(!confirm("هناك مؤقّت قيد التشغيل. هل تريد إنهاءه وبدء جلسة جديدة؟"))return;finishTimer();}
+  async function startTimer(planId,taskId){
+    if(timer){if(!(await window.medStepConfirm("هناك مؤقّت قيد التشغيل. هل تريد إنهاءه وبدء جلسة جديدة؟")))return;finishTimer();}
     const p=current(planId),task=p?.tasks?.find(t=>String(t.id)===String(taskId));if(!task)return;
     const minutes=clamp($("spwStudyLength")?.value||p.settings?.studyMinutes||50,15,120);
     timer={planId:String(planId),taskId:String(taskId),taskTitle:task.title,mode:"study",startedAt:Date.now(),targetSeconds:Math.max(1,minutes*60),pausedSeconds:0,pausedAt:null,alerted:false};
     persistTimer();renderWorkflow(planId);startTick();
   }
-  function startBreak(planId,type){
-    if(timer){if(!confirm("إنهاء المؤقّت الحالي وبدء الاستراحة؟"))return;finishTimer();}
+  async function startBreak(planId,type){
+    if(timer){if(!(await window.medStepConfirm("إنهاء المؤقّت الحالي وبدء الاستراحة؟")))return;finishTimer();}
     const p=current(planId),minutes=clamp(type==="long"?$("spwLongLength")?.value||p?.settings?.longBreakMinutes||25:$("spwShortLength")?.value||p?.settings?.shortBreakMinutes||10,type==="long"?10:5,type==="long"?60:30);
     timer={planId:String(planId),taskId:"",taskTitle:type==="long"?"استراحة طويلة":"استراحة قصيرة",mode:"break",startedAt:Date.now(),targetSeconds:minutes*60,pausedSeconds:0,pausedAt:null,alerted:false};
     persistTimer();renderWorkflow(planId);startTick();
