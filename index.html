@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261205-subject-covers1" />
+  <link rel="stylesheet" href="style.css?v=20261205-lecture-file-thumbnails1" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -569,6 +569,27 @@
             </div>
             <p class="settings-help-text">تتضمن النسخة بيانات MedStep المحفوظة على هذا الجهاز. احتفظ بها في مكان آمن.</p>
           </section>
+          <section class="settings-section-card" aria-labelledby="settingsLectureThumbnailTitle">
+            <div class="settings-section-heading">
+              <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span>
+              <div><h3 id="settingsLectureThumbnailTitle">صور المحاضرات المصغّرة</h3><p>اختر صورة مستقلة لكل ملف محاضرة، ويمكنك تغييرها أو إزالتها متى شئت.</p></div>
+            </div>
+            <div class="settings-control-row settings-lecture-thumbnail-control">
+              <div class="settings-lecture-thumbnail-fields">
+                <label for="settingsLectureThumbnailSelect"><strong>المحاضرة</strong></label>
+                <select id="settingsLectureThumbnailSelect" onchange="updateLectureThumbnailPreview()"><option value="">اختر محاضرة</option></select>
+                <div class="settings-thumbnail-actions">
+                  <label class="btn btn-primary settings-thumbnail-upload">إضافة / تغيير الصورة<input id="settingsLectureThumbnailInput" type="file" accept="image/*" onchange="handleLectureThumbnailSelect(event)" hidden></label>
+                  <button type="button" id="settingsLectureThumbnailClear" class="btn btn-ghost" onclick="clearLectureThumbnail()" disabled>إلغاء الصورة</button>
+                </div>
+              </div>
+              <div id="settingsLectureThumbnailPreviewWrap" class="settings-thumbnail-preview" hidden>
+                <img id="settingsLectureThumbnailPreview" alt="معاينة الصورة المصغّرة">
+                <small>معاينة الصورة الحالية</small>
+              </div>
+            </div>
+            <p class="settings-help-text">تُحفظ الصورة بحجم مصغّر على هذا الجهاز لتقليل مساحة التخزين.</p>
+          </section>
           <section class="settings-section-card" aria-labelledby="settingsAboutTitle">
             <div class="settings-section-heading">
               <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
@@ -689,7 +710,7 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261205-subject-covers1"></script>
+  <script src="app.js?v=20261205-lecture-file-thumbnails1"></script>
   <script src="medstep-ai-engine.js?v=20261203-45"></script>
   <script src="medstep-ai-layout-engine.js?v=20261204-05"></script>
   <script src="smart-planner.js?v=20261202-05"></script>
