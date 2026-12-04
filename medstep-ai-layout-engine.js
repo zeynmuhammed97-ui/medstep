@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const ENGINE_VERSION = 11;
+  const ENGINE_VERSION = 12;
   const TERMINAL_PUNCTUATION = /[.!؟؛…»”'")\]\}]$/u;
   const WORD_START = /^[\p{L}\p{N}]/u;
   const WORD_END = /[\p{L}\p{N}]$/u;
@@ -360,7 +360,7 @@
     // A short line ending with a colon is a strong structural title signal,
     // even when the PDF uses the body font and has no separate dash marker.
     if (length <= 110 && /[:：]\s*$/u.test(trimmed)) {
-      headingScore += 1.25;
+      headingScore += 0.65;
       signals.push("colon-title");
     }
 
