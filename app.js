@@ -1,4 +1,82 @@
 
+/* MedStep in-app dialogs: replace browser alert/prompt/confirm UI */
+const medStepDialogQueue = [];
+let medStepDialogActive = null;
+
+function medStepDialog(config) {
+  return new Promise(resolve => {
+    medStepDialogQueue.push({ ...config, resolve });
+    renderMedStepDialog();
+  });
+}
+
+function renderMedStepDialog() {
+  if (medStepDialogActive || !medStepDialogQueue.length) return;
+  const overlay = document.getElementById("medStepDialogOverlay");
+  if (!overlay) {
+    const item = medStepDialogQueue.shift();
+    item.resolve(item.kind === "confirm" ? false : item.kind === "prompt" ? null : undefined);
+    renderMedStepDialog();
+    return;
+  }
+  medStepDialogActive = medStepDialogQueue.shift();
+  const item = medStepDialogActive;
+  const title = document.getElementById("medStepDialogTitle");
+  const message = document.getElementById("medStepDialogMessage");
+  const input = document.getElementById("medStepDialogInput");
+  const cancel = document.getElementById("medStepDialogCancel");
+  const accept = document.getElementById("medStepDialogAccept");
+  if (title) title.textContent = item.title || (item.kind === "alert" ? "تنبيه من MedStep" : item.kind === "confirm" ? "تأكيد الإجراء" : "إدخال البيانات");
+  if (message) message.textContent = String(item.message || "");
+  if (input) {
+    input.hidden = item.kind !== "prompt";
+    input.value = item.defaultValue || "";
+    input.placeholder = item.placeholder || "";
+    input.setAttribute("aria-label", item.inputLabel || "إدخال النص");
+  }
+  if (cancel) cancel.hidden = item.kind === "alert";
+  if (accept) accept.textContent = item.kind === "alert" ? "حسناً" : item.kind === "confirm" ? "تأكيد" : "حفظ";
+  overlay.hidden = false;
+  document.body.classList.add("medstep-dialog-open");
+  requestAnimationFrame(() => {
+    if (item.kind === "prompt") input?.focus();
+    else accept?.focus();
+  });
+}
+
+function resolveMedStepDialog(accepted) {
+  if (!medStepDialogActive) return;
+  const item = medStepDialogActive;
+  const input = document.getElementById("medStepDialogInput");
+  const result = item.kind === "alert" ? undefined
+    : item.kind === "confirm" ? Boolean(accepted)
+    : accepted ? (input?.value ?? "") : null;
+  const overlay = document.getElementById("medStepDialogOverlay");
+  if (overlay) overlay.hidden = true;
+  document.body.classList.remove("medstep-dialog-open");
+  medStepDialogActive = null;
+  item.resolve(result);
+  Promise.resolve().then(renderMedStepDialog);
+}
+
+function medStepAlert(message, title) {
+  return medStepDialog({ kind: "alert", message, title });
+}
+function medStepConfirm(message, title) {
+  return medStepDialog({ kind: "confirm", message, title });
+}
+function medStepPrompt(message, defaultValue = "", options = {}) {
+  return medStepDialog({ kind: "prompt", message, defaultValue, ...options });
+}
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && medStepDialogActive) {
+    event.preventDefault();
+    resolveMedStepDialog(false);
+  }
+});
+
+
 const STORAGE_KEYS = {
   cards: "medstep_cards",
   lectures: "medstep_lectures",
@@ -142,17 +220,17 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeLectureSubjectPicker();
 });
 
-function addLectureSubject() {
+async function addLectureSubject() {
   const select = document.getElementById("lectureSubjectInput");
   if (!select) return;
-  const entered = prompt("اكتب اسم مادة المحاضرات الجديدة:");
+  const entered = await medStepPrompt("اكتب اسم مادة المحاضرات الجديدة:", "", { title: "إضافة مادة جديدة", placeholder: "اسم المادة", inputLabel: "اسم المادة" });
   if (entered === null) return;
   const name = entered.trim();
-  if (!name) { alert("اسم المادة لا يمكن أن يكون فارغاً."); return; }
+  if (!name) { medStepAlert("اسم المادة لا يمكن أن يكون فارغاً."); return; }
   const existing = [...new Set([...lectureSubjectNames, ...lectures.map(item => item.subject || "غير مصنف")])]
     .find(item => item.toLocaleLowerCase("ar") === name.toLocaleLowerCase("ar"));
   if (existing) {
-    alert("هذه المادة موجودة بالفعل.");
+    medStepAlert("هذه المادة موجودة بالفعل.");
     renderLectureSubjectOptions();
     select.value = existing;
     return;
@@ -162,29 +240,29 @@ function addLectureSubject() {
   try { localStorage.setItem("medstep_lecture_subject_names", JSON.stringify(lectureSubjectNames)); }
   catch (error) {
     lectureSubjectNames = previousNames;
-    alert("تعذّر حفظ المادة. تحقق من مساحة التخزين في المتصفح.");
+    medStepAlert("تعذّر حفظ المادة. تحقق من مساحة التخزين في المتصفح.");
     return;
   }
   renderLectureSubjectOptions();
   select.value = name;
 }
 
-function renameLectureSubject() {
+async function renameLectureSubject() {
   const select = document.getElementById("lectureSubjectInput");
   if (!select) return;
 
   const oldName = select.value;
   if (!oldName) {
-    alert("اختر مادة أولاً.");
+    medStepAlert("اختر مادة أولاً.");
     return;
   }
 
-  const entered = prompt("اكتب الاسم الجديد للمادة:", oldName);
+  const entered = await medStepPrompt("اكتب الاسم الجديد للمادة:", oldName, { title: "تعديل اسم المادة", placeholder: "اسم المادة", inputLabel: "اسم المادة" });
   if (entered === null) return;
 
   const cleanName = entered.trim();
   if (!cleanName) {
-    alert("اسم المادة لا يمكن أن يكون فارغاً.");
+    medStepAlert("اسم المادة لا يمكن أن يكون فارغاً.");
     return;
   }
   if (cleanName === oldName) return;
@@ -198,7 +276,7 @@ function renameLectureSubject() {
     name !== oldName && String(name).toLocaleLowerCase("ar") === normalized
   );
   if (duplicate) {
-    alert("يوجد مادة بهذا الاسم بالفعل.");
+    medStepAlert("يوجد مادة بهذا الاسم بالفعل.");
     return;
   }
 
@@ -228,7 +306,7 @@ function renameLectureSubject() {
       if (previousAliasesStorage === null) localStorage.removeItem(aliasesKey);
       else localStorage.setItem(aliasesKey, previousAliasesStorage);
     } catch (restoreError) {}
-    alert("تعذّر حفظ اسم المادة. لم يتم تغيير البيانات.");
+    medStepAlert("تعذّر حفظ اسم المادة. لم يتم تغيير البيانات.");
     return;
   }
 
@@ -439,7 +517,7 @@ function saveToStorage() {
 
     return true;
   } catch (e) {
-    alert(
+    medStepAlert(
       "تعذّر حفظ البطاقات: قد تكون مساحة التخزين المحلية ممتلئة (خصوصاً بسبب الصور)."
     );
 
@@ -970,7 +1048,7 @@ function saveLecturesToStorage() {
 
     return true;
   } catch (e) {
-    alert("تعذّر حفظ قائمة المحاضرات بسبب امتلاء مساحة التخزين.");
+    medStepAlert("تعذّر حفظ قائمة المحاضرات بسبب امتلاء مساحة التخزين.");
     return false;
   }
 }
@@ -985,7 +1063,7 @@ function handleCardImageSelect(event) {
   if (!file) return;
 
   if (!file.type.startsWith("image/")) {
-    alert("يرجى اختيار صورة صالحة.");
+    medStepAlert("يرجى اختيار صورة صالحة.");
     event.target.value = "";
     return;
   }
@@ -1025,7 +1103,7 @@ function handleCardImageSelect(event) {
     };
 
     img.onerror = function () {
-      alert("تعذّر قراءة الصورة المختارة.");
+      medStepAlert("تعذّر قراءة الصورة المختارة.");
     };
 
     img.src = e.target.result;
@@ -1451,16 +1529,16 @@ function syncManualQuizSubjectFromLecture() {
   if (!lecture) return;
   renderManualQuizSubjectOptions(resolveLectureSubject(lecture.subject || "غير مصنف"));
 }
-function addSubjectFromSelect(selectId) {
+async function addSubjectFromSelect(selectId) {
   const select = document.getElementById(selectId);
   if (!select) return;
-  const entered = prompt("اكتب اسم المادة الجديدة:");
+  const entered = await medStepPrompt("اكتب اسم المادة الجديدة:", "", { title: "إضافة مادة جديدة", placeholder: "اسم المادة", inputLabel: "اسم المادة" });
   if (entered === null) return;
   const name = entered.trim();
-  if (!name) { alert("اسم المادة لا يمكن أن يكون فارغاً."); return; }
+  if (!name) { medStepAlert("اسم المادة لا يمكن أن يكون فارغاً."); return; }
   const existing = subjectNames.find(item => item.toLocaleLowerCase("ar") === name.toLocaleLowerCase("ar"));
   if (existing) {
-    alert("هذه المادة موجودة بالفعل.");
+    medStepAlert("هذه المادة موجودة بالفعل.");
     renderCardSubjectOptions(existing);
     renderManualQuizSubjectOptions(existing);
     return;
@@ -1470,7 +1548,7 @@ function addSubjectFromSelect(selectId) {
   try { localStorage.setItem(SUBJECTS_STORAGE_KEY, JSON.stringify(subjectNames)); }
   catch (error) {
     subjectNames = previousNames;
-    alert("تعذّر حفظ المادة. تحقق من مساحة التخزين في المتصفح.");
+    medStepAlert("تعذّر حفظ المادة. تحقق من مساحة التخزين في المتصفح.");
     return;
   }
   renderCardSubjectOptions(name);
@@ -1481,16 +1559,16 @@ function addSubjectFromSelect(selectId) {
   if (target) target.value = name;
 }
 
-function renameSubjectFromSelect(selectId) {
+async function renameSubjectFromSelect(selectId) {
   const select = document.getElementById(selectId);
   if (!select) return;
   const oldName = select.value;
-  const newName = prompt("اكتب الاسم الجديد للمادة:", oldName);
+  const newName = await medStepPrompt("اكتب الاسم الجديد للمادة:", oldName, { title: "تعديل اسم المادة", placeholder: "اسم المادة", inputLabel: "اسم المادة" });
   if (newName === null) return;
   const cleanName = newName.trim();
-  if (!cleanName) { alert("اسم المادة لا يمكن أن يكون فارغاً."); return; }
+  if (!cleanName) { medStepAlert("اسم المادة لا يمكن أن يكون فارغاً."); return; }
   if (cleanName === oldName) return;
-  if (subjectNames.includes(cleanName)) { alert("يوجد مادة بهذا الاسم بالفعل."); return; }
+  if (subjectNames.includes(cleanName)) { medStepAlert("يوجد مادة بهذا الاسم بالفعل."); return; }
 
   const previousCards = cards;
   const previousNames = [...subjectNames];
@@ -1514,7 +1592,7 @@ function renameSubjectFromSelect(selectId) {
   } catch (error) {
     cards = previousCards; subjectNames = previousNames;
     if (previousQuizzes) manualQuizzes = previousQuizzes;
-    alert("تعذّر حفظ أسماء المواد في هذا المتصفح."); return;
+    medStepAlert("تعذّر حفظ أسماء المواد في هذا المتصفح."); return;
   }
   if (!saveToStorage()) {
     cards = previousCards; subjectNames = previousNames;
@@ -1528,7 +1606,7 @@ function renameSubjectFromSelect(selectId) {
   renderManualQuizSubjectOptions(cleanName);
   renderSubjects(); renderCards(); initQuizSetup();
   if (typeof renderManualQuizzes === "function") renderManualQuizzes();
-  alert("تم تعديل اسم المادة بنجاح.");
+  medStepAlert("تم تعديل اسم المادة بنجاح.");
 }
 
 function renameSelectedSubject() { renameSubjectFromSelect("subject"); }
@@ -1550,13 +1628,13 @@ function saveCard() {
     : null;
 
   if (selectedLecture && resolveLectureSubject(selectedLecture.subject || "غير مصنف") !== resolveLectureSubject(s)) {
-    alert("المحاضرة المختارة لا تتبع المادة المحددة. اختر المحاضرة من القائمة مجدداً.");
+    medStepAlert("المحاضرة المختارة لا تتبع المادة المحددة. اختر المحاضرة من القائمة مجدداً.");
     renderCardLectureOptions();
     return;
   }
 
   if (!q || !a) {
-    alert("املأ السؤال والجواب!");
+    medStepAlert("املأ السؤال والجواب!");
     return;
   }
 
@@ -1589,8 +1667,8 @@ function saveCard() {
   aEl.value = "";
 }
 
-function deleteCard(id) {
-  if (!confirm("تأكيد الحذف؟")) return;
+async function deleteCard(id) {
+  if (!(await medStepConfirm("هل تريد حذف هذه البطاقة؟"))) return;
 
   const previousCards = [...cards];
 
@@ -1642,7 +1720,7 @@ function importFullMedStepBackup(event) {
   const status = document.getElementById("medstepBackupStatus");
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = function(loadEvent) {
+  reader.onload = async function(loadEvent) {
     let previous = {};
     let changed = false;
     try {
@@ -1654,7 +1732,7 @@ function importFullMedStepBackup(event) {
       const entries = Object.entries(backup.data);
       if (!entries.length || entries.some(([key, value]) =>
         !key.startsWith("medstep_") || typeof value !== "string")) throw new Error("invalid data");
-      if (!confirm("استعادة هذه النسخة ستستبدل بيانات MedStep الحالية بالبيانات الموجودة في الملف. هل تريد المتابعة؟")) {
+      if (!(await medStepConfirm("استعادة هذه النسخة ستستبدل بيانات MedStep الحالية بالبيانات الموجودة في الملف. هل تريد المتابعة؟", "تأكيد استعادة النسخة الاحتياطية"))) {
         if (status) status.textContent = "تم إلغاء الاستعادة. بياناتك الحالية لم تتغير.";
         return;
       }
@@ -1666,7 +1744,7 @@ function importFullMedStepBackup(event) {
       changed = true;
       for (const [key, value] of entries) localStorage.setItem(key, value);
       if (status) status.textContent = "تمت استعادة البيانات. سيتم تحديث الصفحة لتحميل تقدمك.";
-      alert("تمت استعادة نسخة MedStep الاحتياطية بنجاح. ستُحدّث الصفحة الآن.");
+      medStepAlert("تمت استعادة نسخة MedStep الاحتياطية بنجاح. ستُحدّث الصفحة الآن.");
       window.location.reload();
     } catch (error) {
       console.error("MedStep backup import error:", error);
@@ -1680,7 +1758,7 @@ function importFullMedStepBackup(event) {
         } catch (rollbackError) { console.error("MedStep backup rollback error:", rollbackError); }
       }
       if (status) status.textContent = "تعذّرت استعادة النسخة. تحقق من أن الملف نسخة MedStep صحيحة.";
-      alert("تعذّرت استعادة النسخة الاحتياطية. لم يتم اعتماد الملف.");
+      medStepAlert("تعذّرت استعادة النسخة الاحتياطية. لم يتم اعتماد الملف.");
     } finally {
       event.target.value = "";
     }
@@ -1733,7 +1811,7 @@ function importCardsJSON(event) {
         );
 
       if (!imported) {
-        alert("ملف النسخة الاحتياطية غير صالح.");
+        medStepAlert("ملف النسخة الاحتياطية غير صالح.");
         return;
       }
 
@@ -1776,13 +1854,13 @@ function importCardsJSON(event) {
       renderSubjects();
       renderCards();
 
-      alert(
+      medStepAlert(
         `تم استيراد ${normalized.length} بطاقة بنجاح.`
       );
 
     } catch (err) {
       console.error(err);
-      alert("تعذّر قراءة ملف JSON.");
+      medStepAlert("تعذّر قراءة ملف JSON.");
     } finally {
       event.target.value = "";
     }
@@ -1802,7 +1880,7 @@ async function startReview() {
   if (!reviewSection || !box) return;
 
   if (cards.length === 0) {
-    alert("لا توجد بطاقات للمراجعة. أضف بعض البطاقات أولاً.");
+    medStepAlert("لا توجد بطاقات للمراجعة. أضف بعض البطاقات أولاً.");
     return;
   }
 
@@ -2230,7 +2308,7 @@ updateCardStats();
 
     isRatingCard = false;
 
-    alert(
+    medStepAlert(
       "حدث خطأ أثناء تحديث موعد البطاقة. لم يتم اعتماد التقييم."
     );
 
@@ -2757,17 +2835,17 @@ function openLecture(id) {
   const targetUrl = lecture.sessionUrl || sessionLectureUrls.get(String(lecture.id)) || lecture.dataUrl;
   if (!targetUrl) {
     const reason = lecture.openError ? "\nسبب الخطأ: " + lecture.openError : "";
-    alert("تعذّر فتح الملف حالياً. لم يتوفر رابط صالح للملف." + reason + "\nأعد اختيار الملف من جهازك.");
+    medStepAlert("تعذّر فتح الملف حالياً. لم يتوفر رابط صالح للملف." + reason + "\nأعد اختيار الملف من جهازك.");
     return;
   }
   if (!String(lecture.type || "").includes("pdf") && !/\.pdf($|[?#])/i.test(lecture.name || "")) {
     const viewer = window.open("about:blank", "_blank");
     if (!viewer) {
-      alert("المتصفح منع فتح الملف. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.");
+      medStepAlert("المتصفح منع فتح الملف. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.");
       return;
     }
     try { viewer.location.href = targetUrl; }
-    catch (error) { viewer.close(); alert("تعذّر فتح الملف: " + (error?.message || error)); }
+    catch (error) { viewer.close(); medStepAlert("تعذّر فتح الملف: " + (error?.message || error)); }
     return;
   }
   openLectureReader(lecture, targetUrl);
@@ -2834,7 +2912,7 @@ function togglePdfReaderNotes(force) {
 function openLectureReader(lecture, source) {
   const modal = document.getElementById("pdfReaderModal");
   if (!modal || !window.pdfjsLib) {
-    alert("تعذّر تشغيل قارئ PDF. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
+    medStepAlert("تعذّر تشغيل قارئ PDF. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
     return;
   }
   closeLectureDetails();
@@ -3425,9 +3503,9 @@ function renderPdfReaderTextBoxes() {
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", finish, { once: true });
     });
-    el.addEventListener("dblclick", event => {
+    el.addEventListener("dblclick", async event => {
       if (event.target === moveHandle || event.target === content) return;
-      if (confirm("حذف مربع النص؟")) {
+      if (await medStepConfirm("هل تريد حذف مربع النص؟")) {
         updateCurrentPdfReaderRecord(record => { record.textBoxes = (record.textBoxes || []).filter(box => box.id !== item.id); });
         renderPdfReaderTextBoxes();
       }
@@ -3723,8 +3801,8 @@ function jumpToPdfReaderPage(page) {
   activePdfReader.page = page;
   renderPdfReaderPage();
 }
-function deletePdfReaderNote(id) {
-  if (!activePdfReader || !confirm("هل تريد حذف هذا التعليق؟")) return;
+async function deletePdfReaderNote(id) {
+  if (!activePdfReader || !(await medStepConfirm("هل تريد حذف هذا التعليق؟"))) return;
   updateCurrentPdfReaderRecord(record => { record.notes = (record.notes || []).filter(item => String(item.id) !== String(id)); });
   updatePdfReaderNotesList();
   applyPdfReaderMarks();
@@ -3835,7 +3913,7 @@ function getLectureSummaries() {
 function saveLectureSummary(lectureId) {
   const input = document.getElementById("lectureSummaryInput"), status = document.getElementById("lectureSummaryStatus"), savedAt = document.getElementById("lectureSummarySavedAt");
   if (!input || !lectures.some(item => String(item.id) === String(lectureId))) return;
-  try { const summaries = getLectureSummaries(), value = input.value.trim(); if (value) summaries[String(lectureId)] = { text: value, updatedAt: new Date().toISOString() }; else delete summaries[String(lectureId)]; localStorage.setItem("medstep_lecture_summaries", JSON.stringify(summaries)); if (status) status.textContent = "تم الحفظ"; if (savedAt) savedAt.textContent = value ? "آخر حفظ: " + new Date(summaries[String(lectureId)].updatedAt).toLocaleString("ar") : "تم حذف الملخص الفارغ"; } catch (error) { if (status) status.textContent = "تعذر الحفظ"; alert("تعذّر حفظ الملخص. تحقق من مساحة التخزين في المتصفح."); }
+  try { const summaries = getLectureSummaries(), value = input.value.trim(); if (value) summaries[String(lectureId)] = { text: value, updatedAt: new Date().toISOString() }; else delete summaries[String(lectureId)]; localStorage.setItem("medstep_lecture_summaries", JSON.stringify(summaries)); if (status) status.textContent = "تم الحفظ"; if (savedAt) savedAt.textContent = value ? "آخر حفظ: " + new Date(summaries[String(lectureId)].updatedAt).toLocaleString("ar") : "تم حذف الملخص الفارغ"; } catch (error) { if (status) status.textContent = "تعذر الحفظ"; medStepAlert("تعذّر حفظ الملخص. تحقق من مساحة التخزين في المتصفح."); }
 }
 function prepareLectureAction(action, lectureId) {
   const lecture = lectures.find(item => String(item.id) === String(lectureId)); if (!lecture) return; const subject = resolveLectureSubject(lecture.subject || "غير مصنف");
@@ -3862,7 +3940,7 @@ function toggleLectureStudyStep(lectureId, step) {
     localStorage.setItem("medstep_lecture_steps", JSON.stringify(allSteps));
     renderLectureDetails();
   } catch (error) {
-    alert("تعذّر حفظ تقدم المحاضرة في هذا المتصفح.");
+    medStepAlert("تعذّر حفظ تقدم المحاضرة في هذا المتصفح.");
   }
 }
 
@@ -4529,7 +4607,7 @@ function handleLectureThumbnailSelect(event) {
   const lectureId = document.getElementById("settingsLectureThumbnailSelect")?.value;
   if (!file || !lectureId) return;
   if (!file.type.startsWith("image/")) {
-    alert("يرجى اختيار صورة صالحة.");
+    medStepAlert("يرجى اختيار صورة صالحة.");
     event.target.value = "";
     return;
   }
@@ -4543,7 +4621,7 @@ function handleLectureThumbnailSelect(event) {
       canvas.width = Math.max(1, Math.round(img.width * scale));
       canvas.height = Math.max(1, Math.round(img.height * scale));
       const ctx = canvas.getContext("2d");
-      if (!ctx) { alert("تعذّر تجهيز الصورة."); return; }
+      if (!ctx) { medStepAlert("تعذّر تجهيز الصورة."); return; }
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL("image/jpeg", 0.68);
       const previous = [...lectures];
@@ -4555,10 +4633,10 @@ function handleLectureThumbnailSelect(event) {
       updateLectureThumbnailPreview();
       if (event.target) event.target.value = "";
     };
-    img.onerror = () => alert("تعذّرت قراءة الصورة المختارة.");
+    img.onerror = () => medStepAlert("تعذّرت قراءة الصورة المختارة.");
     img.src = e.target.result;
   };
-  reader.onerror = () => alert("تعذّر قراءة ملف الصورة.");
+  reader.onerror = () => medStepAlert("تعذّر قراءة ملف الصورة.");
   reader.readAsDataURL(file);
 }
 
@@ -4801,11 +4879,11 @@ async function setMedStepNotifications(enabled) {
     medStepPreferences.notifications = false;
   } else if (!("Notification" in window)) {
     medStepPreferences.notifications = false;
-    alert("هذا المتصفح لا يدعم إشعارات الويب.");
+    medStepAlert("هذا المتصفح لا يدعم إشعارات الويب.");
   } else {
     const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
     medStepPreferences.notifications = permission === "granted";
-    if (!medStepPreferences.notifications) alert("لم يتم منح إذن الإشعارات. يمكنك تغييره من إعدادات المتصفح.");
+    if (!medStepPreferences.notifications) medStepAlert("لم يتم منح إذن الإشعارات. يمكنك تغييره من إعدادات المتصفح.");
   }
   try { localStorage.setItem(STORAGE_KEYS.preferences,JSON.stringify(medStepPreferences)); } catch (error) {}
   applyMedStepPreferences();
@@ -4813,11 +4891,11 @@ async function setMedStepNotifications(enabled) {
 
 async function sendMedStepTestNotification() {
   if (!("Notification" in window) || !("serviceWorker" in navigator)) {
-    alert("هذا المتصفح لا يدعم إشعارات الويب المطلوبة. جرّب فتح MedStep في Chrome.");
+    medStepAlert("هذا المتصفح لا يدعم إشعارات الويب المطلوبة. جرّب فتح MedStep في Chrome.");
     return;
   }
   if (Notification.permission !== "granted" || !medStepPreferences.notifications) {
-    alert("فعّل السماح بإشعارات المتصفح أولاً.");
+    medStepAlert("فعّل السماح بإشعارات المتصفح أولاً.");
     return;
   }
   try {
@@ -4831,7 +4909,7 @@ async function sendMedStepTestNotification() {
     });
   } catch (error) {
     console.error("MedStep notification error:", error);
-    alert("تعذّر إرسال الإشعار. تأكد من فتح الموقع في Chrome وأنه غير محظور من إعدادات الهاتف.");
+    medStepAlert("تعذّر إرسال الإشعار. تأكد من فتح الموقع في Chrome وأنه غير محظور من إعدادات الهاتف.");
   }
 }
 
@@ -4956,7 +5034,7 @@ function toggleTimer() {
       stopTimerInterval();
       seconds = (isBreakMode ? 5 : 25) * 60;
       updateTimerDisplay();
-      alert(finishedBreak ? "☕ انتهت الراحة!" : "⏰ انتهت الجلسة!");
+      medStepAlert(finishedBreak ? "☕ انتهت الراحة!" : "⏰ انتهت الجلسة!");
     }
   }, 250);
 }
@@ -5032,7 +5110,7 @@ let manualAnswerLocked = false;
 
 function persistManualQuizzes() {
   try { localStorage.setItem(MANUAL_QUIZZES_KEY, JSON.stringify(manualQuizzes)); return true; }
-  catch (error) { alert("تعذّر حفظ الاختبار. قد تكون مساحة التخزين ممتلئة."); return false; }
+  catch (error) { medStepAlert("تعذّر حفظ الاختبار. قد تكون مساحة التخزين ممتلئة."); return false; }
 }
 function addManualQuestion() {
   const prompt = document.getElementById("manualQuestionText").value.trim();
@@ -5164,7 +5242,7 @@ function renderManualQuizzes() {
     return '<article class="manual-quiz-card"><div><span class="manual-quiz-subject">'+escapeHTML(q.subject || "عام")+'</span><h4>'+escapeHTML(q.title)+'</h4>'+lectureLabel+'<p>'+q.questions.length+' سؤال</p></div><div class="manual-quiz-actions"><button type="button" class="btn btn-primary" onclick="startManualQuiz(&quot;'+escapeAttr(q.id)+'&quot;)">ابدأ الاختبار</button><button type="button" class="btn-small-ghost" onclick="deleteManualQuiz(&quot;'+escapeAttr(q.id)+'&quot;)">حذف</button></div></article>';
   }).join("") : '<p class="card-library-empty">لا توجد اختبارات في هذا القسم.</p>';
 }
-function deleteManualQuiz(id) { if(!confirm("هل تريد حذف هذا الاختبار؟"))return;const old=manualQuizzes;manualQuizzes=manualQuizzes.filter(q=>String(q.id)!==String(id));if(!persistManualQuizzes())manualQuizzes=old;renderManualQuizzes(); }
+async async function deleteManualQuiz(id) { if(!(await medStepConfirm("هل تريد حذف هذا الاختبار؟")))return;const old=manualQuizzes;manualQuizzes=manualQuizzes.filter(q=>String(q.id)!==String(id));if(!persistManualQuizzes())manualQuizzes=old;renderManualQuizzes(); }
 function startManualQuiz(id) {
   const quiz = manualQuizzes.find(item => String(item.id) === String(id));
   if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) return;
@@ -5195,7 +5273,7 @@ function startFocusQuiz(quiz, source) {
     && ["a","b","c","d"].includes(q.correctOption)
   );
   if (!validQuestions.length) {
-    alert("لا توجد أسئلة صالحة لبدء الاختبار.");
+    medStepAlert("لا توجد أسئلة صالحة لبدء الاختبار.");
     return;
   }
 
@@ -5331,9 +5409,9 @@ function returnToLectureAfterQuiz(lectureId) {
   else showAppView("quizzes");
 }
 
-function closeFocusQuiz(askConfirm) {
+async function closeFocusQuiz(askConfirm) {
   if (!focusQuiz) return;
-  if (askConfirm && !confirm("هل تريد إنهاء الاختبار والعودة؟")) return;
+  if (askConfirm && !(await medStepConfirm("هل تريد إنهاء الاختبار والعودة؟", "إنهاء الاختبار"))) return;
   stopTimerInterval();
   restoreTimerControls();
   document.body.classList.remove("quiz-mode");
@@ -5379,7 +5457,7 @@ function saveStudyPlan() {
     localStorage.setItem(STORAGE_KEYS.studyPlan, JSON.stringify(studyPlan));
     return true;
   } catch (error) {
-    alert("تعذّر حفظ مخطط الدراسة في هذا المتصفح. لم يتم اعتماد التغيير.");
+    medStepAlert("تعذّر حفظ مخطط الدراسة في هذا المتصفح. لم يتم اعتماد التغيير.");
     return false;
   }
 }
@@ -6121,7 +6199,7 @@ function medStepAICopyDiagnostic() {
 function medStepAIDownloadDiagnostic() {
   const data = window.medStepAIDiagnosticData;
   if (!data) {
-    alert("شغّل التشخيص أولاً حتى يصبح الملف جاهزاً.");
+    medStepAlert("شغّل التشخيص أولاً حتى يصبح الملف جاهزاً.");
     return;
   }
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
