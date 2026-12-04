@@ -4534,48 +4534,26 @@ let lectureSuppressNextClick = false;
 
 function closeLectureDeleteMenus(except = null) {
   document.querySelectorAll(".lecture-folder-tile.menu-open").forEach(tile => {
-    if (tile !== except) tile.classList.remove("menu-open");
+    if (tile !== except) {
+      tile.classList.remove("menu-open");
+      tile.querySelector(".lecture-folder-menu-trigger")?.setAttribute("aria-expanded", "false");
+    }
   });
 }
 
-function showLectureDeleteMenu(event) {
+function toggleLectureActions(event) {
   event.preventDefault();
   event.stopPropagation();
-  cancelLectureLongPress();
-  const tile = event.currentTarget;
-  closeLectureDeleteMenus(tile);
-  tile.classList.add("menu-open");
-}
-
-function startLectureLongPress(event) {
-  if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
-  const tile = event.currentTarget;
+  const tile = event.currentTarget.closest(".lecture-folder-tile");
   if (!tile) return;
-  cancelLectureLongPress();
-  lectureLongPressTimer = setTimeout(() => {
-    lectureSuppressNextClick = true;
-    closeLectureDeleteMenus(tile);
-    tile.classList.add("menu-open");
-    if (navigator.vibrate) navigator.vibrate(25);
-    lectureLongPressTimer = null;
-  }, 560);
-}
-
-function cancelLectureLongPress() {
-  if (lectureLongPressTimer) {
-    clearTimeout(lectureLongPressTimer);
-    lectureLongPressTimer = null;
-  }
+  const willOpen = !tile.classList.contains("menu-open");
+  closeLectureDeleteMenus(tile);
+  tile.classList.toggle("menu-open", willOpen);
+  event.currentTarget.setAttribute("aria-expanded", String(willOpen));
 }
 
 function handleLectureTileClick(event, id) {
-  if (lectureSuppressNextClick) {
-    lectureSuppressNextClick = false;
-    event.preventDefault();
-    event.stopPropagation();
-    return;
-  }
-  if (event.target.closest(".lecture-folder-context")) return;
+  if (event.target.closest(".lecture-folder-context, .lecture-folder-menu-trigger")) return;
   closeLectureDeleteMenus();
   openLectureDetails(id);
 }
@@ -4731,11 +4709,7 @@ function renderLectures() {
             aria-label="فتح محاضرة ${escapeAttr(lec.name)}"
             onclick="handleLectureTileClick(event, '${escapeAttr(lec.id)}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleLectureTileClick(event,'${escapeAttr(lec.id)}')}"
-            onpointerdown="startLectureLongPress(event, '${escapeAttr(lec.id)}')"
-            onpointerup="cancelLectureLongPress()"
-            onpointerleave="cancelLectureLongPress()"
-            onpointercancel="cancelLectureLongPress()"
-            oncontextmenu="showLectureDeleteMenu(event)">
+            >
             ${lec.thumbnailDataUrl
               ? `<img class="lecture-file-thumbnail" src="${lec.thumbnailDataUrl}" alt="صورة مصغرة لمحاضرة ${escapeAttr(lec.name)}" loading="lazy">`
               : `<svg class="lecture-folder-icon" viewBox="0 0 112 88" aria-hidden="true">
@@ -4754,8 +4728,14 @@ function renderLectures() {
             </svg>`}
             <span class="lecture-folder-name" title="${escapeAttr(lec.name)}">${escapeHTML(lec.name)}</span>
             <span class="lecture-folder-meta">${escapeHTML(lec.sizeKB)} KB</span>
+            <button type="button" class="lecture-folder-menu-trigger" aria-label="خيارات ${escapeAttr(lec.name)}" aria-haspopup="true" aria-expanded="false" title="خيارات المحاضرة" onclick="toggleLectureActions(event)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="19" r="1.6" fill="currentColor"/></svg>
+            </button>
             <div class="lecture-folder-context" role="group" aria-label="خيارات المحاضرة">
-              <button type="button" class="lecture-folder-delete" aria-label="حذف المحاضرة" title="حذف المحاضرة" onclick="event.stopPropagation();deleteLecture('${escapeAttr(lec.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg></button>
+              <button type="button" class="lecture-folder-delete" onclick="event.stopPropagation();deleteLecture('${escapeAttr(lec.id)}')">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>
+                <span>حذف المحاضرة</span>
+              </button>
             </div>
           </article>
         `).join("")}
