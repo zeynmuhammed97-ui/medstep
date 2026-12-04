@@ -5671,7 +5671,9 @@ async function medStepAIRunExtractionDiagnostic() {
 
     const sections = [
       "تم إنشاء تقرير التشخيص وحفظ نسخة مؤقتة في KV لمدة 10 دقائق.",
-      "رابط التقرير (صالح لمدة 10 دقائق):",
+      saved.githubSaved ? "تم أيضاً حفظ نسخة دائمة في مستودع GitHub الخاص." : "لم يتم حفظ نسخة GitHub: " + (saved.githubError || "سبب غير محدد."),
+      saved.githubUrl ? "رابط نسخة GitHub: " + saved.githubUrl : "",
+      "رابط التقرير المؤقت (صالح لمدة 10 دقائق):",
       saved.reportUrl,
       "",
       "إذا تعذرت قراءة الرابط، اضغط «تنزيل ملف التشخيص» وارفع الملف هنا.",
