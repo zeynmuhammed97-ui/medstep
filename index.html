@@ -221,6 +221,12 @@
             <div class="home-welcome-mark" aria-hidden="true"><span>✚</span><small>LEARN · REVIEW · GROW</small></div>
           </section>
 
+          <section class="smart-planner-stats" aria-label="ملخص الخطط">
+    <article><span>الخطط النشطة</span><strong id="smartPlanActiveCount">0</strong></article>
+    <article><span>المحاضرات المرتبطة</span><strong id="smartPlanLectureCount">0</strong></article>
+    <article><span>الخطط المكتملة</span><strong id="smartPlanCompletedCount">0</strong></article>
+  </section>
+
           <section class="home-shortcuts-section" aria-label="روابط سريعة">
             <div class="home-simple-heading"><h3>روابط سريعة</h3><span aria-hidden="true">✦</span></div>
             <div class="home-shortcuts-grid">
@@ -243,13 +249,9 @@
             </div>
           </section>
 
-          <section class="home-content-card home-resume-card home-resume-simple">
-            <div class="home-panel-heading">
-              <div><span class="home-section-eyebrow">CONTINUE LEARNING</span><h3>تابع دراستك</h3></div>
-              <span class="home-resume-icon" aria-hidden="true">↗</span>
-            </div>
+          <section class="home-resume-simple" aria-label="متابعة الدراسة">
+            <div class="home-resume-heading"><span class="home-resume-heading-icon" aria-hidden="true">↗</span><h3>تابع من حيث توقفت</h3></div>
             <div id="homeRecentLecture" class="home-recent-lecture"></div>
-            <button type="button" class="home-library-link" onclick="openDrawerTab('lect')">استعراض مكتبة المحاضرات <span>←</span></button>
           </section>
           <section id="reviewSection" class="card-panel review-section" style="display: none;">
       <div class="section-head">
@@ -258,12 +260,7 @@
       </div>
       <div id="reviewBox"></div>
     </section>
-    <section class="card-panel">
-      <div class="section-head">
-        <h2>🗂️ المواد</h2>
-      </div>
-      <div id="subjectsSlider" class="subjects-slider"></div>
-    </section></div>
+</div>
         <div id="statsView" class="app-view"><section id="statsSection" class="card-panel stats-section">
       <div class="analytics-hero">
         <div class="analytics-hero-heading">
@@ -454,11 +451,7 @@
     </div>
     <div class="smart-planner-hero-mark" aria-hidden="true"><span>✦</span><small>PLAN · STUDY · REVIEW</small></div>
   </section>
-  <section class="smart-planner-stats" aria-label="ملخص الخطط">
-    <article><span>الخطط النشطة</span><strong id="smartPlanActiveCount">0</strong></article>
-    <article><span>المحاضرات المرتبطة</span><strong id="smartPlanLectureCount">0</strong></article>
-    <article><span>الخطط المكتملة</span><strong id="smartPlanCompletedCount">0</strong></article>
-  </section>
+
   <section class="smart-planner-create-panel">
     <div class="smart-planner-section-heading">
       <div><span class="smart-planner-eyebrow">GET STARTED</span><h3>إنشاء خطة جديدة</h3><p>ستبدأ الخطة فارغة، ويمكنك إضافة المحاضرات إليها الآن أو لاحقاً.</p></div>
