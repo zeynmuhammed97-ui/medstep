@@ -1228,7 +1228,7 @@ function renderCardLibraryFolders(box) {
       const count = cards.filter(card => String(card.subject || "عام") === subject).length;
       return `
         <button type="button" class="card-library-row card-library-subject" onclick="openCardSubject('${escapeAttr(subject)}')">
-          <span class="card-library-row-icon">📁</span>
+          <span class="card-library-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></span>
           <span class="card-library-row-title">${escapeHTML(subject)}</span>
           <span class="card-library-row-count">${count} بطاقة</span>
           <span class="card-library-chevron">‹</span>
@@ -1254,7 +1254,7 @@ function renderCardLibraryFolders(box) {
     .forEach(([key, group]) => {
       rows.push(`
         <button type="button" class="card-library-row" onclick="openCardLecture('${escapeAttr(key)}')">
-          <span class="card-library-row-icon">📄</span>
+          <span class="card-library-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v6h5M9 13h6M9 17h6"/></svg></span>
           <span class="card-library-row-title">${escapeHTML(group.lecture?.name || "محاضرة بلا عنوان")}</span>
           <span class="card-library-row-count">${group.cards.length} بطاقة</span>
           <span class="card-library-chevron">‹</span>
@@ -1266,7 +1266,7 @@ function renderCardLibraryFolders(box) {
   if (unlinked?.cards.length) {
     rows.push(`
       <button type="button" class="card-library-row" onclick="openCardLecture('__unlinked__')">
-        <span class="card-library-row-icon">📂</span>
+        <span class="card-library-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 11h18"/></svg></span>
         <span class="card-library-row-title">بطاقات غير مرتبطة بمحاضرة</span>
         <span class="card-library-row-count">${unlinked.cards.length} بطاقة</span>
         <span class="card-library-chevron">‹</span>
@@ -1330,7 +1330,7 @@ function renderCards() {
   filteredCards.forEach(card => {
     const linkedLecture = lectures.find(lecture => String(lecture.id) === String(card.lectureId || ""));
     const lectureTagHtml = linkedLecture
-      ? `<div class="card-lecture-tag" title="${escapeAttr(linkedLecture.name || "محاضرة بلا عنوان")}">📖 ${escapeHTML(linkedLecture.name || "محاضرة بلا عنوان")}</div>`
+      ? `<div class="card-lecture-tag" title="${escapeAttr(linkedLecture.name || "محاضرة بلا عنوان")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21Z"/><path d="M4 5.5v15.5M8 7h8M8 11h8"/></svg>${escapeHTML(linkedLecture.name || "محاضرة بلا عنوان")}</div>`
       : "";
     const imgHtml = card.image
       ? `<img src="${escapeAttr(card.image)}" style="max-width:100%;max-height:85px;border-radius:8px;margin-bottom:6px;object-fit:contain;" alt="صورة البطاقة">`
@@ -1341,8 +1341,8 @@ function renderCards() {
         <div class="flip-card-inner">
           <div class="flip-card-front">
             <div class="card-top">
-              <span class="card-subject">📚 ${escapeHTML(card.subject)}</span>
-              <span>👆 اضغط للقلب</span>
+              <span class="card-subject"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21Z"/><path d="M4 5.5v15.5M8 7h8M8 11h8"/></svg>${escapeHTML(card.subject)}</span>
+              <span class="card-flip-hint">اضغط لعرض الجواب</span>
             </div>
             ${lectureTagHtml}
             <div class="card-question">${imgHtml}${escapeHTML(card.question)}</div>
@@ -1351,7 +1351,7 @@ function renderCards() {
             </div>
           </div>
           <div class="flip-card-back">
-            <div class="card-top"><span>💡 الجواب</span><span>👆 اضغط للعودة</span></div>
+            <div class="card-top"><span class="card-answer-label">الجواب</span><span class="card-flip-hint">اضغط للعودة</span></div>
             <div class="card-answer">${escapeHTML(card.answer)}</div>
           </div>
         </div>
@@ -1618,6 +1618,24 @@ async function renameSubjectFromSelect(selectId) {
 
 function renameSelectedSubject() { renameSubjectFromSelect("subject"); }
 function renameManualQuizSubject() { renameSubjectFromSelect("manualQuizSubject"); }
+function openCardAddModal() {
+  const modal = document.getElementById("cardAddModal");
+  if (!modal) return;
+  modal.hidden = false;
+  modal.setAttribute("aria-hidden", "false");
+  document.body.classList.add("card-add-modal-open");
+  document.getElementById("question")?.focus();
+}
+
+function closeCardAddModal() {
+  const modal = document.getElementById("cardAddModal");
+  if (!modal) return;
+  modal.hidden = true;
+  modal.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("card-add-modal-open");
+  document.getElementById("openCardAddButton")?.focus();
+}
+
 function saveCard() {
   const qEl = document.getElementById("question");
   const aEl = document.getElementById("answer");
@@ -1672,6 +1690,7 @@ function saveCard() {
 
   qEl.value = "";
   aEl.value = "";
+  closeCardAddModal();
 }
 
 async function deleteCard(id) {
@@ -5025,20 +5044,31 @@ function toggleMinimizeTimer() {
 
 function updateTimerDisplay() {
   const display = document.getElementById("timerDisplay");
-
   if (!display) return;
-
   const safeSeconds = Math.max(0, seconds);
+  const digits = [...(Math.floor(safeSeconds / 60).toString().padStart(2, "0") + (safeSeconds % 60).toString().padStart(2, "0"))];
+  if (!display.querySelector(".timer-flip-digit")) {
+    display.innerHTML = digits.map((digit, index) => (index === 2 ? '<span class="timer-flip-separator" aria-hidden="true">:</span>' : "") + createTimerFlipDigit(digit)).join("");
+  }
+  const digitNodes = display.querySelectorAll(".timer-flip-digit");
+  digits.forEach((digit, index) => {
+    const node = digitNodes[index];
+    if (!node || node.dataset.value === digit) return;
+    node.dataset.value = digit;
+    node.querySelectorAll(".timer-flip-value").forEach(part => { part.textContent = digit; });
+    node.classList.remove("is-flipping");
+    void node.offsetWidth;
+    node.classList.add("is-flipping");
+    window.setTimeout(() => node.classList.remove("is-flipping"), 560);
+  });
+  display.setAttribute("aria-label", `${Math.floor(safeSeconds / 60)} دقيقة و${safeSeconds % 60} ثانية متبقية`);
+}
 
-  const m = Math.floor(safeSeconds / 60)
-    .toString()
-    .padStart(2, "0");
-
-  const s = (safeSeconds % 60)
-    .toString()
-    .padStart(2, "0");
-
-  display.textContent = `${m}:${s}`;
+function createTimerFlipDigit(value) {
+  return `<span class="timer-flip-digit" data-value="${value}" aria-hidden="true">` +
+    `<span class="timer-flip-top"><span class="timer-flip-value">${value}</span></span>` +
+    `<span class="timer-flip-bottom"><span class="timer-flip-value">${value}</span></span>` +
+    `<span class="timer-flip-flap"><span class="timer-flip-value">${value}</span></span></span>`;
 }
 
 function stopTimerInterval() {
