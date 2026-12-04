@@ -4395,10 +4395,11 @@ function showLectureDeleteMenu(event) {
 
 function startLectureLongPress(event) {
   if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
+  const tile = event.currentTarget;
+  if (!tile) return;
   cancelLectureLongPress();
   lectureLongPressTimer = setTimeout(() => {
     lectureSuppressNextClick = true;
-    const tile = event.currentTarget;
     closeLectureDeleteMenus(tile);
     tile.classList.add("menu-open");
     if (navigator.vibrate) navigator.vibrate(25);
