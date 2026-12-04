@@ -89,6 +89,7 @@ async function uploadDiagnosticToGitHub(report, env) {
   const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
   const headers = {
     "Accept": "application/vnd.github+json",
+    "User-Agent": "MedStep-Diagnostics",
     "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
     "X-GitHub-Api-Version": "2022-11-28",
     "Content-Type": "application/json"
