@@ -4405,7 +4405,7 @@ function renderLectures() {
     "فيزيولوجيا": "https://commons.wikimedia.org/wiki/Special:FilePath/Heart_circulation_diagram.svg",
     "نسج": "https://commons.wikimedia.org/wiki/Special:FilePath/Histologia.jpg",
     "كيمياء حيوية": "https://commons.wikimedia.org/wiki/Special:FilePath/Protein_structure_examples.png",
-    "باثولوجيا": "https://commons.wikimedia.org/wiki/Special:FilePath/Whole_slide_image_of_H%26E_stained_breast_tumour_tissue.png",
+    "باثولوجيا": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Whole_slide_image_of_H%26E_stained_breast_tumour_tissue.png/960px-Whole_slide_image_of_H%26E_stained_breast_tumour_tissue.png",
     "فارماكولوجيا": "https://commons.wikimedia.org/wiki/Special:FilePath/Protein_structure_examples.png"
   };
   const subjectCoverFallback = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Crect width='120' height='90' rx='14' fill='%23eee8ff'/%3E%3Cpath d='M60 20v50M35 45h50' stroke='%23765bd6' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E";
