@@ -4542,14 +4542,27 @@ function closeLectureDeleteMenus(except = null) {
 }
 
 function toggleLectureActions(event) {
+  const trigger = event.target?.closest?.(".lecture-folder-menu-trigger");
+  if (!trigger) return;
   event.preventDefault();
   event.stopPropagation();
-  const tile = event.currentTarget.closest(".lecture-folder-tile");
+  const tile = trigger.closest(".lecture-folder-tile");
   if (!tile) return;
   const willOpen = !tile.classList.contains("menu-open");
   closeLectureDeleteMenus(tile);
   tile.classList.toggle("menu-open", willOpen);
-  event.currentTarget.setAttribute("aria-expanded", String(willOpen));
+  trigger.setAttribute("aria-expanded", String(willOpen));
+}
+
+// Delegated capture listener keeps the options button working even after
+// lecture tiles are rebuilt dynamically by renderLectures().
+if (!window.__medStepLectureMenuListener) {
+  document.addEventListener("click", event => {
+    if (event.target?.closest?.(".lecture-folder-menu-trigger")) {
+      toggleLectureActions(event);
+    }
+  }, true);
+  window.__medStepLectureMenuListener = true;
 }
 
 function handleLectureTileClick(event, id) {
@@ -4728,7 +4741,7 @@ function renderLectures() {
             </svg>`}
             <span class="lecture-folder-name" title="${escapeAttr(lec.name)}">${escapeHTML(lec.name)}</span>
             <span class="lecture-folder-meta">${escapeHTML(lec.sizeKB)} KB</span>
-            <button type="button" class="lecture-folder-menu-trigger" aria-label="خيارات ${escapeAttr(lec.name)}" aria-haspopup="true" aria-expanded="false" title="خيارات المحاضرة" onclick="toggleLectureActions(event)">
+            <button type="button" class="lecture-folder-menu-trigger" aria-label="خيارات ${escapeAttr(lec.name)}" aria-haspopup="true" aria-expanded="false" title="خيارات المحاضرة">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="19" r="1.6" fill="currentColor"/></svg>
             </button>
             <div class="lecture-folder-context" role="group" aria-label="خيارات المحاضرة">
