@@ -779,18 +779,39 @@
             page.getViewport({ scale: 1 }).width
           )
         : null;
-      const itemDetails = items.slice(0, 100).map(function (item, index) {
-        return {
-          n: index + 1,
-          str: item.str,
-          dir: item.dir || "",
-          x: Number(item.transform && item.transform[4]) || 0,
-          y: Number(item.transform && item.transform[5]) || 0,
-          width: Number(item.width) || 0,
-          height: Number(item.height) || 0,
-          fontName: item.fontName || ""
-        };
+      // Keep the usual leading sample, and additionally include every PDF.js
+      // text item near the specific rows under investigation. This is diagnostic
+      // only; it does not change extraction, layout, or indexing behavior.
+      const diagnosticRows = [479, 411.52, 500.78];
+      const selectedItems = new Map();
+      items.slice(0, 100).forEach(function (item, index) {
+        selectedItems.set(index, item);
       });
+      items.forEach(function (item, index) {
+        const y = Number(item.transform && item.transform[5]) || 0;
+        if (diagnosticRows.some(function (targetY) {
+          return Math.abs(y - targetY) <= 4;
+        })) {
+          selectedItems.set(index, item);
+        }
+      });
+      const itemDetails = Array.from(selectedItems.entries())
+        .sort(function (a, b) { return a[0] - b[0]; })
+        .map(function (entry) {
+          const index = entry[0];
+          const item = entry[1];
+          return {
+            n: index + 1,
+            str: item.str,
+            dir: item.dir || "",
+            x: Number(item.transform && item.transform[4]) || 0,
+            y: Number(item.transform && item.transform[5]) || 0,
+            width: Number(item.width) || 0,
+            height: Number(item.transform && item.transform[3]) || Number(item.height) || 0,
+            fontName: item.fontName || "",
+            hasEOL: Boolean(item.hasEOL)
+          };
+        });
       return {
         pageNumber: requestedPage,
         pageCount: pdf.numPages,
