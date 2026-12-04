@@ -6,7 +6,8 @@ const STORAGE_KEYS = {
   palette: "medstep_palette",
   quizSettings: "medstep_quiz_settings",
   studyPlan: "medstep_study_plan",
-  studyPlanSettings: "medstep_study_plan_settings"
+  studyPlanSettings: "medstep_study_plan_settings",
+  preferences: "medstep_preferences"
 };
 
 function safeLoadArray(key) {
@@ -213,7 +214,8 @@ let isRatingCard = false;
 let timerInterval = null;
 let timerRunning = false;
 let isBreakMode = false;
-let seconds = 25 * 60;
+let medStepPreferences = loadMedStepPreferences();
+let seconds = medStepPreferences.focusMinutes * 60;
 let targetEndTime = null;
 let quizTimerActive = false;
 
@@ -4467,6 +4469,91 @@ function deleteLecture(id) {
 // الوضع الليلي والنهاري
 // =====================================
 
+function loadMedStepPreferences() {
+  const defaults = { fontFamily: "cairo", fontSize: 16, lineHeight: 1.7, compact: false, focusMinutes: 25, notifications: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.preferences) || "{}");
+    return {
+      fontFamily: ["cairo","system","arial"].includes(saved.fontFamily) ? saved.fontFamily : defaults.fontFamily,
+      fontSize: [14,15,16,18,20].includes(Number(saved.fontSize)) ? Number(saved.fontSize) : defaults.fontSize,
+      lineHeight: [1.5,1.7,1.9,2.1].includes(Number(saved.lineHeight)) ? Number(saved.lineHeight) : defaults.lineHeight,
+      compact: saved.compact === true,
+      focusMinutes: [15,25,40,50].includes(Number(saved.focusMinutes)) ? Number(saved.focusMinutes) : defaults.focusMinutes,
+      notifications: saved.notifications === true
+    };
+  } catch (error) { return defaults; }
+}
+
+function applyMedStepPreferences() {
+  medStepPreferences = loadMedStepPreferences();
+  const prefs = medStepPreferences;
+  const fontMap = { cairo: "'Cairo', sans-serif", system: "system-ui, sans-serif", arial: "Arial, sans-serif" };
+  document.documentElement.style.setProperty("--medstep-font-family", fontMap[prefs.fontFamily]);
+  document.documentElement.style.setProperty("--medstep-reading-size", prefs.fontSize + "px");
+  document.documentElement.style.setProperty("--medstep-line-height", String(prefs.lineHeight));
+  document.body.classList.toggle("medstep-compact-mode", prefs.compact);
+  const values = {
+    settingsFontFamily: prefs.fontFamily,
+    settingsFontSize: String(prefs.fontSize),
+    settingsLineHeight: String(prefs.lineHeight),
+    settingsCompactMode: prefs.compact,
+    settingsFocusDuration: String(prefs.focusMinutes),
+    settingsNotifications: prefs.notifications && ("Notification" in window) && Notification.permission === "granted"
+  };
+  Object.entries(values).forEach(([id,value]) => {
+    const control = document.getElementById(id);
+    if (control) control.type === "checkbox" ? control.checked = value : control.value = value;
+  });
+  const status = document.getElementById("settingsNotificationStatus");
+  if (status) status.textContent = !("Notification" in window) ? "هذا المتصفح لا يدعم إشعارات الويب." : Notification.permission === "granted" ? "إذن الإشعارات مسموح." : Notification.permission === "denied" ? "تم حظر الإشعارات من إعدادات المتصفح." : "لم يُطلب الإذن بعد.";
+}
+
+function saveMedStepPreferences() {
+  const getValue = (id,fallback) => document.getElementById(id)?.value ?? fallback;
+  const prefs = {
+    fontFamily: getValue("settingsFontFamily",medStepPreferences.fontFamily),
+    fontSize: Number(getValue("settingsFontSize",medStepPreferences.fontSize)),
+    lineHeight: Number(getValue("settingsLineHeight",medStepPreferences.lineHeight)),
+    compact: !!document.getElementById("settingsCompactMode")?.checked,
+    focusMinutes: Number(getValue("settingsFocusDuration",medStepPreferences.focusMinutes)),
+    notifications: medStepPreferences.notifications
+  };
+  const valid = ["cairo","system","arial"].includes(prefs.fontFamily) &&
+    [14,15,16,18,20].includes(prefs.fontSize) && [1.5,1.7,1.9,2.1].includes(prefs.lineHeight) &&
+    [15,25,40,50].includes(prefs.focusMinutes);
+  if (!valid) return;
+  medStepPreferences = prefs;
+  try { localStorage.setItem(STORAGE_KEYS.preferences,JSON.stringify(prefs)); } catch (error) {}
+  applyMedStepPreferences();
+  if (!timerRunning && !isBreakMode) {
+    seconds = prefs.focusMinutes * 60;
+    if (typeof updateTimerDisplay === "function") updateTimerDisplay();
+  }
+}
+
+async function setMedStepNotifications(enabled) {
+  if (!enabled) {
+    medStepPreferences.notifications = false;
+  } else if (!("Notification" in window)) {
+    medStepPreferences.notifications = false;
+    alert("هذا المتصفح لا يدعم إشعارات الويب.");
+  } else {
+    const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+    medStepPreferences.notifications = permission === "granted";
+    if (!medStepPreferences.notifications) alert("لم يتم منح إذن الإشعارات. يمكنك تغييره من إعدادات المتصفح.");
+  }
+  try { localStorage.setItem(STORAGE_KEYS.preferences,JSON.stringify(medStepPreferences)); } catch (error) {}
+  applyMedStepPreferences();
+}
+
+function sendMedStepTestNotification() {
+  if (!("Notification" in window) || Notification.permission !== "granted" || !medStepPreferences.notifications) {
+    alert("فعّل السماح بإشعارات المتصفح أولاً.");
+    return;
+  }
+  new Notification("MedStep", { body: "تم إعداد إشعارات المتصفح بنجاح." });
+}
+
 function syncThemeIcon() {
   const btn = document.getElementById("themeToggleBtn");
   if (!btn) return;
@@ -4522,6 +4609,8 @@ try {
 } catch (e) {
   setMedStepPalette("vibrant");
 }
+
+applyMedStepPreferences();
 
 // =====================================
 // مؤقت التركيز Pomodoro
