@@ -5692,3 +5692,42 @@ body.lecture-picker-open { overflow:hidden; }
   .lecture-picker-modal { align-items:flex-end; padding:10px; }
   .lecture-picker-dialog { width:100%; max-height:72vh; border-radius:18px 18px 12px 12px; }
 }
+
+
+/* Unified MedStep dialogs, themed with the active palette */
+.medstep-dialog-overlay[hidden] { display:none !important; }
+.medstep-dialog-overlay {
+  position:fixed; inset:0; z-index:15000; display:flex; align-items:center;
+  justify-content:center; padding:18px; background:rgba(12,15,30,.58);
+  backdrop-filter:blur(5px);
+}
+.medstep-dialog {
+  width:min(100%,420px); padding:22px; border:1px solid var(--panel-border);
+  border-radius:20px; background:var(--panel-bg); color:var(--text-main);
+  box-shadow:0 26px 80px rgba(0,0,0,.28); text-align:right;
+  animation:medstep-dialog-in .18s ease-out;
+}
+@keyframes medstep-dialog-in { from { opacity:0; transform:translateY(10px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+.medstep-dialog-mark {
+  display:flex; align-items:center; gap:5px; width:42px; height:34px;
+  margin-bottom:12px; padding:7px 9px; border-radius:11px;
+  background:var(--bg-soft);
+}
+.medstep-dialog-mark span { width:6px; height:6px; border-radius:50%; background:var(--accent-purple, var(--primary)); }
+.medstep-dialog-mark span:nth-child(2) { opacity:.65; transform:translateY(-3px); }
+.medstep-dialog-mark span:nth-child(3) { opacity:.4; transform:translateY(3px); }
+.medstep-dialog h3 { margin:0 0 9px; font-size:1.02rem; font-weight:850; }
+.medstep-dialog p { margin:0; color:var(--text-muted); font-size:.88rem; line-height:1.8; white-space:pre-line; }
+.medstep-dialog-input {
+  width:100%; min-height:44px; margin-top:15px; padding:10px 12px;
+  border:1px solid var(--panel-border); border-radius:11px;
+  background:var(--bg-soft); color:var(--text-main); font:inherit; outline:none;
+}
+.medstep-dialog-input:focus { border-color:var(--accent-purple, var(--primary)); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent-purple, var(--primary)) 16%, transparent); }
+.medstep-dialog-actions { display:flex; align-items:center; justify-content:flex-start; gap:9px; margin-top:20px; }
+.medstep-dialog-actions button { min-width:86px; min-height:38px; }
+body.medstep-dialog-open { overflow:hidden; }
+@media (max-width:520px) {
+  .medstep-dialog-overlay { align-items:center; padding:14px; }
+  .medstep-dialog { width:100%; padding:19px; border-radius:17px; }
+}
