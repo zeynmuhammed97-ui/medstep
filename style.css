@@ -4819,3 +4819,20 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
 /* Keep the active workspace above page flow and close the mobile drawer before routing. */
 .workspace-main{position:relative;z-index:1;min-width:0}
 @media(max-width:760px){body.main-nav-open .workspace-main{visibility:visible}.main-navigation-backdrop{z-index:1000}.main-navigation{z-index:1001}}
+
+
+/* Home refinement: smart plan overview below welcome, and a quieter resume row. */
+#homeView>.smart-planner-stats{margin:0 0 2px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#homeView>.smart-planner-stats article{min-height:84px;padding:13px 16px;border-radius:13px;box-shadow:none;background:var(--panel-bg)}
+#homeView>.smart-planner-stats strong{font-size:1.45rem}
+.home-resume-simple{display:block;margin-top:2px;padding:16px 0;border:0;border-top:1px solid var(--panel-border);border-radius:0;background:transparent;box-shadow:none}
+.home-resume-heading{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.home-resume-heading h3{margin:0;font-size:1rem;color:var(--text-main)}
+.home-resume-heading-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:color-mix(in srgb,var(--accent-purple) 12%,var(--panel-bg));color:var(--accent-purple);font-size:1.05rem}
+.home-resume-simple .home-recent-lecture{min-height:0}
+.home-resume-simple .home-recent-file{display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;border:1px solid var(--panel-border);border-radius:12px;background:var(--panel-bg)}
+.home-resume-simple .home-recent-file>div{min-width:0}
+.home-resume-simple .home-recent-file strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-resume-simple .home-resume-button{margin-top:10px;padding:9px 14px;border:0;border-radius:9px;background:var(--accent-gradient);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.home-resume-simple .home-empty-state{padding:14px;border:1px dashed var(--panel-border);border-radius:12px;background:transparent;text-align:right}
+@media(max-width:620px){#homeView>.smart-planner-stats{gap:7px}#homeView>.smart-planner-stats article{min-height:74px;padding:10px 8px}#homeView>.smart-planner-stats span{font-size:.68rem}#homeView>.smart-planner-stats strong{font-size:1.25rem}.home-resume-simple{padding:13px 0}}
