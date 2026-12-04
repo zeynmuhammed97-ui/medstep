@@ -5642,35 +5642,39 @@ async function medStepAIRunExtractionDiagnostic() {
   try {
     const result = await window.MedStepAIEngine.diagnosePdfPage(source, pageNumber);
     if (id !== medStepAICurrentLectureId) return;
+
+    // Send only the bounded PDF.js glyph metadata, never lecture text or PDF bytes.
+    const diagnosticBaseUrl = new URL(QUIZ_WORKER_URL).origin;
+    const upload = await fetch(diagnosticBaseUrl + "/diagnostics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pageNumber: result.pageNumber,
+        pageCount: result.pageCount,
+        itemCount: result.itemCount,
+        itemDetails: result.itemDetails
+      })
+    });
+    let saved;
+    try { saved = await upload.json(); }
+    catch { throw new Error("وصل رد غير مفهوم من خدمة حفظ التشخيص."); }
+    if (!upload.ok || !saved.success || !saved.reportUrl) {
+      throw new Error(saved.error || "تعذّر حفظ تقرير التشخيص.");
+    }
+
     const sections = [
-      "تشخيص MedStep AI المؤقت",
-      "الصفحة: " + result.pageNumber + " من " + result.pageCount,
-      "عدد عناصر النص: " + result.itemCount,
+      "تم إنشاء تقرير تشخيص مؤقت.",
+      "رابط التقرير (صالح لمدة 10 دقائق):",
+      saved.reportUrl,
       "",
-      "===== 1) النص الخام بترتيب PDF.js =====",
-      result.rawText || "[لا يوجد نص]",
+      "أرسل الرابط أعلاه في المحادثة لأقرأ بيانات PDF.js مباشرة.",
+      "لم يتم إرسال نص المحاضرة أو ملف PDF.",
       "",
-      "===== 2) النص بعد extractPageText =====",
-      result.extractedText || "[لا يوجد نص]",
-      "",
-      "===== 3) نتيجة المحرك البنيوي الجديد =====",
-      result.layoutText || "[لم تتوفر نتيجة المحرك البنيوي]",
-      "",
-      "إحصاءات التخطيط: " + JSON.stringify(result.layoutStats || {}),
-      "",
-      "===== 4) تصنيف الأسطر ودرجة الثقة =====",
-      JSON.stringify(result.layoutLines || [], null, 2),
-      "",
-      "===== 5) النص بعد organizeText القديم (للمقارنة) =====",
-      result.organizedText || "[لا يوجد نص]",
-      "",
-      "===== 6) بيانات عناصر PDF.js (أول 100 عنصر) =====",
-      JSON.stringify(result.itemDetails, null, 2),
-      result.omittedItems ? ("\nتم إغفال " + result.omittedItems + " عنصر إضافي لتقليل حجم التقرير.") : ""
+      "عدد العناصر المرسلة: " + Math.min(result.itemDetails?.length || 0, 250)
     ];
     output.value = sections.join("\n");
   } catch (error) {
-    output.value = "تعذّر التشخيص: " + (error?.message || "خطأ غير معروف");
+    output.value = "تعذّر إرسال التشخيص تلقائياً: " + (error?.message || "خطأ غير معروف");
   } finally {
     if (button) { button.disabled = false; button.textContent = "استخراج التشخيص"; }
   }
