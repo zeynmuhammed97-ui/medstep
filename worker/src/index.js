@@ -12,6 +12,71 @@ function json(data, status = 200) {
   });
 }
 
+async function handleDiagnosticUpload(request, env) {
+  if (!env.DIAGNOSTICS) {
+    return json({ success: false, error: "تخزين التشخيص غير مربوط بعد." }, 503);
+  }
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > 50000) {
+    return json({ success: false, error: "حجم تقرير التشخيص أكبر من الحد المسموح." }, 413);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ success: false, error: "بيانات التقرير غير صالحة." }, 400);
+  }
+
+  const details = Array.isArray(body.itemDetails) ? body.itemDetails.slice(0, 250) : [];
+  if (!details.length) {
+    return json({ success: false, error: "لا توجد بيانات عناصر PDF لإرسالها." }, 400);
+  }
+
+  // Store only the selected PDF.js glyph geometry; never accept lecture text or PDF files.
+  const report = {
+    pageNumber: Math.max(1, Math.floor(Number(body.pageNumber) || 1)),
+    pageCount: Math.max(1, Math.floor(Number(body.pageCount) || 1)),
+    itemCount: Math.max(0, Math.floor(Number(body.itemCount) || 0)),
+    itemDetails: details.map(item => ({
+      n: Number(item.n) || 0,
+      str: String(item.str || "").slice(0, 120),
+      dir: String(item.dir || "").slice(0, 8),
+      x: Number(item.x) || 0,
+      y: Number(item.y) || 0,
+      width: Number(item.width) || 0,
+      height: Number(item.height) || 0,
+      fontName: String(item.fontName || "").slice(0, 80),
+      hasEOL: Boolean(item.hasEOL)
+    })),
+    createdAt: new Date().toISOString()
+  };
+
+  const serialized = JSON.stringify(report);
+  if (serialized.length > 45000) {
+    return json({ success: false, error: "تقرير التشخيص كبير جداً. قلّل عدد العناصر." }, 413);
+  }
+
+  const token = crypto.randomUUID();
+  await env.DIAGNOSTICS.put("report:" + token, serialized, { expirationTtl: 600 });
+  const reportUrl = new URL("/diagnostics/" + token, request.url).toString();
+  return json({ success: true, reportUrl, expiresInSeconds: 600 });
+}
+
+async function handleDiagnosticRead(token, env) {
+  if (!env.DIAGNOSTICS) {
+    return json({ success: false, error: "تخزين التشخيص غير مربوط بعد." }, 503);
+  }
+  if (!/^[0-9a-f-]{36}$/i.test(token)) {
+    return json({ success: false, error: "رابط التقرير غير صالح." }, 400);
+  }
+  const stored = await env.DIAGNOSTICS.get("report:" + token);
+  if (!stored) {
+    return json({ success: false, error: "انتهت صلاحية التقرير أو لم يعد موجوداً." }, 404);
+  }
+  return json({ success: true, report: JSON.parse(stored) });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -26,6 +91,25 @@ export default {
         service: "MedStep Quiz Generator",
         status: "ready"
       });
+    }
+
+    if (request.method === "POST" && url.pathname === "/diagnostics") {
+      try {
+        return await handleDiagnosticUpload(request, env);
+      } catch (error) {
+        console.error("Diagnostic upload error:", error?.message);
+        return json({ success: false, error: "تعذّر حفظ تقرير التشخيص." }, 500);
+      }
+    }
+
+    const diagnosticMatch = url.pathname.match(/^\/diagnostics\/([^/]+)$/);
+    if (request.method === "GET" && diagnosticMatch) {
+      try {
+        return await handleDiagnosticRead(diagnosticMatch[1], env);
+      } catch (error) {
+        console.error("Diagnostic read error:", error?.message);
+        return json({ success: false, error: "تعذّر قراءة تقرير التشخيص." }, 500);
+      }
     }
 
     if (request.method !== "POST" || url.pathname !== "/generate") {
