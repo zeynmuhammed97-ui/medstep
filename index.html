@@ -504,11 +504,76 @@
               <button type="button" id="themeToggleBtn" class="settings-theme-button" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع"><span class="settings-theme-icon" aria-hidden="true">◐</span><span class="settings-theme-label">تبديل المظهر</span></button>
             </div>
           </section>
-          <section class="settings-section-card settings-coming-next">
+          <section class="settings-section-card" aria-labelledby="settingsReadingTitle">
             <div class="settings-section-heading">
-              <span class="settings-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="9" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="19" r="2"/></svg></span>
-              <div><h3>المزيد من التخصيص قريباً</h3><p>ستُضاف بقية خيارات التخصيص تدريجياً، مع الحفاظ على جميع أدوات الدراسة والبيانات الحالية.</p></div>
+              <span class="settings-section-icon" aria-hidden="true">Aa</span>
+              <div><h3 id="settingsReadingTitle">الخطوط والقراءة</h3><p>اضبط حجم النص وتباعده لتكون القراءة أريح.</p></div>
             </div>
+            <div class="settings-control-row">
+              <div><strong>نوع الخط</strong><small>اختر الخط الأنسب للقراءة.</small></div>
+              <label class="settings-select-wrap"><span class="sr-only">نوع الخط</span><select id="settingsFontFamily" onchange="saveMedStepPreferences()"><option value="cairo">Cairo</option><option value="system">خط الجهاز</option><option value="arial">Arial</option></select></label>
+            </div>
+            <div class="settings-control-row">
+              <div><strong>حجم النص</strong><small>يمكنك تكبير النص أو تصغيره.</small></div>
+              <label class="settings-select-wrap"><span class="sr-only">حجم النص</span><select id="settingsFontSize" onchange="saveMedStepPreferences()"><option value="14">صغير</option><option value="15">متوسط</option><option value="16">مريح</option><option value="18">كبير</option><option value="20">كبير جداً</option></select></label>
+            </div>
+            <div class="settings-control-row">
+              <div><strong>تباعد الأسطر</strong><small>زيادة التباعد تساعد على متابعة الفقرات.</small></div>
+              <label class="settings-select-wrap"><span class="sr-only">تباعد الأسطر</span><select id="settingsLineHeight" onchange="saveMedStepPreferences()"><option value="1.5">متقارب</option><option value="1.7">متوسط</option><option value="1.9">واسع</option><option value="2.1">واسع جداً</option></select></label>
+            </div>
+            <p class="settings-preview" id="settingsReadingPreview">هذا مثال لمعاينة شكل النص بعد تطبيق إعدادات القراءة.</p>
+          </section>
+          <section class="settings-section-card" aria-labelledby="settingsInterfaceTitle">
+            <div class="settings-section-heading">
+              <span class="settings-section-icon" aria-hidden="true">✦</span>
+              <div><h3 id="settingsInterfaceTitle">تخصيص الواجهة</h3><p>تحكّم بمساحة العرض دون التأثير على أي ميزة.</p></div>
+            </div>
+            <div class="settings-control-row">
+              <div><strong>واجهة أكثر اختصاراً</strong><small>تقليل المسافات بين البطاقات والعناصر.</small></div>
+              <label class="settings-switch"><input id="settingsCompactMode" type="checkbox" onchange="saveMedStepPreferences()"><span>تفعيل</span></label>
+            </div>
+          </section>
+          <section class="settings-section-card" aria-labelledby="settingsStudyTitle">
+            <div class="settings-section-heading">
+              <span class="settings-section-icon" aria-hidden="true">◷</span>
+              <div><h3 id="settingsStudyTitle">تفضيلات الدراسة</h3><p>حدد مدة جلسة التركيز الافتراضية للمؤقت.</p></div>
+            </div>
+            <div class="settings-control-row">
+              <div><strong>مدة جلسة التركيز</strong><small>تُطبّق على الجلسة التالية عند عدم تشغيل المؤقت.</small></div>
+              <label class="settings-select-wrap"><span class="sr-only">مدة جلسة التركيز</span><select id="settingsFocusDuration" onchange="saveMedStepPreferences()"><option value="15">15 دقيقة</option><option value="25">25 دقيقة</option><option value="40">40 دقيقة</option><option value="50">50 دقيقة</option></select></label>
+            </div>
+          </section>
+          <section class="settings-section-card" aria-labelledby="settingsNotificationsTitle">
+            <div class="settings-section-heading">
+              <span class="settings-section-icon" aria-hidden="true">♧</span>
+              <div><h3 id="settingsNotificationsTitle">التنبيهات</h3><p>تحكّم بإذن إشعارات المتصفح من MedStep.</p></div>
+            </div>
+            <div class="settings-control-row">
+              <div><strong>السماح بإشعارات المتصفح</strong><small id="settingsNotificationStatus">لن يطلب الموقع الإذن إلا عند تفعيلك لهذا الخيار.</small></div>
+              <label class="settings-switch"><input id="settingsNotifications" type="checkbox" onchange="setMedStepNotifications(this.checked)"><span>السماح</span></label>
+            </div>
+            <div class="settings-control-row">
+              <div><strong>اختبار الإشعار</strong><small>إشعار تجريبي للتأكد من عمل الإذن؛ لا توجد تذكيرات تلقائية حالياً.</small></div>
+              <button type="button" class="settings-theme-button" onclick="sendMedStepTestNotification()">إرسال إشعار تجريبي</button>
+            </div>
+          </section>
+          <section class="settings-section-card" aria-labelledby="settingsDataTitle">
+            <div class="settings-section-heading">
+              <span class="settings-section-icon" aria-hidden="true">↥</span>
+              <div><h3 id="settingsDataTitle">البيانات والنسخ الاحتياطي</h3><p>احمِ محاضراتك وبطاقاتك وسجل تقدمك الدراسي.</p></div>
+            </div>
+            <div class="settings-backup-actions">
+              <button type="button" class="btn btn-primary" onclick="exportFullMedStepBackup()">تنزيل نسخة احتياطية كاملة</button>
+              <label class="btn btn-ghost medstep-restore-label">استعادة نسخة احتياطية<input type="file" accept=".json,application/json" onchange="importFullMedStepBackup(event)" hidden></label>
+            </div>
+            <p class="settings-help-text">تتضمن النسخة بيانات MedStep المحفوظة على هذا الجهاز. احتفظ بها في مكان آمن.</p>
+          </section>
+          <section class="settings-section-card" aria-labelledby="settingsAboutTitle">
+            <div class="settings-section-heading">
+              <span class="settings-section-icon" aria-hidden="true">✚</span>
+              <div><h3 id="settingsAboutTitle">حول MedStep</h3><p>مساحة تساعدك على تنظيم المحاضرات والمراجعة والاختبارات وخطة الدراسة في مكان واحد.</p></div>
+            </div>
+            <p class="settings-help-text">تُحفظ تفضيلات المظهر والقراءة على هذا الجهاز، ويمكن تضمينها ضمن النسخة الاحتياطية الكاملة.</p>
           </section>
         </section>
 </main>
