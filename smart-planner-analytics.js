@@ -58,7 +58,7 @@ function saveEdit(id){
  f.s.title=title;f.s.startedAt=start.toISOString();f.s.actualSeconds=a;f.s.plannedSeconds=p;f.s.endedAt=new Date(start.getTime()+a*1000).toISOString();f.s.status=a<p?"early":a>p?"overrun":"completed";
  if(save(all))render();
 }
-function deleteSession(id){if(!window.confirm("هل تريد حذف سجل هذه الجلسة؟"))return;const all=plans(),f=locate(all,id);if(!f)return;f.p.sessions.splice(f.i,1);if(save(all))render()}
+async function deleteSession(id){if(!(await window.medStepConfirm("هل تريد حذف سجل هذه الجلسة؟")))return;const all=plans(),f=locate(all,id);if(!f)return;f.p.sessions.splice(f.i,1);if(save(all))render()}
 function renderHome(){
  const root=$("homeSmartPlanSummary");if(!root)return;
  const ps=plans(),active=ps.filter(p=>p.status==="active"),tasks=ps.flatMap(p=>p.tasks||[]),done=tasks.filter(t=>t.completed).length,ss=ps.flatMap(p=>(p.sessions||[]).filter(s=>s.mode!=="break"));
