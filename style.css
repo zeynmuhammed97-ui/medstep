@@ -5184,6 +5184,7 @@ body:not(.light-mode) .lecture-library-view .lecture-folder-delete{color:#f87171
   background:var(--bg-soft);
 }
 .lecture-library-view .lecture-folder-tile{
+  position:relative;
   padding-left:43px;
 }
 .lecture-library-view .lecture-folder-context{
