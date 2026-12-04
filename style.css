@@ -4693,3 +4693,61 @@ body[data-palette="bold"] .settings-select-wrap select {
   color: var(--text-main);
   border-color: var(--panel-border);
 }
+
+
+/* MedStep settings preferences */
+:root {
+  --medstep-font-family: 'Cairo', sans-serif;
+  --medstep-reading-size: 16px;
+  --medstep-line-height: 1.7;
+}
+body, button, input, textarea, select {
+  font-family: var(--medstep-font-family) !important;
+}
+body {
+  font-size: var(--medstep-reading-size);
+  line-height: var(--medstep-line-height);
+}
+.medstep-compact-mode .card-panel,
+.medstep-compact-mode .settings-section-card {
+  padding: 14px;
+}
+.medstep-compact-mode .app-view,
+.medstep-compact-mode .workspace-main {
+  gap: 10px;
+}
+.settings-preview {
+  margin-top: 12px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: var(--bg-soft);
+  color: var(--text-main);
+  font-size: var(--medstep-reading-size);
+  line-height: var(--medstep-line-height);
+}
+.settings-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-main);
+  font-weight: 700;
+  cursor: pointer;
+}
+.settings-switch input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--accent-purple);
+}
+.settings-backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.settings-help-text {
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: .84rem;
+}
+@media (max-width:760px) {
+  .settings-backup-actions > * { width: 100%; text-align: center; }
+}
