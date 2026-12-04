@@ -734,7 +734,7 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261205-lecture-picker-return1"></script>
+  <script src="app.js?v=20261205-inapp-dialogs1"></script>
   <script src="medstep-ai-engine.js?v=20261203-45"></script>
   <script src="medstep-ai-layout-engine.js?v=20261204-05"></script>
   <script src="smart-planner.js?v=20261202-05"></script>
@@ -743,5 +743,19 @@
   <script src="smart-planner-analytics.js?v=20261204-summary-move1"></script>
   <script src="smart-planner-support.js?v=20261202-03"></script>
   <script src="smart-planner-settings.js?v=20261202-02"></script>
+
+  <div id="medStepDialogOverlay" class="medstep-dialog-overlay" hidden aria-hidden="true" onclick="if(event.target===this)resolveMedStepDialog(false)">
+    <section class="medstep-dialog" role="dialog" aria-modal="true" aria-labelledby="medStepDialogTitle" aria-describedby="medStepDialogMessage">
+      <div class="medstep-dialog-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+      <h3 id="medStepDialogTitle">تنبيه من MedStep</h3>
+      <p id="medStepDialogMessage"></p>
+      <input id="medStepDialogInput" class="medstep-dialog-input" type="text" autocomplete="off" hidden>
+      <div class="medstep-dialog-actions">
+        <button type="button" id="medStepDialogCancel" class="btn-small-ghost" onclick="resolveMedStepDialog(false)">إلغاء</button>
+        <button type="button" id="medStepDialogAccept" class="btn btn-primary" onclick="resolveMedStepDialog(true)">حسناً</button>
+      </div>
+    </section>
+  </div>
+
 </body>
 </html>
