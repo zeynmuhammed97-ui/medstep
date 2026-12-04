@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const ENGINE_VERSION = 9;
+  const ENGINE_VERSION = 10;
   const TERMINAL_PUNCTUATION = /[.!؟؛…»”'")\]\}]$/u;
   const WORD_START = /^[\p{L}\p{N}]/u;
   const WORD_END = /[\p{L}\p{N}]$/u;
@@ -132,6 +132,7 @@
     const baselineLines = groupItemsIntoLines(positioned);
     const rebuiltItems = [];
     let rebuiltLineCount = 0;
+    const gapDiagnostics = [];
     let nextIndex = 0;
 
     baselineLines.forEach(function (line) {
@@ -198,6 +199,34 @@
         fontSize * 0.09,
         Math.min(fontSize * 0.24, typicalGlyphGap * 1.8 + 0.45)
       );
+      const percentile = function (ratio) {
+        if (!adjacentGaps.length) return 0;
+        return adjacentGaps[Math.min(adjacentGaps.length - 1, Math.floor((adjacentGaps.length - 1) * ratio))];
+      };
+      const bins = [
+        { range: "0–0.5", count: 0 },
+        { range: "0.5–1.5", count: 0 },
+        { range: "1.5–2.5", count: 0 },
+        { range: "2.5–3.5", count: 0 },
+        { range: "3.5–5", count: 0 },
+        { range: "5+", count: 0 }
+      ];
+      adjacentGaps.forEach(function (gap) {
+        const bin = gap < 0.5 ? 0 : gap < 1.5 ? 1 : gap < 2.5 ? 2 : gap < 3.5 ? 3 : gap < 5 ? 4 : 5;
+        bins[bin].count++;
+      });
+      gapDiagnostics.push({
+        y: Math.round(line.y * 100) / 100,
+        fontSize: Math.round(fontSize * 100) / 100,
+        glyphGapCount: adjacentGaps.length,
+        p50: Math.round(percentile(0.50) * 100) / 100,
+        p65: Math.round(percentile(0.65) * 100) / 100,
+        p80: Math.round(percentile(0.80) * 100) / 100,
+        p90: Math.round(percentile(0.90) * 100) / 100,
+        currentWordGap: Math.round(wordGap * 100) / 100,
+        gapsAboveThreshold: adjacentGaps.filter(function (gap) { return gap > wordGap; }).length,
+        bins: bins
+      });
       const runs = [];
       let run = null;
 
@@ -252,7 +281,7 @@
       });
     });
 
-    return { items: rebuiltItems, lineCount: rebuiltLineCount };
+    return { items: rebuiltItems, lineCount: rebuiltLineCount, gapDiagnostics: gapDiagnostics };
   }
 
   function classifyLine(line, context) {
