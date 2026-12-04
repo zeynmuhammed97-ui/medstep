@@ -517,7 +517,8 @@
       }),
       stats: {
         itemCount: originalPositioned.length,
-      reconstructedGlyphLines: rebuilt.lineCount,
+        reconstructedGlyphLines: rebuilt.lineCount,
+        glyphGapDiagnostics: rebuilt.gapDiagnostics,
         lineCount: rawLines.length,
         headingCount: headingCount,
         bulletCount: bulletCount,
