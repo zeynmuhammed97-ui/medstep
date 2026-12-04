@@ -5662,13 +5662,20 @@ async function medStepAIRunExtractionDiagnostic() {
       throw new Error(saved.error || "تعذّر حفظ تقرير التشخيص.");
     }
 
+    window.medStepAIDiagnosticData = {
+      pageNumber: result.pageNumber,
+      pageCount: result.pageCount,
+      itemCount: result.itemCount,
+      itemDetails: (result.itemDetails || []).slice(0, 250)
+    };
+
     const sections = [
-      "تم إنشاء تقرير تشخيص مؤقت.",
+      "تم إنشاء تقرير التشخيص وحفظ نسخة مؤقتة في KV لمدة 10 دقائق.",
       "رابط التقرير (صالح لمدة 10 دقائق):",
       saved.reportUrl,
       "",
-      "أرسل الرابط أعلاه في المحادثة لأقرأ بيانات PDF.js مباشرة.",
-      "لم يتم إرسال نص المحاضرة أو ملف PDF.",
+      "إذا تعذرت قراءة الرابط، اضغط «تنزيل ملف التشخيص» وارفع الملف هنا.",
+      "الملف يحتوي بيانات عناصر PDF.js المحدودة فقط، وليس ملف PDF.",
       "",
       "عدد العناصر المرسلة: " + Math.min(result.itemDetails?.length || 0, 250)
     ];
@@ -5693,6 +5700,23 @@ function medStepAICopyDiagnostic() {
       }).catch(() => {});
     }
   } catch (error) {}
+}
+
+function medStepAIDownloadDiagnostic() {
+  const data = window.medStepAIDiagnosticData;
+  if (!data) {
+    alert("شغّل التشخيص أولاً حتى يصبح الملف جاهزاً.");
+    return;
+  }
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "medstep-diagnostic-page-" + data.pageNumber + ".json";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function medStepAIUseQuickAction(action) {
