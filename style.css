@@ -6912,3 +6912,6 @@ body.manual-question-modal-open { overflow:hidden; }
 .focus-picker-options{display:grid;gap:5px}
 .focus-picker-option{width:100%;padding:10px;border:1px solid transparent;border-radius:9px;background:var(--bg-soft);color:var(--text-main);font:inherit;font-size:.78rem;text-align:start;cursor:pointer}
 .focus-picker-option.is-selected{border-color:var(--accent-purple);background:color-mix(in srgb,var(--accent-purple) 12%,var(--panel-bg))}
+
+.focus-end-button{min-height:42px;padding:8px 13px;border:1px solid var(--panel-border);border-radius:12px;background:var(--panel-bg);color:var(--text-muted);font:inherit;font-size:.76rem;font-weight:800;cursor:pointer}
+.focus-end-button:hover{border-color:var(--accent-purple);color:var(--accent-purple)}
