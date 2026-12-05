@@ -63,6 +63,7 @@
     if(wasOpen)modal.hidden=false;
     fab.hidden=false;
     fab.classList.toggle("is-running",!!active);
+    const dot=fab.querySelector(".spw-timer-fab-dot");if(dot)dot.hidden=!active;
     fab.setAttribute("aria-label",active?"فتح المؤقت الجاري":"فتح مؤقت الدراسة");
     fab.title=active?(timer.pausedAt?"المؤقت متوقف":"المؤقت يعمل"):"مؤقت الدراسة";
   }
