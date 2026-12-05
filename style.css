@@ -5993,3 +5993,47 @@ body.medstep-dialog-open { overflow:hidden; }
 }
 
 body.card-add-modal-open { overflow:auto !important; }
+
+
+/* Keep the subject selector and its two existing icon actions on one line */
+.card-add-dialog .card-subject-edit-row {
+  display:flex;
+  flex-direction:row !important;
+  flex-wrap:nowrap;
+  align-items:center;
+  gap:6px;
+  width:100%;
+  min-width:0;
+}
+.card-add-dialog .card-subject-edit-row > select {
+  display:block;
+  flex:1 1 0;
+  width:0;
+  min-width:0;
+  min-height:38px;
+}
+.card-add-dialog .card-subject-edit-row > .subject-action-buttons {
+  display:flex;
+  flex:0 0 auto;
+  flex-direction:row;
+  align-items:center;
+  gap:4px;
+  width:auto;
+}
+.card-add-dialog .card-subject-edit-row > .subject-action-buttons button {
+  flex:0 0 30px;
+  width:30px;
+  min-width:30px;
+  height:30px;
+  min-height:30px;
+  padding:5px;
+}
+.card-add-dialog .card-subject-edit-row > .subject-action-buttons svg {
+  width:15px;
+  height:15px;
+}
+
+/* Ensure subject-name prompts always use MedStep's in-app dialog */
+.medstep-dialog-overlay { z-index:20000; }
+.medstep-dialog-input { display:block; }
+.medstep-dialog-input[hidden] { display:none !important; }
