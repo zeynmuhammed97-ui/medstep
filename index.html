@@ -496,7 +496,7 @@
     <div class="smart-planner-hero-mark" aria-hidden="true"><span>✦</span><small>PLAN · STUDY · REVIEW</small></div>
   </section>
 
-  <section class="smart-planner-create-panel">
+  <section class="smart-planner-create-panel"><button type="button" id="smartPlanCreateToggle" class="smart-plan-create-toggle" aria-expanded="false" aria-controls="smartPlanCreateForm">＋ إنشاء خطة جديدة</button><div class="smart-plan-create-content" id="smartPlanCreateContent" hidden>
     <div class="smart-planner-section-heading">
       <div><span class="smart-planner-eyebrow">GET STARTED</span><h3>إنشاء خطة جديدة</h3><p>ستبدأ الخطة فارغة، ويمكنك إضافة المحاضرات إليها الآن أو لاحقاً.</p></div>
     </div>
@@ -517,6 +517,7 @@
       </div>
       <div class="smart-plan-form-actions"><button class="btn btn-primary" type="submit">إنشاء الخطة</button><span id="smartPlanFormStatus" role="status" aria-live="polite"></span></div>
     </form>
+</div>
   </section>
   <section class="smart-plans-section">
     <div class="smart-planner-section-heading smart-plans-heading">
@@ -526,12 +527,14 @@
     <div id="smartPlansList" class="smart-plans-grid"></div>
   </section>
   <section id="smartPlanDetails" class="smart-plan-details" hidden aria-live="polite"></section>
-  <section id="smartPlannerSettings" class="spsettings-panel" aria-labelledby="smartPlannerSettingsTitle"></section>
+  
 </div>
         </div>
       
         <section id="settingsView" class="app-view medstep-settings-view" aria-labelledby="settingsPageTitle">
-          <header class="settings-page-heading">
+          <details class="settings-section-card planner-settings-accordion"><summary class="planner-settings-summary"><strong>إعدادات التخطيط الذكي</strong><span>القيم الافتراضية والنسخ الاحتياطي</span></summary><section id="smartPlannerSettings" class="spsettings-panel" aria-labelledby="smartPlannerSettingsTitle"></section></details>
+<details class="settings-section-card planner-reminders-accordion"><summary class="planner-settings-summary"><strong>تذكيرات خطة الدراسة</strong><span>المواعيد والتنبيهات والمراجعات</span></summary><div id="smartPlannerReminderSettings"></div></details>
+<header class="settings-page-heading">
             <span class="settings-eyebrow">MEDSTEP · PREFERENCES</span>
             <h2 id="settingsPageTitle">الإعدادات</h2>
             <p>خصص تجربة الدراسة بالطريقة التي تناسبك.</p>
