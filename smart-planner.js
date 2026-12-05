@@ -60,21 +60,46 @@
     const a=document.getElementById("smartPlanActiveCount"), l=document.getElementById("smartPlanLectureCount"), c=document.getElementById("smartPlanCompletedCount");
     if(a)a.textContent=active;if(l)l.textContent=linked;if(c)c.textContent=complete;
   }
+  const CURRENT_PLAN_KEY="medstep_smart_planner_current_v1";
+  function getCurrentPlanId(){try{return String(localStorage.getItem(CURRENT_PLAN_KEY)||"")}catch(_){return "";}}
+  function setCurrentSmartPlan(id){
+    const plan=plans.find(p=>String(p.id)===String(id));if(!plan)return;
+    try{localStorage.setItem(CURRENT_PLAN_KEY,String(id));}catch(_){}
+    renderSmartPlans();
+  }
   function renderSmartPlans() {
     const list=document.getElementById("smartPlansList"); if(!list)return;
     const filter=document.getElementById("smartPlanStatusFilter")?.value || "active";
     const visible=plans.filter(p => filter==="all" || p.status===filter).sort((a,b)=>(b.priority||1)-(a.priority||1)||String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
     if(!visible.length) {
-      list.innerHTML='<div class="smart-plan-empty"><strong>'+(plans.length?'لا توجد خطط ضمن هذا التصنيف':'لم تنشئ أي خطة بعد')+'</strong><p>ابدأ بإنشاء خطة جديدة من القسم أعلاه، وستظهر هنا.</p></div>';
+      list.innerHTML='<div class="smart-plan-empty"><strong>'+(plans.length?'لا توجد خطط ضمن هذا التصنيف':'لم تنشئ أي خطة بعد')+'</strong><p>أنشئ خطتك الأولى لتظهر هنا.</p></div>';
     } else {
-      list.innerHTML=visible.map(p=>{
-        const date=p.examDate ? new Date(p.examDate+"T00:00:00").toLocaleDateString("ar",{day:"numeric",month:"long",year:"numeric"}) : "";
-        const count=Array.isArray(p.lectureIds)?p.lectureIds.length:0;
-        return '<article class="smart-plan-card"><div class="smart-plan-card-top"><div><h4>'+safeText(p.title)+'</h4><p>'+safeText(p.subject)+' · '+(p.type==="exam"?"خطة امتحان":"خطة مادة")+'</p></div><span class="smart-plan-status">'+(STATUS_LABELS[p.status]||"نشطة")+'</span></div><div class="smart-plan-card-meta"><span>📚 '+count+' محاضرة مرتبطة</span>'+(date?'<span>📅 الامتحان: '+safeText(date)+'</span>':"")+'<span>الأهمية: '+(p.priority===3?"مرتفعة":p.priority===1?"عادية":"متوسطة")+'</span></div><div class="smart-plan-card-actions"><button type="button" onclick="openSmartPlan(\''+safeText(p.id)+'\')">عرض الخطة</button>'+(p.status==="active"?'<button type="button" onclick="setSmartPlanStatus(\''+safeText(p.id)+'\',\'paused\')">إيقاف مؤقت</button>':p.status==="paused"?'<button type="button" onclick="setSmartPlanStatus(\''+safeText(p.id)+'\',\'active\')">استئناف</button>':"")+'<button type="button" onclick="deleteSmartPlan(\''+safeText(p.id)+'\')">حذف</button></div></article>';
+      const savedId=getCurrentPlanId();
+      const current=visible.find(p=>String(p.id)===savedId)||visible.find(p=>p.status==="active")||visible[0];
+      if(current&&String(current.id)!==savedId){try{localStorage.setItem(CURRENT_PLAN_KEY,String(current.id));}catch(_){}}
+      const tasks=Array.isArray(current.tasks)?current.tasks:[];
+      const done=tasks.filter(t=>t.completed).length;
+      const progress=tasks.length?Math.round(done/tasks.length*100):0;
+      const date=current.examDate?new Date(current.examDate+"T00:00:00").toLocaleDateString("ar",{day:"numeric",month:"short"}):"";
+      const currentActions='<div class="smart-current-actions"><button type="button" class="smart-current-open" onclick="openSmartPlan(\''+safeText(current.id)+'\')">متابعة الخطة</button>'+
+        (current.status==="active"?'<button type="button" onclick="setSmartPlanStatus(\''+safeText(current.id)+'\',\'paused\')">إيقاف مؤقت</button>':current.status==="paused"?'<button type="button" onclick="setSmartPlanStatus(\''+safeText(current.id)+'\',\'active\')">استئناف</button>':'')+
+        '<button type="button" onclick="deleteSmartPlan(\''+safeText(current.id)+'\')">حذف</button></div>';
+      const currentCard='<article class="smart-current-plan"><div class="smart-current-top"><span class="smart-current-label">الخطة الحالية</span><span class="smart-plan-status">'+(STATUS_LABELS[current.status]||"نشطة")+'</span></div>'+
+        '<h4>'+safeText(current.title)+'</h4><p>'+safeText(current.subject)+' · '+(current.type==="exam"?"خطة امتحان":"خطة مادة")+(date?' · الامتحان '+safeText(date):"")+'</p>'+
+        '<div class="smart-current-progress"><div><strong>'+progress+'%</strong><small>'+done+' من '+tasks.length+' مهام مكتملة</small></div><div class="smart-current-track"><span style="width:'+progress+'%"></span></div></div>'+currentActions+'</article>';
+      const others=visible.filter(p=>String(p.id)!==String(current.id));
+      const otherRows=others.map(p=>{
+        const count=(p.tasks||[]).length,completed=(p.tasks||[]).filter(t=>t.completed).length;
+        return '<article class="smart-other-plan"><div class="smart-other-copy"><strong>'+safeText(p.title)+'</strong><small>'+safeText(p.subject)+' · '+(STATUS_LABELS[p.status]||"نشطة")+' · '+completed+'/'+count+' مهام</small></div>'+
+          '<div class="smart-other-actions"><button type="button" onclick="openSmartPlan(\''+safeText(p.id)+'\')">فتح</button><button type="button" onclick="setCurrentSmartPlan(\''+safeText(p.id)+'\')">تعيين كحالية</button>'+
+          (p.status==="active"?'<button type="button" aria-label="إيقاف مؤقت" title="إيقاف مؤقت" onclick="setSmartPlanStatus(\''+safeText(p.id)+'\',\'paused\')">Ⅱ</button>':p.status==="paused"?'<button type="button" aria-label="استئناف" title="استئناف" onclick="setSmartPlanStatus(\''+safeText(p.id)+'\',\'active\')">▶</button>':'')+
+          '<button type="button" aria-label="حذف الخطة" title="حذف" onclick="deleteSmartPlan(\''+safeText(p.id)+'\')">×</button></div></article>';
       }).join("");
+      list.innerHTML=currentCard+(others.length?'<details class="smart-other-plans"><summary>الخطط الأخرى <span>'+others.length+'</span></summary><div>'+otherRows+'</div></details>':"");
     }
     renderStats();
   }
+
   function createSmartPlan(event) {
     event?.preventDefault();
     const title=document.getElementById("smartPlanTitle"), subject=document.getElementById("smartPlanSubject"), date=document.getElementById("smartPlanExamDate"), priority=document.getElementById("smartPlanPriority"), status=document.getElementById("smartPlanFormStatus");
@@ -110,6 +135,7 @@
   function openSmartPlan(id) {
     const plan=plans.find(p=>String(p.id)===String(id)); const panel=document.getElementById("smartPlanDetails");if(!plan||!panel)return;
     selectedPlanId=String(id);
+    try{localStorage.setItem(CURRENT_PLAN_KEY,String(id));}catch(_){}
     panel.dataset.smartPlanId=String(id);
     if(!plan.settings)plan.settings={studyMinutes:50,shortBreakMinutes:10,longBreakMinutes:25,longBreakEvery:3};
     if(!plan.lecturePageCounts)plan.lecturePageCounts={};
@@ -117,28 +143,43 @@
     const settings=plan.scheduleSettings||{dailyMinutes:120,sessionMinutes:50,minutesPerPage:3,startDate:dateKey(new Date()),density:1};
     const tasks=Array.isArray(plan.tasks)?plan.tasks:[];
     const taskDays=[...new Set(tasks.map(t=>t.date))].sort();
-    const taskSummary=tasks.length?'<div class="smart-schedule-current"><strong>الجدول الحالي</strong><span>'+tasks.filter(t=>t.completed).length+' / '+tasks.length+' مكتملة · '+tasks.reduce((sum,t)=>sum+(Number(t.duration)||0),0)+' دقيقة</span><button type="button" onclick="clearSmartPlanSchedule()">مسح الجدول</button></div><div class="smart-schedule-saved">'+taskDays.map(day=>'<section class="smart-schedule-day"><strong>'+safeText(formatDate(dateAt(day)))+'</strong><span>'+tasks.filter(t=>t.date===day).reduce((sum,t)=>sum+(Number(t.duration)||0),0)+' دقيقة</span><ul>'+tasks.filter(t=>t.date===day).map(t=>'<li class="'+(t.completed?'is-done':'')+'"><span class="smart-task-kind '+safeText(t.kind)+'">'+(t.kind==="review"?"مراجعة":"دراسة")+'</span>'+safeText(t.title)+' <small>'+t.duration+' د</small></li>').join("")+'</ul></section>').join("")+'</div>':"";
+    const taskSummary=tasks.length?'<div class="smart-schedule-current"><strong>الجدول الحالي</strong><span>'+tasks.filter(t=>t.completed).length+' / '+tasks.length+' مكتملة · '+tasks.reduce((sum,t)=>sum+(Number(t.duration)||0),0)+' دقيقة</span><button type="button" onclick="clearSmartPlanSchedule()">مسح الجدول</button></div><div class="smart-schedule-saved">'+taskDays.map(day=>'<section class="smart-schedule-day"><strong>'+safeText(formatDate(dateAt(day)))+'</strong><span>'+tasks.filter(t=>t.date===day).reduce((sum,t)=>sum+(Number(t.duration)||0),0)+' دقيقة</span><ul>'+tasks.filter(t=>t.date===day).map(t=>'<li class="'+(t.completed?'is-done':'')+'"><span class="smart-task-kind '+safeText(t.kind)+'">'+(t.kind==="review"?"مراجعة":"دراسة")+'</span>'+safeText(t.title)+' <small>'+t.duration+' د</small></li>').join("")+'</ul></section>').join("")+'</div>':'<p class="smart-plan-empty-inline">لم يُنشأ جدول بعد. يمكنك إعداد جدول تلقائي من هنا.</p>';
     panel.hidden=false;
-    panel.innerHTML='<div class="smart-plan-details-head"><div><span class="smart-planner-eyebrow">SMART SCHEDULING</span><h3>'+safeText(plan.title)+'</h3><p>'+safeText(plan.subject)+' · '+(plan.type==="exam"?"موعد الامتحان: "+safeText(plan.examDate):"خطة دراسة للمادة")+'</p></div><button type="button" class="btn btn-ghost" onclick="closeSmartPlanDetails()">إغلاق</button></div>'+
-      '<section class="smart-engine-panel"><div class="smart-engine-heading"><div><h4>إعدادات توزيع الدراسة</h4><p>حدد وقتك اليومي، وسيقسم النظام المحاضرات إلى جلسات مناسبة ويضيف المراجعات.</p></div><span class="smart-engine-chip">محرك التخطيط</span></div>'+
+    panel.innerHTML='<div class="smart-plan-details-head"><div><span class="smart-planner-eyebrow">خطة الدراسة</span><h3>'+safeText(plan.title)+'</h3><p>'+safeText(plan.subject)+' · '+(plan.type==="exam"?"موعد الامتحان: "+safeText(plan.examDate):"خطة دراسة للمادة")+'</p></div><button type="button" class="btn btn-ghost" onclick="closeSmartPlanDetails()">إغلاق</button></div>'+
+      '<div class="smart-plan-tabs" role="tablist" aria-label="أقسام الخطة">'+
+      '<button type="button" role="tab" data-plan-tab="schedule" aria-selected="true" class="is-active">الجدول</button>'+
+      '<button type="button" role="tab" data-plan-tab="tasks" aria-selected="false">المهام والجلسات</button>'+
+      '<button type="button" role="tab" data-plan-tab="calendar" aria-selected="false">التقويم</button>'+
+      '<button type="button" role="tab" data-plan-tab="review" aria-selected="false">المراجعة</button></div>'+
+      '<section id="smartPlanTabSchedule" class="smart-plan-tab-panel is-active" data-plan-panel="schedule">'+
+      '<section class="smart-engine-panel"><div class="smart-engine-heading"><div><h4>إعدادات الجدول</h4><p>حدد وقتك اليومي ليقسم النظام المحاضرات إلى جلسات ومراجعات.</p></div><span class="smart-engine-chip">تخطيط تلقائي</span></div>'+
       '<div class="smart-engine-settings">'+
-      '<label>وقت الدراسة المتاح يومياً بالدقائق<input id="smartDailyMinutes" type="number" min="15" max="720" step="15" value="'+safeText(settings.dailyMinutes||120)+'"></label>'+
-      '<label>مدة الجلسة الواحدة بالدقائق<input id="smartSessionMinutes" type="number" min="15" max="120" step="5" value="'+safeText(settings.sessionMinutes||50)+'"></label>'+
-      '<label>تقدير دقائق الصفحة<input id="smartMinutesPerPage" type="number" min="1" max="15" step="1" value="'+safeText(settings.minutesPerPage||3)+'"></label>'+
+      '<label>الدراسة يومياً بالدقائق<input id="smartDailyMinutes" type="number" min="15" max="720" step="15" value="'+safeText(settings.dailyMinutes||120)+'"></label>'+
+      '<label>مدة الجلسة بالدقائق<input id="smartSessionMinutes" type="number" min="15" max="120" step="5" value="'+safeText(settings.sessionMinutes||50)+'"></label>'+
+      '<label>دقائق الصفحة<input id="smartMinutesPerPage" type="number" min="1" max="15" step="1" value="'+safeText(settings.minutesPerPage||3)+'"></label>'+
       '<label>كثافة المحاضرة<select id="smartStudyDensity"><option value="0.8" '+(Number(settings.density)===0.8?"selected":"")+'>خفيفة</option><option value="1" '+(Number(settings.density||1)===1?"selected":"")+'>متوسطة</option><option value="1.3" '+(Number(settings.density)===1.3?"selected":"")+'>مرتفعة</option></select></label>'+
       '<label>بداية الدراسة<input id="smartScheduleStart" type="date" value="'+safeText(settings.startDate||dateKey(new Date()))+'"></label>'+
       (plan.type==="exam"?'<label>موعد الامتحان<input id="smartScheduleDeadline" type="date" value="'+safeText(plan.examDate)+'" disabled></label>':'<label>مدة الخطة بالأيام<input id="smartScheduleHorizon" type="number" min="1" max="180" value="'+safeText(settings.horizonDays||30)+'"></label>')+
       '</div></section>'+
-      '<section class="smart-engine-lectures"><div class="smart-engine-heading"><div><h4>تقدير حجم المحاضرات</h4><p>أدخل عدد الصفحات إن كنت تعرفه؛ وإلا سنستخدم تقديراً أولياً من حجم الملف ويمكنك تعديله.</p></div></div>'+
+      '<section class="smart-engine-lectures"><div class="smart-engine-heading"><div><h4>المحاضرات المرتبطة</h4><p>راجع عدد صفحات كل محاضرة قبل إنشاء الجدول.</p></div></div>'+
       (linked.length?'<div class="smart-engine-lecture-list">'+linked.map(item=>{
         const estimate=Math.max(1,Math.round((Number(item.sizeKB)||150)/25));
         const pages=Number(plan.lecturePageCounts[item.id])||estimate;
         return '<label class="smart-engine-lecture"><span><b>'+safeText(item.name||"محاضرة")+'</b><small>'+safeText(getLectureSubject(item))+' · تقدير أولي '+estimate+' صفحة</small></span><input aria-label="عدد صفحات '+safeText(item.name||"المحاضرة")+'" type="number" min="1" max="1000" value="'+pages+'" data-smart-pages="'+safeText(item.id)+'"><small>صفحة</small></label>';
-      }).join("")+'</div>':'<p class="smart-plan-empty-inline">اربط محاضرات بهذه الخطة أولاً لتتمكن من إنشاء جدول تلقائي.</p>')+
+      }).join("")+'</div>':'<p class="smart-plan-empty-inline">لم تربط محاضرات بهذه الخطة بعد. يمكنك تعديل الخطة لاحقاً لإضافة المحاضرات.</p>')+
       '<div class="smart-engine-actions"><button type="button" class="btn btn-primary" '+(linked.length?"":"disabled")+' onclick="previewSmartSchedule()">إنشاء جدول مقترح</button><span id="smartScheduleStatus" role="status" aria-live="polite"></span></div></section>'+
-      taskSummary+'<div id="smartSchedulePreview"></div>';
+      taskSummary+'<div id="smartSchedulePreview"></div></section>'+
+      '<section id="smartPlanTabTasks" class="smart-plan-tab-panel" data-plan-panel="tasks" hidden></section>'+
+      '<section id="smartPlanTabCalendar" class="smart-plan-tab-panel" data-plan-panel="calendar" hidden></section>'+
+      '<section id="smartPlanTabReview" class="smart-plan-tab-panel" data-plan-panel="review" hidden></section>';
+    panel.querySelectorAll("[data-plan-tab]").forEach(button=>button.addEventListener("click",()=>{
+      const key=button.dataset.planTab;
+      panel.querySelectorAll("[data-plan-tab]").forEach(tab=>{const active=tab===button;tab.classList.toggle("is-active",active);tab.setAttribute("aria-selected",String(active));});
+      panel.querySelectorAll("[data-plan-panel]").forEach(section=>{const active=section.dataset.planPanel===key;section.hidden=!active;section.classList.toggle("is-active",active);});
+    }));
     panel.scrollIntoView({behavior:"smooth",block:"nearest"});
   }
+
   function collectScheduleSettings(plan) {
     const dailyMinutes=Math.max(15,Math.min(720,Number(document.getElementById("smartDailyMinutes")?.value)||120));
     const sessionMinutes=Math.max(15,Math.min(120,Number(document.getElementById("smartSessionMinutes")?.value)||50));
@@ -251,6 +292,7 @@
   }
   window.createSmartPlan=createSmartPlan;
   window.renderSmartPlans=renderSmartPlans;
+  window.setCurrentSmartPlan=setCurrentSmartPlan;
   window.openSmartPlan=openSmartPlan;
   window.previewSmartSchedule=previewSmartSchedule;
   window.applySmartSchedule=applySmartSchedule;
