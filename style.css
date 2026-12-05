@@ -8025,3 +8025,126 @@ body[data-palette] #statsSection .analytics-hero time {
   #statsSection .analytics-hero .stats-overview .stat-label { font-size: .61rem; }
   #statsSection .analytics-quiz-kpis article { padding-inline: 5px; }
 }
+
+
+/* =========================================================
+   MedStep analytics compact pass 6 — approved refinements
+   Scoped to the statistics view; no data or behavior changes.
+========================================================= */
+
+/* Let each analytics panel follow its own content height. */
+#statsSection .analytics-grid,
+#statsSection .analytics-quiz-grid {
+  align-items: start;
+  grid-auto-rows: max-content;
+}
+#statsSection .analytics-grid > .analytics-panel,
+#statsSection .analytics-quiz-grid > .analytics-panel {
+  align-self: start;
+  min-height: 0;
+  height: auto;
+}
+#statsSection .analytics-panel-heading {
+  align-items: flex-start;
+}
+#statsSection .analytics-week-chart,
+#statsSection .analytics-task-summary,
+#statsSection .analytics-subjects,
+#statsSection .analytics-fsrs-summary,
+#statsSection .quiz-trend-chart,
+#statsSection .quiz-subject-list {
+  min-height: 0;
+}
+#statsSection .analytics-week-chart:has(> .stats-empty),
+#statsSection .analytics-task-summary:has(> .stats-empty),
+#statsSection .analytics-subjects:has(> .stats-empty),
+#statsSection .analytics-fsrs-summary:has(> .stats-empty),
+#statsSection .quiz-trend-chart:has(> .stats-empty),
+#statsSection .quiz-subject-list:has(> .stats-empty) {
+  display: block;
+  min-height: 0;
+}
+#statsSection .analytics-grid {
+  column-gap: 24px;
+  row-gap: 2px;
+  margin-block: 5px 8px;
+}
+#statsSection .analytics-panel {
+  padding-block: 9px 11px;
+}
+#statsSection .analytics-panel-heading {
+  margin-bottom: 7px;
+}
+#statsSection .analytics-quiz-grid {
+  column-gap: 24px;
+  row-gap: 0;
+}
+#statsSection .analytics-quiz-grid .analytics-panel {
+  padding-block: 8px 10px;
+}
+#statsSection .analytics-quiz-grid .analytics-panel:has(.stats-empty) {
+  min-height: 0;
+  padding-bottom: 5px;
+}
+#statsSection .analytics-quiz-grid .stats-empty {
+  margin: 0;
+  padding: 5px 0;
+  line-height: 1.5;
+}
+
+/* Keep the four card counts as one compact strip. */
+#statsSection .analytics-hero .stats-overview {
+  align-items: center;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+}
+#statsSection .analytics-hero .stats-overview .stat-card {
+  min-height: 38px;
+  padding: 4px 8px;
+}
+#statsSection .analytics-hero .stats-overview .stat-info strong {
+  line-height: 1.15;
+}
+
+/* Quieter navigation only while the statistics view is active. */
+.workspace-layout:has(#statsView.active) .main-navigation {
+  gap: 3px;
+  padding: 8px;
+  background-image: none;
+}
+.workspace-layout:has(#statsView.active) .main-navigation-heading {
+  padding: 3px 7px 7px;
+}
+.workspace-layout:has(#statsView.active) .main-nav-btn {
+  min-height: 35px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 8px;
+  background-image: none;
+  box-shadow: none;
+  font-size: .8rem;
+}
+.workspace-layout:has(#statsView.active) .main-nav-btn.active {
+  background: color-mix(in srgb, var(--accent-teal, #249b91) 14%, var(--bg-soft));
+  box-shadow: inset -2px 0 0 var(--accent-teal, #249b91);
+}
+.workspace-layout:has(#statsView.active) .main-nav-btn-secondary {
+  min-height: 31px;
+  font-size: .74rem;
+}
+
+@media (max-width: 760px) {
+  #statsSection .analytics-grid,
+  #statsSection .analytics-quiz-grid {
+    row-gap: 0;
+  }
+  #statsSection .analytics-grid > .analytics-panel,
+  #statsSection .analytics-quiz-grid > .analytics-panel {
+    padding-block: 9px 11px;
+  }
+  #statsSection .analytics-hero .stats-overview {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  #statsSection .analytics-hero .stats-overview .stat-card:nth-child(3) {
+    border-inline-start: 0;
+  }
+}
