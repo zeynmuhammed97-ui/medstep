@@ -173,8 +173,7 @@
     const panel=$("smartPlanDetails"),id=panel?.dataset.smartPlanId;renderTimerLauncher(id,current(id||preferredPlanId())||{});if(id)renderWorkflow(id);
   }
   function mount(){
-    renderTimerLauncher(null,current(preferredPlanId())||{});
-    const panel=$("smartPlanDetails");if(!panel){if(timer)startTick();return;}
+    const panel=$("smartPlanDetails");if(!panel)return;
     const observer=new MutationObserver(()=>{
       if(panel.hidden)return;
       const id=String(panel.dataset.smartPlanId||"");if(!id)return;
@@ -183,7 +182,6 @@
       if(lastRenderedPlan!==id||root.dataset.initialized!=="yes"||!root.innerHTML){lastRenderedPlan=id;root.dataset.initialized="yes";renderWorkflow(id);}
     });
     observer.observe(panel,{childList:true,subtree:false,attributes:true,attributeFilter:["hidden"]});
-    if(timer){startTick();}
   }
   window.addEventListener("beforeunload",persistTimer);
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount,{once:true});else mount();
