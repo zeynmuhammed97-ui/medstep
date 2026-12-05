@@ -7207,3 +7207,36 @@ body.manual-question-modal-open { overflow:hidden; }
     min-width: 0 !important;
   }
 }
+
+
+/* Desktop: place the study navigation and the selected page side by side. */
+@media screen and (min-width: 761px) {
+  .workspace-layout {
+    display: flex !important;
+    flex-direction: row !important;
+    direction: rtl !important;
+    align-items: flex-start !important;
+    gap: clamp(12px, 1.5vw, 22px) !important;
+    width: 100% !important;
+  }
+  .workspace-layout > .main-navigation-backdrop { display: none !important; }
+  .workspace-layout > nav.main-navigation {
+    order: 0 !important;
+    flex: 0 0 clamp(210px, 17vw, 250px) !important;
+    width: clamp(210px, 17vw, 250px) !important;
+    min-width: 0 !important;
+    position: sticky !important;
+    top: 16px !important;
+  }
+  .workspace-layout > main.workspace-main {
+    order: 1 !important;
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    display: block !important;
+  }
+  .workspace-layout > main.workspace-main > .app-view {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
