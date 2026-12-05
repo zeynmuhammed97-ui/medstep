@@ -131,7 +131,9 @@
         <button type="button" id="mainNavigationToggle" class="icon-btn main-navigation-toggle" onclick="toggleMainNavigation()" title="فتح القائمة" aria-label="فتح القائمة" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
-        <button type="button" class="icon-btn settings-header-btn" onclick="showAppView('settings')" title="الإعدادات" aria-label="الإعدادات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1-1.5 2.6-.2-.1a2 2 0 0 0-2 0l-.2.1-2.9-1.1v-.2a2 2 0 0 0-1.4-1.4h-.2l-1.1-2.9.1-.2a2 2 0 0 0 0-2l-.1-.2 1.1-2.9h.2a2 2 0 0 0 1.4-1.4v-.2l2.9-1.1.2.1a2 2 0 0 0 2 0l.2-.1 1.5 2.6-.1.1a2 2 0 0 0 0 2l.1.2-.1 2.9Z"/></svg></button><button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">مراجعة البطاقات</button>
+        <button type="button" class="icon-btn settings-header-btn" onclick="showAppView('settings')" title="الإعدادات" aria-label="الإعدادات">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 2h4l.6 2.4a7.8 7.8 0 0 1 1.7 1l2.3-.8 2 3.5-1.8 1.7a8 8 0 0 1 0 2l1.8 1.7-2 3.5-2.3-.8a7.8 7.8 0 0 1-1.7 1L14 20h-4l-.6-2.4a7.8 7.8 0 0 1-1.7-1l-2.3.8-2-3.5 1.8-1.7a8 8 0 0 1 0-2L3.4 8.5l2-3.5 2.3.8a7.8 7.8 0 0 1 1.7-1L10 2Z"/><circle cx="12" cy="11" r="2.5"/></svg>
+        </button><button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">مراجعة البطاقات</button>
         <button type="button" class="btn medstep-ai-launch-btn" onclick="openMedStepAI()">MedStep AI</button>
       </div>
     </header>
@@ -576,10 +578,14 @@
       
         <section id="settingsView" class="app-view medstep-settings-view" aria-labelledby="settingsPageTitle">
           <header class="settings-page-heading">
-            <span class="settings-eyebrow">MEDSTEP · PREFERENCES</span>
-            <h2 id="settingsPageTitle">الإعدادات</h2>
-            <p>خصص تجربة الدراسة بالطريقة التي تناسبك.</p>
+            <div class="settings-page-title-copy">
+              <span class="settings-eyebrow">MEDSTEP · PERSONALIZE</span>
+              <h2 id="settingsPageTitle">الإعدادات</h2>
+              <p>كل ما تحتاجه لتخصيص MedStep في مكان واحد.</p>
+            </div>
+            <button type="button" class="settings-home-return" onclick="showAppView('home')"><span aria-hidden="true">⌂</span> الرئيسية</button>
           </header>
+          <div class="settings-content-stack">
           <details class="settings-section-card planner-settings-accordion"><summary class="planner-settings-summary"><strong>إعدادات التخطيط الذكي</strong><span>القيم الافتراضية والنسخ الاحتياطي</span></summary><section id="smartPlannerSettings" class="spsettings-panel" aria-labelledby="smartPlannerSettingsTitle"></section></details>
           <details class="settings-section-card planner-reminders-accordion"><summary class="planner-settings-summary"><strong>تذكيرات خطة الدراسة</strong><span>المواعيد والتنبيهات والمراجعات</span></summary><div id="smartPlannerReminderSettings"></div></details>
           <section class="settings-section-card" aria-labelledby="settingsAppearanceTitle">
@@ -688,8 +694,8 @@
             </div>
             <p class="settings-help-text">تُحفظ تفضيلات المظهر والقراءة على هذا الجهاز، ويمكن تضمينها ضمن النسخة الاحتياطية الكاملة.</p>
           </section>
-        </section>
-</main>
+          </div>
+        </section></main>
     </div></div>
 
 
