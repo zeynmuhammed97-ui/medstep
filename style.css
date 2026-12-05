@@ -7566,3 +7566,23 @@ body.manual-question-modal-open { overflow:hidden; }
   #statsSection .stats-overview .stat-card { padding: 8px 5px; }
   #statsSection .analytics-quiz-kpis article { flex-basis: 100%; border-inline-start: 0; border-bottom: 1px solid var(--panel-border); }
 }
+
+
+/* Stats theme override: keep the continuous layout above palette rules */
+body[data-palette] #statsSection .analytics-hero {
+  background: transparent !important;
+  color: var(--text-main) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--panel-border) !important;
+  box-shadow: none !important;
+}
+body[data-palette] #statsSection .analytics-hero h2,
+body[data-palette] #statsSection .analytics-hero p,
+body[data-palette] #statsSection .analytics-hero time,
+body[data-palette] #statsSection .analytics-eyebrow {
+  color: var(--text-main) !important;
+}
+body[data-palette] #statsSection .analytics-hero p,
+body[data-palette] #statsSection .analytics-hero time {
+  color: var(--text-muted) !important;
+}
