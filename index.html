@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261205-card-modal-compact1" />
+  <link rel="stylesheet" href="style.css?v=20261205-card-modal-inline2" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -340,8 +340,14 @@
         </div>
         <div id="cardsView" class="app-view">
 <div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"></path><path d="M5 9v11h14V9"></path><path d="M9 20v-6h6v6"></path></svg><span>الرئيسية</span></button></div>
-<div id="cardAddModal" class="card-add-modal" hidden aria-hidden="true" onclick="if(event.target===this)closeCardAddModal()">
-  <section class="card-panel card-add-dialog" role="dialog" aria-modal="true" aria-labelledby="cardAddTitle">
+<section class="card-panel cards-library-panel">
+      <div class="section-head cards-head">
+        <div class="cards-library-title"><h2>مكتبة البطاقات</h2><span class="cards-count-pill"><span id="cardsCount">0</span> بطاقة</span></div>
+        <button type="button" id="openCardAddButton" class="btn btn-primary cards-add-trigger" onclick="openCardAddModal()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>إضافة بطاقة</span></button>
+      </div>
+      <div class="cards-library-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" id="cardSearchInput" class="search-input" placeholder="ابحث في البطاقات أو المحاضرات..." oninput="renderCards()"></div>
+      <div id="cardAddModal" class="card-add-modal" hidden aria-hidden="true" onclick="if(event.target===this)closeCardAddModal()">
+  <section class="card-panel card-add-dialog" role="dialog" aria-modal="false" aria-labelledby="cardAddTitle">
     <div class="card-add-heading">
       <div><h2 id="cardAddTitle">إضافة بطاقة جديدة</h2><p>أدخل السؤال والجواب، والتصنيف اختياري.</p></div>
       <button type="button" class="card-add-close" onclick="closeCardAddModal()" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button>
@@ -392,12 +398,8 @@
 
     <button type="button" class="btn btn-primary full-width card-save-compact" onclick="saveCard()">حفظ البطاقة</button>
   </section>
-</div><section class="card-panel cards-library-panel">
-      <div class="section-head cards-head">
-        <div class="cards-library-title"><h2>مكتبة البطاقات</h2><span class="cards-count-pill"><span id="cardsCount">0</span> بطاقة</span></div>
-        <button type="button" id="openCardAddButton" class="btn btn-primary cards-add-trigger" onclick="openCardAddModal()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>إضافة بطاقة</span></button>
-      </div>
-      <div class="cards-library-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" id="cardSearchInput" class="search-input" placeholder="ابحث في البطاقات أو المحاضرات..." oninput="renderCards()"></div>
+</div>
+
       <div id="cardLibraryNav" class="card-library-nav"></div>
       <div id="cards" class="card-library-list"></div>
     </section></div>
