@@ -169,7 +169,7 @@
         const pages=Number(plan.lecturePageCounts[item.id])||estimate;
         return '<label class="smart-engine-lecture"><span><b>'+safeText(item.name||"محاضرة")+'</b><small>'+safeText(getLectureSubject(item))+' · تقدير أولي '+estimate+' صفحة</small></span><input aria-label="عدد صفحات '+safeText(item.name||"المحاضرة")+'" type="number" min="1" max="1000" value="'+pages+'" data-smart-pages="'+safeText(item.id)+'"><small>صفحة</small></label>';
       }).join("")+'</div>':'<p class="smart-plan-empty-inline">لم تربط محاضرات بهذه الخطة بعد. يمكنك تعديل الخطة لاحقاً لإضافة المحاضرات.</p>')+
-      '<div class="smart-engine-actions"><button type="button" class="btn btn-primary" '+(linked.length?"":"disabled")+' onclick="previewSmartSchedule()">إنشاء جدول مقترح</button><span id="smartScheduleStatus" role="status" aria-live="polite"></span></div></section>'+
+      '<div class="smart-engine-actions"><button type="button" class="btn btn-primary" '+""+' onclick="previewSmartSchedule()">إنشاء جدول مقترح</button><span id="smartScheduleStatus" role="status" aria-live="polite"></span></div></section>'+
       taskSummary+'<div id="smartSchedulePreview"></div></section>'+
       '<section id="smartPlanTabTasks" class="smart-plan-tab-panel" data-plan-panel="tasks" hidden></section>'+
       '<section id="smartPlanTabCalendar" class="smart-plan-tab-panel" data-plan-panel="calendar" hidden></section>'+
@@ -192,8 +192,12 @@
     return {dailyMinutes,sessionMinutes,minutesPerPage,density,startDate,horizonDays};
   }
   function previewSmartSchedule() {
-    const plan=plans.find(p=>String(p.id)===selectedPlanId);if(!plan)return;
     const status=document.getElementById("smartScheduleStatus"),preview=document.getElementById("smartSchedulePreview");
+    const details=document.getElementById("smartPlanDetails");
+    const activeId=selectedPlanId||details?.dataset.smartPlanId||getCurrentPlanId();
+    const plan=plans.find(p=>String(p.id)===String(activeId));
+    if(!plan){if(status)status.textContent="افتح الخطة التي تريد إنشاء جدول لها أولاً.";return;}
+    selectedPlanId=String(plan.id);
     const library=getLibrary(),linked=(plan.lectureIds||[]).map(id=>library.find(x=>String(x.id)===String(id))).filter(Boolean);
     if(!linked.length){if(status)status.textContent="اربط محاضرة واحدة على الأقل أولاً.";return;}
     const settings=collectScheduleSettings(plan),start=dateAt(settings.startDate);
