@@ -7091,3 +7091,55 @@ body.manual-question-modal-open { overflow:hidden; }
 /* Keep the countdown in chronological left-to-right order inside the RTL interface */
 #focusClockDisplay,.focus-clock-display{direction:ltr!important;unicode-bidi:isolate;flex-direction:row!important}
 #focusClockDisplay .timer-flip-digit{direction:ltr!important}
+
+
+/* Responsive focus mini-controller placement across phone, tablet and desktop */
+.focus-fab{
+  --focus-edge:clamp(12px,2vw,28px);
+  --focus-fab-size:clamp(56px,4.5vw,64px);
+  width:var(--focus-fab-size);
+  height:var(--focus-fab-size);
+  bottom:max(12px,env(safe-area-inset-bottom));
+  right:max(var(--focus-edge),env(safe-area-inset-right));
+  left:auto;
+  inset-inline-end:auto;
+  inset-inline-start:auto;
+}
+.focus-fab[data-position="left"]{
+  left:max(var(--focus-edge),env(safe-area-inset-left));
+  right:auto;
+}
+.focus-fab[data-position="right"]{
+  right:max(var(--focus-edge),env(safe-area-inset-right));
+  left:auto;
+}
+.focus-mini-panel{
+  --focus-panel-edge:clamp(12px,2vw,28px);
+  width:min(270px,calc(100vw - 2 * var(--focus-panel-edge) - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-width:calc(100vw - 24px);
+  box-sizing:border-box;
+  bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--focus-fab-size,64px) + 14px);
+  right:max(var(--focus-panel-edge),env(safe-area-inset-right));
+  left:auto;
+  inset-inline-end:auto;
+  inset-inline-start:auto;
+}
+.focus-mini-panel[data-position="left"]{
+  left:max(var(--focus-panel-edge),env(safe-area-inset-left));
+  right:auto;
+}
+.focus-mini-panel[data-position="right"]{
+  right:max(var(--focus-panel-edge),env(safe-area-inset-right));
+  left:auto;
+}
+@media(max-width:560px){
+  .focus-fab{--focus-edge: max(10px,env(safe-area-inset-left));--focus-fab-size:58px;width:58px;height:58px}
+  .focus-fab[data-position="right"]{right:max(10px,env(safe-area-inset-right));left:auto}
+  .focus-fab[data-position="left"]{left:max(10px,env(safe-area-inset-left));right:auto}
+  .focus-mini-panel{--focus-panel-edge:10px;width:min(270px,calc(100vw - 20px));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 58px + 12px)}
+  .focus-mini-panel[data-position="right"]{right:max(10px,env(safe-area-inset-right));left:auto}
+  .focus-mini-panel[data-position="left"]{left:max(10px,env(safe-area-inset-left));right:auto}
+}
+@media(min-width:561px){
+  .focus-fab,.focus-mini-panel{--focus-edge:clamp(12px,2vw,28px)}
+}
