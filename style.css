@@ -6915,3 +6915,5 @@ body.manual-question-modal-open { overflow:hidden; }
 
 .focus-end-button{min-height:42px;padding:8px 13px;border:1px solid var(--panel-border);border-radius:12px;background:var(--panel-bg);color:var(--text-muted);font:inherit;font-size:.76rem;font-weight:800;cursor:pointer}
 .focus-end-button:hover{border-color:var(--accent-purple);color:var(--accent-purple)}
+
+.focus-end-button:disabled{opacity:.42;cursor:not-allowed}
