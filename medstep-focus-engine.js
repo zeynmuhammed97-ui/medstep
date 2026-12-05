@@ -41,7 +41,7 @@
     const formatted=fmt(seconds),tokens=[...formatted],signature=tokens.map(ch=>ch===":"?"colon":"digit").join("|");
     if(display.dataset.signature!==signature){display.innerHTML=tokens.map(ch=>ch===":"?'<span class="timer-flip-separator" aria-hidden="true">:</span>':flipDigit(ch)).join("");display.dataset.signature=signature;}
     const nodes=display.querySelectorAll(".timer-flip-digit"),digits=tokens.filter(ch=>/\d/.test(ch));
-    digits.forEach((digit,index)=>{const node=nodes[index];if(!node||node.dataset.value===digit)return;const previous=node.dataset.value;node.dataset.value=digit;node.querySelector(".timer-flip-top .timer-flip-value").textContent=digit;node.querySelector(".timer-flip-bottom .timer-flip-value").textContent=digit;const flap=node.querySelector(".timer-flip-flap .timer-flip-value");flap.textContent=previous;node.classList.remove("is-flipping");void node.offsetWidth;node.classList.add("is-flipping");window.setTimeout(()=>{if(node.isConnected){flap.textContent=digit;node.classList.remove("is-flipping");}},500);});
+    digits.forEach((digit,index)=>{const node=nodes[index];if(!node||node.dataset.value===digit)return;node.dataset.value=digit;node.querySelectorAll(".timer-flip-value").forEach(value=>{value.textContent=digit;});node.classList.remove("is-flipping");});
     display.setAttribute("aria-label",formatted);
   }
   function flipDigit(v){return '<span class="timer-flip-digit" data-value="'+v+'" aria-hidden="true"><span class="timer-flip-top"><span class="timer-flip-value">'+v+'</span></span><span class="timer-flip-bottom"><span class="timer-flip-value">'+v+'</span></span><span class="timer-flip-flap"><span class="timer-flip-value">'+v+'</span></span></span>';}
