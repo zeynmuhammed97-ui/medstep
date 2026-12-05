@@ -7064,3 +7064,8 @@ body.manual-question-modal-open { overflow:hidden; }
 .focus-mini-actions button{min-width:104px;padding:8px 14px;border-radius:10px;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer}
 .focus-mini-actions button[hidden]{display:none!important}
 .focus-fab{cursor:pointer}
+
+
+/* Keep the countdown in chronological left-to-right order inside the RTL interface */
+#focusClockDisplay,.focus-clock-display{direction:ltr!important;unicode-bidi:isolate;flex-direction:row!important}
+#focusClockDisplay .timer-flip-digit{direction:ltr!important}
