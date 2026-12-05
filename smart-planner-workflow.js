@@ -122,7 +122,7 @@
     $("spwCancelEdit")?.addEventListener("click",()=>{root.dataset.editing="";renderWorkflow(id);});
     root.querySelectorAll("[data-spw-action]").forEach(btn=>btn.addEventListener("click",async()=>{
       const taskId=btn.dataset.id,action=btn.dataset.spwAction;
-      if(action==="start"){startTimer(id,taskId);return;}
+      if(action==="start"){window.MedStepFocus?.startForTask(id,taskId);return;}
       if(action==="edit"){root.dataset.editing=taskId;renderWorkflow(id);return;}
       if(action==="toggle"){update(id,p=>{const t=p.tasks.find(x=>String(x.id)===taskId);if(t){t.completed=!t.completed;if(t.completed)p.lastActivityAt=new Date().toISOString();}});window.smartPlannerOnTaskChanged?.(id,taskId);renderWorkflow(id);return;}
       if(action==="delete"&&await window.medStepConfirm("حذف هذه المهمة؟")){update(id,p=>{p.tasks=p.tasks.filter(x=>String(x.id)!==taskId);});renderWorkflow(id);}
