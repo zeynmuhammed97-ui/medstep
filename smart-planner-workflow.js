@@ -21,6 +21,34 @@
     return Math.max(0,Math.floor(((t.pausedAt||now)-t.startedAt)/1000)-paused);
   }
   function fmt(seconds){ seconds=Math.max(0,Math.floor(seconds)); const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60; return h?String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"):String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"); }
+  function renderFlipClock(display,seconds){
+    const formatted=(seconds<0?"+":"")+fmt(Math.abs(seconds));
+    const tokens=[...formatted];
+    const signature=tokens.map(ch=>ch===":"?"colon":/\\d/.test(ch)?"digit":"sign").join("|");
+    if(display.dataset.flipSignature!==signature){
+      display.innerHTML=tokens.map(ch=>ch===":"?'<span class="timer-flip-separator" aria-hidden="true">:</span>':/\\d/.test(ch)?createFlipDigit(ch):'<span class="timer-flip-sign" aria-hidden="true">'+escape(ch)+'</span>').join("");
+      display.dataset.flipSignature=signature;
+    }
+    const nodes=display.querySelectorAll(".timer-flip-digit");
+    const digits=tokens.filter(ch=>/\\d/.test(ch));
+    digits.forEach((digit,index)=>{
+      const node=nodes[index];if(!node||node.dataset.value===digit)return;
+      const previous=node.dataset.value;
+      node.dataset.value=digit;
+      node.querySelector(".timer-flip-top .timer-flip-value").textContent=digit;
+      node.querySelector(".timer-flip-bottom .timer-flip-value").textContent=digit;
+      const flap=node.querySelector(".timer-flip-flap .timer-flip-value");
+      flap.textContent=previous;node.classList.remove("is-flipping");void node.offsetWidth;node.classList.add("is-flipping");
+      window.setTimeout(()=>{if(node.isConnected){flap.textContent=digit;node.classList.remove("is-flipping");}},500);
+    });
+    display.setAttribute("aria-label",formatted);
+  }
+  function createFlipDigit(value){
+    return '<span class="timer-flip-digit" data-value="'+value+'" aria-hidden="true">'+
+      '<span class="timer-flip-top"><span class="timer-flip-value">'+value+'</span></span>'+
+      '<span class="timer-flip-bottom"><span class="timer-flip-value">'+value+'</span></span>'+
+      '<span class="timer-flip-flap"><span class="timer-flip-value">'+value+'</span></span></span>';
+  }
   function renderWorkflow(id){
     const panel=$("smartPlanDetails"); if(!panel||panel.hidden||String(panel.dataset.smartPlanId)!==String(id))return;
     const p=current(id); if(!p)return;
@@ -126,7 +154,7 @@
   function updateTimerDisplay(){
     if(!timer)return;
     const elapsed=elapsedSeconds(),remaining=timer.targetSeconds-elapsed,display=$("spwTimerDisplay"),hint=$("spwTimerHint"),label=$("spwTimerLabel");
-    if(display)display.textContent=remaining>=0?fmt(remaining):"+"+fmt(-remaining);
+    if(display)renderFlipClock(display,remaining);
     if(label)label.textContent=timer.taskTitle;
     const fab=$("spwTimerFab");if(fab){fab.classList.add("is-running");fab.title=timer.pausedAt?"المؤقت متوقف": "المؤقت يعمل";const dot=fab.querySelector(".spw-timer-fab-dot");if(dot)dot.hidden=false;}
     if(hint)hint.textContent=timer.pausedAt?"المؤقّت متوقف مؤقتاً":remaining>0?"الوقت المتبقي": "انتهى الوقت المحدد؛ الجلسة مستمرة حتى تنهيها.";
