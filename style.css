@@ -7066,6 +7066,28 @@ body.manual-question-modal-open { overflow:hidden; }
 .focus-fab{cursor:pointer}
 
 
+
+/* Focus timer: compact perimeter progress frame; controls remain outside */
+.focus-timer-layout{width:min(100%,540px);margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:0}
+.focus-clock-card{width:100%;max-width:540px;padding:0;background:transparent;border:0;box-shadow:none}
+.focus-clock-frame{position:relative;width:100%;height:154px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 18px;isolation:isolate}
+.focus-perimeter-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0}
+.focus-perimeter-track,.focus-perimeter-progress{fill:none;vector-effect:non-scaling-stroke;stroke-width:2.5}
+.focus-perimeter-track{stroke:var(--border-color,rgba(130,130,150,.24))}
+.focus-perimeter-progress{stroke:var(--accent-color,var(--primary-color,#8b75f5));stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .25s linear;filter:drop-shadow(0 0 3px rgba(139,117,245,.28))}
+.focus-clock-meta,.focus-clock-display{position:relative;z-index:1}
+.focus-clock-meta{width:100%;display:flex;justify-content:space-between;align-items:center;font-size:.72rem;opacity:.78}
+.focus-clock-display{margin:4px auto 0;min-height:102px}
+.focus-timer-layout .focus-main-controls{margin:12px auto 8px}
+.focus-timer-layout .focus-progress-track{display:none}
+.focus-timer-layout .focus-status-text{text-align:center;margin-top:2px}
+.focus-timer-layout .focus-transition-actions{margin-top:9px}
+@media(max-width:560px){
+ .focus-clock-frame{height:142px;padding:10px 12px}
+ .focus-clock-display{min-height:88px;margin:2px auto 0}
+ .focus-timer-layout .focus-main-controls{margin:10px auto 7px}
+}
+
 /* Keep the countdown in chronological left-to-right order inside the RTL interface */
 #focusClockDisplay,.focus-clock-display{direction:ltr!important;unicode-bidi:isolate;flex-direction:row!important}
 #focusClockDisplay .timer-flip-digit{direction:ltr!important}
