@@ -1028,9 +1028,9 @@ function renderLectureProgressStats() {
   box.innerHTML = `
     <div class="lecture-progress-metrics">
       <button type="button" class="lecture-progress-metric lecture-progress-metric-button" aria-expanded="${open === "lectures"}" aria-controls="lectureProgressDetails" onclick="toggleLectureProgressDetails('lectures')"><strong>${completedLectures.length}<small> / ${lectures.length}</small></strong><span>محاضرات منجزة</span></button>
-      <button type="button" class="lecture-progress-metric lecture-progress-metric-button" aria-expanded="${open === "quizzes"}" aria-controls="lectureProgressDetails" onclick="toggleLectureProgressDetails('quizzes')"><strong>${linkedQuizzes.length}</strong><span>اختبارات مرتبطة</span></button>
-      <button type="button" class="lecture-progress-metric lecture-progress-metric-button" aria-expanded="${open === "cards"}" aria-controls="lectureProgressDetails" onclick="toggleLectureProgressDetails('cards')"><strong>${linkedCards.length}</strong><span>بطاقات مرتبطة</span></button>
       <button type="button" class="lecture-progress-metric lecture-progress-metric-button" aria-expanded="${open === "tasks"}" aria-controls="lectureProgressDetails" onclick="toggleLectureProgressDetails('tasks')"><strong>${data.pendingTasks.length}</strong><span>مهام متبقية</span></button>
+      <button type="button" class="lecture-progress-metric lecture-progress-metric-button" aria-expanded="${open === "cards"}" aria-controls="lectureProgressDetails" onclick="toggleLectureProgressDetails('cards')"><strong>${linkedCards.length}</strong><span>بطاقات مرتبطة</span></button>
+      <button type="button" class="lecture-progress-metric lecture-progress-metric-button" aria-expanded="${open === "quizzes"}" aria-controls="lectureProgressDetails" onclick="toggleLectureProgressDetails('quizzes')"><strong>${linkedQuizzes.length}</strong><span>اختبارات مرتبطة</span></button>
     </div>
     <div class="lecture-progress-task">
       <div class="lecture-progress-task-head"><span>إنجاز المهام المرتبطة بالمحاضرات</span><strong>${linkedTasks.length ? taskProgress + "%" : "—"}</strong></div>
