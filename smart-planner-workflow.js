@@ -37,15 +37,34 @@
       '<label>النوع<select id="spwKind"><option value="task" '+(editing?.kind==="task"?"selected":"")+'>مهمة عامة</option><option value="study" '+(editing?.kind==="study"?"selected":"")+'>دراسة</option><option value="review" '+(editing?.kind==="review"?"selected":"")+'>مراجعة</option></select></label></div>'+
       '<div class="spw-form-actions"><button class="btn btn-primary" type="submit">'+(editing?"حفظ التعديل":"إضافة مهمة")+'</button>'+(editing?'<button class="btn btn-ghost" type="button" id="spwCancelEdit">إلغاء</button>':"")+'</div></form>'+
       '<div class="spw-task-list">'+(tasks.length?tasks.map(t=>'<article class="spw-task '+(t.completed?"is-done":"")+'"><button type="button" class="spw-check" data-spw-action="toggle" data-id="'+escape(t.id)+'" aria-label="تغيير حالة المهمة">'+(t.completed?"✓":"")+'</button><div class="spw-task-copy"><strong>'+escape(t.title)+'</strong><small>'+dateLabel(t.date)+' · '+Math.max(0,Number(t.duration)||0)+' دقيقة · '+(t.kind==="review"?"مراجعة":t.kind==="study"?"دراسة":"مهمة عامة")+'</small></div><div class="spw-task-actions"><button type="button" data-spw-action="start" data-id="'+escape(t.id)+'" '+(t.completed?"disabled":"")+' title="بدء جلسة">▶</button><button type="button" data-spw-action="edit" data-id="'+escape(t.id)+'" title="تعديل">✎</button><button type="button" data-spw-action="delete" data-id="'+escape(t.id)+'" title="حذف">×</button></div></article>').join(""):'<p class="spw-empty">لا توجد مهام بعد. أضف أول مهمة من النموذج أعلاه.</p>')+'</div></section>'+
-      '<section class="spw-section spw-timer-section"><div class="spw-heading"><div><h4>جلسة الدراسة والمؤقّت</h4><p>عند انتهاء الوقت يصدر تنبيه وتستمر الجلسة حتى تنهيها بنفسك.</p></div></div>'+
-      '<div class="spw-timer-card"><div><span id="spwTimerLabel">'+(timer&&timer.planId===String(id)?(timer.mode==="break"?"استراحة":timer.taskTitle||"جلسة دراسة"):"جاهز لبدء جلسة")+'</span><strong id="spwTimerDisplay">--:--</strong><small id="spwTimerHint">اختر مهمة واضغط زر البدء.</small></div>'+
-      '<div class="spw-timer-controls">'+(timer&&timer.planId===String(id)?'<button type="button" class="btn btn-primary" id="spwPause">'+(timer.pausedAt?"استئناف":"إيقاف مؤقت")+'</button><button type="button" class="btn btn-ghost" id="spwFinish">إنهاء وتسجيل</button>':'<button type="button" class="btn btn-ghost" id="spwShortBreak">استراحة 10 د</button><button type="button" class="btn btn-ghost" id="spwLongBreak">استراحة 25 د</button>')+'</div></div>'+
-      '<div class="spw-session-settings"><label>مدة الدراسة<input id="spwStudyLength" type="number" min="15" max="120" step="5" value="'+escape(p.settings?.studyMinutes||50)+'"></label><label>الاستراحة القصيرة<input id="spwShortLength" type="number" min="5" max="30" step="5" value="'+escape(p.settings?.shortBreakMinutes||10)+'"></label><label>الاستراحة الطويلة<input id="spwLongLength" type="number" min="10" max="60" step="5" value="'+escape(p.settings?.longBreakMinutes||25)+'"></label></div></section>'+
       '<section class="spw-section"><div class="spw-heading"><div><h4>سجل الجلسات</h4><p>الوقت الفعلي المسجل لكل جلسة مكتملة أو منتهية مبكراً.</p></div><span>'+p.sessions.length+' جلسة</span></div>'+
       (p.sessions.length?'<div class="spw-session-list">'+p.sessions.slice().reverse().slice(0,12).map(x=>'<article><div><strong>'+escape(x.title|| (x.mode==="break"?"استراحة":"جلسة دراسة"))+'</strong><small>'+dateLabel(String(x.startedAt||"").slice(0,10))+' · '+(x.status==="early"?"انتهت مبكراً":x.status==="overrun"?"تجاوزت الوقت":"مكتملة")+'</small></div><b>'+fmt(x.actualSeconds||0)+'</b></article>').join("")+'</div>':'<p class="spw-empty">لم تُسجّل جلسات بعد.</p>')+'</section>';
     root.dataset.editing=editing?String(editing.id):"";
+    renderTimerLauncher(id,p);
     bindWorkflow(id);
     updateTimerDisplay();
+  }
+  function renderTimerLauncher(id,p){
+    const panel=$("smartPlanDetails");if(!panel)return;
+    let fab=$("spwTimerFab"),modal=$("spwTimerModal"),content=$("spwTimerModalContent");
+    if(!fab){
+      panel.insertAdjacentHTML("beforeend",'<button type="button" id="spwTimerFab" class="spw-timer-fab" aria-label="فتح مؤقت الدراسة" title="مؤقت الدراسة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5"></circle><path d="M12 8v5l3 2M9 2h6M12 2v3"></path></svg><span class="spw-timer-fab-dot" hidden></span></button><div id="spwTimerModal" class="spw-timer-modal" hidden><div class="spw-timer-backdrop" data-spw-timer-close></div><section class="spw-timer-dialog" role="dialog" aria-modal="true" aria-labelledby="spwTimerDialogTitle"><header><strong id="spwTimerDialogTitle">مؤقت الدراسة</strong><button type="button" class="spw-timer-close" data-spw-timer-close aria-label="إغلاق">×</button></header><div id="spwTimerModalContent"></div></section></div>');
+      fab=$("spwTimerFab");modal=$("spwTimerModal");content=$("spwTimerModalContent");
+      fab.addEventListener("click",()=>{modal.hidden=false;});
+      modal.querySelectorAll("[data-spw-timer-close]").forEach(btn=>btn.addEventListener("click",()=>{modal.hidden=true;}));
+      document.addEventListener("keydown",e=>{if(e.key==="Escape"&&modal&&!modal.hidden)modal.hidden=true;});
+    }
+    modal=$("spwTimerModal");content=$("spwTimerModalContent");
+    const wasOpen=modal&&!modal.hidden;
+    const active=timer&&timer.planId===String(id);
+    content.innerHTML='<div class="spw-timer-modal-state"><span id="spwTimerLabel">'+(active?(timer.mode==="break"?"استراحة":timer.taskTitle||"جلسة دراسة"):"جاهز لبدء جلسة")+'</span><strong id="spwTimerDisplay">--:--</strong><small id="spwTimerHint">'+(active?"يتم تحديث الوقت تلقائياً":"اختر مهمة من القائمة لبدء جلسة الدراسة.")+'</small></div>'+
+      '<div class="spw-timer-modal-controls">'+(active?'<button type="button" class="btn btn-primary" id="spwPause">'+(timer.pausedAt?"استئناف":"إيقاف مؤقت")+'</button><button type="button" class="btn btn-ghost" id="spwFinish">إنهاء وتسجيل</button>':'<button type="button" class="btn btn-ghost" id="spwShortBreak">استراحة قصيرة</button><button type="button" class="btn btn-ghost" id="spwLongBreak">استراحة طويلة</button>')+'</div>'+
+      '<details class="spw-timer-preferences"><summary>إعدادات الجلسة</summary><div class="spw-session-settings"><label>مدة الدراسة<input id="spwStudyLength" type="number" min="15" max="120" step="5" value="'+escape(p.settings?.studyMinutes||50)+'"></label><label>الاستراحة القصيرة<input id="spwShortLength" type="number" min="5" max="30" step="5" value="'+escape(p.settings?.shortBreakMinutes||10)+'"></label><label>الاستراحة الطويلة<input id="spwLongLength" type="number" min="10" max="60" step="5" value="'+escape(p.settings?.longBreakMinutes||25)+'"></label></div></details>';
+    if(wasOpen)modal.hidden=false;
+    fab.hidden=false;
+    fab.classList.toggle("is-running",!!active);
+    fab.setAttribute("aria-label",active?"فتح المؤقت الجاري":"فتح مؤقت الدراسة");
+    fab.title=active?(timer.pausedAt?"المؤقت متوقف":"المؤقت يعمل"):"مؤقت الدراسة";
   }
   function bindWorkflow(id){
     const root=$("smartPlanWorkflow"); if(!root)return;
@@ -100,6 +119,7 @@
     const elapsed=elapsedSeconds(),remaining=timer.targetSeconds-elapsed,display=$("spwTimerDisplay"),hint=$("spwTimerHint"),label=$("spwTimerLabel");
     if(display)display.textContent=remaining>=0?fmt(remaining):"+"+fmt(-remaining);
     if(label)label.textContent=timer.taskTitle;
+    const fab=$("spwTimerFab");if(fab){fab.classList.add("is-running");fab.title=timer.pausedAt?"المؤقت متوقف": "المؤقت يعمل";}
     if(hint)hint.textContent=timer.pausedAt?"المؤقّت متوقف مؤقتاً":remaining>0?"الوقت المتبقي": "انتهى الوقت المحدد؛ الجلسة مستمرة حتى تنهيها.";
     if(remaining<=0&&!timer.alerted){timer.alerted=true;persistTimer();if(hint)hint.textContent="انتهى الوقت المحدد؛ الجلسة مستمرة. يمكنك إنهاؤها عند الانتهاء.";if("Notification"in window&&Notification.permission==="granted")new Notification("انتهى الوقت المحدد",{body:"الجلسة مستمرة؛ أنهها عندما تكون جاهزاً."});}
   }
