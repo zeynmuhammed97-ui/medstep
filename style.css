@@ -7010,3 +7010,11 @@ body.manual-question-modal-open { overflow:hidden; }
   .focus-clock-display .timer-flip-bottom .timer-flip-value,
   .focus-clock-display .timer-flip-flap .timer-flip-value{line-height:49px}
 }
+
+/* Focus clock: avoid mixed old/new glyphs during digit transitions */
+.focus-clock-display .timer-flip-flap{display:none!important;animation:none!important}
+.focus-clock-display .timer-flip-top .timer-flip-value,
+.focus-clock-display .timer-flip-bottom .timer-flip-value{transform:none!important}
+.focus-clock-display .timer-flip-digit{isolation:isolate}
+.focus-clock-display .timer-flip-top,
+.focus-clock-display .timer-flip-bottom{backface-visibility:hidden}
