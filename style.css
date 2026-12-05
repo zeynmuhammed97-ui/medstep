@@ -6887,3 +6887,11 @@ body.manual-question-modal-open { overflow:hidden; }
 .focus-mini-actions button{min-height:33px;padding:6px 10px;border:1px solid var(--panel-border);border-radius:9px;background:var(--bg-soft);color:var(--text-main);font:inherit;font-size:.7rem;cursor:pointer}
 .focus-mini-actions button:first-child{background:var(--accent-gradient);color:#fff;border-color:transparent}
 @media(max-width:560px){.focus-page-heading{margin-top:4px}.focus-clock-card{padding:17px 10px;border-radius:18px}.focus-clock-display{gap:3px;min-height:68px;margin:14px 0 10px}.focus-clock-display .timer-flip-digit{width:clamp(35px,10vw,48px);height:48px;border-radius:8px}.focus-clock-display .timer-flip-top,.focus-clock-display .timer-flip-bottom,.focus-clock-display .timer-flip-flap{font-size:1.65rem}.focus-clock-display .timer-flip-separator{font-size:1.6rem}.focus-context-grid,.focus-settings-grid{grid-template-columns:1fr}.focus-fab{width:58px;height:58px;bottom:14px;inset-inline-end:14px}.focus-fab[data-position=left]{inset-inline-start:14px}.focus-mini-panel{bottom:82px;inset-inline-end:14px}.focus-mini-panel[data-position=left]{inset-inline-start:14px}}
+
+/* Keep legacy planner timer launcher dormant while MedStep Focus replaces it */
+.spw-timer-fab,.spw-timer-modal{display:none!important}
+.focus-fab[data-position=right]{right:18px;left:auto;inset-inline-end:auto;inset-inline-start:auto}
+.focus-fab[data-position=left]{left:18px;right:auto;inset-inline-start:auto;inset-inline-end:auto}
+.focus-mini-panel[data-position=right]{right:18px;left:auto;inset-inline-end:auto;inset-inline-start:auto}
+.focus-mini-panel[data-position=left]{left:18px;right:auto;inset-inline-start:auto;inset-inline-end:auto}
+@media(max-width:560px){.focus-fab[data-position=right]{right:14px;left:auto}.focus-fab[data-position=left]{left:14px;right:auto}.focus-mini-panel[data-position=right]{right:14px;left:auto}.focus-mini-panel[data-position=left]{left:14px;right:auto}}
