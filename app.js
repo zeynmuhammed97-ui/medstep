@@ -5261,7 +5261,7 @@ function addManualQuestion() {
   ["manualQuestionText","manualOptionA","manualOptionB","manualOptionC","manualOptionD","manualExplanation"].forEach(id=>document.getElementById(id).value="");
   document.getElementById("manualQuestionEditorTitle").textContent="السؤال "+(manualQuizDraft.length+1);
   status.textContent="تمت إضافة السؤال. يمكنك إضافة سؤال آخر.";
-  status.className="quiz-settings-status is-success"; renderManualDraft();
+  status.className="quiz-settings-status is-success"; renderManualDraft(); closeManualQuestionModal();
 }
 function renderManualDraft() {
   const box=document.getElementById("manualDraftQuestions"); if(!box)return;
@@ -6425,7 +6425,7 @@ function initQuizPickers() {
     modal.hidden = true;
     modal.setAttribute("aria-hidden","true");
     modal.innerHTML = '<div class="quiz-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="quizPickerTitle"><div class="quiz-picker-heading"><h3 id="quizPickerTitle">اختيار</h3><button type="button" class="quiz-picker-close" onclick="closeQuizPicker()" aria-label="إغلاق">×</button></div><div id="quizPickerOptions" class="quiz-picker-options"></div></div>';
-    view.appendChild(modal);
+    document.body.appendChild(modal);
     modal.addEventListener("click", event => { if (event.target === modal) closeQuizPicker(); });
   }
   ids.forEach(id => {
@@ -6446,7 +6446,17 @@ function initQuizPickers() {
     }
     select.addEventListener("change", syncQuizPickerButtons);
   });
-  document.addEventListener("keydown", event => { if (event.key === "Escape") closeQuizPicker(); });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      closeQuizPicker();
+      closeManualQuestionModal();
+    }
+  });
+  const questionModal = document.getElementById("manualQuestionModal");
+  if (questionModal && questionModal.parentElement !== document.body) {
+    document.body.appendChild(questionModal);
+    questionModal.addEventListener("click", event => { if (event.target === questionModal) closeManualQuestionModal(); });
+  }
   syncQuizPickerButtons();
 }
 function syncQuizPickerButtons() {
@@ -6486,4 +6496,21 @@ function selectQuizPickerOption(value) {
   select.dispatchEvent(new Event("change",{bubbles:true}));
   syncQuizPickerButtons();
   closeQuizPicker();
+}
+
+
+function openManualQuestionModal() {
+  const modal = document.getElementById("manualQuestionModal");
+  if (!modal) return;
+  modal.hidden = false;
+  modal.setAttribute("aria-hidden","false");
+  document.body.classList.add("manual-question-modal-open");
+  requestAnimationFrame(() => document.getElementById("manualQuestionText")?.focus({preventScroll:true}));
+}
+function closeManualQuestionModal() {
+  const modal = document.getElementById("manualQuestionModal");
+  if (!modal) return;
+  modal.hidden = true;
+  modal.setAttribute("aria-hidden","true");
+  document.body.classList.remove("manual-question-modal-open");
 }
