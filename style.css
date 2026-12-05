@@ -6917,3 +6917,40 @@ body.manual-question-modal-open { overflow:hidden; }
 .focus-end-button:hover{border-color:var(--accent-purple);color:var(--accent-purple)}
 
 .focus-end-button:disabled{opacity:.42;cursor:not-allowed}
+
+
+/* MedStep Focus — compact visual refinement */
+.medstep-focus-view{max-width:700px;padding-bottom:82px}
+.focus-page-heading{margin:5px 0 12px}
+.focus-clock-card{max-width:590px;margin-inline:auto;padding:17px clamp(14px,3vw,24px);border-radius:18px;box-shadow:0 8px 24px rgba(35,25,70,.055)}
+.focus-clock-display{min-height:68px;margin:10px 0 9px;gap:4px;overflow:visible}
+.focus-clock-display .timer-flip-digit{width:clamp(40px,6vw,50px);height:58px;perspective:220px;overflow:visible}
+.focus-clock-display .timer-flip-top,.focus-clock-display .timer-flip-bottom,.focus-clock-display .timer-flip-flap{font-size:1.85rem;line-height:1.12;overflow:hidden}
+.focus-clock-display .timer-flip-top .timer-flip-value,.focus-clock-display .timer-flip-flap .timer-flip-value{transform:translateY(0);line-height:1.12}
+.focus-clock-display .timer-flip-bottom .timer-flip-value{transform:translateY(0);line-height:1.12}
+.focus-clock-display .timer-flip-separator{font-size:1.8rem;line-height:1}
+.focus-stats-grid{max-width:590px;margin:9px auto 0;gap:8px}
+.focus-stat{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:8px 12px;border-radius:11px;background:var(--bg-soft)}
+.focus-stat strong{font-size:1rem;line-height:1.15}
+.focus-stat span{font-size:.68rem}
+.focus-stat:first-child strong{font-size:.95rem}
+.focus-completion-summary{max-width:590px;margin:10px auto 0;padding:12px 14px;border-radius:13px;background:linear-gradient(120deg,color-mix(in srgb,var(--accent-purple) 9%,var(--panel-bg)),var(--panel-bg));border-color:color-mix(in srgb,var(--accent-purple) 22%,var(--panel-border))}
+.focus-summary-layout{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.focus-summary-copy{display:grid;gap:3px;min-width:0}
+.focus-summary-title{font-size:.82rem;font-weight:850}
+.focus-summary-caption{font-size:.7rem;color:var(--text-muted)}
+.focus-summary-duration{flex:none;padding:7px 10px;border-radius:9px;background:var(--bg-soft);color:var(--accent-purple);font-size:.9rem;font-weight:900;font-variant-numeric:tabular-nums}
+.focus-completion-summary [data-focus-action="close-summary"]{margin-top:9px;min-height:29px;padding:4px 10px;border:1px solid var(--panel-border);border-radius:8px;background:transparent;color:var(--text-muted);font:inherit;font-size:.68rem;cursor:pointer}
+.focus-link-setting{grid-column:span 1}
+.focus-settings-grid{gap:9px;margin:11px 0}
+@media(max-width:560px){
+ .focus-clock-card{max-width:100%;padding:14px 10px;border-radius:15px}
+ .focus-clock-display{min-height:58px;margin:8px 0;gap:3px}
+ .focus-clock-display .timer-flip-digit{width:clamp(34px,9vw,43px);height:49px}
+ .focus-clock-display .timer-flip-top,.focus-clock-display .timer-flip-bottom,.focus-clock-display .timer-flip-flap{font-size:1.55rem}
+ .focus-clock-display .timer-flip-separator{font-size:1.45rem}
+ .focus-stat{min-height:46px;padding:7px 8px;gap:5px}
+ .focus-stat strong{font-size:.9rem}
+ .focus-stat span{font-size:.62rem}
+ .focus-summary-layout{align-items:flex-start}
+}
