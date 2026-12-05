@@ -6777,3 +6777,54 @@ body.manual-question-modal-open { overflow:hidden; }
   .spw-timer-modal-state #spwTimerDisplay{gap:2px}
   .spw-timer-modal-state #spwTimerDisplay .timer-flip-digit{width:clamp(30px,8.5vw,38px);height:50px}
 }
+
+
+/* Global compact floating Pomodoro + non-overlapping planner clock */
+.floating-timer{
+  display:block!important;
+  position:fixed!important;
+  z-index:125!important;
+  left:16px!important;
+  bottom:16px!important;
+  width:min(250px,calc(100vw - 88px))!important;
+  max-width:calc(100vw - 88px)!important;
+  box-sizing:border-box;
+  border-radius:16px!important;
+}
+.floating-timer .timer-header{padding:8px 11px!important;min-height:38px}
+.floating-timer .timer-body{padding:10px 9px 9px!important}
+.floating-timer .timer-display{
+  display:flex!important;align-items:center;justify-content:center;gap:3px;
+  width:100%;min-height:48px;margin:0 0 9px!important;
+  overflow:visible;font-size:1rem!important;line-height:1;
+}
+.floating-timer .timer-flip-digit{width:38px;height:46px;flex:0 0 38px;perspective:180px}
+.floating-timer .timer-flip-top,
+.floating-timer .timer-flip-bottom,
+.floating-timer .timer-flip-flap{font-size:1.5rem}
+.floating-timer .timer-flip-top .timer-flip-value,
+.floating-timer .timer-flip-flap .timer-flip-value{transform:translateY(3px)}
+.floating-timer .timer-flip-bottom .timer-flip-value{transform:translateY(-3px)}
+.floating-timer .timer-flip-separator{font-size:1.25rem;padding:0}
+.floating-timer .timer-controls{display:flex!important;flex-wrap:wrap;gap:5px!important}
+.floating-timer .timer-btn{min-height:30px;padding:5px 8px!important;font-size:.68rem!important;flex:1 1 auto}
+.spw-timer-fab{z-index:131!important;bottom:16px!important;inset-inline-end:16px!important}
+.spw-timer-modal{z-index:1401!important}
+.spw-timer-dialog{box-sizing:border-box;width:min(420px,calc(100vw - 24px))!important;overflow-x:hidden}
+.spw-timer-modal-state #spwTimerDisplay{
+  width:100%;max-width:100%;overflow:visible;flex-wrap:nowrap;box-sizing:border-box;
+}
+.spw-timer-modal-state #spwTimerDisplay .timer-flip-digit{
+  width:clamp(30px,8.5vw,42px);height:52px;flex:0 1 clamp(30px,8.5vw,42px);min-width:0;
+}
+.spw-timer-modal-state #spwTimerDisplay .timer-flip-top,
+.spw-timer-modal-state #spwTimerDisplay .timer-flip-bottom,
+.spw-timer-modal-state #spwTimerDisplay .timer-flip-flap{font-size:clamp(1.25rem,4.8vw,1.7rem)}
+@media(max-width:420px){
+  .floating-timer{left:10px!important;bottom:12px!important;width:min(232px,calc(100vw - 86px))!important;max-width:calc(100vw - 86px)!important}
+  .floating-timer .timer-flip-digit{width:34px;height:42px;flex-basis:34px}
+  .floating-timer .timer-flip-top,.floating-timer .timer-flip-bottom,.floating-timer .timer-flip-flap{font-size:1.3rem}
+  .spw-timer-fab{bottom:14px!important;inset-inline-end:14px!important;width:50px;height:50px}
+  .spw-timer-modal{padding:10px}
+  .spw-timer-dialog{padding:12px}
+}
