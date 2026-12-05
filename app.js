@@ -1,5 +1,5 @@
 
-/* MedStep in-app dialogs: replace browser alert/prompt/confirm UI */
+/* Me\n  if (viewName === "focus") window.MedStepFocus?.refresh();dStep in-app dialogs: replace browser alert/prompt/confirm UI */
 const medStepDialogQueue = [];
 let medStepDialogActive = null;
 
