@@ -24,13 +24,13 @@
   function renderFlipClock(display,seconds){
     const formatted=(seconds<0?"+":"")+fmt(Math.abs(seconds));
     const tokens=[...formatted];
-    const signature=tokens.map(ch=>ch===":"?"colon":/\\d/.test(ch)?"digit":"sign").join("|");
+    const signature=tokens.map(ch=>ch===":"?"colon":/\d/.test(ch)?"digit":"sign").join("|");
     if(display.dataset.flipSignature!==signature){
-      display.innerHTML=tokens.map(ch=>ch===":"?'<span class="timer-flip-separator" aria-hidden="true">:</span>':/\\d/.test(ch)?createFlipDigit(ch):'<span class="timer-flip-sign" aria-hidden="true">'+escape(ch)+'</span>').join("");
+      display.innerHTML=tokens.map(ch=>ch===":"?'<span class="timer-flip-separator" aria-hidden="true">:</span>':/\d/.test(ch)?createFlipDigit(ch):'<span class="timer-flip-sign" aria-hidden="true">'+escape(ch)+'</span>').join("");
       display.dataset.flipSignature=signature;
     }
     const nodes=display.querySelectorAll(".timer-flip-digit");
-    const digits=tokens.filter(ch=>/\\d/.test(ch));
+    const digits=tokens.filter(ch=>/\d/.test(ch));
     digits.forEach((digit,index)=>{
       const node=nodes[index];if(!node||node.dataset.value===digit)return;
       const previous=node.dataset.value;
