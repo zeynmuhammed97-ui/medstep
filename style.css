@@ -6954,3 +6954,59 @@ body.manual-question-modal-open { overflow:hidden; }
  .focus-stat span{font-size:.62rem}
  .focus-summary-layout{align-items:flex-start}
 }
+
+
+/* Focus clock alignment and balanced content width */
+.focus-clock-card,
+.focus-stats-grid,
+.focus-settings-panel,
+.focus-completion-summary{
+  box-sizing:border-box;
+  width:min(100%,460px);
+  max-width:460px;
+  margin-inline:auto;
+}
+.focus-clock-card{padding:15px 18px}
+.focus-clock-display{min-height:62px;margin:8px 0 7px;gap:4px}
+.focus-clock-display .timer-flip-digit{
+  width:clamp(39px,5vw,48px);
+  height:58px;
+  overflow:hidden;
+  border-radius:9px;
+}
+.focus-clock-display .timer-flip-top,
+.focus-clock-display .timer-flip-bottom,
+.focus-clock-display .timer-flip-flap{
+  height:50%;
+  font-size:1.8rem;
+  line-height:58px;
+  overflow:hidden;
+}
+.focus-clock-display .timer-flip-top .timer-flip-value,
+.focus-clock-display .timer-flip-bottom .timer-flip-value,
+.focus-clock-display .timer-flip-flap .timer-flip-value{
+  display:block;
+  line-height:58px;
+  transform:none;
+}
+.focus-clock-display .timer-flip-separator{font-size:1.65rem}
+.focus-stats-grid{margin-top:9px;gap:9px}
+.focus-stat{min-height:50px;padding:8px 10px}
+.focus-stat strong{font-size:1rem}
+.focus-settings-panel{margin-top:10px;padding:11px 13px}
+.focus-settings-panel summary{display:flex;align-items:center;min-height:26px}
+.focus-completion-summary{margin-top:10px}
+@media(min-width:761px){
+  .focus-fab[data-position="right"]{right:238px;left:auto}
+  .focus-mini-panel[data-position="right"]{right:238px;left:auto}
+}
+@media(max-width:560px){
+  .focus-clock-card,.focus-stats-grid,.focus-settings-panel,.focus-completion-summary{width:100%;max-width:100%}
+  .focus-clock-display .timer-flip-digit{height:49px;width:clamp(34px,9vw,43px)}
+  .focus-clock-display .timer-flip-top,
+  .focus-clock-display .timer-flip-bottom,
+  .focus-clock-display .timer-flip-flap,
+  .focus-clock-display .timer-flip-top .timer-flip-value,
+  .focus-clock-display .timer-flip-bottom .timer-flip-value,
+  .focus-clock-display .timer-flip-flap .timer-flip-value{line-height:49px}
+}
