@@ -121,8 +121,8 @@
     }
     state=freshState();state.planId=String(planId);state.taskId=String(taskId);state.taskTitle=String(task.title||"");state.subjectName=String(plan.subject||"");state.lectureName=String(task.title||"");
     const minutes=clamp(task.duration||plan.settings?.studyMinutes||settings.focusMinutes,1,300,settings.focusMinutes);
-    settings.focusMinutes=minutes;state.remaining=minutes*60;state.planned=minutes*60;
-    save(STATE_KEY,state);window.showAppView?.("focus");startPhase("focus");
+    const defaultMinutes=settings.focusMinutes;settings.focusMinutes=minutes;state.remaining=minutes*60;state.planned=minutes*60;
+    save(STATE_KEY,state);window.showAppView?.("focus");startPhase("focus");settings.focusMinutes=defaultMinutes;state.subjectName=String(plan.subject||"");state.lectureName=String(task.title||"");save(STATE_KEY,state);render();
   }
   window.MedStepFocus={refresh:()=>{populateLinkSelects();render();},startForTask,getState:()=>({...state}),getSessions:()=>sessions.slice()};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
