@@ -121,7 +121,7 @@
       if(panel.hidden)return;
       const id=String(panel.dataset.smartPlanId||"");if(!id)return;
       let root=$("smartPlanWorkflow");
-      if(!root){root=document.createElement("div");root.id="smartPlanWorkflow";panel.appendChild(root);}
+      if(!root){root=document.createElement("div");root.id="smartPlanWorkflow";(panel.querySelector("#smartPlanTabTasks")||panel).appendChild(root);}
       if(lastRenderedPlan!==id||root.dataset.initialized!=="yes"||!root.innerHTML){lastRenderedPlan=id;root.dataset.initialized="yes";renderWorkflow(id);}
     });
     observer.observe(panel,{childList:true,subtree:false,attributes:true,attributeFilter:["hidden"]});
