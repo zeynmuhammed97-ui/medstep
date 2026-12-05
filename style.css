@@ -6657,3 +6657,67 @@ body.manual-question-modal-open { overflow:hidden; }
 #smartPlannerReminderSettings .sps-toggles{gap:6px 11px!important}
 #smartPlannerReminderSettings .sps-actions{gap:6px!important;flex-wrap:wrap}
 @media(max-width:600px){.smart-planner-hero-mark{display:none!important}.smart-planner-create-panel,.smart-plan-details{padding:8px!important}.smart-plan-card{padding:8px!important}.smart-plan-card-actions button{flex:1 1 auto}.planner-settings-summary{padding:9px 10px}.planner-settings-summary span{max-width:48%}}
+
+
+/* Smart planner — current plan card and compact tabbed details */
+.smart-planner-view{gap:10px!important}
+.smart-planner-hero-compact{padding:4px 2px!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.smart-planner-hero-compact .smart-planner-eyebrow{font-size:.62rem}
+.smart-planner-hero-compact h2{margin:2px 0!important;font-size:1.2rem!important}
+.smart-planner-create-panel{padding:9px!important}
+.smart-plans-section-compact{padding:10px!important}
+.smart-plans-section-compact .smart-planner-section-heading{align-items:center;margin:0 0 8px!important}
+.smart-plans-section-compact .smart-planner-section-heading h3{margin:0!important;font-size:.9rem!important}
+.smart-plans-section-compact .smart-planner-section-heading select{min-width:105px!important;width:auto!important;padding:6px 8px!important;font-size:.68rem!important}
+.smart-plans-list{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+.smart-current-plan{display:grid;gap:8px;padding:13px;border:1px solid color-mix(in srgb,var(--accent-purple) 42%,var(--panel-border));border-radius:13px;background:linear-gradient(130deg,color-mix(in srgb,var(--accent-purple) 8%,var(--panel-bg)),var(--panel-bg))}
+.smart-current-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.smart-current-label{font-size:.68rem;font-weight:850;color:var(--accent-purple)}
+.smart-current-plan h4{margin:0;color:var(--text-main);font-size:1rem}
+.smart-current-plan>p{margin:-3px 0 0;color:var(--text-muted);font-size:.7rem}
+.smart-current-progress{display:grid;gap:5px}
+.smart-current-progress>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.smart-current-progress strong{font-size:1.05rem;color:var(--accent-purple);font-variant-numeric:tabular-nums}
+.smart-current-progress small{font-size:.67rem;color:var(--text-muted)}
+.smart-current-track{height:6px;border-radius:20px;background:var(--bg-soft);overflow:hidden}
+.smart-current-track span{display:block;height:100%;border-radius:inherit;background:var(--accent-gradient)}
+.smart-current-actions,.smart-other-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.smart-current-actions button,.smart-other-actions button{min-height:30px;padding:5px 9px;border:1px solid var(--panel-border);border-radius:8px;background:var(--panel-bg);color:var(--text-main);font:inherit;font-size:.67rem;font-weight:750;cursor:pointer}
+.smart-current-actions .smart-current-open{border-color:transparent;background:var(--accent-gradient);color:white;padding-inline:14px}
+.smart-other-plans{border-top:1px solid var(--panel-border);padding-top:7px}
+.smart-other-plans>summary{display:flex;align-items:center;gap:7px;cursor:pointer;list-style:none;color:var(--text-muted);font-size:.72rem;font-weight:800}
+.smart-other-plans>summary::-webkit-details-marker{display:none}
+.smart-other-plans>summary:before{content:"＋";color:var(--accent-purple)}
+.smart-other-plans[open]>summary:before{content:"−"}
+.smart-other-plans>summary span{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:20px;background:var(--bg-soft);font-size:.62rem}
+.smart-other-plans>div{display:grid;gap:5px;margin-top:7px}
+.smart-other-plan{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;border:1px solid var(--panel-border);border-radius:9px;background:var(--bg-soft)}
+.smart-other-copy{display:grid;gap:3px;min-width:0}
+.smart-other-copy strong{overflow-wrap:anywhere;color:var(--text-main);font-size:.73rem}
+.smart-other-copy small{color:var(--text-muted);font-size:.63rem}
+.smart-other-actions{justify-content:flex-end;flex:0 0 auto}
+.smart-other-actions button{min-height:27px;padding:4px 7px;font-size:.61rem}
+.smart-plan-details{display:grid;gap:9px;padding:11px!important}
+.smart-plan-details-head{align-items:center!important;margin:0!important}
+.smart-plan-details-head h3{margin:2px 0!important;font-size:1rem!important}
+.smart-plan-details-head p{margin:2px 0 0!important;color:var(--text-muted);font-size:.68rem}
+.smart-plan-details-head .btn{min-height:30px;padding:5px 9px;font-size:.68rem}
+.smart-plan-tabs{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--panel-border);border-radius:10px;background:var(--panel-bg)}
+.smart-plan-tabs button{min-width:0;min-height:34px;padding:6px 3px;border:0;border-radius:7px;background:transparent;color:var(--text-muted);font:inherit;font-size:.68rem;font-weight:800;white-space:nowrap;cursor:pointer}
+.smart-plan-tabs button.is-active{background:color-mix(in srgb,var(--accent-purple) 13%,var(--panel-bg));color:var(--accent-purple)}
+.smart-plan-tab-panel[hidden]{display:none!important}
+.smart-plan-tab-panel{display:grid;gap:8px;min-width:0;animation:smartPlanTabIn .18s ease}
+.smart-plan-tab-panel>.smart-engine-panel,.smart-plan-tab-panel>.smart-engine-lectures,.smart-plan-tab-panel>.spw-section,.smart-plan-tab-panel>.spc-root,.smart-plan-tab-panel>.sps-root{margin-top:0!important}
+.smart-plan-tab-panel .smart-engine-panel,.smart-plan-tab-panel .smart-engine-lectures{padding:10px!important}
+.smart-plan-tab-panel .smart-engine-heading{margin-bottom:7px!important}
+.smart-plan-tab-panel .smart-engine-heading p{font-size:.68rem!important}
+@keyframes smartPlanTabIn{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:520px){
+ .smart-current-plan{padding:10px}
+ .smart-other-plan{align-items:flex-start;flex-direction:column}
+ .smart-other-actions{width:100%;justify-content:flex-start}
+ .smart-plan-tabs{gap:2px;padding:3px}
+ .smart-plan-tabs button{font-size:.62rem;min-height:32px}
+ .smart-plan-details{padding:8px!important}
+ .smart-plan-details-head{gap:6px}
+}
