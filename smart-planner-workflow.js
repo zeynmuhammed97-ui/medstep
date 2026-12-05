@@ -44,28 +44,43 @@
     bindWorkflow(id);
     updateTimerDisplay();
   }
+  function preferredPlanId(){try{return String(localStorage.getItem("medstep_smart_planner_current_v1")||"");}catch(_){return "";}}
   function renderTimerLauncher(id,p){
-    const panel=$("smartPlanDetails");if(!panel)return;
     let fab=$("spwTimerFab"),modal=$("spwTimerModal"),content=$("spwTimerModalContent");
     if(!fab){
-      panel.insertAdjacentHTML("beforeend",'<button type="button" id="spwTimerFab" class="spw-timer-fab" aria-label="فتح مؤقت الدراسة" title="مؤقت الدراسة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5"></circle><path d="M12 8v5l3 2M9 2h6M12 2v3"></path></svg><span class="spw-timer-fab-dot" hidden></span></button><div id="spwTimerModal" class="spw-timer-modal" hidden><div class="spw-timer-backdrop" data-spw-timer-close></div><section class="spw-timer-dialog" role="dialog" aria-modal="true" aria-labelledby="spwTimerDialogTitle"><header><strong id="spwTimerDialogTitle">مؤقت الدراسة</strong><button type="button" class="spw-timer-close" data-spw-timer-close aria-label="إغلاق">×</button></header><div id="spwTimerModalContent"></div></section></div>');
+      document.body.insertAdjacentHTML("beforeend",'<button type="button" id="spwTimerFab" class="spw-timer-fab" aria-label="فتح مؤقت الدراسة" title="مؤقت الدراسة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5"></circle><path d="M12 8v5l3 2M9 2h6M12 2v3"></path></svg><span class="spw-timer-fab-dot" hidden></span></button><div id="spwTimerModal" class="spw-timer-modal" hidden><div class="spw-timer-backdrop" data-spw-timer-close></div><section class="spw-timer-dialog" role="dialog" aria-modal="true" aria-labelledby="spwTimerDialogTitle"><header><strong id="spwTimerDialogTitle">مؤقت الدراسة</strong><button type="button" class="spw-timer-close" data-spw-timer-close aria-label="إغلاق">×</button></header><div id="spwTimerModalContent"></div></section></div>');
       fab=$("spwTimerFab");modal=$("spwTimerModal");content=$("spwTimerModalContent");
       fab.addEventListener("click",()=>{modal.hidden=false;});
-      modal.querySelectorAll("[data-spw-timer-close]").forEach(btn=>btn.addEventListener("click",()=>{modal.hidden=true;}));
+      modal.addEventListener("click",async e=>{
+        if(e.target.closest("[data-spw-timer-close]")){modal.hidden=true;return;}
+        const action=e.target.closest("[data-spw-timer-action]")?.dataset.spwTimerAction;
+        if(action==="pause")togglePause();
+        else if(action==="finish")finishTimer();
+        else if(action==="short"||action==="long"){
+          const planId=timer?.planId||preferredPlanId();
+          if(!planId){window.medStepAlert("افتح خطة دراسية أولاً لبدء استراحة.");return;}
+          await startBreak(planId,action);
+        }
+      });
+      modal.addEventListener("change",e=>{
+        const field=e.target.closest("[data-spw-setting]");if(!field)return;
+        const planId=timer?.planId||preferredPlanId(),plan=current(planId);if(!plan)return;
+        const ranges={studyMinutes:[15,120],shortBreakMinutes:[5,30],longBreakMinutes:[10,60]},range=ranges[field.dataset.spwSetting];if(!range)return;
+        update(planId,item=>{item.settings={...(item.settings||{}),[field.dataset.spwSetting]:clamp(field.value,range[0],range[1])};});
+      });
       document.addEventListener("keydown",e=>{if(e.key==="Escape"&&modal&&!modal.hidden)modal.hidden=true;});
     }
     modal=$("spwTimerModal");content=$("spwTimerModalContent");
-    const wasOpen=modal&&!modal.hidden;
-    const active=timer&&timer.planId===String(id);
-    content.innerHTML='<div class="spw-timer-modal-state"><span id="spwTimerLabel">'+(active?(timer.mode==="break"?"استراحة":timer.taskTitle||"جلسة دراسة"):"جاهز لبدء جلسة")+'</span><strong id="spwTimerDisplay">--:--</strong><small id="spwTimerHint">'+(active?"يتم تحديث الوقت تلقائياً":"اختر مهمة من القائمة لبدء جلسة الدراسة.")+'</small></div>'+
-      '<div class="spw-timer-modal-controls">'+(active?'<button type="button" class="btn btn-primary" id="spwPause">'+(timer.pausedAt?"استئناف":"إيقاف مؤقت")+'</button><button type="button" class="btn btn-ghost" id="spwFinish">إنهاء وتسجيل</button>':'<button type="button" class="btn btn-ghost" id="spwShortBreak">استراحة قصيرة</button><button type="button" class="btn btn-ghost" id="spwLongBreak">استراحة طويلة</button>')+'</div>'+
-      '<details class="spw-timer-preferences"><summary>إعدادات الجلسة</summary><div class="spw-session-settings"><label>مدة الدراسة<input id="spwStudyLength" type="number" min="15" max="120" step="5" value="'+escape(p.settings?.studyMinutes||50)+'"></label><label>الاستراحة القصيرة<input id="spwShortLength" type="number" min="5" max="30" step="5" value="'+escape(p.settings?.shortBreakMinutes||10)+'"></label><label>الاستراحة الطويلة<input id="spwLongLength" type="number" min="10" max="60" step="5" value="'+escape(p.settings?.longBreakMinutes||25)+'"></label></div></details>';
+    const wasOpen=modal&&!modal.hidden,planId=timer?.planId||String(id||preferredPlanId()),plan=p||current(planId)||{},active=!!timer;
+    content.innerHTML='<div class="spw-timer-modal-state"><span id="spwTimerLabel">'+(active?(timer.mode==="break"?"استراحة":escape(timer.taskTitle||"جلسة دراسة")):"مؤقت الدراسة")+'</span><strong id="spwTimerDisplay">'+(active?"--:--":"جاهز")+'</strong><small id="spwTimerHint">'+(active?"يتم تحديث الوقت تلقائياً":"ابدأ جلسة من مهام خطتك، وسيبقى المؤقت متاحاً في جميع الصفحات.")+'</small></div>'+
+      '<div class="spw-timer-modal-controls">'+(active?'<button type="button" class="btn btn-primary" data-spw-timer-action="pause">'+(timer.pausedAt?"استئناف":"إيقاف مؤقت")+'</button><button type="button" class="btn btn-ghost" data-spw-timer-action="finish">إنهاء وتسجيل</button>':(planId?'<button type="button" class="btn btn-ghost" data-spw-timer-action="short">استراحة قصيرة</button><button type="button" class="btn btn-ghost" data-spw-timer-action="long">استراحة طويلة</button>':""))+'</div>'+
+      (planId?'<details class="spw-timer-preferences"><summary>إعدادات الجلسة</summary><div class="spw-session-settings"><label>مدة الدراسة<input data-spw-setting="studyMinutes" type="number" min="15" max="120" step="5" value="'+escape(plan.settings?.studyMinutes||50)+'"></label><label>الاستراحة القصيرة<input data-spw-setting="shortBreakMinutes" type="number" min="5" max="30" step="5" value="'+escape(plan.settings?.shortBreakMinutes||10)+'"></label><label>الاستراحة الطويلة<input data-spw-setting="longBreakMinutes" type="number" min="10" max="60" step="5" value="'+escape(plan.settings?.longBreakMinutes||25)+'"></label></div></details>':"");
     if(wasOpen)modal.hidden=false;
-    fab.hidden=false;
-    fab.classList.toggle("is-running",!!active);
+    fab.hidden=false;fab.classList.toggle("is-running",active);
     const dot=fab.querySelector(".spw-timer-fab-dot");if(dot)dot.hidden=!active;
     fab.setAttribute("aria-label",active?"فتح المؤقت الجاري":"فتح مؤقت الدراسة");
     fab.title=active?(timer.pausedAt?"المؤقت متوقف":"المؤقت يعمل"):"مؤقت الدراسة";
+    if(active)updateTimerDisplay();
   }
   function bindWorkflow(id){
     const root=$("smartPlanWorkflow"); if(!root)return;
@@ -84,14 +99,7 @@
       if(action==="toggle"){update(id,p=>{const t=p.tasks.find(x=>String(x.id)===taskId);if(t){t.completed=!t.completed;if(t.completed)p.lastActivityAt=new Date().toISOString();}});window.smartPlannerOnTaskChanged?.(id,taskId);renderWorkflow(id);return;}
       if(action==="delete"&&await window.medStepConfirm("حذف هذه المهمة؟")){update(id,p=>{p.tasks=p.tasks.filter(x=>String(x.id)!==taskId);});renderWorkflow(id);}
     }));
-    $("spwPause")?.addEventListener("click",togglePause);
-    $("spwFinish")?.addEventListener("click",finishTimer);
-    $("spwShortBreak")?.addEventListener("click",()=>startBreak(id,"short"));
-    $("spwLongBreak")?.addEventListener("click",()=>startBreak(id,"long"));
-    ["spwStudyLength","spwShortLength","spwLongLength"].forEach((field,i)=>$(field)?.addEventListener("change",()=>{
-      const values={studyMinutes:clamp($(field).value,i===0?15:i===1?5:10,i===0?120:i===1?30:60),shortBreakMinutes:clamp($("spwShortLength").value,5,30),longBreakMinutes:clamp($("spwLongLength").value,10,60)};
-      update(id,p=>{p.settings={...(p.settings||{}),...values};});
-    }));
+
   }
   function clamp(v,min,max){return Math.max(min,Math.min(max,Number(v)||min));}
   async function startTimer(planId,taskId){
@@ -99,13 +107,13 @@
     const p=current(planId),task=p?.tasks?.find(t=>String(t.id)===String(taskId));if(!task)return;
     const minutes=clamp($("spwStudyLength")?.value||p.settings?.studyMinutes||50,15,120);
     timer={planId:String(planId),taskId:String(taskId),taskTitle:task.title,mode:"study",startedAt:Date.now(),targetSeconds:Math.max(1,minutes*60),pausedSeconds:0,pausedAt:null,alerted:false};
-    persistTimer();renderWorkflow(planId);startTick();
+    persistTimer();renderTimerLauncher(planId,p);renderWorkflow(planId);startTick();
   }
   async function startBreak(planId,type){
     if(timer){if(!(await window.medStepConfirm("إنهاء المؤقّت الحالي وبدء الاستراحة؟")))return;finishTimer();}
     const p=current(planId),minutes=clamp(type==="long"?$("spwLongLength")?.value||p?.settings?.longBreakMinutes||25:$("spwShortLength")?.value||p?.settings?.shortBreakMinutes||10,type==="long"?10:5,type==="long"?60:30);
     timer={planId:String(planId),taskId:"",taskTitle:type==="long"?"استراحة طويلة":"استراحة قصيرة",mode:"break",startedAt:Date.now(),targetSeconds:minutes*60,pausedSeconds:0,pausedAt:null,alerted:false};
-    persistTimer();renderWorkflow(planId);startTick();
+    persistTimer();renderTimerLauncher(planId,p);renderWorkflow(planId);startTick();
   }
   function startTick(){if(interval)clearInterval(interval);interval=setInterval(updateTimerDisplay,1000);updateTimerDisplay();}
   function togglePause(){
@@ -120,7 +128,7 @@
     const elapsed=elapsedSeconds(),remaining=timer.targetSeconds-elapsed,display=$("spwTimerDisplay"),hint=$("spwTimerHint"),label=$("spwTimerLabel");
     if(display)display.textContent=remaining>=0?fmt(remaining):"+"+fmt(-remaining);
     if(label)label.textContent=timer.taskTitle;
-    const fab=$("spwTimerFab");if(fab){fab.classList.add("is-running");fab.title=timer.pausedAt?"المؤقت متوقف": "المؤقت يعمل";}
+    const fab=$("spwTimerFab");if(fab){fab.classList.add("is-running");fab.title=timer.pausedAt?"المؤقت متوقف": "المؤقت يعمل";const dot=fab.querySelector(".spw-timer-fab-dot");if(dot)dot.hidden=false;}
     if(hint)hint.textContent=timer.pausedAt?"المؤقّت متوقف مؤقتاً":remaining>0?"الوقت المتبقي": "انتهى الوقت المحدد؛ الجلسة مستمرة حتى تنهيها.";
     if(remaining<=0&&!timer.alerted){timer.alerted=true;persistTimer();if(hint)hint.textContent="انتهى الوقت المحدد؛ الجلسة مستمرة. يمكنك إنهاؤها عند الانتهاء.";if("Notification"in window&&Notification.permission==="granted")new Notification("انتهى الوقت المحدد",{body:"الجلسة مستمرة؛ أنهها عندما تكون جاهزاً."});}
   }
@@ -134,10 +142,11 @@
     });
     if(!saved)return;
     timer=null;persistTimer();if(interval)clearInterval(interval);interval=null;
-    const panel=$("smartPlanDetails"),id=panel?.dataset.smartPlanId;if(id)renderWorkflow(id);
+    const panel=$("smartPlanDetails"),id=panel?.dataset.smartPlanId;renderTimerLauncher(id,current(id||preferredPlanId())||{});if(id)renderWorkflow(id);
   }
   function mount(){
-    const panel=$("smartPlanDetails");if(!panel)return;
+    renderTimerLauncher(null,current(preferredPlanId())||{});
+    const panel=$("smartPlanDetails");if(!panel){if(timer)startTick();return;}
     const observer=new MutationObserver(()=>{
       if(panel.hidden)return;
       const id=String(panel.dataset.smartPlanId||"");if(!id)return;
