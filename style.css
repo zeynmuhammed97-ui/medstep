@@ -6721,3 +6721,40 @@ body.manual-question-modal-open { overflow:hidden; }
  .smart-plan-details{padding:8px!important}
  .smart-plan-details-head{gap:6px}
 }
+
+
+/* Global floating study timer */
+.spw-timer-fab[hidden],.spw-timer-modal[hidden]{display:none!important}
+.spw-timer-fab{
+  position:fixed;inset-inline-end:18px;bottom:18px;z-index:130;
+  display:grid;place-items:center;width:54px;height:54px;padding:0;
+  border:0;border-radius:50%;background:var(--accent-gradient);
+  color:#fff;box-shadow:0 7px 24px rgba(35,25,70,.28);
+  cursor:pointer;touch-action:manipulation
+}
+.spw-timer-fab svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.spw-timer-fab-dot{position:absolute;top:5px;inset-inline-end:5px;width:10px;height:10px;border:2px solid var(--panel-bg);border-radius:50%;background:#22c55e}
+.spw-timer-fab-dot[hidden]{display:none!important}
+.spw-timer-modal{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;padding:16px}
+.spw-timer-backdrop{position:absolute;inset:0;background:rgba(12,12,22,.56);backdrop-filter:blur(3px)}
+.spw-timer-dialog{position:relative;z-index:1;width:min(100%,390px);max-height:min(82vh,620px);overflow:auto;padding:16px;border:1px solid var(--panel-border);border-radius:16px;background:var(--panel-bg);color:var(--text-main);box-shadow:0 18px 55px rgba(0,0,0,.24)}
+.spw-timer-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.spw-timer-dialog>header strong{font-size:.95rem}
+.spw-timer-close{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:8px;background:var(--bg-soft);color:var(--text-main);font-size:1.25rem;cursor:pointer}
+.spw-timer-modal-state{display:grid;justify-items:center;gap:8px;padding:14px 8px;text-align:center}
+.spw-timer-modal-state>span{color:var(--text-muted);font-size:.78rem;font-weight:750}
+.spw-timer-modal-state>strong{font-size:clamp(2.3rem,12vw,3.4rem);line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:.03em;color:var(--accent-purple)}
+.spw-timer-modal-state>small{max-width:280px;color:var(--text-muted);font-size:.72rem;line-height:1.6}
+.spw-timer-modal-controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.spw-timer-modal-controls button{min-height:36px;padding:7px 12px;font:inherit;font-size:.75rem}
+.spw-timer-preferences{margin-top:12px;border-top:1px solid var(--panel-border);padding-top:10px}
+.spw-timer-preferences>summary{cursor:pointer;color:var(--text-muted);font-size:.75rem;font-weight:750}
+.spw-session-settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.spw-session-settings label{display:grid;gap:5px;min-width:0;color:var(--text-muted);font-size:.66rem}
+.spw-session-settings input{width:100%;min-width:0;padding:7px;border:1px solid var(--panel-border);border-radius:8px;background:var(--bg-soft);color:var(--text-main);font:inherit;font-size:.75rem}
+@media(max-width:520px){
+  .spw-timer-fab{inset-inline-end:14px;bottom:14px;width:50px;height:50px}
+  .spw-timer-modal{padding:12px}
+  .spw-timer-dialog{padding:13px}
+  .spw-session-settings{grid-template-columns:1fr}
+}
