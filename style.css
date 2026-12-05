@@ -6895,3 +6895,5 @@ body.manual-question-modal-open { overflow:hidden; }
 .focus-mini-panel[data-position=right]{right:18px;left:auto;inset-inline-end:auto;inset-inline-start:auto}
 .focus-mini-panel[data-position=left]{left:18px;right:auto;inset-inline-start:auto;inset-inline-end:auto}
 @media(max-width:560px){.focus-fab[data-position=right]{right:14px;left:auto}.focus-fab[data-position=left]{left:14px;right:auto}.focus-mini-panel[data-position=right]{right:14px;left:auto}.focus-mini-panel[data-position=left]{left:14px;right:auto}}
+
+.floating-timer[hidden]{display:none!important}
