@@ -487,13 +487,8 @@
         <div id="plannerView" class="app-view smart-planner-view">
 <div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"></path><path d="M5 9v11h14V9"></path><path d="M9 20v-6h6v6"></path></svg><span>الرئيسية</span></button></div>
 
-  <section class="smart-planner-hero">
-    <div class="smart-planner-hero-copy">
-      <span class="smart-planner-eyebrow">MEDSTEP · SMART STUDY PLANNER</span>
-      <h2>خطط دراستك بوضوح</h2>
-      <p>أنشئ خطة لمادة كاملة أو لامتحان محدد، واجمع محاضراتك ومهامك في مساحة واحدة.</p>
-    </div>
-    <div class="smart-planner-hero-mark" aria-hidden="true"><span>✦</span><small>PLAN · STUDY · REVIEW</small></div>
+  <section class="smart-planner-hero smart-planner-hero-compact">
+    <div class="smart-planner-hero-copy"><span class="smart-planner-eyebrow">MEDSTEP</span><h2>مخطط الدراسة</h2></div>
   </section>
 
   <section class="smart-planner-create-panel"><button type="button" id="smartPlanCreateToggle" class="smart-plan-create-toggle" aria-expanded="false" aria-controls="smartPlanCreateForm">＋ إنشاء خطة جديدة</button><div class="smart-plan-create-content" id="smartPlanCreateContent" hidden>
@@ -519,12 +514,12 @@
     </form>
 </div>
   </section>
-  <section class="smart-plans-section">
+  <section class="smart-plans-section smart-plans-section-compact">
     <div class="smart-planner-section-heading smart-plans-heading">
-      <div><span class="smart-planner-eyebrow">YOUR WORKSPACE</span><h3>خططي الدراسية</h3><p>تظهر هنا الخطط التي تنشئها على هذا الجهاز.</p></div>
+      <div><h3>خططي الدراسية</h3></div>
       <select id="smartPlanStatusFilter" aria-label="تصفية الخطط" onchange="renderSmartPlans()"><option value="active">النشطة</option><option value="all">كل الخطط</option><option value="paused">المتوقفة مؤقتاً</option><option value="completed">المكتملة</option><option value="archived">المؤرشفة</option></select>
     </div>
-    <div id="smartPlansList" class="smart-plans-grid"></div>
+    <div id="smartPlansList" class="smart-plans-grid smart-plans-list"></div>
   </section>
   <section id="smartPlanDetails" class="smart-plan-details" hidden aria-live="polite"></section>
   
