@@ -83,13 +83,32 @@
   function showSummary(){const box=$("focusCompletionSummary");if(!box)return;box.hidden=false;box.innerHTML="";const h=document.createElement("strong");h.textContent="ملخص الجلسة";const p=document.createElement("p");p.textContent=phaseName()+" · "+fmt(state.planned)+" · "+(state.status==="completed"?"انتهت":"تم إنهاؤها");const close=makeAction("إغلاق الملخص","close-summary");box.append(h,p,close);}
   function hideSummary(){const box=$("focusCompletionSummary");if(box){box.hidden=true;box.innerHTML="";}}
   function reset(){if(state.status==="running"||state.status==="paused"){window.medStepConfirm?.("إعادة ضبط المؤقت ستنهي الجلسة الحالية دون تسجيلها كمكتملة. هل تريد المتابعة؟","إعادة الضبط").then(ok=>{if(ok){state=freshState();save(STATE_KEY,state);if(ticker)clearInterval(ticker);ticker=null;hideSummary();render();}});return;}state=freshState();save(STATE_KEY,state);hideSummary();render();}
-  function saveSettings(){settings.focusMinutes=clamp($("focusSettingDuration")?.value,1,300,25);settings.shortBreakMinutes=clamp($("focusSettingShortBreak")?.value,1,90,5);settings.longBreakMinutes=clamp($("focusSettingLongBreak")?.value,1,180,15);settings.cycleCount=clamp($("focusSettingCycle")?.value,2,12,4);settings.position=$("focusSettingPosition")?.value==="left"?"left":"right";settings.sound=!!$("focusSettingSound")?.checked;save(SETTINGS_KEY,settings);if(state.status==="idle"||state.status==="completed"){state=freshState();save(STATE_KEY,state);}render();window.medStepAlert?.("تم حفظ إعدادات مؤقت التركيز.");}
-  function initSettings(){const map={focusSettingDuration:settings.focusMinutes,focusSettingShortBreak:settings.shortBreakMinutes,focusSettingLongBreak:settings.longBreakMinutes,focusSettingCycle:settings.cycleCount,focusSettingPosition:settings.position};Object.entries(map).forEach(([id,v])=>{const el=$(id);if(el)el.value=String(v);});if($("focusSettingSound"))$("focusSettingSound").checked=!!settings.sound;}
+  function saveSettings(){settings.focusMinutes=clamp($("focusSettingDuration")?.value,1,300,25);settings.shortBreakMinutes=clamp($("focusSettingShortBreak")?.value,1,90,5);settings.longBreakMinutes=clamp($("focusSettingLongBreak")?.value,1,180,15);settings.cycleCount=clamp($("focusSettingCycle")?.value,2,12,4);settings.position=document.querySelector("[data-focus-position].is-selected")?.dataset.focusPosition||settings.position;settings.sound=!!$("focusSettingSound")?.checked;save(SETTINGS_KEY,settings);if(state.status==="idle"||state.status==="completed"){state=freshState();save(STATE_KEY,state);}render();window.medStepAlert?.("تم حفظ إعدادات مؤقت التركيز.");}
+  function initSettings(){const map={focusSettingDuration:settings.focusMinutes,focusSettingShortBreak:settings.shortBreakMinutes,focusSettingLongBreak:settings.longBreakMinutes,focusSettingCycle:settings.cycleCount,focusSettingPosition:settings.position};Object.entries(map).forEach(([id,v])=>{const el=$(id);if(el)el.value=String(v);});if($("focusSettingSound"))$("focusSettingSound").checked=!!settings.sound;renderPickerLabels();}
   function populateLinkSelects(){
     const sourceSubject=$("manualQuizSubject")||$("lectureSubjectInput"),sourceLecture=$("manualQuizLecture")||$("settingsLectureThumbnailSelect");
     const targetSubject=$("focusSubjectSelect"),targetLecture=$("focusLectureSelect");
     if(sourceSubject&&targetSubject){const value=targetSubject.value;targetSubject.innerHTML='<option value="">بدون تحديد مادة</option>';[...sourceSubject.options].slice(1).forEach(o=>{const n=document.createElement("option");n.value=o.value;n.textContent=o.textContent;targetSubject.append(n);});targetSubject.value=value;}
     if(sourceLecture&&targetLecture){const value=targetLecture.value;targetLecture.innerHTML='<option value="">بدون ربط بمحاضرة</option>';[...sourceLecture.options].slice(1).forEach(o=>{const n=document.createElement("option");n.value=o.value;n.textContent=o.textContent;targetLecture.append(n);});targetLecture.value=value;}
+  }
+
+  function renderPickerLabels(){
+    const sb=$("focusSubjectPickerButton"),lb=$("focusLecturePickerButton");
+    if(sb)sb.textContent=selectedText("focusSubjectSelect")||"بدون تحديد مادة";
+    if(lb)lb.textContent=selectedText("focusLectureSelect")||"بدون ربط بمحاضرة";
+    document.querySelectorAll("[data-focus-position]").forEach(b=>b.classList.toggle("is-selected",b.dataset.focusPosition===settings.position));
+  }
+  function openPicker(kind){
+    const select=$(kind==="subject"?"focusSubjectSelect":"focusLectureSelect");
+    let modal=$("focusPickerModal");
+    if(!modal){
+      modal=document.createElement("div");modal.id="focusPickerModal";modal.className="focus-picker-modal";modal.hidden=true;
+      modal.innerHTML='<div class="focus-picker-backdrop" data-focus-picker-close></div><section class="focus-picker-dialog" role="dialog" aria-modal="true"><header><strong id="focusPickerTitle">اختيار</strong><button type="button" data-focus-picker-close aria-label="إغلاق">×</button></header><div id="focusPickerOptions" class="focus-picker-options"></div></section>';
+      document.body.append(modal);
+    }
+    const list=$("focusPickerOptions");$("focusPickerTitle").textContent=kind==="subject"?"اختيار المادة":"اختيار المحاضرة";list.innerHTML="";
+    [...select.options].forEach(option=>{const b=document.createElement("button");b.type="button";b.className="focus-picker-option";b.textContent=option.textContent;b.dataset.focusOption=option.value;b.dataset.focusKind=kind;b.classList.toggle("is-selected",option.value===select.value);list.append(b);});
+    modal.hidden=false;
   }
   function createFloating(){
     if(!$("focusFab")){const fab=document.createElement("button");fab.type="button";fab.id="focusFab";fab.className="focus-fab";fab.setAttribute("aria-label","فتح مؤقت التركيز");fab.innerHTML="<strong>25:00</strong><small>FOCUS</small>";fab.addEventListener("click",()=>{const panel=$("focusMiniPanel");if(panel)panel.hidden=!panel.hidden;renderMini();});document.body.append(fab);}
@@ -109,8 +128,13 @@
     else if(action==="close-mini"){$("focusMiniPanel").hidden=true;}
     else if(action==="close-summary")hideSummary();
   }
-  function bind(){document.addEventListener("click",event=>{const btn=event.target.closest("[data-focus-action]");if(!btn)return;event.preventDefault();handleAction(btn.dataset.focusAction,btn);});$("focusSubjectSelect")?.addEventListener("change",()=>{state.subjectId=$("focusSubjectSelect").value;state.subjectName=selectedText("focusSubjectSelect");save(STATE_KEY,state);});$("focusLectureSelect")?.addEventListener("change",()=>{state.lectureId=$("focusLectureSelect").value;state.lectureName=selectedText("focusLectureSelect");save(STATE_KEY,state);});}
-  function init(){createFloating();populateLinkSelects();initSettings();bind();if(state.status==="running"){if(remainingNow()<=0){state.remaining=0;state.status="awaiting";state.resumedAt=null;save(STATE_KEY,state);showVisualAlert();}else startTicker();}render();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.status==="running"&&remainingNow()<=0){state.remaining=0;state.status="awaiting";state.resumedAt=null;save(STATE_KEY,state);playAlert();showVisualAlert();render();}});window.addEventListener("beforeunload",()=>save(STATE_KEY,state));}
+  function bind(){document.addEventListener("click",event=>{
+    const picker=event.target.closest("[data-focus-picker]");if(picker){openPicker(picker.dataset.focusPicker);return;}
+    const option=event.target.closest("[data-focus-option]");if(option){const select=$(option.dataset.focusKind==="subject"?"focusSubjectSelect":"focusLectureSelect");if(select){select.value=option.dataset.focusOption;select.dispatchEvent(new Event("change"));}const modal=$("focusPickerModal");if(modal)modal.hidden=true;renderPickerLabels();return;}
+    if(event.target.closest("[data-focus-picker-close]")){$("focusPickerModal").hidden=true;return;}
+    const pos=event.target.closest("[data-focus-position]");if(pos){settings.position=pos.dataset.focusPosition==="left"?"left":"right";renderPickerLabels();renderFab();renderMini();return;}
+    const btn=event.target.closest("[data-focus-action]");if(!btn)return;event.preventDefault();handleAction(btn.dataset.focusAction,btn);});$("focusSubjectSelect")?.addEventListener("change",()=>{state.subjectId=$("focusSubjectSelect").value;state.subjectName=selectedText("focusSubjectSelect");save(STATE_KEY,state);});$("focusLectureSelect")?.addEventListener("change",()=>{state.lectureId=$("focusLectureSelect").value;state.lectureName=selectedText("focusLectureSelect");save(STATE_KEY,state);});}
+  function init(){createFloating();populateLinkSelects();initSettings();bind();if(state.status==="running"){if(remainingNow()<=0){state.remaining=0;state.status="awaiting";state.resumedAt=null;save(STATE_KEY,state);playAlert();showVisualAlert();}else startTicker();}render();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.status==="running"&&remainingNow()<=0){state.remaining=0;state.status="awaiting";state.resumedAt=null;save(STATE_KEY,state);playAlert();showVisualAlert();render();}});window.addEventListener("beforeunload",()=>save(STATE_KEY,state));}
   async function startForTask(planId,taskId){
     const plans=load("medstep_smart_planner_v1",[]),plan=Array.isArray(plans)?plans.find(p=>String(p.id)===String(planId)):null,task=plan?.tasks?.find(t=>String(t.id)===String(taskId));
     if(!task)return;
