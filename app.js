@@ -6134,6 +6134,16 @@ function showAppView(viewName) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+function toggleSettingsView() {
+  const settingsView = document.getElementById("settingsView");
+  if (!settingsView) return;
+  if (settingsView.classList.contains("active")) {
+    showAppView("home");
+  } else {
+    showAppView("settings");
+  }
+}
+
 function openQuizSetup() {
   showAppView("quizzes");
   const section = document.getElementById("quizSetupSection");
