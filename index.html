@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261205-focus6" />
+  <link rel="stylesheet" href="style.css?v=20261205-focus7" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -494,12 +494,13 @@
           <section class="focus-clock-card" aria-live="polite">
             <div class="focus-clock-meta"><span id="focusPhaseLabel">وقت التركيز</span><span id="focusCycleLabel">الجلسة 1</span></div>
             <div id="focusClockDisplay" class="focus-clock-display" role="timer" aria-label="25:00"></div>
+            <div class="focus-main-controls">
+              <button type="button" class="focus-primary-button" data-focus-action="start" title="ابدأ التركيز" aria-label="ابدأ التركيز"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></button>
+              <button type="button" class="focus-secondary-button focus-reset-button" data-focus-action="reset" title="إعادة ضبط" aria-label="إعادة ضبط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+              <button type="button" class="focus-end-button" data-focus-action="finish" title="إنهاء الجلسة" aria-label="إنهاء الجلسة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+            </div>
             <div class="focus-progress-track"><span id="focusProgressBar"></span></div>
             <div id="focusStatusText" class="focus-status-text">جاهز لبدء جلسة جديدة</div>
-            <div class="focus-main-controls">
-              <button type="button" class="focus-primary-button" data-focus-action="start">ابدأ التركيز</button>
-              <button type="button" class="focus-secondary-button focus-reset-button" data-focus-action="reset" title="إعادة ضبط" aria-label="إعادة ضبط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button><button type="button" class="focus-end-button" data-focus-action="finish">إنهاء</button>
-            </div>
             <div id="focusTransitionActions" class="focus-transition-actions" hidden></div>
           </section>
           <section class="focus-stats-grid" aria-label="إحصائيات التركيز">
@@ -809,7 +810,7 @@
   <script src="medstep-ai-layout-engine.js?v=20261204-05"></script>
   <script src="smart-planner.js?v=20261205-schedule-fix1"></script>
   <script src="smart-planner-workflow.js?v=20261205-focus1"></script>
-  <script src="medstep-focus-engine.js?v=20261205-focus9"></script>
+  <script src="medstep-focus-engine.js?v=20261205-focus10"></script>
   <script src="smart-planner-calendar.js?v=20261205-planner-tabs1"></script>
   <script src="smart-planner-analytics.js?v=20261205-dialogs1"></script>
   <script src="smart-planner-support.js?v=20261205-planner-tabs1"></script>
