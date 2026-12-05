@@ -102,6 +102,6 @@
     if(action==="export")exportBackup();
   }
   window.getSmartPlannerDefaults=prefs;
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{render();$("smartPlannerSettings")?.addEventListener("click",click);},{once:true});
-  else{render();$("smartPlannerSettings")?.addEventListener("click",click);}
+  function bindSettings(){render();const root=$("smartPlannerSettings");if(root&&!root.dataset.bound){root.dataset.bound="true";root.addEventListener("click",click);}}
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bindSettings,{once:true});else bindSettings();
 })();
