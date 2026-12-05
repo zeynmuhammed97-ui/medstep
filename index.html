@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261205-statscompact4" />
+  <link rel="stylesheet" href="style.css?v=20261205-statscompact5" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -148,8 +148,8 @@
         <button type="button" class="main-nav-btn" data-view="quizzes" onclick="showAppView('quizzes');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v16h14V5h-4"/><path d="M9 3h6v4H9z"/><path d="m9 14 2 2 4-4"/></svg><span>الاختبارات</span></button>
         <button type="button" class="main-nav-btn" data-view="focus" onclick="showAppView('focus');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M12 2v3"/></svg><span>التركيز</span></button>
         <button type="button" class="main-nav-btn" data-view="planner" onclick="showAppView('planner');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>مخطط الدراسة</span></button>
-        <button type="button" class="main-nav-btn" onclick="openDrawerTab('pdf');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>استخراج النصوص</span></button>
-        <button type="button" class="main-nav-btn" onclick="openDrawerTab('trans');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 6 8"/><path d="m4 14 6-8 2-2"/><path d="M2 5h12"/><path d="M12 19h10"/><path d="m16 5 5 14"/></svg><span>المحاضرات والمترجم</span></button>
+        <button type="button" class="main-nav-btn main-nav-btn-secondary" onclick="openDrawerTab('pdf');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>استخراج النصوص</span></button>
+        <button type="button" class="main-nav-btn main-nav-btn-secondary" onclick="openDrawerTab('trans');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 6 8"/><path d="m4 14 6-8 2-2"/><path d="M2 5h12"/><path d="M12 19h10"/><path d="m16 5 5 14"/></svg><span>المحاضرات والمترجم</span></button>
         <details class="nav-backup-item">
           <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg><span>حماية التقدم الدراسي</span></summary>
           <div class="nav-backup-content">
