@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261205-card-subject-row2" />
+  <link rel="stylesheet" href="style.css?v=20261205-card-native-pickers1" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -367,7 +367,8 @@
       <div class="field-group">
         <label for="subject">المادة</label>
         <div class="subject-edit-row card-subject-edit-row">
-          <select id="subject" onchange="renderCardLectureOptions()"></select>
+          <button type="button" id="cardSubjectPickerButton" class="lecture-picker-trigger card-picker-trigger" onclick="openCardPicker('subject')" aria-haspopup="dialog" aria-controls="cardSubjectPickerModal"><span data-picker-value>اختر المادة</span><span class="lecture-picker-chevron" aria-hidden="true">⌄</span></button>
+          <select id="subject" onchange="renderCardLectureOptions()" hidden></select>
           <div class="subject-action-buttons">
             <button type="button" class="btn-small-ghost" onclick="addSubjectFromSelect('subject')" title="إضافة مادة" aria-label="إضافة مادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
             <button type="button" class="btn-small-ghost" onclick="renameSelectedSubject()" title="تعديل اسم المادة" aria-label="تعديل اسم المادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-.8 4.8L8 20l11-11a2.1 2.1 0 0 0-3-3Z"/><path d="m14.5 7.5 3 3"/></svg></button>
@@ -377,7 +378,8 @@
 
       <div class="field-group card-lecture-field">
         <label for="cardLecture">المحاضرة <span class="optional-field-label">اختياري</span></label>
-        <select id="cardLecture" aria-describedby="cardLectureHint" onchange="syncCardSubjectWithLecture()">
+        <button type="button" id="cardLecturePickerButton" class="lecture-picker-trigger card-picker-trigger" onclick="openCardPicker('cardLecture')" aria-haspopup="dialog" aria-controls="cardSubjectPickerModal"><span data-picker-value>بدون ربط بمحاضرة</span><span class="lecture-picker-chevron" aria-hidden="true">⌄</span></button>
+        <select id="cardLecture" aria-describedby="cardLectureHint" onchange="syncCardSubjectWithLecture()" hidden>
           <option value="">بدون ربط بمحاضرة</option>
         </select>
         <small id="cardLectureHint" class="field-hint">تُضبط المادة تلقائياً حسب المحاضرة.</small>
@@ -402,7 +404,17 @@
 
       <div id="cardLibraryNav" class="card-library-nav"></div>
       <div id="cards" class="card-library-list"></div>
-    </section></div>
+    </section>
+    <section id="cardSubjectPickerModal" class="lecture-picker-modal card-picker-modal" hidden aria-hidden="true" onclick="if(event.target===this)closeCardPicker()">
+      <div class="lecture-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="cardPickerTitle">
+        <div class="lecture-picker-heading">
+          <h3 id="cardPickerTitle">اختيار المادة</h3>
+          <button type="button" class="lecture-picker-close" aria-label="إغلاق" onclick="closeCardPicker()">×</button>
+        </div>
+        <div id="cardPickerOptions" class="lecture-picker-options"></div>
+      </div>
+    </section>
+  </div>
         <div id="quizzesView" class="app-view">
 <div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"></path><path d="M5 9v11h14V9"></path><path d="M9 20v-6h6v6"></path></svg><span>الرئيسية</span></button></div>
 <section id="quizSetupSection" class="card-panel quiz-setup-section">
@@ -738,7 +750,7 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261205-card-subject-dialog2"></script>
+  <script src="app.js?v=20261205-card-native-pickers1"></script>
   <script src="medstep-ai-engine.js?v=20261203-45"></script>
   <script src="medstep-ai-layout-engine.js?v=20261204-05"></script>
   <script src="smart-planner.js?v=20261205-dialogs1"></script>
