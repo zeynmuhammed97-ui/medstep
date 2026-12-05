@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261205-settingscompact1" />
+  <link rel="stylesheet" href="style.css?v=20261205-settingscompact2" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -131,7 +131,7 @@
         <button type="button" id="mainNavigationToggle" class="icon-btn main-navigation-toggle" onclick="toggleMainNavigation()" title="فتح القائمة" aria-label="فتح القائمة" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
-        <button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">مراجعة البطاقات</button>
+        <button type="button" class="icon-btn settings-header-btn" onclick="showAppView('settings')" title="الإعدادات" aria-label="الإعدادات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1-1.5 2.6-.2-.1a2 2 0 0 0-2 0l-.2.1-2.9-1.1v-.2a2 2 0 0 0-1.4-1.4h-.2l-1.1-2.9.1-.2a2 2 0 0 0 0-2l-.1-.2 1.1-2.9h.2a2 2 0 0 0 1.4-1.4v-.2l2.9-1.1.2.1a2 2 0 0 0 2 0l.2-.1 1.5 2.6-.1.1a2 2 0 0 0 0 2l.1.2-.1 2.9Z"/></svg></button><button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">مراجعة البطاقات</button>
         <button type="button" class="btn medstep-ai-launch-btn" onclick="openMedStepAI()">MedStep AI</button>
       </div>
     </header>
@@ -166,7 +166,7 @@
           </div>
         </details>
         <div class="main-navigation-spacer"></div>
-        <button type="button" class="main-nav-btn settings-nav-btn" data-view="settings" onclick="showAppView('settings');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.8 0l-.2.1-3.6-1.2v-.2a1.7 1.7 0 0 0-1-1.5l-.2-.1-3.6 1.2-.1-.2a1.7 1.7 0 0 0-1.5-.9h-.2l-1.8-3.1.2-.1a1.7 1.7 0 0 0 .8-1.5v-.2l-2.4-2.9.1-.2a1.7 1.7 0 0 0 0-1.8l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.8 0l.2-.1 3.6 1.2v.2a1.7 1.7 0 0 0 1 1.5l.2.1 3.6-1.2.1.2a1.7 1.7 0 0 0 1.5.9h.2l1.8 3.1-.2.1a1.7 1.7 0 0 0-.8 1.5v.2l2.4 2.9-.1.2a1.7 1.7 0 0 0 0 1.8l.1.2Z"/></svg><span>الإعدادات</span></button>
+        
       </nav>
       <main class="workspace-main">
         <div id="homeView" class="app-view active home-minimal">
