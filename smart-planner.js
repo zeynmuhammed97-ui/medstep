@@ -75,8 +75,9 @@
       list.innerHTML='<div class="smart-plan-empty"><strong>'+(plans.length?'لا توجد خطط ضمن هذا التصنيف':'لم تنشئ أي خطة بعد')+'</strong><p>أنشئ خطتك الأولى لتظهر هنا.</p></div>';
     } else {
       const savedId=getCurrentPlanId();
+      const savedPlan=plans.find(p=>String(p.id)===savedId);
       const current=visible.find(p=>String(p.id)===savedId)||visible.find(p=>p.status==="active")||visible[0];
-      if(current&&String(current.id)!==savedId){try{localStorage.setItem(CURRENT_PLAN_KEY,String(current.id));}catch(_){}}
+      if(current&&!savedPlan){try{localStorage.setItem(CURRENT_PLAN_KEY,String(current.id));}catch(_){}}
       const tasks=Array.isArray(current.tasks)?current.tasks:[];
       const done=tasks.filter(t=>t.completed).length;
       const progress=tasks.length?Math.round(done/tasks.length*100):0;
@@ -136,6 +137,7 @@
     const plan=plans.find(p=>String(p.id)===String(id)); const panel=document.getElementById("smartPlanDetails");if(!plan||!panel)return;
     selectedPlanId=String(id);
     try{localStorage.setItem(CURRENT_PLAN_KEY,String(id));}catch(_){}
+    renderSmartPlans();
     panel.dataset.smartPlanId=String(id);
     if(!plan.settings)plan.settings={studyMinutes:50,shortBreakMinutes:10,longBreakMinutes:25,longBreakEvery:3};
     if(!plan.lecturePageCounts)plan.lecturePageCounts={};
