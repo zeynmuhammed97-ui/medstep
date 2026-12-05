@@ -5991,3 +5991,5 @@ body.medstep-dialog-open { overflow:hidden; }
   .card-add-modal .card-classification-grid { grid-template-columns:1fr; gap:0; }
   .card-add-modal .card-save-compact { width:100%; max-width:none; }
 }
+
+body.card-add-modal-open { overflow:auto !important; }
