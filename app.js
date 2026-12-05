@@ -1569,6 +1569,7 @@ function renderManualQuizSubjectOptions(selectedValue) {
   }
   select.value = selected;
   renderManualQuizLectureOptions();
+  syncQuizPickerButtons();
 }
 
 function renderManualQuizLectureOptions(selectedValue) {
@@ -1587,6 +1588,7 @@ function renderManualQuizLectureOptions(selectedValue) {
     )
   ].join("");
   select.value = available.some(lecture => String(lecture.id) === previous) ? previous : "";
+  syncQuizPickerButtons();
 }
 
 function syncManualQuizLectureSubject() {
@@ -5315,6 +5317,7 @@ function renderManualQuizLibraryNavigation() {
 }
 
 function renderManualQuizzes() {
+  renderQuizLandingLibrary();
   renderLectureProgressStats();
   const box = document.getElementById("manualQuizList");
   if (!box) return;
@@ -6145,6 +6148,7 @@ function initQuizSetup() {
   const difficulty=document.getElementById("quizDifficulty");
   if(difficulty) difficulty.value=["سهل","متوسط","صعب"].includes(quizSettings.difficulty)?quizSettings.difficulty:"متوسط";
   updateQuizSetupSummary();
+  syncQuizPickerButtons();
 }
 function updateQuizSetupSummary() {
   const summary=document.getElementById("quizSetupSummary"), select=document.getElementById("quizLectureSelect"), count=document.getElementById("quizQuestionCount");
@@ -6252,6 +6256,8 @@ renderHomeDashboard();
 renderQuizPerformanceAnalytics();
 renderLectures();
 renderManualQuizzes();
+initQuizPickers();
+renderQuizLandingLibrary();
 
 
 // Quick actions for the compact MedStep AI toolbar.
@@ -6366,4 +6372,118 @@ function medStepAIUseQuickAction(action) {
     const end = input.value.length;
     input.setSelectionRange(end, end);
   }
+}
+
+
+// =====================================
+// واجهة الاختبارات المختصرة والقوائم الداخلية
+// =====================================
+function showQuizLanding() {
+  const landing = document.getElementById("quizLanding");
+  const smart = document.getElementById("quizSetupSection");
+  const manual = document.getElementById("manualQuizPanel");
+  if (landing) landing.hidden = false;
+  if (smart) smart.hidden = true;
+  if (manual) manual.hidden = true;
+  document.getElementById("quizzesView")?.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function showQuizCreator(type) {
+  const landing = document.getElementById("quizLanding");
+  const smart = document.getElementById("quizSetupSection");
+  const manual = document.getElementById("manualQuizPanel");
+  if (landing) landing.hidden = true;
+  if (smart) smart.hidden = type !== "smart";
+  if (manual) manual.hidden = type !== "manual";
+  if (type === "smart") { initQuizSetup(); syncQuizPickerButtons(); }
+  if (type === "manual") { renderManualQuizSubjectOptions(); renderManualQuizLectureOptions(); syncQuizPickerButtons(); }
+  (type === "smart" ? smart : manual)?.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function renderQuizLandingLibrary() {
+  const box = document.getElementById("quizLandingLibrary");
+  if (!box) return;
+  if (!Array.isArray(manualQuizzes) || !manualQuizzes.length) {
+    box.innerHTML = '<p class="quiz-library-empty">لا توجد اختبارات محفوظة بعد.</p>';
+    return;
+  }
+  box.innerHTML = '<div class="quiz-landing-list">' + manualQuizzes.slice(0,5).map(q => {
+    const subject = escapeHTML(q.subject || "عام");
+    const title = escapeHTML(q.title || "اختبار");
+    const count = Array.isArray(q.questions) ? q.questions.length : 0;
+    return '<article class="quiz-landing-item"><div><strong>'+title+'</strong><small>'+subject+' · '+count+' أسئلة</small></div><button type="button" onclick="startManualQuiz(&quot;'+escapeAttr(q.id)+'&quot;)">ابدأ</button></article>';
+  }).join("") + '</div><button type="button" class="quiz-library-manage" onclick="showQuizCreator(\'manual\');document.querySelector(\'#manualQuizList\')?.scrollIntoView({behavior:\'smooth\',block:\'start\'})">إدارة الاختبارات المحفوظة</button>';
+}
+let activeQuizPickerId = "";
+function initQuizPickers() {
+  const ids = ["quizLectureSelect","quizQuestionCount","quizDifficulty","quizRunMode","manualQuizRunMode","manualQuizSubject","manualQuizLecture","manualCorrectOption"];
+  const view = document.getElementById("quizzesView");
+  if (!view) return;
+  let modal = document.getElementById("quizPickerModal");
+  if (!modal) {
+    modal = document.createElement("section");
+    modal.id = "quizPickerModal";
+    modal.className = "quiz-picker-modal";
+    modal.hidden = true;
+    modal.setAttribute("aria-hidden","true");
+    modal.innerHTML = '<div class="quiz-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="quizPickerTitle"><div class="quiz-picker-heading"><h3 id="quizPickerTitle">اختيار</h3><button type="button" class="quiz-picker-close" onclick="closeQuizPicker()" aria-label="إغلاق">×</button></div><div id="quizPickerOptions" class="quiz-picker-options"></div></div>';
+    view.appendChild(modal);
+    modal.addEventListener("click", event => { if (event.target === modal) closeQuizPicker(); });
+  }
+  ids.forEach(id => {
+    const select = document.getElementById(id);
+    if (!select) return;
+    select.hidden = true;
+    select.dataset.quizPickerSource = "true";
+    let trigger = document.getElementById(id+"PickerButton");
+    if (!trigger) {
+      trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.id = id+"PickerButton";
+      trigger.className = "quiz-picker-trigger";
+      trigger.setAttribute("aria-haspopup","dialog");
+      trigger.setAttribute("aria-controls","quizPickerModal");
+      trigger.addEventListener("click", () => openQuizPicker(id));
+      select.insertAdjacentElement("afterend", trigger);
+    }
+    select.addEventListener("change", syncQuizPickerButtons);
+  });
+  document.addEventListener("keydown", event => { if (event.key === "Escape") closeQuizPicker(); });
+  syncQuizPickerButtons();
+}
+function syncQuizPickerButtons() {
+  ["quizLectureSelect","quizQuestionCount","quizDifficulty","quizRunMode","manualQuizRunMode","manualQuizSubject","manualQuizLecture","manualCorrectOption"].forEach(id => {
+    const select = document.getElementById(id), trigger = document.getElementById(id+"PickerButton");
+    if (!select || !trigger) return;
+    const option = [...select.options].find(item => item.value === select.value);
+    const value = option ? option.textContent.trim() : (id === "manualQuizLecture" ? "بدون ربط بمحاضرة" : "اختر");
+    const labels = {quizLectureSelect:"اختر المحاضرة",quizQuestionCount:"عدد الأسئلة",quizDifficulty:"الصعوبة",quizRunMode:"نمط الاختبار",manualQuizRunMode:"نمط الاختبار",manualQuizSubject:"اختر المادة",manualQuizLecture:"اختر المحاضرة",manualCorrectOption:"الإجابة الصحيحة"};
+    trigger.innerHTML = '<span>'+escapeHTML(value || labels[id])+'</span><span aria-hidden="true">⌄</span>';
+    trigger.setAttribute("aria-label", labels[id]+": "+(value || "غير محدد"));
+  });
+}
+function openQuizPicker(selectId) {
+  const select = document.getElementById(selectId), modal = document.getElementById("quizPickerModal");
+  const optionsBox = document.getElementById("quizPickerOptions");
+  if (!select || !modal || !optionsBox) return;
+  activeQuizPickerId = selectId;
+  const titles = {quizLectureSelect:"اختيار المحاضرة",quizQuestionCount:"عدد الأسئلة",quizDifficulty:"مستوى الصعوبة",quizRunMode:"نمط الاختبار",manualQuizRunMode:"نمط الاختبار",manualQuizSubject:"اختيار المادة",manualQuizLecture:"اختيار المحاضرة",manualCorrectOption:"الإجابة الصحيحة"};
+  document.getElementById("quizPickerTitle").textContent = titles[selectId] || "اختيار";
+  optionsBox.innerHTML = [...select.options].map(option => '<button type="button" class="quiz-picker-option'+(option.value===select.value?' is-selected':'')+'" data-value="'+escapeAttr(option.value)+'"><span>'+escapeHTML(option.textContent.trim())+'</span>'+(option.value===select.value?'<span aria-hidden="true">✓</span>':'')+'</button>').join("");
+  optionsBox.querySelectorAll(".quiz-picker-option").forEach(button => button.addEventListener("click", () => selectQuizPickerOption(button.dataset.value)));
+  modal.hidden = false;
+  modal.setAttribute("aria-hidden","false");
+}
+function closeQuizPicker() {
+  const modal = document.getElementById("quizPickerModal");
+  if (!modal) return;
+  modal.hidden = true;
+  modal.setAttribute("aria-hidden","true");
+  activeQuizPickerId = "";
+}
+function selectQuizPickerOption(value) {
+  const select = document.getElementById(activeQuizPickerId);
+  if (!select) return closeQuizPicker();
+  select.value = value;
+  select.dispatchEvent(new Event("change",{bubbles:true}));
+  syncQuizPickerButtons();
+  closeQuizPicker();
 }
