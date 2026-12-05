@@ -7312,3 +7312,145 @@ body.manual-question-modal-open { overflow:hidden; }
     padding: 14px;
   }
 }
+
+
+/* Settings refresh: one clear, readable page with preserved controls */
+@media (min-width: 761px) {
+  .workspace-layout {
+    display: grid !important;
+    direction: rtl !important;
+    grid-template-columns: minmax(210px, 250px) minmax(0, 1fr) !important;
+    grid-template-areas: "navigation content" !important;
+    grid-template-rows: auto !important;
+    align-items: start !important;
+    column-gap: clamp(12px, 1.5vw, 22px) !important;
+  }
+  .workspace-layout > nav.main-navigation { grid-area: navigation !important; }
+  .workspace-layout > main.workspace-main { grid-area: content !important; min-width: 0 !important; }
+}
+.settings-header-btn {
+  display: inline-grid !important;
+  place-items: center !important;
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  padding: 8px !important;
+  border-radius: 12px !important;
+  color: #fff !important;
+  border: 1px solid rgba(255,255,255,.34) !important;
+  background: rgba(255,255,255,.13) !important;
+}
+.settings-header-btn svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.settings-header-btn:hover { background: rgba(255,255,255,.24) !important; }
+.medstep-settings-view {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  max-width: 900px !important;
+  margin-inline: auto !important;
+  gap: 14px !important;
+}
+.settings-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 17px 19px !important;
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+  background: var(--panel-bg);
+  box-shadow: var(--shadow);
+}
+.settings-page-title-copy { min-width: 0; }
+.settings-page-heading h2 { margin: 0 0 3px !important; font-size: 1.45rem !important; }
+.settings-page-heading p { margin: 0 !important; font-size: .86rem; color: var(--text-muted); }
+.settings-home-return {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  color: var(--text-main);
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.settings-home-return span { font-size: 1.2rem; line-height: 1; }
+.settings-content-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+.settings-content-stack > .settings-section-card {
+  width: 100%;
+  min-width: 0;
+  padding: 17px 19px !important;
+  border: 1px solid var(--panel-border);
+  border-radius: 15px;
+  background: var(--panel-bg);
+  box-shadow: 0 4px 16px rgba(20,30,55,.045);
+}
+.settings-content-stack .settings-section-heading {
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 9px;
+}
+.settings-content-stack .settings-section-icon {
+  width: 37px;
+  height: 37px;
+  flex: 0 0 37px;
+  border-radius: 11px;
+}
+.settings-content-stack .settings-section-heading h3 { font-size: .96rem; }
+.settings-content-stack .settings-section-heading p { font-size: .78rem; line-height: 1.55; }
+.settings-content-stack .settings-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row;
+  gap: 14px;
+  padding: 11px 0;
+}
+.settings-content-stack .settings-control-row strong { font-size: .86rem; }
+.settings-content-stack .settings-control-row small { font-size: .74rem; }
+.settings-content-stack .settings-select-wrap select { min-width: 170px; }
+.settings-content-stack .settings-theme-button { width: auto; }
+.settings-content-stack .planner-settings-summary { padding: 14px 16px; }
+.settings-content-stack .planner-settings-summary strong { font-size: .92rem; }
+.settings-content-stack .settings-backup-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.settings-content-stack .settings-backup-actions > * { min-width: 190px; }
+.settings-content-stack .settings-help-text { margin-top: 10px; color: var(--text-muted); font-size: .77rem; }
+@media (max-width: 760px) {
+  .medstep-settings-view { gap: 10px !important; }
+  .settings-page-heading { padding: 14px !important; }
+  .settings-page-heading h2 { font-size: 1.25rem !important; }
+  .settings-page-heading p { font-size: .77rem; }
+  .settings-home-return { padding: 6px 9px; min-height: 35px; }
+  .settings-content-stack { gap: 9px; }
+  .settings-content-stack > .settings-section-card { padding: 14px !important; }
+  .settings-content-stack .settings-control-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .settings-content-stack .settings-select-wrap,
+  .settings-content-stack .settings-select-wrap select { width: 100%; max-width: 100%; }
+  .settings-content-stack .settings-theme-button { width: 100%; justify-content: center; }
+  .settings-content-stack .settings-backup-actions > * { width: 100%; min-width: 0; }
+}
