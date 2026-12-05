@@ -1443,6 +1443,7 @@ function renderCardSubjectOptions(selectedValue) {
     select.innerHTML += `<option value="${escapeAttr(selected)}">${escapeHTML(selected)}</option>`;
   }
   select.value = selected;
+  syncCardPickerButtons();
   renderCardLectureOptions();
 }
 
@@ -1467,6 +1468,7 @@ function renderCardLectureOptions(selectedValue) {
   select.value = availableLectures.some(lecture => String(lecture.id) === previousSelection)
     ? previousSelection
     : "";
+  syncCardPickerButtons();
 }
 
 function syncCardSubjectWithLecture() {
@@ -1486,7 +1488,72 @@ function syncCardSubjectWithLecture() {
   } catch (error) {
     console.warn("Could not persist lecture subject in card subjects:", error);
   }
+  syncCardPickerButtons();
 }
+
+let activeCardPickerSelectId = null;
+
+function syncCardPickerButtons() {
+  const subjectSelect = document.getElementById("subject");
+  const lectureSelect = document.getElementById("cardLecture");
+  const subjectButton = document.getElementById("cardSubjectPickerButton");
+  const lectureButton = document.getElementById("cardLecturePickerButton");
+  if (subjectButton && subjectSelect) {
+    const label = subjectSelect.selectedOptions[0]?.textContent || "اختر المادة";
+    const target = subjectButton.querySelector("[data-picker-value]");
+    if (target) target.textContent = label;
+  }
+  if (lectureButton && lectureSelect) {
+    const label = lectureSelect.selectedOptions[0]?.textContent || "بدون ربط بمحاضرة";
+    const target = lectureButton.querySelector("[data-picker-value]");
+    if (target) target.textContent = label;
+  }
+}
+
+function openCardPicker(selectId) {
+  const select = document.getElementById(selectId);
+  const modal = document.getElementById("cardSubjectPickerModal");
+  const title = document.getElementById("cardPickerTitle");
+  const options = document.getElementById("cardPickerOptions");
+  if (!select || !modal || !options) return;
+  activeCardPickerSelectId = selectId;
+  if (title) title.textContent = selectId === "subject" ? "اختيار المادة" : "ربط بمحاضرة";
+  options.innerHTML = [...select.options].map(option =>
+    `<button type="button" class="lecture-picker-option${option.value === select.value ? " is-selected" : ""}" data-value="${escapeAttr(option.value)}" onclick="selectCardPickerOption(this.dataset.value)">
+      <span>${escapeHTML(option.textContent)}</span><span class="lecture-picker-check" aria-hidden="true">${option.value === select.value ? "✓" : ""}</span>
+    </button>`
+  ).join("");
+  modal.hidden = false;
+  modal.setAttribute("aria-hidden", "false");
+  document.body.classList.add("lecture-picker-open");
+  modal.querySelector(".lecture-picker-close")?.focus();
+}
+
+function closeCardPicker() {
+  const modal = document.getElementById("cardSubjectPickerModal");
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  modal.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("lecture-picker-open");
+  const triggerId = activeCardPickerSelectId === "subject" ? "cardSubjectPickerButton" : "cardLecturePickerButton";
+  document.getElementById(triggerId)?.focus();
+  activeCardPickerSelectId = null;
+}
+
+function selectCardPickerOption(value) {
+  const selectId = activeCardPickerSelectId;
+  const select = document.getElementById(selectId || "");
+  if (!select) return;
+  select.value = value;
+  closeCardPicker();
+  if (selectId === "subject") renderCardLectureOptions();
+  else syncCardSubjectWithLecture();
+  syncCardPickerButtons();
+}
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeCardPicker();
+});
 
 function renderManualQuizSubjectOptions(selectedValue) {
   const select = document.getElementById("manualQuizSubject");
@@ -1624,7 +1691,7 @@ function openCardAddModal() {
   modal.hidden = false;
   modal.setAttribute("aria-hidden", "false");
   document.body.classList.add("card-add-modal-open");
-  document.getElementById("question")?.focus();
+  syncCardPickerButtons();
 }
 
 function closeCardAddModal() {
