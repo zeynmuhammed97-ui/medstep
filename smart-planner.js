@@ -234,6 +234,17 @@
   }
   function initSmartPlanner() {
     const root=document.getElementById("plannerView");if(!root)return;
+    const createToggle=document.getElementById("smartPlanCreateToggle");
+    const createContent=document.getElementById("smartPlanCreateContent");
+    if(createToggle&&createContent&&!createToggle.dataset.bound){
+      createToggle.dataset.bound="true";
+      createToggle.addEventListener("click",()=>{
+        const opening=createContent.hidden;
+        createContent.hidden=!opening;
+        createToggle.setAttribute("aria-expanded",String(opening));
+        createToggle.textContent=opening?"− إغلاق نموذج إنشاء الخطة":"＋ إنشاء خطة جديدة";
+      });
+    }
     refreshLectureChoices();
     document.querySelectorAll('input[name="smartPlanType"]').forEach(x=>x.addEventListener("change",updateTypeFields));
     updateTypeFields();renderSmartPlans();
