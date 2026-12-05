@@ -447,13 +447,15 @@
           <option value="exam">امتحاني — إظهار النتيجة بعد النهاية فقط</option>
         </select>
       </div>
-      <div class="quiz-setup-grid">
+      <div class="quiz-setup-grid manual-quiz-details-grid">
         <div class="field-group"><label for="manualQuizTitle">اسم الاختبار</label><input id="manualQuizTitle" placeholder="مثال: اختبار محاضرة الخلية"></div>
         <div class="field-group"><label for="manualQuizSubject">المادة</label><div class="subject-edit-row quiz-subject-edit-row"><select id="manualQuizSubject" onchange="syncManualQuizLectureSubject()"></select><div class="subject-action-buttons"><button type="button" class="btn-small-ghost subject-icon-action" onclick="addSubjectFromSelect('manualQuizSubject')" aria-label="إضافة مادة" title="إضافة مادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="btn-small-ghost subject-icon-action" onclick="renameManualQuizSubject()" aria-label="تعديل اسم المادة" title="تعديل اسم المادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z"/></svg></button></div></div></div>
         <div class="field-group"><label for="manualQuizLecture">المحاضرة <span class="optional-field-label">اختياري</span></label><select id="manualQuizLecture" onchange="syncManualQuizSubjectFromLecture()"><option value="">بدون ربط بمحاضرة</option></select></div>
-        <div class="field-group"><label for="manualQuizDuration">مدة الاختبار (بالدقائق)</label><input id="manualQuizDuration" type="number" min="1" max="300" step="1" value="25" inputmode="numeric"><small class="stats-subtitle">يبدأ العدّ تلقائياً عند بدء الاختبار، وينتهي الاختبار عند انتهاء الوقت.</small></div>
       </div>
-      <button type="button" id="openManualQuestionModal" class="btn btn-primary manual-question-open" onclick="openManualQuestionModal()">＋ إضافة سؤال</button>
+      <div class="manual-quiz-action-row">
+        <div class="field-group manual-quiz-duration-field"><label for="manualQuizDuration">المدة (دقيقة)</label><input id="manualQuizDuration" type="number" min="1" max="300" step="1" value="25" inputmode="numeric"></div>
+        <button type="button" id="openManualQuestionModal" class="btn btn-primary manual-question-open" onclick="openManualQuestionModal()">＋ إضافة سؤال</button>
+      </div>
       <section id="manualQuestionModal" class="manual-question-modal" hidden aria-hidden="true">
         <div class="manual-question-dialog" role="dialog" aria-modal="true" aria-labelledby="manualQuestionModalTitle">
           <div class="manual-question-modal-head"><div><h3 id="manualQuestionModalTitle">إضافة سؤال جديد</h3><p>أدخل السؤال والخيارات ثم حدّد الإجابة الصحيحة.</p></div><button type="button" class="manual-question-close" onclick="closeManualQuestionModal()" aria-label="إغلاق">×</button></div>
@@ -471,6 +473,7 @@
               <div class="field-group"><label for="manualExplanation">تفسير الإجابة (اختياري)</label><input id="manualExplanation" placeholder="شرح مختصر"></div>
             </div>
             <button type="button" class="btn btn-primary full-width" onclick="addManualQuestion()">إضافة السؤال للاختبار</button>
+            <p id="manualQuestionEntryStatus" class="quiz-settings-status" aria-live="polite"></p>
           </div>
         </div>
       </section>
