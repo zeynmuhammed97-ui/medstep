@@ -5255,13 +5255,18 @@ function addManualQuestion() {
   const prompt = document.getElementById("manualQuestionText").value.trim();
   const keys = ["a","b","c","d"];
   const options = Object.fromEntries(keys.map(k=>[k,document.getElementById("manualOption"+k.toUpperCase()).value.trim()]));
-  const status = document.getElementById("manualQuizStatus");
-  if (!prompt || keys.some(k=>!options[k])) { status.textContent="اكتب السؤال واملأ الخيارات الأربعة أولاً."; status.className="quiz-settings-status is-warning"; return; }
+  const status = document.getElementById("manualQuestionEntryStatus") || document.getElementById("manualQuizStatus");
+  if (!prompt || keys.some(k=>!options[k])) {
+    status.textContent="اكتب السؤال واملأ الخيارات الأربعة أولاً.";
+    status.className="quiz-settings-status is-warning";
+    return;
+  }
   manualQuizDraft.push({prompt,options,correctOption:document.getElementById("manualCorrectOption").value,explanation:document.getElementById("manualExplanation").value.trim()});
   ["manualQuestionText","manualOptionA","manualOptionB","manualOptionC","manualOptionD","manualExplanation"].forEach(id=>document.getElementById(id).value="");
   document.getElementById("manualQuestionEditorTitle").textContent="السؤال "+(manualQuizDraft.length+1);
-  status.textContent="تمت إضافة السؤال. يمكنك إضافة سؤال آخر.";
-  status.className="quiz-settings-status is-success"; renderManualDraft(); closeManualQuestionModal();
+  status.textContent="تمت إضافة السؤال. يمكنك إدخال السؤال التالي مباشرة.";
+  status.className="quiz-settings-status is-success";
+  renderManualDraft();
 }
 function renderManualDraft() {
   const box=document.getElementById("manualDraftQuestions"); if(!box)return;
@@ -6505,7 +6510,7 @@ function openManualQuestionModal() {
   modal.hidden = false;
   modal.setAttribute("aria-hidden","false");
   document.body.classList.add("manual-question-modal-open");
-  requestAnimationFrame(() => document.getElementById("manualQuestionText")?.focus({preventScroll:true}));
+  // لا نفتح لوحة المفاتيح تلقائياً؛ تظهر فقط عند لمس حقل الكتابة.
 }
 function closeManualQuestionModal() {
   const modal = document.getElementById("manualQuestionModal");
