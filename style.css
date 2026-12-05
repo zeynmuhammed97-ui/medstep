@@ -6103,3 +6103,168 @@ body.card-add-modal-open { overflow:auto !important; }
   margin:0 !important;
   box-sizing:border-box !important;
 }
+
+
+/* Card library refinement: keep one in-app picker and polish the page */
+#cardsView .cards-library-panel {
+  padding:clamp(15px,2.4vw,25px);
+  border:1px solid var(--panel-border);
+  border-radius:20px;
+  background:var(--panel-bg);
+  box-shadow:0 8px 26px rgba(25,30,55,.055);
+}
+#cardsView .cards-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  margin-bottom:16px;
+}
+#cardsView .cards-library-title {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+}
+#cardsView .cards-library-title h2 {
+  margin:0;
+  font-size:clamp(1.08rem,2vw,1.3rem);
+  font-weight:800;
+  letter-spacing:-.02em;
+}
+#cardsView .cards-count-pill {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:4px 10px;
+  border:1px solid var(--panel-border);
+  border-radius:999px;
+  background:var(--bg-soft);
+  color:var(--text-muted);
+  font-size:.75rem;
+  white-space:nowrap;
+}
+#cardsView .cards-add-trigger {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:38px;
+  padding:8px 13px;
+  border-radius:11px;
+  font-size:.82rem;
+  font-weight:700;
+  box-shadow:0 4px 12px rgba(80,65,170,.14);
+}
+#cardsView .cards-add-trigger svg {
+  width:17px;
+  height:17px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+}
+#cardsView .cards-library-search {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:43px;
+  margin:0 0 16px;
+  padding:0 13px;
+  border:1px solid var(--panel-border);
+  border-radius:12px;
+  background:var(--bg-soft);
+  transition:border-color .18s ease,box-shadow .18s ease;
+}
+#cardsView .cards-library-search:focus-within {
+  border-color:var(--accent-purple);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent-purple) 13%,transparent);
+}
+#cardsView .cards-library-search > svg {
+  width:17px;
+  height:17px;
+  flex:none;
+  fill:none;
+  stroke:var(--text-muted);
+  stroke-width:1.8;
+}
+#cardsView .cards-library-search .search-input {
+  font-size:.86rem;
+}
+#cardsView .card-add-dialog {
+  border:1px solid var(--panel-border);
+  border-radius:17px;
+  background:var(--panel-bg);
+  box-shadow:0 10px 30px rgba(25,30,55,.07);
+}
+#cardsView .card-add-heading {
+  padding-bottom:12px;
+  border-bottom:1px solid var(--panel-border);
+}
+#cardsView .card-add-heading h2 { font-size:1.12rem; font-weight:800; }
+#cardsView .card-content-field label,
+#cardsView .card-classification-grid label {
+  display:block;
+  margin-bottom:6px;
+  color:var(--text-main);
+  font-size:.8rem;
+  font-weight:700;
+}
+#cardsView .card-add-dialog input:not([type="file"]),
+#cardsView .card-add-dialog textarea {
+  border-radius:10px;
+  border:1px solid var(--panel-border);
+  background:var(--bg-soft);
+  font-size:.85rem;
+}
+#cardsView .card-picker-trigger {
+  min-height:39px;
+  padding:8px 11px;
+  border:1px solid var(--panel-border);
+  border-radius:10px;
+  background:var(--bg-soft);
+  color:var(--text-main);
+  text-align:right;
+  font-size:.82rem;
+}
+#cardsView .card-add-dialog .subject-action-buttons button {
+  border-radius:9px;
+  border:1px solid var(--panel-border);
+  background:var(--bg-soft);
+  color:var(--text-muted);
+}
+#cardsView .card-add-dialog .subject-action-buttons button:hover {
+  color:var(--accent-purple);
+  border-color:var(--accent-purple);
+}
+/* These selects are data controls only; the visible choice is always the MedStep modal. */
+#cardsView #subject[hidden],
+#cardsView #cardLecture[hidden] {
+  display:none !important;
+  visibility:hidden !important;
+  position:absolute !important;
+  width:0 !important;
+  height:0 !important;
+  min-height:0 !important;
+  padding:0 !important;
+  margin:0 !important;
+  border:0 !important;
+}
+#cardsView .card-picker-modal[hidden] { display:none !important; }
+#cardsView .card-picker-modal:not([hidden]) {
+  z-index:1600;
+  background:rgba(12,15,30,.52);
+  backdrop-filter:blur(5px);
+}
+#cardsView .card-picker-modal .lecture-picker-dialog {
+  border:1px solid var(--panel-border);
+  border-radius:18px;
+  box-shadow:0 20px 55px rgba(0,0,0,.2);
+}
+@media(max-width:600px) {
+  #cardsView .cards-library-panel { padding:14px 12px; border-radius:16px; }
+  #cardsView .cards-head { align-items:flex-start; }
+  #cardsView .cards-library-title { flex-wrap:wrap; gap:6px; }
+  #cardsView .cards-add-trigger { min-height:35px; padding:7px 10px; white-space:nowrap; }
+  #cardsView .card-add-dialog { padding:17px 14px !important; }
+}
