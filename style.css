@@ -7687,3 +7687,43 @@ body[data-palette] #statsSection .analytics-hero time {
   }
   #statsSection .lecture-progress-metric:last-child { border-bottom:0; }
 }
+
+
+/* Stats quick summary: card counts live beside the main performance KPIs */
+#statsSection .analytics-hero .stats-overview-heading {
+  margin: 9px 0 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--panel-border);
+  color: var(--text-muted);
+  font-size: .68rem;
+  font-weight: 700;
+}
+#statsSection .analytics-hero .stats-overview {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 0;
+  margin: 0;
+  padding: 3px 0 0;
+  border: 0;
+}
+#statsSection .analytics-hero .stats-overview .stat-card {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 5px 9px;
+  border: 0;
+  border-inline-start: 1px solid var(--panel-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#statsSection .analytics-hero .stats-overview .stat-card:first-child { border-inline-start: 0; }
+#statsSection .analytics-hero .stats-overview .stat-icon { width: 22px; height: 22px; flex: 0 0 22px; }
+#statsSection .analytics-hero .stats-overview .stat-label { font-size: .64rem; }
+#statsSection .analytics-hero .stats-overview .stat-info strong { font-size: .94rem; }
+@media (max-width: 680px) {
+  #statsSection .analytics-hero .stats-overview { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #statsSection .analytics-hero .stats-overview .stat-card:nth-child(3) { border-inline-start: 0; }
+  #statsSection .analytics-hero .stats-overview .stat-card { padding: 7px 5px; }
+}
