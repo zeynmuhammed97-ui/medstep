@@ -6037,3 +6037,25 @@ body.card-add-modal-open { overflow:auto !important; }
 .medstep-dialog-overlay { z-index:20000; }
 .medstep-dialog-input { display:block; }
 .medstep-dialog-input[hidden] { display:none !important; }
+
+
+/* In-app dropdown pickers for card subject and lecture */
+.card-add-dialog .card-picker-trigger {
+  min-height:38px;
+  padding:7px 10px;
+  font-size:.8rem;
+  border-radius:9px;
+}
+.card-add-dialog .card-picker-trigger [data-picker-value] {
+  display:block;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.card-picker-modal { z-index:16000; }
+.card-picker-modal .lecture-picker-dialog { width:min(100%,460px); }
+@media(max-width:600px) {
+  .card-picker-modal { align-items:flex-end; padding:10px; }
+  .card-picker-modal .lecture-picker-dialog { width:100%; max-height:72vh; border-radius:18px 18px 12px 12px; }
+}
