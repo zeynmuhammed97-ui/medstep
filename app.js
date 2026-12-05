@@ -6105,13 +6105,14 @@ function showAppView(viewName) {
     stats: document.getElementById("statsView"),
     cards: document.getElementById("cardsView"),
     quizzes: document.getElementById("quizzesView"),
+    focus: document.getElementById("focusView"),
     planner: document.getElementById("plannerView"),
     settings: document.getElementById("settingsView")
   };
   if (!views[viewName]) return;
   if (viewName !== "stats") document.getElementById("lectureRelatedResultsPanel")?.remove();
   if (viewName !== "planner") document.getElementById("lectureRelatedTasksPanel")?.remove();
-  const animatedPageViews = new Set(["lectures", "cards", "quizzes", "planner"]);
+  const animatedPageViews = new Set(["lectures", "cards", "quizzes", "focus", "planner"]);
   Object.entries(views).forEach(([name, element]) => {
     if (!element) return;
     element.classList.remove("view-enter");
