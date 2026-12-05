@@ -505,8 +505,8 @@
           <section class="focus-session-context">
             <div class="focus-context-heading"><strong>تفاصيل الجلسة</strong><span>اختياري</span></div>
             <div class="focus-context-grid">
-              <label>المادة<select id="focusSubjectSelect"><option value="">بدون تحديد مادة</option></select></label>
-              <label>المحاضرة<select id="focusLectureSelect"><option value="">بدون ربط بمحاضرة</option></select></label>
+              <label>المادة<button type="button" id="focusSubjectPickerButton" class="focus-picker-trigger" data-focus-picker="subject">بدون تحديد مادة</button><select id="focusSubjectSelect" hidden><option value="">بدون تحديد مادة</option></select></label>
+              <label>المحاضرة<button type="button" id="focusLecturePickerButton" class="focus-picker-trigger" data-focus-picker="lecture">بدون ربط بمحاضرة</button><select id="focusLectureSelect" hidden><option value="">بدون ربط بمحاضرة</option></select></label>
             </div>
           </section>
           <section class="focus-stats-grid" aria-label="إحصائيات التركيز">
@@ -520,7 +520,7 @@
               <label>الاستراحة القصيرة<input id="focusSettingShortBreak" type="number" min="1" max="90" step="1"></label>
               <label>الاستراحة الطويلة<input id="focusSettingLongBreak" type="number" min="1" max="180" step="1"></label>
               <label>جلسات قبل الاستراحة الطويلة<input id="focusSettingCycle" type="number" min="2" max="12" step="1"></label>
-              <label>مكان الزر العائم<select id="focusSettingPosition"><option value="right">أسفل اليمين</option><option value="left">أسفل اليسار</option></select></label>
+              <div class="focus-position-setting"><span>مكان الزر العائم</span><div><button type="button" data-focus-position="right">أسفل اليمين</button><button type="button" data-focus-position="left">أسفل اليسار</button></div></div>
               <label class="focus-sound-setting"><input id="focusSettingSound" type="checkbox" checked> تفعيل صوت التنبيه</label>
             </div>
             <button type="button" class="focus-save-settings" data-focus-action="save-settings">حفظ الإعدادات</button>
