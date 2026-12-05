@@ -7018,3 +7018,40 @@ body.manual-question-modal-open { overflow:hidden; }
 .focus-clock-display .timer-flip-digit{isolation:isolate}
 .focus-clock-display .timer-flip-top,
 .focus-clock-display .timer-flip-bottom{backface-visibility:hidden}
+
+
+/* Focus timer: clock-first hierarchy and compact icon controls */
+.focus-clock-card{width:min(100%,540px);max-width:540px;padding:20px 22px 16px}
+.focus-clock-display{width:100%;min-height:102px;margin:13px auto 9px;display:flex;align-items:center;justify-content:center;gap:7px}
+.focus-clock-display .timer-flip-digit{width:clamp(54px,8vw,70px);height:88px;border-radius:11px}
+.focus-clock-display .timer-flip-top,
+.focus-clock-display .timer-flip-bottom,
+.focus-clock-display .timer-flip-flap{height:50%;font-size:clamp(2.6rem,5vw,3.5rem);line-height:88px}
+.focus-clock-display .timer-flip-top .timer-flip-value,
+.focus-clock-display .timer-flip-bottom .timer-flip-value,
+.focus-clock-display .timer-flip-flap .timer-flip-value{line-height:88px}
+.focus-clock-display .timer-flip-separator{font-size:2.7rem;line-height:1;margin-inline:2px}
+.focus-main-controls{display:flex;justify-content:center;align-items:center;gap:12px;margin:13px auto 12px}
+.focus-main-controls button,
+.focus-transition-actions button{width:44px;height:44px;min-width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:13px;font-size:0;line-height:1}
+.focus-main-controls button svg,
+.focus-transition-actions button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.focus-primary-button svg{fill:currentColor;stroke:none}
+.focus-end-button svg{fill:currentColor;stroke:none}
+.focus-progress-track{margin:8px 0 6px}
+.focus-status-text{font-size:.72rem;margin-top:4px}
+.focus-transition-actions{display:flex;justify-content:center;gap:10px;margin-top:9px}
+@media(max-width:560px){
+ .focus-clock-card{width:100%;max-width:100%;padding:16px 10px 13px}
+ .focus-clock-display{min-height:88px;gap:5px;margin:10px auto 7px}
+ .focus-clock-display .timer-flip-digit{width:clamp(48px,13vw,62px);height:76px}
+ .focus-clock-display .timer-flip-top,
+ .focus-clock-display .timer-flip-bottom,
+ .focus-clock-display .timer-flip-flap{font-size:2.65rem;line-height:76px}
+ .focus-clock-display .timer-flip-top .timer-flip-value,
+ .focus-clock-display .timer-flip-bottom .timer-flip-value,
+ .focus-clock-display .timer-flip-flap .timer-flip-value{line-height:76px}
+ .focus-clock-display .timer-flip-separator{font-size:2.25rem}
+ .focus-main-controls{gap:10px;margin:10px auto}
+ .focus-main-controls button,.focus-transition-actions button{width:41px;height:41px;min-width:41px}
+}
