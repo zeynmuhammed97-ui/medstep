@@ -7143,3 +7143,30 @@ body.manual-question-modal-open { overflow:hidden; }
 @media(min-width:561px){
   .focus-fab,.focus-mini-panel{--focus-edge:clamp(12px,2vw,28px)}
 }
+
+
+/* Desktop workspace: keep navigation beside the active page, never above it. */
+@media (min-width: 761px) {
+  .workspace-layout {
+    display: grid !important;
+    grid-template-columns: minmax(205px, 17vw) minmax(0, 1fr) !important;
+    grid-template-rows: auto !important;
+    align-items: start !important;
+  }
+  .workspace-layout > .main-navigation-backdrop {
+    display: none !important;
+  }
+  .workspace-layout > .main-navigation {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    align-self: start !important;
+  }
+  .workspace-layout > .workspace-main {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
