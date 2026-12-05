@@ -417,8 +417,16 @@
   </div>
         <div id="quizzesView" class="app-view">
 <div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"></path><path d="M5 9v11h14V9"></path><path d="M9 20v-6h6v6"></path></svg><span>الرئيسية</span></button></div>
-<section id="quizSetupSection" class="card-panel quiz-setup-section">
-      <div class="section-head"><div><h2>🧠 توليد اختبارات من المحاضرات</h2><p class="stats-subtitle">استخرج النص من ملف PDF وأنشئ اختباراً مرتبطاً بالمحاضرة</p></div><span class="quiz-type-badge">AI · MCQ</span></div>
+<section id="quizLanding" class="quiz-landing card-panel">
+  <header class="quiz-landing-heading"><span class="quiz-landing-eyebrow">MEDSTEP · QUIZ CENTER</span><h2>الاختبارات</h2><p>اختر طريقة الاختبار التي تناسبك.</p></header>
+  <div class="quiz-creation-choices">
+    <button type="button" class="quiz-creation-choice quiz-choice-smart" onclick="showQuizCreator('smart')"><span class="quiz-choice-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 9.2 20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8L12 3Z"/><path d="m19 14 .8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14Z"/></svg></span><span><strong>اختبار ذكي</strong><small>أنشئ أسئلة من محاضراتك</small></span><span class="quiz-choice-arrow">←</span></button>
+    <button type="button" class="quiz-creation-choice quiz-choice-manual" onclick="showQuizCreator('manual')"><span class="quiz-choice-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h4"/></svg></span><span><strong>اختبار يدوي</strong><small>اكتب أسئلتك واحفظ اختبارك</small></span><span class="quiz-choice-arrow">←</span></button>
+  </div>
+  <div class="quiz-landing-library"><div class="quiz-landing-library-head"><h3>اختباراتي المحفوظة</h3><span>تصفح اختباراتك حسب المادة</span></div><div id="quizLandingLibrary"></div></div>
+</section>
+<section id="quizSetupSection" class="card-panel quiz-setup-section" hidden>
+      <div class="quiz-editor-top"><button type="button" class="quiz-back-button" onclick="showQuizLanding()">← الاختبارات</button><span class="quiz-type-badge">اختبار ذكي</span></div><div class="section-head"><div><h2>إنشاء اختبار من محاضرة</h2><p class="stats-subtitle">اختر المحاضرة وحدد إعدادات الاختبار.</p></div></div>
       <div class="quiz-setup-grid">
         <div class="field-group"><label for="quizLectureSelect">المحاضرة</label><select id="quizLectureSelect" onchange="updateQuizSetupSummary()"><option value="">اختر محاضرة</option></select></div>
         <div class="field-group"><label for="quizQuestionCount">عدد الأسئلة</label><select id="quizQuestionCount" onchange="updateQuizSetupSummary()"><option value="5">5 أسئلة</option><option value="10">10 أسئلة</option><option value="15">15 سؤالاً</option></select></div>
@@ -430,8 +438,8 @@
       <div class="quiz-setup-actions"><button type="button" class="btn" onclick="saveQuizSettings()">حفظ الإعدادات</button><button type="button" id="quizGenerateBtn" class="btn btn-primary" onclick="generateSmartQuiz()">🧠 توليد أسئلة من المحاضرة</button></div>
       <p id="quizSettingsStatus" class="quiz-settings-status" aria-live="polite"></p>
       <div id="quizGeneratedQuestions" class="quiz-generated-questions" aria-live="polite" hidden></div>
-    </section><section id="manualQuizPanel" class="card-panel manual-quiz-panel">
-      <div class="section-head"><div><h2>✍️ إنشاء اختبار يدوي</h2><p class="stats-subtitle">أنشئ اختباراتك واحفظ كل اختبار ضمن مادته</p></div></div>
+    </section><section id="manualQuizPanel" class="card-panel manual-quiz-panel" hidden>
+      <div class="quiz-editor-top"><button type="button" class="quiz-back-button" onclick="showQuizLanding()">← الاختبارات</button><span class="quiz-type-badge">اختبار يدوي</span></div><div class="section-head"><div><h2>إنشاء اختبار يدوي</h2><p class="stats-subtitle">أدخل بيانات الاختبار ثم أضف الأسئلة.</p></div></div>
       <div class="field-group quiz-mode-picker manual-quiz-mode-picker">
         <label for="manualQuizRunMode">نمط الاختبار اليدوي</label>
         <select id="manualQuizRunMode">
@@ -441,7 +449,7 @@
       </div>
       <div class="quiz-setup-grid">
         <div class="field-group"><label for="manualQuizTitle">اسم الاختبار</label><input id="manualQuizTitle" placeholder="مثال: اختبار محاضرة الخلية"></div>
-        <div class="field-group"><label for="manualQuizSubject">المادة</label><div class="subject-edit-row"><select id="manualQuizSubject" onchange="syncManualQuizLectureSubject()"></select><div class="subject-action-buttons"><button type="button" class="btn-small-ghost" onclick="addSubjectFromSelect('manualQuizSubject')">➕ إضافة مادة</button><button type="button" class="btn-small-ghost" onclick="renameManualQuizSubject()">✏️ تعديل الاسم</button></div></div></div>
+        <div class="field-group"><label for="manualQuizSubject">المادة</label><div class="subject-edit-row quiz-subject-edit-row"><select id="manualQuizSubject" onchange="syncManualQuizLectureSubject()"></select><div class="subject-action-buttons"><button type="button" class="btn-small-ghost subject-icon-action" onclick="addSubjectFromSelect('manualQuizSubject')" aria-label="إضافة مادة" title="إضافة مادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="btn-small-ghost subject-icon-action" onclick="renameManualQuizSubject()" aria-label="تعديل اسم المادة" title="تعديل اسم المادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z"/></svg></button></div></div></div>
         <div class="field-group"><label for="manualQuizLecture">المحاضرة <span class="optional-field-label">اختياري</span></label><select id="manualQuizLecture" onchange="syncManualQuizSubjectFromLecture()"><option value="">بدون ربط بمحاضرة</option></select></div>
         <div class="field-group"><label for="manualQuizDuration">مدة الاختبار (بالدقائق)</label><input id="manualQuizDuration" type="number" min="1" max="300" step="1" value="25" inputmode="numeric"><small class="stats-subtitle">يبدأ العدّ تلقائياً عند بدء الاختبار، وينتهي الاختبار عند انتهاء الوقت.</small></div>
       </div>
@@ -463,7 +471,7 @@
         <div id="manualDraftQuestions" class="manual-draft-list"></div>
         <button type="button" class="btn btn-primary full-width" onclick="saveManualQuiz()">💾 حفظ الاختبار</button>
       </div>
-      <div class="manual-saved-area"><div class="section-head"><h3>📚 اختباراتي المحفوظة</h3></div><div id="manualQuizLibraryNav" class="card-library-nav"></div><div id="manualQuizList" class="card-library-list"></div></div>
+      <div class="manual-saved-area"><div class="section-head"><h3>اختباراتي المحفوظة</h3></div><div id="manualQuizLibraryNav" class="card-library-nav"></div><div id="manualQuizList" class="card-library-list"></div></div>
       <div id="manualQuizRunner" class="manual-quiz-runner" hidden></div>
     </section></div>
 
