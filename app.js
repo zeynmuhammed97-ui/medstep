@@ -6415,7 +6415,16 @@ function renderQuizLandingLibrary() {
     const title = escapeHTML(q.title || "اختبار");
     const count = Array.isArray(q.questions) ? q.questions.length : 0;
     return '<article class="quiz-landing-item"><div><strong>'+title+'</strong><small>'+subject+' · '+count+' أسئلة</small></div><button type="button" onclick="startManualQuiz(&quot;'+escapeAttr(q.id)+'&quot;)">ابدأ</button></article>';
-  }).join("") + '</div><button type="button" class="quiz-library-manage" onclick="showQuizCreator(\'manual\');document.querySelector(\'#manualQuizList\')?.scrollIntoView({behavior:\'smooth\',block:\'start\'})">إدارة الاختبارات المحفوظة</button>';
+  }).join("") + '</div><button type="button" class="quiz-library-manage" onclick="toggleQuizSavedLibrary()">إدارة الاختبارات المحفوظة</button>';
+}
+function toggleQuizSavedLibrary() {
+  const panel = document.getElementById("quizFullSavedLibrary");
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  if (!panel.hidden) {
+    renderManualQuizzes();
+    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 let activeQuizPickerId = "";
 function initQuizPickers() {
