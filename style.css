@@ -7170,3 +7170,40 @@ body.manual-question-modal-open { overflow:hidden; }
     min-width: 0 !important;
   }
 }
+
+
+/* Definitive desktop two-column layout: explicit grid areas avoid auto-placement conflicts. */
+@media screen and (min-width: 761px) {
+  .workspace-layout {
+    display: grid !important;
+    direction: rtl !important;
+    grid-template-columns: minmax(210px, 250px) minmax(0, 1fr) !important;
+    grid-template-rows: auto !important;
+    grid-template-areas: "navigation content" !important;
+    align-items: start !important;
+    column-gap: clamp(12px, 1.5vw, 22px) !important;
+    row-gap: 0 !important;
+  }
+  .workspace-layout > .main-navigation-backdrop {
+    display: none !important;
+  }
+  .workspace-layout > nav.main-navigation {
+    grid-area: navigation !important;
+    position: sticky !important;
+    top: 16px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    align-self: start !important;
+  }
+  .workspace-layout > main.workspace-main {
+    grid-area: content !important;
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    align-self: start !important;
+  }
+  .workspace-layout > main.workspace-main > .app-view {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
