@@ -6059,3 +6059,47 @@ body.card-add-modal-open { overflow:auto !important; }
   .card-picker-modal { align-items:flex-end; padding:10px; }
   .card-picker-modal .lecture-picker-dialog { width:100%; max-height:72vh; border-radius:18px 18px 12px 12px; }
 }
+
+
+/* Keep card subject actions contained within the selector row */
+.card-add-dialog .card-subject-edit-row {
+  display:flex !important;
+  flex-direction:row !important;
+  flex-wrap:nowrap !important;
+  align-items:center !important;
+  width:100% !important;
+  max-width:100% !important;
+  min-width:0 !important;
+  box-sizing:border-box !important;
+  overflow:hidden;
+}
+.card-add-dialog .card-subject-edit-row > .card-picker-trigger {
+  display:flex !important;
+  flex:1 1 0% !important;
+  width:auto !important;
+  min-width:0 !important;
+  max-width:100% !important;
+  box-sizing:border-box !important;
+}
+.card-add-dialog .card-subject-edit-row > .subject-action-buttons {
+  display:flex !important;
+  flex:0 0 auto !important;
+  width:auto !important;
+  min-width:0 !important;
+  max-width:max-content !important;
+  margin:0 !important;
+  padding:0 !important;
+  gap:4px !important;
+}
+.card-add-dialog .card-subject-edit-row > .subject-action-buttons > button {
+  display:inline-flex !important;
+  flex:0 0 28px !important;
+  width:28px !important;
+  min-width:28px !important;
+  max-width:28px !important;
+  height:28px !important;
+  min-height:28px !important;
+  padding:4px !important;
+  margin:0 !important;
+  box-sizing:border-box !important;
+}
