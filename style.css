@@ -7055,3 +7055,12 @@ body.manual-question-modal-open { overflow:hidden; }
  .focus-main-controls{gap:10px;margin:10px auto}
  .focus-main-controls button,.focus-transition-actions button{width:41px;height:41px;min-width:41px}
 }
+
+
+/* Floating focus widget is a self-contained controller, never a page link */
+.focus-mini-panel{width:min(270px,calc(100vw - 28px));padding:13px 14px;border-radius:16px;backdrop-filter:blur(18px)}
+.focus-mini-status{margin:5px 0 10px;text-align:center;font-size:.72rem;color:var(--text-muted)}
+.focus-mini-actions{display:flex;justify-content:center;gap:8px}
+.focus-mini-actions button{min-width:104px;padding:8px 14px;border-radius:10px;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer}
+.focus-mini-actions button[hidden]{display:none!important}
+.focus-fab{cursor:pointer}
