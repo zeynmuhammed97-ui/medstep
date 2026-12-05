@@ -502,13 +502,6 @@
             </div>
             <div id="focusTransitionActions" class="focus-transition-actions" hidden></div>
           </section>
-          <section class="focus-session-context">
-            <div class="focus-context-heading"><strong>تفاصيل الجلسة</strong><span>اختياري</span></div>
-            <div class="focus-context-grid">
-              <label>المادة<button type="button" id="focusSubjectPickerButton" class="focus-picker-trigger" data-focus-picker="subject">بدون تحديد مادة</button><select id="focusSubjectSelect" hidden><option value="">بدون تحديد مادة</option></select></label>
-              <label>المحاضرة<button type="button" id="focusLecturePickerButton" class="focus-picker-trigger" data-focus-picker="lecture">بدون ربط بمحاضرة</button><select id="focusLectureSelect" hidden><option value="">بدون ربط بمحاضرة</option></select></label>
-            </div>
-          </section>
           <section class="focus-stats-grid" aria-label="إحصائيات التركيز">
             <div class="focus-stat"><strong id="focusTodayTime">00:00</strong><span>وقت التركيز اليوم</span></div>
             <div class="focus-stat"><strong id="focusTodaySessions">0</strong><span>جلسات مكتملة اليوم</span></div>
@@ -516,6 +509,8 @@
           <details id="focusSettingsPanel" class="focus-settings-panel">
             <summary>إعدادات الجلسات والتنبيهات</summary>
             <div class="focus-settings-grid">
+              <label class="focus-link-setting">المادة (اختياري)<button type="button" id="focusSubjectPickerButton" class="focus-picker-trigger" data-focus-picker="subject">بدون تحديد مادة</button><select id="focusSubjectSelect" hidden><option value="">بدون تحديد مادة</option></select></label>
+              <label class="focus-link-setting">المحاضرة (اختياري)<button type="button" id="focusLecturePickerButton" class="focus-picker-trigger" data-focus-picker="lecture">بدون ربط بمحاضرة</button><select id="focusLectureSelect" hidden><option value="">بدون ربط بمحاضرة</option></select></label>
               <label>مدة التركيز (دقيقة)<input id="focusSettingDuration" type="number" min="1" max="300" step="1"></label>
               <label>الاستراحة القصيرة<input id="focusSettingShortBreak" type="number" min="1" max="90" step="1"></label>
               <label>الاستراحة الطويلة<input id="focusSettingLongBreak" type="number" min="1" max="180" step="1"></label>
