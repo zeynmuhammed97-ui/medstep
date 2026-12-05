@@ -6614,3 +6614,46 @@ body.manual-question-modal-open { overflow:hidden; }
     padding-inline:8px;
   }
 }
+
+/* Smart Planner compact workspace and shared settings */
+.smart-plan-create-toggle{display:flex;align-items:center;justify-content:center;width:100%;min-height:38px;padding:7px 11px;border:1px solid color-mix(in srgb,var(--accent-purple) 35%,var(--panel-border));border-radius:10px;background:color-mix(in srgb,var(--accent-purple) 7%,var(--panel-bg));color:var(--accent-purple);font:inherit;font-size:.8rem;font-weight:800;cursor:pointer}
+.smart-plan-create-content[hidden]{display:none!important}
+.smart-planner-create-panel{padding:11px!important;gap:8px!important}
+.smart-planner-hero{padding:12px 14px!important;margin-bottom:9px!important}
+.smart-planner-hero-copy h2{margin:2px 0 4px!important;font-size:1.12rem!important}
+.smart-planner-hero-copy p{margin:0!important;font-size:.75rem!important;line-height:1.5!important}
+.smart-planner-section-heading{margin-bottom:7px!important;gap:7px!important}
+.smart-planner-section-heading p{margin:2px 0 0!important;font-size:.69rem!important}
+.smart-plan-card{padding:10px!important;gap:6px!important}
+.smart-plan-card-meta{gap:5px 9px!important;font-size:.67rem!important}
+.smart-plan-card-actions{gap:5px!important}
+.smart-plan-card-actions button{padding:6px 8px!important;font-size:.69rem!important}
+.smart-plan-details{padding:10px!important;gap:8px!important}
+.smart-plan-details-head{margin-bottom:7px!important}
+.smart-plan-details-head h3{margin:2px 0!important;font-size:1rem!important}
+.smart-engine-panel,.smart-engine-lectures,.sps-panel{padding:10px!important;margin-top:7px!important}
+.smart-engine-heading{margin-bottom:6px!important}
+.smart-engine-heading p,.sps-panel .sps-muted{font-size:.69rem!important;line-height:1.5!important}
+.spsettings-panel{padding:9px!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.spsettings-heading{margin-bottom:7px!important}
+.spsettings-heading p,.spsettings-note{font-size:.68rem!important;line-height:1.45!important}
+.spsettings-grid{gap:7px!important}
+.spsettings-grid label{gap:4px!important;font-size:.71rem!important}
+.spsettings-grid input{min-height:35px!important;padding:7px 8px!important}
+.spsettings-actions{gap:6px!important;flex-wrap:wrap}
+.spsettings-actions button,.spsettings-restore{min-height:33px!important;padding:6px 9px!important;font-size:.71rem!important}
+.planner-settings-accordion,.planner-reminders-accordion{padding:0!important;overflow:hidden}
+.planner-settings-summary{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:11px 13px;cursor:pointer;list-style:none}
+.planner-settings-summary::-webkit-details-marker{display:none}
+.planner-settings-summary:after{content:"＋";color:var(--accent-purple);font-weight:800}
+.planner-settings-accordion[open]>.planner-settings-summary:after,.planner-reminders-accordion[open]>.planner-settings-summary:after{content:"−"}
+.planner-settings-summary strong{font-size:.8rem;color:var(--text-main)}
+.planner-settings-summary span{font-size:.67rem;color:var(--text-muted);text-align:left}
+.planner-reminders-accordion>#smartPlannerReminderSettings{padding:0 11px 11px}
+#smartPlannerReminderSettings .sps-panel{margin:0!important;padding:9px!important;border:0!important;box-shadow:none!important}
+#smartPlannerReminderSettings .sps-head{margin-bottom:7px!important}
+#smartPlannerReminderSettings .sps-head p{font-size:.67rem!important}
+#smartPlannerReminderSettings .sps-settings{gap:7px!important}
+#smartPlannerReminderSettings .sps-toggles{gap:6px 11px!important}
+#smartPlannerReminderSettings .sps-actions{gap:6px!important;flex-wrap:wrap}
+@media(max-width:600px){.smart-planner-hero-mark{display:none!important}.smart-planner-create-panel,.smart-plan-details{padding:8px!important}.smart-plan-card{padding:8px!important}.smart-plan-card-actions button{flex:1 1 auto}.planner-settings-summary{padding:9px 10px}.planner-settings-summary span{max-width:48%}}
