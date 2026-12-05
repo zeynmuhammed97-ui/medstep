@@ -15,6 +15,7 @@
   const label=value=>{const d=new Date(String(value).slice(0,10)+"T12:00:00");return Number.isNaN(d.getTime())?String(value):d.toLocaleDateString("ar",{weekday:"short",day:"numeric",month:"short"})};
   function currentPlan(){const panel=$("smartPlanDetails");return plans().find(p=>String(p.id)===String(panel?.dataset.smartPlanId||""))}
   function mount(){
+    renderReminderSettings();
     const panel=$("smartPlanDetails");if(!panel)return;
     const ensure=()=>{
       if(panel.hidden)return;
@@ -43,20 +44,19 @@
     const root=$("smartPlannerSupport"),p=currentPlan();if(!root||!p)return;
     const cfg=prefs(),today=dateKey(new Date());
     const due=(p.tasks||[]).filter(t=>!t.completed&&t.date<=today).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-    const nextExam=p.examDate?Math.round((new Date(p.examDate+"T12:00:00")-new Date(today+"T12:00:00"))/86400000):null;
     const assessment=assessmentCandidate(p);
-    root.innerHTML=
-      '<section class="sps-panel"><div class="sps-head"><div><span class="smart-planner-eyebrow">ADAPTIVE REVIEW</span><h4>المراجعة التكيفية والتقييم الذاتي</h4><p>تُضبط المراجعات وفق فهمك وصعوبة المحاضرة ونتائج الاختبارات المرتبطة بها.</p></div><span class="sps-tag">تعلّم تدريجي</span></div>'+
-      '<p class="sps-muted">الفواصل الافتراضية: '+cfg.intervals.join('، ')+' أيام. يمكنك تعديلها من إعدادات التذكير أدناه.</p>'+
+    root.innerHTML='<section class="sps-panel"><div class="sps-head"><div><span class="smart-planner-eyebrow">ADAPTIVE REVIEW</span><h4>المراجعة التكيفية والتقييم الذاتي</h4><p>تُضبط المراجعات وفق فهمك وصعوبة المحاضرة ونتائج الاختبارات المرتبطة بها.</p></div><span class="sps-tag">تعلّم تدريجي</span></div>'+
+      '<p class="sps-muted">الفواصل الافتراضية: '+cfg.intervals.join('، ')+' أيام. يمكن تعديلها من الإعدادات العامة.</p>'+
       (assessment&&root.dataset.assessmentDismissed!==assessment.lectureId?assessmentHTML(assessment):'<p class="sps-muted">عند إكمال جميع مهام دراسة محاضرة مرتبطة بالخطة سيظهر تقييم ذاتي اختياري هنا.</p>')+
-      '<div class="sps-reminder-list">'+(due.length?due.slice(0,6).map(t=>'<div class="sps-reminder-item"><span>◷</span><div><b>'+esc(t.title)+'</b><small>'+(t.kind==="review"?"مراجعة مستحقة":"مهمة متأخرة أو مستحقة")+' · '+label(t.date)+'</small></div></div>').join(""):'<p class="sps-muted">لا توجد مهام مستحقة أو متأخرة حالياً.</p>')+'</div></section>'+
-      '<section class="sps-panel" id="spsSettings"><div class="sps-head"><div><span class="smart-planner-eyebrow">REMINDERS</span><h4>إعدادات التذكيرات</h4><p>التذكيرات اختيارية، وتعمل محلياً على هذا الجهاز.</p></div><span class="sps-tag">'+(cfg.enabled?"مفعّلة":"متوقفة")+'</span></div>'+
+      '<div class="sps-reminder-list">'+(due.length?due.slice(0,6).map(t=>'<div class="sps-reminder-item"><span>◷</span><div><b>'+esc(t.title)+'</b><small>'+(t.kind==="review"?"مراجعة مستحقة":"مهمة متأخرة أو مستحقة")+' · '+label(t.date)+'</small></div></div>').join(""):'<p class="sps-muted">لا توجد مهام مستحقة أو متأخرة حالياً.</p>')+'</div></section>';
+  }
+  function renderReminderSettings(){
+    const root=$("smartPlannerReminderSettings");if(!root)return;
+    const cfg=prefs();
+    root.innerHTML='<section class="sps-panel" id="spsSettings"><div class="sps-head"><div><h4>التذكيرات</h4><p>تعمل محلياً على هذا الجهاز، ويمكنك تعديلها متى شئت.</p></div><span class="sps-tag">'+(cfg.enabled?"مفعّلة":"متوقفة")+'</span></div>'+
       '<div class="sps-settings"><label>وقت التنبيه اليومي<input id="spsTime" type="time" value="'+esc(cfg.time)+'"></label><label>فواصل المراجعة بالأيام<input id="spsIntervals" type="text" value="'+esc(cfg.intervals.join(", "))+'" placeholder="1, 3, 7, 14, 30"></label></div>'+
-      '<div class="sps-toggles"><label><input type="checkbox" id="spsEnabled" '+(cfg.enabled?"checked":"")+'> تفعيل التذكيرات</label>'+
-      '<label><input type="checkbox" id="spsTasks" '+(cfg.types.tasks?"checked":"")+'> المهام</label><label><input type="checkbox" id="spsReviews" '+(cfg.types.reviews?"checked":"")+'> المراجعات</label><label><input type="checkbox" id="spsExam" '+(cfg.types.exam?"checked":"")+'> الامتحانات</label><label><input type="checkbox" id="spsStale" '+(cfg.types.stale?"checked":"")+'> الخطط غير المحدثة</label><label><input type="checkbox" id="spsSound" '+(cfg.sound?"checked":"")+' > صوت التنبيه</label></div>'+
-      '<div class="sps-actions"><button type="button" class="primary" data-sps="save">حفظ الإعدادات</button><button type="button" data-sps="permission">تفعيل إشعارات المتصفح</button><button type="button" data-sps="check">فحص التذكيرات الآن</button></div><p class="sps-status" id="spsStatus" role="status">إشعارات المتصفح لا تُطلب إلا عند الضغط على زر تفعيلها.</p>'+
-      (nextExam!==null?'<p class="sps-muted">موعد الامتحان: '+label(p.examDate)+' · '+(nextExam<0?'انقضى الموعد':nextExam===0?'اليوم': 'بعد '+nextExam+' يوم')+'</p>':'')+
-      '</section>';
+      '<div class="sps-toggles"><label><input type="checkbox" id="spsEnabled" '+(cfg.enabled?"checked":"")+'> تفعيل التذكيرات</label><label><input type="checkbox" id="spsTasks" '+(cfg.types.tasks?"checked":"")+'> المهام</label><label><input type="checkbox" id="spsReviews" '+(cfg.types.reviews?"checked":"")+'> المراجعات</label><label><input type="checkbox" id="spsExam" '+(cfg.types.exam?"checked":"")+'> الامتحانات</label><label><input type="checkbox" id="spsStale" '+(cfg.types.stale?"checked":"")+'> الخطط غير المحدثة</label><label><input type="checkbox" id="spsSound" '+(cfg.sound?"checked":"")+' > صوت التنبيه</label></div>'+
+      '<div class="sps-actions"><button type="button" class="primary" data-sps="save">حفظ الإعدادات</button><button type="button" data-sps="permission">تفعيل إشعارات المتصفح</button><button type="button" data-sps="check">فحص التذكيرات الآن</button></div><p class="sps-status" id="spsStatus" role="status" aria-live="polite">إشعارات المتصفح لا تُطلب إلا عند الضغط على زر تفعيلها.</p></section>';
   }
   function assessmentCandidate(p){
     const byLecture=new Map();
@@ -79,7 +79,7 @@
     const intervals=[...new Set(intervalText.split(",").map(x=>Math.round(Number(x.trim()))).filter(x=>Number.isFinite(x)&&x>=1&&x<=180))].sort((a,b)=>a-b).slice(0,10);
     if(!intervals.length){const s=$("spsStatus");if(s)s.textContent="أدخل فاصلاً واحداً صحيحاً على الأقل بين 1 و180 يوماً.";return;}
     const next={enabled:!!$("spsEnabled")?.checked,time:$("spsTime")?.value||"09:00",intervals,types:{tasks:!!$("spsTasks")?.checked,reviews:!!$("spsReviews")?.checked,exam:!!$("spsExam")?.checked,stale:!!$("spsStale")?.checked},browser:cfg.browser,sound:!!$("spsSound")?.checked};
-    try{localStorage.setItem(PREF,JSON.stringify(next));const s=$("spsStatus");if(s)s.textContent=show?"تم حفظ إعدادات التذكير على هذا الجهاز.":"تم حفظ التغيير.";render();}catch(_){const s=$("spsStatus");if(s)s.textContent="تعذّر حفظ الإعدادات.";}
+    try{localStorage.setItem(PREF,JSON.stringify(next));renderReminderSettings();const s=$("spsStatus");if(s)s.textContent=show?"تم حفظ إعدادات التذكير على هذا الجهاز.":"تم حفظ التغيير.";}catch(_){const s=$("spsStatus");if(s)s.textContent="تعذّر حفظ الإعدادات.";}
   }
   async function requestPermission(){
     const s=$("spsStatus");
