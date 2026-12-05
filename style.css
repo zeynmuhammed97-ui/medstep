@@ -7454,3 +7454,12 @@ body.manual-question-modal-open { overflow:hidden; }
   .settings-content-stack .settings-theme-button { width: 100%; justify-content: center; }
   .settings-content-stack .settings-backup-actions > * { width: 100%; min-width: 0; }
 }
+
+
+/* Settings visibility: hidden unless explicitly opened as the active view */
+.medstep-settings-view:not(.active) {
+  display: none !important;
+}
+.medstep-settings-view.active {
+  display: flex !important;
+}
