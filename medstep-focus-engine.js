@@ -62,7 +62,7 @@
   function makeAction(label,action,value){const b=document.createElement("button");b.type="button";b.dataset.focusAction=action;if(value)b.dataset.value=value;b.title=label;b.setAttribute("aria-label",label);const paths={ "start-break":'<path d="m8 5 11 7-11 7z"/>',"next-focus":'<path d="m8 5 11 7-11 7z"/>',"finish":'<rect x="6" y="6" width="12" height="12" rx="2"/>',"new":'<path d="m8 5 11 7-11 7z"/>',"close-summary":'<path d="m6 6 12 12M18 6 6 18"/>'};b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(paths[action]||'<path d="m8 5 11 7-11 7z"/>')+'</svg>';return b;}
   function renderStats(){const day=todayStats(),total=day.reduce((n,s)=>n+(Number(s.actualSeconds)||0),0),time=$("focusTodayTime"),count=$("focusTodaySessions");if(time)time.textContent=fmt(total);if(count)count.textContent=String(day.filter(s=>s.status==="completed").length);}
   function renderFab(){const fab=$("focusFab");if(!fab)return;fab.dataset.position=settings.position;fab.classList.toggle("is-running",state.status==="running");const time=fab.querySelector("strong"),caption=fab.querySelector("small");if(time)time.textContent=fmt(currentTime());if(caption)caption.textContent=state.status==="running"?"FOCUS":state.phase==="focus"?"FOCUS":"BREAK";}
-  function renderMini(){const panel=$("focusMiniPanel"),time=$("focusMiniTime"),label=$("focusMiniLabel"),pause=$("focusMiniPause");if(!panel)return;panel.dataset.position=settings.position;if(time)time.textContent=fmt(currentTime());if(label)label.textContent=phaseName();if(pause){pause.textContent=state.status==="running"?"إيقاف مؤقت":state.status==="paused"?"استئناف":"فتح صفحة التركيز";pause.dataset.focusAction=state.status==="running"?"pause":state.status==="paused"?"resume":"open";}}
+  function renderMini(){const panel=$("focusMiniPanel"),time=$("focusMiniTime"),label=$("focusMiniLabel"),pause=$("focusMiniPause"),status=$("focusMiniStatus");if(!panel)return;panel.dataset.position=settings.position;if(time)time.textContent=fmt(currentTime());if(label)label.textContent=phaseName();if(status)status.textContent=state.status==="running"?"المؤقت يعمل":state.status==="paused"?"المؤقت متوقف مؤقتاً":state.status==="awaiting"?"انتهى الوقت":state.status==="completed"?"الجلسة منتهية":"جاهز للبدء";if(pause){const active=state.status==="running"||state.status==="paused";pause.hidden=!active;pause.textContent=state.status==="running"?"إيقاف مؤقت":"استئناف";pause.dataset.focusAction=state.status==="running"?"pause":"resume";}}
   function saveState(){state.remaining=currentTime();if(state.status==="running")state.resumedAt=Date.now();save(STATE_KEY,state);}
   function startPhase(phase){
     const mins=phase==="focus"?settings.focusMinutes:phase==="longBreak"?settings.longBreakMinutes:settings.shortBreakMinutes;
@@ -113,7 +113,7 @@
   }
   function createFloating(){
     if(!$("focusFab")){const fab=document.createElement("button");fab.type="button";fab.id="focusFab";fab.className="focus-fab";fab.setAttribute("aria-label","فتح مؤقت التركيز");fab.innerHTML="<strong>25:00</strong><small>FOCUS</small>";fab.addEventListener("click",()=>{const panel=$("focusMiniPanel");if(panel)panel.hidden=!panel.hidden;renderMini();});document.body.append(fab);}
-    if(!$("focusMiniPanel")){const panel=document.createElement("section");panel.id="focusMiniPanel";panel.className="focus-mini-panel";panel.hidden=true;panel.innerHTML='<div class="focus-mini-head"><strong id="focusMiniLabel">وقت التركيز</strong><button type="button" data-focus-action="close-mini" aria-label="إغلاق">×</button></div><div id="focusMiniTime" class="focus-mini-time">25:00</div><div class="focus-mini-actions"><button type="button" id="focusMiniPause" data-focus-action="open">فتح صفحة التركيز</button><button type="button" data-focus-action="open">الصفحة الكاملة</button></div>';document.body.append(panel);}
+    if(!$("focusMiniPanel")){const panel=document.createElement("section");panel.id="focusMiniPanel";panel.className="focus-mini-panel";panel.hidden=true;panel.innerHTML='<div class="focus-mini-head"><strong id="focusMiniLabel">وقت التركيز</strong><button type="button" data-focus-action="close-mini" aria-label="إغلاق اللوحة">×</button></div><div id="focusMiniTime" class="focus-mini-time">25:00</div><div id="focusMiniStatus" class="focus-mini-status">جاهز للبدء</div><div class="focus-mini-actions"><button type="button" id="focusMiniPause" data-focus-action="pause">إيقاف مؤقت</button></div>';document.body.append(panel);}
   }
   function handleAction(action,button){
     if(action==="start"){if(state.status==="completed")state=freshState();startPhase(state.phase||"focus");}
@@ -125,7 +125,7 @@
     else if(action==="new"){state=freshState();save(STATE_KEY,state);hideSummary();render();}
     else if(action==="save-settings")saveSettings();
     else if(action==="toggle-settings"){$("focusSettingsPanel")?.toggleAttribute("open");$("focusSettingsPanel")?.scrollIntoView({behavior:"smooth",block:"nearest"});}
-    else if(action==="open"){const panel=$("focusMiniPanel");if(panel)panel.hidden=true;window.showAppView?.("focus");}
+    
     else if(action==="close-mini"){$("focusMiniPanel").hidden=true;}
     else if(action==="close-summary")hideSummary();
   }
