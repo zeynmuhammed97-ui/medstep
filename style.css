@@ -7586,3 +7586,104 @@ body[data-palette] #statsSection .analytics-hero p,
 body[data-palette] #statsSection .analytics-hero time {
   color: var(--text-muted) !important;
 }
+
+
+
+/* Compact statistics actions: keep all drill-downs, reduce button weight */
+#statsSection .lecture-progress-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-direction:row;
+  gap:10px;
+}
+#statsSection .lecture-progress-open {
+  width:auto;
+  flex:0 0 auto;
+  padding:4px 2px;
+  border:0;
+  border-radius:0;
+  color:var(--accent-purple);
+  background:transparent;
+  font-size:.7rem;
+  font-weight:700;
+}
+#statsSection .lecture-progress-open:hover {
+  border:0;
+  background:transparent;
+  text-decoration:underline;
+}
+#statsSection .lecture-progress-metrics {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:stretch;
+  gap:0;
+  margin:8px 0 10px;
+  padding:4px 0;
+  border-block:1px solid var(--panel-border);
+}
+#statsSection .lecture-progress-metric,
+#statsSection .lecture-progress-metric-button {
+  display:flex;
+  flex:1 1 145px;
+  flex-direction:row;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  width:auto;
+  min-height:34px;
+  padding:5px 9px;
+  border:0;
+  border-inline-start:1px solid var(--panel-border);
+  border-radius:0;
+  color:var(--text-main);
+  background:transparent;
+  text-align:center;
+  box-shadow:none;
+}
+#statsSection .lecture-progress-metric:first-child {
+  border-inline-start:0;
+}
+#statsSection .lecture-progress-metric strong {
+  font-size:.95rem;
+  line-height:1;
+}
+#statsSection .lecture-progress-metric strong small {
+  font-size:.67rem;
+}
+#statsSection .lecture-progress-metric span {
+  font-size:.68rem;
+  white-space:nowrap;
+}
+#statsSection .lecture-progress-metric-button:hover,
+#statsSection .lecture-progress-metric-button:focus-visible,
+#statsSection .lecture-progress-metric-button[aria-expanded="true"] {
+  border-color:var(--panel-border);
+  outline:none;
+  color:var(--accent-purple);
+  background:var(--bg-soft);
+}
+#statsSection .lecture-progress-close {
+  padding:2px 6px;
+  border:0;
+  background:transparent;
+  font-size:.68rem;
+}
+@media(max-width:600px) {
+  #statsSection .lecture-progress-heading {
+    align-items:center;
+    flex-direction:row;
+  }
+  #statsSection .lecture-progress-open { width:auto; }
+  #statsSection .lecture-progress-metric { flex-basis:50%; }
+  #statsSection .lecture-progress-metric:nth-child(3) { border-inline-start:0; }
+}
+@media(max-width:360px) {
+  #statsSection .lecture-progress-metric {
+    flex-basis:100%;
+    justify-content:space-between;
+    border-inline-start:0;
+    border-bottom:1px solid var(--panel-border);
+  }
+  #statsSection .lecture-progress-metric:last-child { border-bottom:0; }
+}
