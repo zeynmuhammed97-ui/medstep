@@ -20,7 +20,7 @@
     if(!panel||panel.hidden)return;
     const id=String(panel.dataset.smartPlanId||"");if(!id)return;
     let root=$("smartPlanCalendar"),created=false;
-    if(!root){root=document.createElement("div");root.id="smartPlanCalendar";root.className="spc-root";panel.appendChild(root);created=true;}
+    if(!root){root=document.createElement("div");root.id="smartPlanCalendar";root.className="spc-root";(panel.querySelector("#smartPlanTabCalendar")||panel).appendChild(root);created=true;}
     if(root.dataset.planId!==id){root.dataset.planId=id;views.set(id,{mode:"month",anchor:new Date()});proposals.delete(id);created=true;}
     if(created)render(id);
   }
