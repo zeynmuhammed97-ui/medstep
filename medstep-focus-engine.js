@@ -118,8 +118,8 @@
     if(action==="start"){if(state.status==="completed")state=freshState();startPhase(state.phase||"focus");}
     else if(action==="pause")pause();else if(action==="resume")resume();
     else if(action==="reset")reset();
-    else if(action==="start-break")startPhase(button.dataset.value||"shortBreak");
-    else if(action==="next-focus"){state.cycle=state.cycle>=settings.cycleCount?1:state.cycle+1;startPhase("focus");}
+    else if(action==="start-break"){if(state.status==="awaiting")recordSession("completed");startPhase(button.dataset.value||"shortBreak");}
+    else if(action==="next-focus"){if(state.status==="awaiting")recordSession("completed");state.cycle=state.cycle>=settings.cycleCount?1:state.cycle+1;startPhase("focus");}
     else if(action==="finish")finish();
     else if(action==="new"){state=freshState();save(STATE_KEY,state);hideSummary();render();}
     else if(action==="save-settings")saveSettings();
