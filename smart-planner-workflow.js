@@ -121,7 +121,7 @@
     if(timer.pausedAt){timer.pausedSeconds=(Number(timer.pausedSeconds)||0)+Math.floor((Date.now()-timer.pausedAt)/1000);timer.pausedAt=null;}
     else timer.pausedAt=Date.now();
     persistTimer();updateTimerDisplay();
-    const b=$("spwPause");if(b)b.textContent=timer.pausedAt?"استئناف":"إيقاف مؤقت";
+    const b=document.querySelector('[data-spw-timer-action="pause"]');if(b)b.textContent=timer.pausedAt?"استئناف":"إيقاف مؤقت";
   }
   function updateTimerDisplay(){
     if(!timer)return;
