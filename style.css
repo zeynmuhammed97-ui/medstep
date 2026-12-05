@@ -6365,3 +6365,142 @@ body.card-add-modal-open { overflow:auto !important; }
   .quiz-picker-modal { align-items:flex-end; padding:8px; }
   .quiz-picker-dialog { width:100%; max-height:72vh; border-radius:17px 17px 12px 12px; padding:14px; }
 }
+
+
+/* Quiz pickers: centered dialog on desktop and mobile */
+.quiz-picker-modal {
+  align-items:center !important;
+  justify-content:center !important;
+  padding:18px !important;
+}
+.quiz-picker-dialog {
+  width:min(100%,460px) !important;
+  max-height:min(78dvh,650px) !important;
+  border-radius:18px !important;
+  padding:18px !important;
+  animation:quizDialogIn .18s ease-out both;
+}
+.quiz-picker-close {
+  width:36px !important;
+  height:36px !important;
+  font-size:1.35rem !important;
+}
+.quiz-picker-options { gap:8px !important; }
+.quiz-picker-option { min-height:44px !important; padding:10px 12px !important; }
+@keyframes quizDialogIn {
+  from { opacity:0; transform:translateY(9px) scale(.985); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+
+/* Manual question editor opens as a second layer above the quiz form */
+.manual-question-open {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:38px;
+  margin:14px 0 8px;
+  padding:8px 15px;
+  border-radius:10px;
+  font-size:.82rem;
+}
+.manual-question-modal {
+  position:fixed;
+  inset:0;
+  z-index:18100;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+  background:rgba(8,12,26,.62);
+  backdrop-filter:blur(7px);
+  -webkit-backdrop-filter:blur(7px);
+}
+.manual-question-modal[hidden] { display:none !important; }
+.manual-question-dialog {
+  width:min(100%,680px);
+  max-height:min(88dvh,820px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:clamp(16px,3vw,26px);
+  border:1px solid var(--panel-border);
+  border-radius:20px;
+  background:var(--panel-bg);
+  color:var(--text-main);
+  box-shadow:0 28px 80px rgba(0,0,0,.32);
+  animation:quizDialogIn .2s ease-out both;
+}
+.manual-question-modal-head {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:14px;
+  margin-bottom:18px;
+}
+.manual-question-modal-head h3 { margin:0 0 5px; font-size:1.08rem; }
+.manual-question-modal-head p { margin:0; color:var(--text-muted); font-size:.78rem; line-height:1.6; }
+.manual-question-close {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:38px;
+  height:38px;
+  border:1px solid var(--panel-border);
+  border-radius:11px;
+  background:var(--bg-soft);
+  color:var(--text-main);
+  font-size:1.45rem;
+  cursor:pointer;
+}
+.manual-question-dialog .manual-question-editor {
+  display:block;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+}
+.manual-question-dialog .manual-question-editor h3 { margin:0 0 12px; font-size:.88rem; color:var(--accent-purple); }
+.manual-question-dialog .field-group { min-width:0; margin-bottom:13px; }
+.manual-question-dialog .field-group input,
+.manual-question-dialog .field-group textarea,
+.manual-question-dialog .quiz-picker-trigger {
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+}
+.manual-question-dialog .manual-options-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.manual-question-dialog .quiz-setup-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.manual-question-dialog .btn { min-height:42px; margin-top:4px; border-radius:11px; }
+body.manual-question-modal-open { overflow:hidden; }
+@media(max-width:620px) {
+  .quiz-picker-modal {
+    align-items:center !important;
+    padding:14px !important;
+  }
+  .quiz-picker-dialog {
+    width:min(100%,460px) !important;
+    max-height:76dvh !important;
+    border-radius:18px !important;
+    padding:16px !important;
+  }
+  .manual-question-modal { align-items:center; padding:12px; }
+  .manual-question-dialog {
+    width:100%;
+    max-height:88dvh;
+    padding:16px;
+    border-radius:18px;
+  }
+  .manual-question-dialog .manual-options-grid,
+  .manual-question-dialog .quiz-setup-grid { grid-template-columns:1fr; gap:8px; }
+  .manual-question-modal-head { margin-bottom:14px; }
+  .manual-question-close { width:36px; height:36px; }
+}
