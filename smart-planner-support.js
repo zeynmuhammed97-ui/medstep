@@ -21,7 +21,7 @@
       if(panel.hidden)return;
       const id=String(panel.dataset.smartPlanId||"");if(!id)return;
       let root=$("smartPlannerSupport");
-      if(!root){root=document.createElement("div");root.id="smartPlannerSupport";root.className="sps-root";panel.appendChild(root);}
+      if(!root){root=document.createElement("div");root.id="smartPlannerSupport";root.className="sps-root";(panel.querySelector("#smartPlanTabReview")||panel).appendChild(root);}
       if(root.dataset.planId!==id){root.dataset.planId=id;render();}
     };
     new MutationObserver(ensure).observe(panel,{childList:true,attributes:true,attributeFilter:["hidden"]});
