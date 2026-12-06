@@ -8553,3 +8553,33 @@ body[data-palette] #statsSection .analytics-hero time {
  .medstep-ai-tools-menu .medstep-ai-quick-tools{display:grid;grid-template-columns:1fr 1fr}
  .medstep-ai-tools-menu .medstep-ai-quick-tools button{justify-content:center;white-space:normal}
 }
+
+
+/* MedStep site-wide guide assistant */
+.medstep-guide-root{position:fixed;z-index:1190;inset-inline-end:22px;bottom:calc(124px + env(safe-area-inset-bottom));font-family:inherit}
+.medstep-guide-fab{position:relative;width:66px;height:66px;padding:4px;border:1px solid color-mix(in srgb,var(--accent-purple) 30%,var(--panel-border));border-radius:50%;background:linear-gradient(145deg,#fff,#e8eaff);box-shadow:0 8px 24px rgba(40,35,90,.22);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+.medstep-guide-fab:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(40,35,90,.26)}
+.medstep-guide-fab svg,.medstep-guide-avatar svg,.medstep-ai-leader-avatar svg{display:block;width:100%;height:100%}
+.medstep-guide-fab-dot{position:absolute;width:12px;height:12px;inset-inline-start:2px;top:3px;border:2px solid #fff;border-radius:50%;background:#36b88a}
+.medstep-guide-panel{position:absolute;inset-inline-end:0;bottom:78px;width:min(340px,calc(100vw - 28px));overflow:hidden;border:1px solid var(--panel-border);border-radius:16px;background:var(--panel-bg);color:var(--text-main);box-shadow:0 16px 48px rgba(20,25,55,.22);backdrop-filter:blur(18px)}
+.medstep-guide-panel[hidden]{display:none!important}
+.medstep-guide-header{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid var(--panel-border);background:var(--bg-soft)}
+.medstep-guide-avatar{width:46px;height:46px;flex:0 0 46px;padding:2px;border-radius:50%;background:linear-gradient(145deg,#fff,#e3e7ff);box-shadow:inset 0 1px 4px rgba(0,0,0,.1)}
+.medstep-guide-header>div{display:grid;gap:1px;flex:1;min-width:0}
+.medstep-guide-header strong{font-size:.82rem}
+.medstep-guide-header small{font-size:.65rem;color:var(--text-muted)}
+.medstep-guide-header>button{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--text-muted);font-size:1.3rem;cursor:pointer}
+.medstep-guide-body{display:grid;gap:10px;padding:12px}
+.medstep-guide-body>p{font-size:.77rem;line-height:1.8}
+.medstep-guide-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.medstep-guide-actions button{min-height:34px;padding:6px 8px;border:1px solid var(--panel-border);border-radius:8px;background:var(--bg-soft);color:var(--text-main);font:inherit;font-size:.68rem;font-weight:700;cursor:pointer}
+.medstep-guide-actions button.primary{background:var(--accent-gradient);color:#fff;border-color:transparent}
+.medstep-guide-note{font-size:.61rem;line-height:1.6;color:var(--text-muted)}
+.medstep-ai-leader{display:flex;align-items:center;gap:10px;margin:0 16px 10px;padding:9px 11px;border:1px solid color-mix(in srgb,var(--accent-purple) 24%,var(--panel-border));border-radius:12px;background:linear-gradient(110deg,color-mix(in srgb,var(--accent-purple) 8%,var(--panel-bg)),color-mix(in srgb,#42b8b0 7%,var(--panel-bg)))}
+.medstep-ai-leader-avatar{width:54px;height:54px;flex:0 0 54px;padding:2px;border-radius:50%;background:linear-gradient(145deg,#fff,#e2e8ff);box-shadow:0 3px 10px rgba(30,30,70,.12)}
+.medstep-ai-leader>div{flex:1;min-width:0}
+.medstep-ai-leader strong{display:block;font-size:.78rem;color:var(--text-main)}
+.medstep-ai-leader p{margin:2px 0 0;font-size:.66rem;line-height:1.6;color:var(--text-muted)}
+.medstep-ai-leader-tag{align-self:flex-start;padding:3px 6px;border-radius:6px;background:color-mix(in srgb,var(--accent-purple) 12%,transparent);color:var(--accent-purple);font-size:.54rem;font-weight:800;letter-spacing:.04em}
+@media(max-width:560px){.medstep-guide-root{inset-inline-end:12px;bottom:calc(116px + env(safe-area-inset-bottom))}.medstep-guide-fab{width:58px;height:58px}.medstep-guide-panel{bottom:68px}.medstep-ai-leader{margin:0 9px 8px;padding:8px}.medstep-ai-leader-avatar{width:46px;height:46px;flex-basis:46px}.medstep-ai-leader-tag{display:none}}
+body.medstep-ai-modal-open .medstep-guide-root{display:none}
