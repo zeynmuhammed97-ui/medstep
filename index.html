@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261206-bottomnav1" />
+  <link rel="stylesheet" href="style.css?v=20261206-aireview1" />
 </head>
 <body>
   <div id="studyDrawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer()"></div>
@@ -68,6 +68,18 @@
           <div class="medstep-ai-index-actions">
             <button type="button" class="btn btn-primary" id="medstepAIIndexButton" onclick="medStepAIIndexLecture(medStepAICurrentLectureId)" disabled>فهرسة المحاضرة</button>
             <span class="medstep-ai-index-meta" id="medstepAIIndexMeta">الفهرسة مطلوبة قبل البحث.</span>
+          </div>
+        </section>
+        <section id="medstepAIReviewPanel" class="medstep-ai-review-panel" hidden aria-label="مراجعة النص المستخرج">
+          <div class="medstep-ai-review-heading">
+            <div><strong>مراجعة النص قبل الفهرسة</strong><p id="medstepAIReviewMeta">راجع النص وعدّل الأخطاء، ثم اعتمده للفهرسة.</p></div>
+            <button type="button" class="medstep-ai-review-close" onclick="medStepAICancelReview()" aria-label="إغلاق المراجعة">✕</button>
+          </div>
+          <textarea id="medstepAIReviewText" dir="auto" spellcheck="false" placeholder="سيظهر النص المستخرج هنا..."></textarea>
+          <div class="medstep-ai-review-actions">
+            <button type="button" class="btn btn-primary" id="medstepAIApproveReviewButton" onclick="medStepAIApproveReview()">اعتماد النص وفهرسته</button>
+            <button type="button" class="btn btn-secondary" onclick="medStepAIReextractReview()">إعادة الاستخراج</button>
+            <span>التعديلات تبقى محلية في متصفحك.</span>
           </div>
         </section>
         <main class="medstep-ai-chat-panel">
