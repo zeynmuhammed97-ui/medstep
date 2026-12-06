@@ -150,23 +150,6 @@
         <button type="button" class="main-nav-btn" data-view="planner" onclick="showAppView('planner');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>مخطط الدراسة</span></button>
         <button type="button" class="main-nav-btn main-nav-btn-secondary" onclick="openDrawerTab('pdf');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg><span>استخراج النصوص</span></button>
         <button type="button" class="main-nav-btn main-nav-btn-secondary" onclick="openDrawerTab('trans');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 6 8"/><path d="m4 14 6-8 2-2"/><path d="M2 5h12"/><path d="M12 19h10"/><path d="m16 5 5 14"/></svg><span>المحاضرات والمترجم</span></button>
-        <details class="nav-backup-item">
-          <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg><span>حماية التقدم الدراسي</span></summary>
-          <div class="nav-backup-content">
-            <p>احفظ نسخة من بياناتك واستعدها عند الحاجة.</p>
-            <div class="medstep-backup-info">
-              <strong>النسخة تشمل:</strong>
-              <span>المحاضرات والبطاقات وسجل المراجعة والإعدادات ومخطط الدراسة والمواد.</span>
-            </div>
-            <div class="medstep-backup-actions">
-              <button type="button" class="btn btn-primary" onclick="exportFullMedStepBackup()">تنزيل نسخة احتياطية كاملة</button>
-              <label class="btn btn-ghost medstep-restore-label">استعادة نسخة احتياطية
-                <input type="file" accept=".json,application/json" onchange="importFullMedStepBackup(event)" hidden>
-              </label>
-            </div>
-            <p id="medstepBackupStatus" class="quiz-settings-status" aria-live="polite">ننصحك بتنزيل نسخة احتياطية بعد كل جلسة دراسة مهمة.</p>
-          </div>
-        </details>
         <div class="main-navigation-spacer"></div>
         
       </nav>
@@ -675,6 +658,7 @@
               <button type="button" class="btn btn-primary" onclick="exportFullMedStepBackup()">تنزيل نسخة احتياطية كاملة</button>
               <label class="btn btn-ghost medstep-restore-label">استعادة نسخة احتياطية<input type="file" accept=".json,application/json" onchange="importFullMedStepBackup(event)" hidden></label>
             </div>
+            <p id="medstepBackupStatus" class="settings-help-text" aria-live="polite">ننصحك بتنزيل نسخة احتياطية بعد كل جلسة دراسة مهمة.</p>
             <p class="settings-help-text">تتضمن النسخة بيانات MedStep المحفوظة على هذا الجهاز. احتفظ بها في مكان آمن.</p>
           </section>
           <section class="settings-section-card" aria-labelledby="settingsLectureThumbnailTitle">
