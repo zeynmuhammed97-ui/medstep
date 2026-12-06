@@ -334,13 +334,20 @@
     };
   }
 
-  async function indexPdf(lectureId, source, metadata) {
+  async function indexExtractedPages(lectureId, pages, metadata, sourceSize) {
     const id = String(lectureId || "").trim();
     if (!id) throw new Error("معرّف المحاضرة غير صالح.");
+    const safePages = (Array.isArray(pages) ? pages : []).map(function (page, index) {
+      return {
+        pageNumber: Math.max(1, Number(page && page.pageNumber) || index + 1),
+        text: String(page && page.text || "").trim()
+      };
+    });
+    const characterCount = safePages.reduce(function (sum, page) { return sum + page.text.length; }, 0);
+    if (!safePages.length || !characterCount) throw new Error("لا يوجد نص صالح للفهرسة بعد المراجعة.");
 
-    const extraction = await extractPdfPages(source);
     const allChunks = [];
-    extraction.pages.forEach(function (page) {
+    safePages.forEach(function (page) {
       allChunks.push.apply(allChunks, splitIntoChunks(page.text, id, page.pageNumber));
     });
 
@@ -361,13 +368,13 @@
           lectureId: id,
           name: String((metadata && metadata.name) || ""),
           subject: String((metadata && metadata.subject) || ""),
-          pageCount: extraction.pageCount,
+          pageCount: safePages.length,
           chunkCount: allChunks.length,
-          characterCount: extraction.characterCount,
+          characterCount: characterCount,
           sourceName: String((metadata && metadata.sourceName) || ""),
-          sourceSize: extraction.sourceSize,
+          sourceSize: Number(sourceSize) || 0,
           indexedAt: new Date().toISOString(),
-          engineVersion: 39
+          engineVersion: 40
         });
       }
     };
@@ -375,11 +382,22 @@
     await transactionDone(transaction);
     return {
       lectureId: id,
-      pageCount: extraction.pageCount,
+      pageCount: safePages.length,
       chunkCount: allChunks.length,
-      characterCount: extraction.characterCount,
+      characterCount: characterCount,
       indexedAt: new Date().toISOString()
     };
+  }
+
+  async function indexReviewedPages(lectureId, pages, metadata) {
+    return indexExtractedPages(lectureId, pages, metadata, 0);
+  }
+
+  async function indexPdf(lectureId, source, metadata) {
+    const id = String(lectureId || "").trim();
+    if (!id) throw new Error("معرّف المحاضرة غير صالح.");
+    const extraction = await extractPdfPages(source);
+    return indexExtractedPages(id, extraction.pages, metadata, extraction.sourceSize);
   }
 
   async function getLectureStatus(lectureId) {
@@ -862,6 +880,7 @@
     normalizeText: normalizeText,
     tokenize: tokenize,
     extractPdfPages: extractPdfPages,
+    indexReviewedPages: indexReviewedPages,
     indexPdf: indexPdf,
     getLectureStatus: getLectureStatus,
     getIndexedLectureIds: getIndexedLectureIds,
