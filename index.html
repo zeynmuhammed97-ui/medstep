@@ -56,18 +56,18 @@
         <div class="medstep-ai-modal-actions"><button type="button" class="medstep-ai-window-btn" id="medstepAIFullscreenButton" onclick="toggleMedStepAIFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button><button type="button" class="icon-btn" onclick="closeMedStepAI()" aria-label="إغلاق MedStep AI">✕</button></div>
       </header>
       <div class="medstep-ai-workspace medstep-ai-workspace-compact">
-        <section class="medstep-ai-lecturebar" aria-label="المحاضرة المختارة">
+        <section class="medstep-ai-lecturebar" aria-label="اختيار المحاضرة وتجهيزها">
           <div class="medstep-ai-lecture-select-wrap">
-            <label for="medstepAILectureSelect">المحاضرة</label>
-            <select id="medstepAILectureSelect" onchange="medStepAISelectLecture(this.value)"><option value="">اختر محاضرة</option></select>
+            <label for="medstepAILectureSelect">1 · اختر المحاضرة</label>
+            <select id="medstepAILectureSelect" onchange="medStepAISelectLecture(this.value)"><option value="">اختر محاضرة من مكتبتك</option></select>
           </div>
-          <div class="medstep-ai-lecture-identity">
+          <div class="medstep-ai-lecture-identity" aria-live="polite">
             <strong id="medstepAILectureName">لم يتم اختيار محاضرة</strong>
-            <span id="medstepAILectureSubject">اختر محاضرة من مكتبتك للبدء</span>
+            <span id="medstepAILectureSubject">ابدأ باختيار محاضرة للمتابعة</span>
           </div>
           <div class="medstep-ai-index-actions">
-            <button type="button" class="btn btn-primary" id="medstepAIIndexButton" onclick="medStepAIIndexLecture(medStepAICurrentLectureId)" disabled>فهرسة المحاضرة</button>
-            <span class="medstep-ai-index-meta" id="medstepAIIndexMeta">الفهرسة مطلوبة قبل البحث.</span>
+            <button type="button" class="btn btn-primary" id="medstepAIIndexButton" onclick="medStepAIIndexLecture(medStepAICurrentLectureId)" disabled>اختر محاضرة أولاً</button>
+            <span class="medstep-ai-index-meta" id="medstepAIIndexMeta">بعد الاختيار، سنحدد إن كانت تحتاج إلى استخراج أو فهرسة.</span>
           </div>
         </section>
         <section id="medstepAIReviewPanel" class="medstep-ai-review-panel" hidden aria-label="مراجعة النص المستخرج">
