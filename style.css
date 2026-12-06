@@ -8600,3 +8600,68 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
 @media(max-width:700px){.medstep-guide-root{inset-inline-end:0;bottom:calc(82px + env(safe-area-inset-bottom));width:124px;height:194px}.medstep-guide-fab-dot{inset-inline-start:12px;top:22px;width:11px;height:11px}.medstep-guide-panel{inset-inline-end:94px;bottom:8px;width:min(310px,calc(100vw - 110px))}.medstep-guide-actions{grid-template-columns:1fr}.medstep-ai-leader{margin-inline:8px}}
 @media(max-width:390px){.medstep-guide-root{width:104px;height:166px}.medstep-guide-panel{inset-inline-end:82px;width:min(280px,calc(100vw - 96px))}}
 @media(prefers-reduced-motion:reduce){.medstep-guide-fab,.medstep-guide-fab:hover{transition:none;transform:none}}
+
+
+/* MedStep mascot integrated with the wordmark */
+.top-header .brand-title.brand-wordmark {
+  position: relative !important;
+  isolation: isolate;
+  min-height: 92px;
+  padding-inline-start: 0;
+}
+.medstep-mascot-stage {
+  position: absolute;
+  z-index: 1;
+  width: clamp(88px, 8.8vw, 116px);
+  aspect-ratio: 1;
+  inset-inline-start: 66px;
+  top: -30px;
+  pointer-events: auto;
+  animation: medstepMascotArrive .85s cubic-bezier(.2,.8,.2,1) both;
+}
+.medstep-mascot-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: transform .28s ease;
+}
+.medstep-mascot-back {
+  z-index: 1;
+}
+.medstep-mascot-front {
+  z-index: 3;
+  clip-path: inset(64% 0 0 0);
+}
+.top-header .medstep-name {
+  position: relative;
+  z-index: 2;
+  width: max-content;
+  max-width: 100%;
+}
+.medstep-mascot-stage:hover .medstep-mascot-back {
+  transform: translateY(-5px) rotate(-3deg);
+}
+.medstep-mascot-stage:hover .medstep-mascot-front {
+  transform: translateY(-5px) rotate(-3deg);
+}
+@keyframes medstepMascotArrive {
+  from { opacity: 0; transform: translateY(13px) rotate(-5deg) scale(.94); }
+  to { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
+}
+@media (max-width: 600px) {
+  .top-header .brand-title.brand-wordmark { min-height: 82px; }
+  .medstep-mascot-stage {
+    width: 86px;
+    inset-inline-start: 56px;
+    top: -23px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .medstep-mascot-stage { animation: none; }
+  .medstep-mascot-layer { transition: none; }
+}
