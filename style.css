@@ -9019,19 +9019,66 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
 }
 
 
-/* Blink overlay alignment: measured against the original doctor-peeking PNG */
-#medstepGuideToggle .medstep-mascot-eyelid{
-  width:5.2% !important;
-  height:2.7% !important;
-  border-radius:48% 48% 52% 52% !important;
-  background:#f2b99f !important;
-  box-shadow:inset 0 -1px 1px rgba(128,76,58,.2) !important;
+/* Mascot alignment: position overlays relative to the original 919x1706 artwork.
+   The artwork wrapper keeps the same aspect ratio on desktop and mobile. */
+#medstepGuideToggle .medstep-mascot-art{
+  position:absolute;
+  left:0;
+  bottom:0;
+  height:100%;
+  width:auto;
+  aspect-ratio:919 / 1706;
+  display:block;
+  transform-origin:50% 92%;
+  animation:medstepMascotFloatVisible 3.6s ease-in-out infinite;
+  will-change:transform;
 }
-#medstepGuideToggle .medstep-mascot-eyelid-left{
-  left:35.2% !important;
-  top:23.9% !important;
+#medstepGuideToggle .medstep-mascot-art .medstep-guide-mascot{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:fill;
+  object-position:left bottom;
+  animation:none !important;
 }
-#medstepGuideToggle .medstep-mascot-eyelid-right{
-  left:45.2% !important;
-  top:26.25% !important;
+#medstepGuideToggle .medstep-mascot-art .medstep-mascot-eyelid{
+  position:absolute;
+  z-index:2;
+  display:block;
+  width:5.1%;
+  height:2.7%;
+  border:0;
+  border-radius:48% 48% 52% 52%;
+  background:#f2b99f;
+  box-shadow:inset 0 -1px 1px rgba(128,76,58,.2);
+  opacity:0;
+  pointer-events:none;
+  transform-origin:center;
+}
+#medstepGuideToggle .medstep-mascot-art .medstep-mascot-eyelid-left{
+  left:53.25%;
+  top:23.95%;
+}
+#medstepGuideToggle .medstep-mascot-art .medstep-mascot-eyelid-right{
+  left:67.85%;
+  top:26.25%;
+}
+#medstepGuideToggle.medstep-mascot-blinking .medstep-mascot-eyelid{
+  opacity:1;
+  transform:scaleY(1);
+  border-bottom:1.5px solid #bd806c;
+  animation:medstepMascotBlink .14s ease-in-out;
+}
+@keyframes medstepMascotFloatVisible{
+  0%,100%{transform:translate3d(0,0,0) rotate(0deg)}
+  50%{transform:translate3d(0,-7px,0) rotate(-1deg)}
+}
+@media(prefers-reduced-motion:reduce){
+  #medstepGuideToggle .medstep-mascot-art{
+    animation:medstepMascotFloatReduced 5s ease-in-out infinite;
+  }
+}
+@keyframes medstepMascotFloatReduced{
+  0%,100%{transform:translate3d(0,0,0)}
+  50%{transform:translate3d(0,-2px,0)}
 }
