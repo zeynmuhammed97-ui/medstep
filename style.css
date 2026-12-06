@@ -8977,7 +8977,7 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
 }
 @keyframes medstepMascotIdle{
   0%,100%{transform:translate3d(0,0,0) rotate(0deg)}
-  50%{transform:translate3d(0,-6px,0) rotate(-.55deg)}
+  50%{transform:translate3d(0,-7px,0) rotate(-.7deg)}
 }
 @media(prefers-reduced-motion:reduce){
   #medstepGuideToggle .medstep-mascot-art{
