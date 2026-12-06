@@ -8527,3 +8527,29 @@ body[data-palette] #statsSection .analytics-hero time {
  .medstep-ai-lecture-select-wrap,.medstep-ai-lecture-identity,.medstep-ai-index-actions{grid-column:1}
  .medstep-ai-index-actions .btn{white-space:normal}
 }
+
+
+/* MedStep AI — compact conversation tools and composer */
+.medstep-ai-tools-menu{align-self:flex-start;max-width:100%;margin:0 0 2px}
+.medstep-ai-tools-menu>summary{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:4px 10px;border:1px solid var(--panel-border);border-radius:8px;color:var(--text-muted);font-size:.7rem;font-weight:750;cursor:pointer;list-style:none}
+.medstep-ai-tools-menu>summary::-webkit-details-marker{display:none}
+.medstep-ai-tools-menu>summary::after{content:"⌄";font-size:.85rem;transition:transform .15s}
+.medstep-ai-tools-menu[open]>summary{border-color:color-mix(in srgb,var(--accent-purple) 35%,var(--panel-border));color:var(--accent-purple);background:color-mix(in srgb,var(--accent-purple) 6%,var(--panel-bg))}
+.medstep-ai-tools-menu[open]>summary::after{transform:rotate(180deg)}
+.medstep-ai-tools-menu .medstep-ai-quick-tools{display:flex;flex-wrap:wrap;gap:6px;padding:7px 0 2px}
+.medstep-ai-tools-menu .medstep-ai-quick-tools button{min-height:30px;font-size:.68rem}
+.medstep-ai-chat-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.medstep-ai-chat-heading h3{font-size:.9rem}
+.medstep-ai-chat-heading p{line-height:1.5}
+.medstep-ai-chat-panel .medstep-ai-search-form{gap:6px;padding-top:9px}
+.medstep-ai-chat-panel .medstep-ai-search-form>label{font-size:.72rem}
+.medstep-ai-chat-panel .medstep-ai-search-controls{gap:7px}
+.medstep-ai-chat-panel .medstep-ai-search-controls input{min-height:40px;padding:8px 11px;font-size:.78rem}
+.medstep-ai-chat-panel .medstep-ai-search-controls button{min-height:40px;padding:7px 14px;font-size:.72rem}
+.medstep-ai-chat-panel .medstep-ai-local-disclaimer{padding-top:2px}
+@media(max-width:520px){
+ .medstep-ai-tools-menu{width:100%}
+ .medstep-ai-tools-menu>summary{width:100%;justify-content:space-between}
+ .medstep-ai-tools-menu .medstep-ai-quick-tools{display:grid;grid-template-columns:1fr 1fr}
+ .medstep-ai-tools-menu .medstep-ai-quick-tools button{justify-content:center;white-space:normal}
+}
