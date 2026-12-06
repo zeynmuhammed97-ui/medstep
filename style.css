@@ -8997,3 +8997,23 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   border-bottom:1.5px solid #bd806c;
   animation:medstepMascotBlink .14s ease-in-out;
 }
+
+
+/* Step 1 refinement: make the mascot's idle motion visible */
+#medstepGuideToggle .medstep-guide-mascot{
+  animation:medstepMascotFloatVisible 3.6s ease-in-out infinite !important;
+  will-change:transform;
+}
+@keyframes medstepMascotFloatVisible{
+  0%,100%{transform:translate3d(0,0,0) rotate(0deg)}
+  50%{transform:translate3d(0,-7px,0) rotate(-1deg)}
+}
+@media(prefers-reduced-motion:reduce){
+  #medstepGuideToggle .medstep-guide-mascot{
+    animation:medstepMascotFloatReduced 5s ease-in-out infinite !important;
+  }
+}
+@keyframes medstepMascotFloatReduced{
+  0%,100%{transform:translate3d(0,0,0)}
+  50%{transform:translate3d(0,-2px,0)}
+}
