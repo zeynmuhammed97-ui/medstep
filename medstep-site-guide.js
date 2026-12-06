@@ -16,6 +16,30 @@
   function render(){const guide=guides[activeView()]||guides.home;$("medstepGuideTitle").textContent=guide.title;$("medstepGuideSubtitle").textContent=guide.subtitle;$("medstepGuideMessage").textContent=guide.message;const host=$("medstepGuideActions");host.replaceChildren();guide.actions.forEach(action=>{const button=document.createElement("button");button.type="button";button.textContent=action.label;if(action.primary)button.className="primary";button.addEventListener("click",()=>{close();action.run();});host.appendChild(button);});}
   function open(){render();$("medstepGuidePanel").hidden=false;$("medstepGuideToggle").setAttribute("aria-expanded","true");}
   function close(){$("medstepGuidePanel").hidden=true;$("medstepGuideToggle").setAttribute("aria-expanded","false");}
+  function startBlinking(){
+    const mascot=$("medstepGuideToggle");
+    if(!mascot || window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    let timer=null;
+    const blink=()=>{
+      if(document.hidden){timer=setTimeout(blink,1200);return;}
+      mascot.classList.add("medstep-mascot-blinking");
+      setTimeout(()=>mascot.classList.remove("medstep-mascot-blinking"),190);
+      if(Math.random()<0.22){
+        setTimeout(()=>{
+          if(!document.hidden){
+            mascot.classList.add("medstep-mascot-blinking");
+            setTimeout(()=>mascot.classList.remove("medstep-mascot-blinking"),190);
+          }
+        },260);
+      }
+      timer=setTimeout(blink,2800+Math.random()*3000);
+    };
+    timer=setTimeout(blink,1800+Math.random()*2200);
+    document.addEventListener("visibilitychange",()=>{
+      if(document.hidden){clearTimeout(timer);mascot.classList.remove("medstep-mascot-blinking");}
+      else {clearTimeout(timer);timer=setTimeout(blink,900+Math.random()*1400);}
+    });
+  }
   function init(){if(!$('medstepSiteGuide'))return;$("medstepGuideToggle").addEventListener("click",()=>$("medstepGuidePanel").hidden?open():close());$("medstepGuideClose").addEventListener("click",close);document.addEventListener("keydown",event=>{if(event.key==="Escape")close();});const observer=new MutationObserver(()=>{if(!$('medstepGuidePanel').hidden)render();});document.querySelectorAll(".app-view").forEach(node=>observer.observe(node,{attributes:true,attributeFilter:["class"]}));}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
