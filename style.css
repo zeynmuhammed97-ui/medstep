@@ -8495,3 +8495,16 @@ body[data-palette] #statsSection .analytics-hero time {
     bottom: calc(158px + env(safe-area-inset-bottom)) !important;
   }
 }
+
+/* MedStep AI — editable extraction review */
+.medstep-ai-review-panel{margin:10px 16px 0;padding:12px;border:1px solid var(--panel-border);border-radius:12px;background:var(--bg-soft);display:grid;gap:9px;min-height:0}
+.medstep-ai-review-panel[hidden]{display:none!important}
+.medstep-ai-review-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.medstep-ai-review-heading strong{font-size:.8rem;color:var(--text-main)}
+.medstep-ai-review-heading p{margin:3px 0 0;font-size:.66rem;line-height:1.6;color:var(--text-muted)}
+.medstep-ai-review-close{width:28px;height:28px;border:1px solid var(--panel-border);border-radius:7px;background:var(--panel-bg);color:var(--text-muted);cursor:pointer}
+.medstep-ai-review-panel textarea{width:100%;min-height:220px;max-height:38vh;resize:vertical;padding:11px;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);color:var(--text-main);font:inherit;font-size:.76rem;line-height:1.9;white-space:pre-wrap;direction:auto}
+.medstep-ai-review-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.medstep-ai-review-actions .btn{min-height:32px;padding:6px 11px;font-size:.68rem}
+.medstep-ai-review-actions>span{font-size:.63rem;color:var(--text-muted)}
+@media(max-width:560px){.medstep-ai-review-panel{margin:8px 9px 0;padding:9px}.medstep-ai-review-panel textarea{min-height:180px;max-height:34vh}.medstep-ai-review-actions .btn{flex:1}}
