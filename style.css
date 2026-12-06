@@ -8977,9 +8977,9 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
 }
 @keyframes medstepMascotIdle{
   0%,100%{transform:translate3d(0,0,0) rotate(0deg)}
-  25%{transform:translate3d(1px,-2px,0) rotate(.12deg)}
-  50%{transform:translate3d(0,-4px,0) rotate(-.35deg)}
-  75%{transform:translate3d(-1px,-2px,0) rotate(-.12deg)}
+  25%{transform:translate3d(1px,-3px,0) rotate(.2deg)}
+  50%{transform:translate3d(0,-6px,0) rotate(-.5deg)}
+  75%{transform:translate3d(-1px,-3px,0) rotate(-.2deg)}
 }
 @media(prefers-reduced-motion:reduce){
   #medstepGuideToggle .medstep-mascot-art{
@@ -8997,7 +8997,7 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   position:absolute;
   z-index:1;
   display:block;
-  width:1.45%;
+  width:.9%;
   aspect-ratio:1;
   border-radius:50%;
   background:radial-gradient(circle at 35% 30%,#76564c 0 12%,#382824 48%,#211918 100%);
