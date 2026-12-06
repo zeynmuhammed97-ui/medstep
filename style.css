@@ -9017,3 +9017,21 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   0%,100%{transform:translate3d(0,0,0)}
   50%{transform:translate3d(0,-2px,0)}
 }
+
+
+/* Blink overlay alignment: measured against the original doctor-peeking PNG */
+#medstepGuideToggle .medstep-mascot-eyelid{
+  width:5.2% !important;
+  height:2.7% !important;
+  border-radius:48% 48% 52% 52% !important;
+  background:#f2b99f !important;
+  box-shadow:inset 0 -1px 1px rgba(128,76,58,.2) !important;
+}
+#medstepGuideToggle .medstep-mascot-eyelid-left{
+  left:35.2% !important;
+  top:23.9% !important;
+}
+#medstepGuideToggle .medstep-mascot-eyelid-right{
+  left:45.2% !important;
+  top:26.25% !important;
+}
