@@ -8304,3 +8304,194 @@ body[data-palette] #statsSection .analytics-hero time {
 #smartPlanAnalytics .spa-appendix-content { padding: 2px 0 10px; }
 #smartPlanAnalytics .spa-heading { margin: 2px 0 10px; }
 #smartPlanAnalytics .spa-heading h3 { font-size: .9rem; }
+
+
+/* MedStep bottom navigation — responsive across desktop and mobile */
+@media (min-width: 0px) {
+  .workspace-layout {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 auto !important;
+  }
+  .workspace-layout > nav.main-navigation {
+    position: fixed !important;
+    z-index: 1200 !important;
+    inset-inline: max(8px, calc((100vw - 1240px) / 2)) !important;
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    top: auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 1240px !important;
+    margin-inline: auto !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+    padding: 7px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--panel-border) !important;
+    border-radius: 16px !important;
+    background: var(--panel-bg) !important;
+    box-shadow: 0 8px 28px rgba(0,0,0,.18) !important;
+    backdrop-filter: blur(18px);
+  }
+  .workspace-layout > nav.main-navigation::-webkit-scrollbar { display: none; }
+  .workspace-layout > nav.main-navigation .main-navigation-heading,
+  .workspace-layout > nav.main-navigation .main-navigation-close,
+  .workspace-layout > .main-navigation-backdrop,
+  #mainNavigationToggle {
+    display: none !important;
+  }
+  .workspace-layout > nav.main-navigation .main-navigation-spacer { display: none !important; }
+  .workspace-layout > main.workspace-main {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+  .workspace-layout > main.workspace-main > .app-view {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .main-navigation .main-nav-btn {
+    flex: 1 0 82px !important;
+    width: auto !important;
+    min-width: 82px !important;
+    min-height: 58px !important;
+    padding: 5px 6px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 3px !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    border: 1px solid transparent !important;
+    border-radius: 10px !important;
+    background: transparent !important;
+    color: var(--text-muted) !important;
+    box-shadow: none !important;
+    font-size: .72rem !important;
+    line-height: 1.25 !important;
+  }
+  .main-navigation .main-nav-btn svg {
+    width: 19px !important;
+    height: 19px !important;
+    flex: 0 0 19px !important;
+  }
+  .main-navigation .main-nav-btn.active {
+    color: var(--text-main) !important;
+    background: color-mix(in srgb, var(--accent-teal, #249b91) 16%, var(--bg-soft)) !important;
+    border-color: color-mix(in srgb, var(--accent-teal, #249b91) 25%, transparent) !important;
+    box-shadow: none !important;
+  }
+  .main-navigation .main-nav-btn-secondary {
+    min-height: 58px !important;
+    margin: 0 !important;
+    padding: 5px 6px !important;
+    border: 0 !important;
+    font-size: .68rem !important;
+  }
+  .main-navigation .nav-backup-item {
+    flex: 0 0 88px !important;
+    width: 88px !important;
+    min-width: 88px !important;
+    align-self: stretch !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  .main-navigation .nav-backup-item > summary {
+    min-height: 58px !important;
+    padding: 5px 4px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 3px !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+    border-radius: 10px !important;
+    font-size: .66rem !important;
+    line-height: 1.25 !important;
+  }
+  .main-navigation .nav-backup-item > summary svg {
+    width: 19px !important;
+    height: 19px !important;
+  }
+  .main-navigation .nav-backup-item > summary::after {
+    display: none !important;
+  }
+  .main-navigation .nav-backup-item[open] .nav-backup-content {
+    position: fixed !important;
+    z-index: 1210 !important;
+    inset-inline: max(12px, calc((100vw - 420px) / 2)) !important;
+    bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    max-width: 420px !important;
+    max-height: min(65vh, 520px) !important;
+    overflow-y: auto !important;
+    padding: 12px !important;
+    border: 1px solid var(--panel-border) !important;
+    border-radius: 14px !important;
+    background: var(--panel-bg) !important;
+    color: var(--text-main) !important;
+    box-shadow: 0 12px 36px rgba(0,0,0,.24) !important;
+  }
+  body {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom)) !important;
+    scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+  .focus-fab {
+    bottom: calc(94px + env(safe-area-inset-bottom)) !important;
+  }
+  .focus-mini-panel {
+    bottom: calc(168px + env(safe-area-inset-bottom)) !important;
+  }
+}
+@media (max-width: 560px) {
+  .workspace-layout > nav.main-navigation {
+    inset-inline: 6px !important;
+    gap: 2px !important;
+    padding: 6px 5px !important;
+    border-radius: 14px !important;
+  }
+  .main-navigation .main-nav-btn {
+    flex: 0 0 76px !important;
+    min-width: 76px !important;
+    min-height: 56px !important;
+    font-size: .66rem !important;
+  }
+  .main-navigation .main-nav-btn-secondary {
+    min-height: 56px !important;
+    font-size: .62rem !important;
+  }
+  .main-navigation .nav-backup-item {
+    flex-basis: 78px !important;
+    width: 78px !important;
+    min-width: 78px !important;
+  }
+  .main-navigation .nav-backup-item > summary {
+    min-height: 56px !important;
+    font-size: .6rem !important;
+  }
+  body {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom)) !important;
+  }
+  .focus-fab {
+    bottom: calc(88px + env(safe-area-inset-bottom)) !important;
+  }
+  .focus-mini-panel {
+    bottom: calc(158px + env(safe-area-inset-bottom)) !important;
+  }
+}
