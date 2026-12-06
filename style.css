@@ -8639,3 +8639,48 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   .medstep-guide-fab { width:52px !important; height:52px !important; }
   .medstep-guide-fab-mark { width:39px; height:39px; }
 }
+
+
+/* MedStep mascot: peek from the physical left edge */
+.medstep-guide-root {
+  left: 0 !important;
+  right: auto !important;
+  inset-inline-start: auto !important;
+  inset-inline-end: auto !important;
+  bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+  width: 116px !important;
+  height: 230px !important;
+  pointer-events: none;
+}
+.medstep-guide-fab {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  background-image: url("./medStep%20AI%20Dostu%20T%C4%B1p%20Asistan%C4%B1.png.jpeg") !important;
+  background-repeat: no-repeat !important;
+  background-size: 300% 230% !important;
+  background-position: 50% 48% !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+  pointer-events: auto;
+}
+.medstep-guide-fab-mark { display: none !important; }
+.medstep-guide-fab-dot { display: none !important; }
+.medstep-guide-fab:hover { transform: translateX(3px) !important; box-shadow: none !important; }
+.medstep-guide-panel {
+  left: 112px !important;
+  right: auto !important;
+}
+@media(max-width:700px) {
+  .medstep-guide-root { left: 0 !important; right: auto !important; width: 92px !important; height: 184px !important; }
+  .medstep-guide-panel { left: 88px !important; right: auto !important; width: min(300px, calc(100vw - 98px)) !important; }
+}
+@media(max-width:390px) {
+  .medstep-guide-root { width: 82px !important; height: 164px !important; }
+  .medstep-guide-panel { left: 78px !important; width: min(280px, calc(100vw - 88px)) !important; }
+}
