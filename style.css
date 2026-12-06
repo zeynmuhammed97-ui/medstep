@@ -8924,7 +8924,7 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
    The overlay percentages are relative to the original 919x1710 PNG. */
 #medstepGuideToggle .medstep-mascot-art{
   position:absolute;
-  left:0;
+  left:-6px;
   bottom:0;
   height:100%;
   width:auto;
