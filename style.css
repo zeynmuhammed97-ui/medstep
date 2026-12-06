@@ -8964,3 +8964,8 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   #medstepGuideToggle .medstep-guide-mascot{animation:none}
   #medstepGuideToggle.medstep-mascot-blinking .medstep-mascot-eyelid{animation:none}
 }
+
+/* Fine alignment of the eyelids to the eyes in the supplied PNG */
+#medstepGuideToggle .medstep-mascot-eyelid{width:4.2%}
+#medstepGuideToggle .medstep-mascot-eyelid-left{left:37.2%;top:24.5%}
+#medstepGuideToggle .medstep-mascot-eyelid-right{left:47.8%;top:27.0%}
