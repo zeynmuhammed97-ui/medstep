@@ -8148,3 +8148,143 @@ body[data-palette] #statsSection .analytics-hero time {
     border-inline-start: 0;
   }
 }
+
+
+
+/* Simplified statistics page: four clear sections, details kept available */
+#statsSection .stats-extra-details {
+  margin-top: 8px;
+  border-top: 1px solid var(--panel-border);
+}
+#statsSection .stats-extra-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 2px;
+  color: var(--text-muted);
+  font-size: .76rem;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+#statsSection .stats-extra-details > summary::-webkit-details-marker { display: none; }
+#statsSection .stats-extra-details > summary::after {
+  content: "+";
+  color: var(--accent-purple);
+  font-size: 1rem;
+  line-height: 1;
+}
+#statsSection .stats-extra-details[open] > summary::after { content: "−"; }
+#statsSection .stats-extra-details .stats-overview {
+  margin: 0 0 7px;
+}
+#statsSection .stats-simple-section {
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--panel-border);
+}
+#statsSection .stats-simple-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+#statsSection .stats-simple-heading h3 {
+  margin: 0;
+  color: var(--text-main);
+  font-size: .9rem;
+  font-weight: 750;
+}
+#statsSection .stats-simple-heading > span {
+  color: var(--text-muted);
+  font-size: .68rem;
+}
+#statsSection .stats-activity-section .analytics-week-chart {
+  min-height: 92px;
+  height: auto;
+  padding: 0;
+  gap: 8px;
+}
+#statsSection .stats-activity-section .analytics-day { height: 88px; gap: 4px; }
+#statsSection .stats-activity-section .analytics-bar-track { height: 58px; }
+#statsSection .stats-progress-section .analytics-task-summary {
+  justify-content: flex-start;
+  min-height: 0;
+  padding: 5px 0 9px;
+}
+#statsSection .stats-detail-columns {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 14px;
+}
+#statsSection .stats-detail-columns .analytics-panel {
+  padding: 8px 2px 10px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#statsSection .stats-detail-columns .analytics-panel-heading { margin-bottom: 8px; }
+#statsSection .stats-detail-columns .analytics-panel-heading h3 { font-size: .78rem; }
+#statsSection .stats-lecture-details .lecture-progress-panel {
+  margin: 0;
+  padding: 3px 0 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#statsSection .analytics-quiz-section {
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--panel-border);
+  border-radius: 0;
+  background: transparent;
+}
+#statsSection .analytics-quiz-heading { margin-bottom: 7px; }
+#statsSection .analytics-quiz-heading .analytics-eyebrow,
+#statsSection .analytics-quiz-heading p { display: none; }
+#statsSection .analytics-quiz-heading h3 { font-size: .9rem; }
+#statsSection .analytics-quiz-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin: 0;
+  border-block: 1px solid var(--panel-border);
+}
+#statsSection .analytics-quiz-kpis article {
+  display: flex;
+  flex: 1 1 120px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-inline-start: 1px solid var(--panel-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#statsSection .analytics-quiz-kpis article:first-child { border-inline-start: 0; }
+#statsSection .analytics-quiz-kpis article span { color: var(--text-muted); font-size: .7rem; }
+#statsSection .analytics-quiz-kpis article strong { margin-inline-start: auto; font-size: 1rem; }
+#statsSection .analytics-quiz-section > .stats-extra-details { margin-top: 3px; }
+#statsSection .analytics-quiz-grid {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+#statsSection .analytics-quiz-grid .analytics-panel {
+  padding: 8px 2px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+@media (max-width: 620px) {
+  #statsSection .stats-detail-columns,
+  #statsSection .analytics-quiz-grid { grid-template-columns: 1fr; }
+  #statsSection .stats-activity-section .analytics-day { height: 80px; }
+  #statsSection .stats-activity-section .analytics-bar-track { height: 50px; }
+  #statsSection .stats-progress-section .analytics-task-summary { gap: 12px; }
+  #statsSection .analytics-quiz-kpis article { flex-basis: 100%; border-inline-start: 0; border-bottom: 1px solid var(--panel-border); }
+  #statsSection .analytics-quiz-kpis article:last-child { border-bottom: 0; }
+}
