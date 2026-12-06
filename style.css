@@ -8969,3 +8969,31 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
 #medstepGuideToggle .medstep-mascot-eyelid{width:4.2%}
 #medstepGuideToggle .medstep-mascot-eyelid-left{left:37.2%;top:24.5%}
 #medstepGuideToggle .medstep-mascot-eyelid-right{left:47.8%;top:27.0%}
+
+
+/* Refined eyelid overlays: align with the two white eyes in doctor-peeking.png */
+#medstepGuideToggle .medstep-mascot-eyelid{
+  width:4.5%;
+  height:2.55%;
+  aspect-ratio:auto;
+  border-radius:50%;
+  background:#f2b79f;
+  box-shadow:inset 0 -1px 0 rgba(130,75,58,.12);
+  opacity:0;
+  transform:scaleY(.08);
+  transform-origin:center;
+}
+#medstepGuideToggle .medstep-mascot-eyelid-left{
+  left:37.2%;
+  top:24.45%;
+}
+#medstepGuideToggle .medstep-mascot-eyelid-right{
+  left:47.8%;
+  top:26.95%;
+}
+#medstepGuideToggle.medstep-mascot-blinking .medstep-mascot-eyelid{
+  opacity:1;
+  transform:scaleY(1);
+  border-bottom:1.5px solid #bd806c;
+  animation:medstepMascotBlink .14s ease-in-out;
+}
