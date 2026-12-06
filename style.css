@@ -8583,3 +8583,20 @@ body[data-palette] #statsSection .analytics-hero time {
 .medstep-ai-leader-tag{align-self:flex-start;padding:3px 6px;border-radius:6px;background:color-mix(in srgb,var(--accent-purple) 12%,transparent);color:var(--accent-purple);font-size:.54rem;font-weight:800;letter-spacing:.04em}
 @media(max-width:560px){.medstep-guide-root{inset-inline-end:12px;bottom:calc(116px + env(safe-area-inset-bottom))}.medstep-guide-fab{width:58px;height:58px}.medstep-guide-panel{bottom:68px}.medstep-ai-leader{margin:0 9px 8px;padding:8px}.medstep-ai-leader-avatar{width:46px;height:46px;flex-basis:46px}.medstep-ai-leader-tag{display:none}}
 body.medstep-ai-modal-open .medstep-guide-root{display:none}
+
+
+/* MedStep animated 3D guide character */
+.medstep-guide-root{inset-inline-end:10px;bottom:calc(90px + env(safe-area-inset-bottom));width:174px;height:258px;pointer-events:none}
+.medstep-guide-fab{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:auto;overflow:visible;display:flex;align-items:flex-end;justify-content:center;cursor:pointer}
+.medstep-guide-fab:hover{transform:translateY(-4px);box-shadow:none}
+.medstep-guide-fab:focus-visible{outline:2px solid var(--accent-purple);outline-offset:2px;border-radius:22px}
+.medstep-guide-3d-canvas{display:block;width:100%;height:100%;filter:drop-shadow(0 9px 12px rgba(30,30,70,.2));pointer-events:none}
+.medstep-avatar-3d-placeholder{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#765bd0,#3ab9b0);color:#fff;font-size:1.2rem}
+.medstep-guide-fab-dot{width:13px;height:13px;inset-inline-start:18px;top:28px;z-index:2}
+.medstep-guide-panel{pointer-events:auto;inset-inline-end:125px;bottom:24px}
+.medstep-ai-leader-avatar{display:none}
+.medstep-ai-leader{min-height:70px;padding-inline-start:14px}
+.medstep-ai-leader>div{padding-inline-start:0}
+@media(max-width:700px){.medstep-guide-root{inset-inline-end:0;bottom:calc(82px + env(safe-area-inset-bottom));width:124px;height:194px}.medstep-guide-fab-dot{inset-inline-start:12px;top:22px;width:11px;height:11px}.medstep-guide-panel{inset-inline-end:94px;bottom:8px;width:min(310px,calc(100vw - 110px))}.medstep-guide-actions{grid-template-columns:1fr}.medstep-ai-leader{margin-inline:8px}}
+@media(max-width:390px){.medstep-guide-root{width:104px;height:166px}.medstep-guide-panel{inset-inline-end:82px;width:min(280px,calc(100vw - 96px))}}
+@media(prefers-reduced-motion:reduce){.medstep-guide-fab,.medstep-guide-fab:hover{transition:none;transform:none}}
