@@ -40,6 +40,6 @@
       else {clearTimeout(timer);timer=setTimeout(blink,900+Math.random()*1400);}
     });
   }
-  function init(){if(!$('medstepSiteGuide'))return;$("medstepGuideToggle").addEventListener("click",()=>$("medstepGuidePanel").hidden?open():close());$("medstepGuideClose").addEventListener("click",close);document.addEventListener("keydown",event=>{if(event.key==="Escape")close();});const observer=new MutationObserver(()=>{if(!$('medstepGuidePanel').hidden)render();});document.querySelectorAll(".app-view").forEach(node=>observer.observe(node,{attributes:true,attributeFilter:["class"]}));}
+  function init(){if(!$('medstepSiteGuide'))return;startBlinking();$("medstepGuideToggle").addEventListener("click",()=>$("medstepGuidePanel").hidden?open():close());$("medstepGuideClose").addEventListener("click",close);document.addEventListener("keydown",event=>{if(event.key==="Escape")close();});const observer=new MutationObserver(()=>{if(!$('medstepGuidePanel').hidden)render();});document.querySelectorAll(".app-view").forEach(node=>observer.observe(node,{attributes:true,attributeFilter:["class"]}));}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
