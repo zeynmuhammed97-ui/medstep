@@ -4242,6 +4242,8 @@ let medStepAIConversation = [];
 let medStepAICurrentResults = [];
 let medStepAICurrentIndex = 0;
 let medStepAICurrentLectureId = "";
+let medStepAIReviewPages = null;
+let medStepAIReviewSourceSize = 0;
 const medStepAIConversationsByLecture = {};
 
 function openMedStepAI(preferredLectureId) {
@@ -4300,6 +4302,9 @@ function medStepAISelectLecture(lectureId) {
   const id = String(lectureId || "");
   if (medStepAICurrentLectureId) medStepAIConversationsByLecture[medStepAICurrentLectureId] = medStepAIConversation.slice();
   medStepAICurrentLectureId = id;
+  medStepAIReviewPages = null;
+  medStepAIReviewSourceSize = 0;
+  medStepAIHideReview();
   medStepAIConversation = (medStepAIConversationsByLecture[id] || []).slice();
   medStepAICurrentResults = []; medStepAICurrentIndex = 0;
   const lecture = lectures.find(item => String(item.id) === id);
@@ -4313,7 +4318,7 @@ function medStepAISelectLecture(lectureId) {
   if (!lecture) {
     if (name) name.textContent = "لم يتم اختيار محاضرة";
     if (subject) subject.textContent = "اختر محاضرة من مكتبتك للبدء";
-    if (indexButton) { indexButton.disabled = true; indexButton.textContent = "فهرسة المحاضرة"; }
+    if (indexButton) { indexButton.disabled = true; indexButton.textContent = "استخراج النص للمراجعة"; }
     if (searchButton) searchButton.disabled = true;
     if (question) question.disabled = true;
     if (status) status.textContent = "اختر محاضرة مفهرسة للبحث في محتواها.";
@@ -4323,7 +4328,7 @@ function medStepAISelectLecture(lectureId) {
   if (name) name.textContent = lecture.name || "محاضرة بلا عنوان";
   if (subject) subject.textContent = resolveLectureSubject(lecture.subject || "غير مصنف");
   const source = lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl;
-  if (indexButton) { indexButton.disabled = !source; indexButton.textContent = "فهرسة المحاضرة"; }
+  if (indexButton) { indexButton.disabled = !source; indexButton.textContent = "استخراج النص للمراجعة"; }
   if (question) question.disabled = true;
   if (searchButton) searchButton.disabled = true;
   if (status) status.textContent = "جارٍ التحقق من الفهرسة المحلية…";
@@ -4332,38 +4337,131 @@ function medStepAISelectLecture(lectureId) {
   medStepAIRefreshLectureStatus(id);
 }
 
-async function medStepAIIndexLecture(lectureId) {
+function medStepAIHideReview() {
+  const panel = document.getElementById("medstepAIReviewPanel");
+  const textarea = document.getElementById("medstepAIReviewText");
+  if (panel) panel.hidden = true;
+  if (textarea) textarea.value = "";
+}
+
+function medStepAIFormatReviewPages(pages) {
+  return (pages || []).map(page => "— الصفحة " + page.pageNumber + " —\n\n" + String(page.text || "")).join("\n\n");
+}
+
+function medStepAIParseReviewedPages(value) {
+  const source = String(value || "").replace(/\r/g, "").trim();
+  const marker = /^\s*[—–-]\s*الصفحة\s+(\d+)\s*[—–-]\s*$/gm;
+  const matches = [];
+  let match;
+  while ((match = marker.exec(source)) !== null) matches.push({ number: Number(match[1]), start: match.index, end: marker.lastIndex });
+  if (!matches.length) return [{ pageNumber: 1, text: source }];
+  return matches.map((item, index) => ({
+    pageNumber: item.number || index + 1,
+    text: source.slice(item.end, index + 1 < matches.length ? matches[index + 1].start : source.length).trim()
+  }));
+}
+
+async function medStepAIExtractForReview(lectureId) {
   const id = String(lectureId || "");
   const lecture = lectures.find(item => String(item.id) === id);
-  if (!lecture || id !== medStepAICurrentLectureId) return;
+  const source = lecture && (lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl);
   const button = document.getElementById("medstepAIIndexButton");
   const status = document.getElementById("medstepAIStatus");
   const meta = document.getElementById("medstepAIIndexMeta");
-  const searchButton = document.getElementById("medstepAISearchButton");
-  const question = document.getElementById("medstepAIQuestion");
-  const source = lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl;
+  if (!lecture || id !== medStepAICurrentLectureId) return;
   if (!source) { if (meta) meta.textContent = "الملف غير متاح. أعد رفع المحاضرة من جهازك أولاً."; return; }
-  if (!window.MedStepAIEngine) { if (meta) meta.textContent = "محرك MedStep AI لم يحمّل. حدّث الصفحة وحاول مجدداً."; return; }
-  if (button) { button.disabled = true; button.textContent = "جارٍ فهرسة المحاضرة…"; }
-  if (status) status.textContent = "قيد الفهرسة";
-  if (meta) meta.textContent = "يجري استخراج النص وتقسيمه حسب الصفحات. اترك الصفحة مفتوحة.";
-  if (searchButton) searchButton.disabled = true;
-  if (question) question.disabled = true;
+  if (!window.MedStepAIEngine || !window.MedStepAIEngine.extractPdfPages) { if (meta) meta.textContent = "محرك الاستخراج غير جاهز. حدّث الصفحة وحاول مجدداً."; return; }
+  if (button) { button.disabled = true; button.textContent = "جارٍ استخراج النص…"; }
+  if (status) status.textContent = "استخراج النص للمراجعة";
+  if (meta) meta.textContent = "يجري استخراج النص وترتيبه حسب الصفحات محلياً.";
   try {
-    const result = await window.MedStepAIEngine.indexPdf(id, source, { name: lecture.name || "", subject: lecture.subject || "", sourceName: lecture.name || "" });
+    const result = await window.MedStepAIEngine.extractPdfPages(source);
     if (id !== medStepAICurrentLectureId) return;
+    medStepAIReviewPages = result.pages;
+    medStepAIReviewSourceSize = result.sourceSize || 0;
+    const panel = document.getElementById("medstepAIReviewPanel");
+    const textarea = document.getElementById("medstepAIReviewText");
+    const reviewMeta = document.getElementById("medstepAIReviewMeta");
+    if (textarea) textarea.value = medStepAIFormatReviewPages(result.pages);
+    if (reviewMeta) reviewMeta.textContent = result.pageCount + " صفحة · " + result.characterCount.toLocaleString("ar") + " حرف. يمكنك تعديل النص قبل الفهرسة.";
+    if (panel) panel.hidden = false;
+    if (meta) meta.textContent = "تم استخراج النص. راجعه ثم اضغط «اعتماد النص وفهرسته».";
+    if (status) status.textContent = "بانتظار مراجعتك";
+    if (button) button.textContent = "اعتماد النص وفهرسته";
+    document.getElementById("medstepAIApproveReviewButton")?.focus();
+  } catch (error) {
+    console.error("MedStep AI extraction review error:", error);
+    if (status) status.textContent = "تعذّر استخراج النص";
+    if (meta) meta.textContent = error?.message || "حدث خطأ أثناء استخراج النص.";
+  } finally {
+    if (id === medStepAICurrentLectureId && button) button.disabled = false;
+  }
+}
+
+async function medStepAIIndexLecture(lectureId) {
+  const id = String(lectureId || "");
+  if (!medStepAIReviewPages || medStepAIReviewPages.length === 0) {
+    await medStepAIExtractForReview(id);
+    return;
+  }
+  await medStepAIApproveReview();
+}
+
+async function medStepAIApproveReview() {
+  const id = medStepAICurrentLectureId;
+  const lecture = lectures.find(item => String(item.id) === id);
+  const textarea = document.getElementById("medstepAIReviewText");
+  const button = document.getElementById("medstepAIApproveReviewButton");
+  const indexButton = document.getElementById("medstepAIIndexButton");
+  const status = document.getElementById("medstepAIStatus");
+  const meta = document.getElementById("medstepAIIndexMeta");
+  if (!lecture || !textarea || !window.MedStepAIEngine?.indexReviewedPages) return;
+  const pages = medStepAIParseReviewedPages(textarea.value);
+  if (!pages.some(page => page.text.trim())) {
+    if (meta) meta.textContent = "النص فارغ. أضف النص أو أعد الاستخراج قبل الفهرسة.";
+    return;
+  }
+  if (button) { button.disabled = true; button.textContent = "جارٍ اعتماد النص…"; }
+  if (indexButton) indexButton.disabled = true;
+  if (status) status.textContent = "قيد فهرسة النص المراجع";
+  if (meta) meta.textContent = "يجري حفظ المقاطع محلياً في متصفحك.";
+  try {
+    const result = await window.MedStepAIEngine.indexReviewedPages(id, pages, {
+      name: lecture.name || "", subject: lecture.subject || "", sourceName: lecture.name || ""
+    });
+    if (id !== medStepAICurrentLectureId) return;
+    medStepAIReviewPages = pages;
+    medStepAIHideReview();
     if (status) status.textContent = "مفهرسة";
     if (meta) meta.textContent = result.pageCount + " صفحة · " + result.chunkCount + " مقطع · " + result.characterCount.toLocaleString("ar") + " حرف";
-    if (searchButton) searchButton.disabled = false;
-    if (question) question.disabled = false;
-    medStepAIConversation = []; medStepAIConversationsByLecture[id] = []; medStepAIRenderConversation();
+    document.getElementById("medstepAISearchButton").disabled = false;
+    document.getElementById("medstepAIQuestion").disabled = false;
+    medStepAIConversation = [];
+    medStepAIConversationsByLecture[id] = [];
+    medStepAIRenderConversation();
+    if (indexButton) indexButton.textContent = "مراجعة وإعادة فهرسة";
   } catch (error) {
-    console.error("MedStep AI indexing error:", error);
+    console.error("MedStep AI reviewed indexing error:", error);
     if (status) status.textContent = "تعذّرت الفهرسة";
-    if (meta) meta.textContent = error?.message || "حدث خطأ غير متوقع أثناء الفهرسة.";
+    if (meta) meta.textContent = error?.message || "حدث خطأ أثناء فهرسة النص.";
   } finally {
-    if (id === medStepAICurrentLectureId && button) { button.disabled = !source; button.textContent = "إعادة فهرسة المحاضرة"; }
+    if (button) { button.disabled = false; button.textContent = "اعتماد النص وفهرسته"; }
+    if (indexButton) indexButton.disabled = false;
   }
+}
+
+async function medStepAIReextractReview() {
+  medStepAIReviewPages = null;
+  medStepAIReviewSourceSize = 0;
+  await medStepAIExtractForReview(medStepAICurrentLectureId);
+}
+
+function medStepAICancelReview() {
+  medStepAIReviewPages = null;
+  medStepAIReviewSourceSize = 0;
+  medStepAIHideReview();
+  const button = document.getElementById("medstepAIIndexButton");
+  if (button) button.textContent = "استخراج النص للمراجعة";
 }
 
 async function medStepAIRefreshLectureStatus(lectureId) {
