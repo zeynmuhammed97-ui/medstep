@@ -2674,6 +2674,12 @@ async function extractPdfText(event) {
     return;
   }
 
+  if (!window.MedStepAILayoutEngine || typeof window.MedStepAILayoutEngine.extractPageLayout !== "function") {
+    if (statusEl) statusEl.textContent = "تعذّر تحميل محرك تنسيق PDF المشترك. أعد تحميل الصفحة ثم حاول مجدداً.";
+    event.target.value = "";
+    return;
+  }
+
   if (!window.pdfjsLib) {
     if (statusEl) statusEl.textContent = "تعذّر تحميل أداة قراءة PDF. تحقق من الاتصال بالإنترنت ثم أعد تحميل الصفحة.";
     event.target.value = "";
@@ -2733,72 +2739,13 @@ async function extractPdfText(event) {
       }
 
       const content = await page.getTextContent();
-
-      const items = content.items
-        .filter(item => typeof item.str === "string" && item.str.trim())
-        .map(item => ({
-          str: item.str.trim(),
-          x: item.transform?.[4] ?? 0,
-          y: item.transform?.[5] ?? 0,
-          width: Math.abs(item.width ?? 0),
-          height: Math.abs(item.transform?.[3] ?? 0) || item.height || 10,
-          dir: item.dir || "ltr"
-        }));
-
-      const lines = [];
-      items.sort((a, b) => b.y - a.y);
-
-      for (const item of items) {
-        const tolerance = Math.max(2, Math.min(5, item.height * 0.3));
-        let line = lines.find(candidate => Math.abs(candidate.y - item.y) <= tolerance);
-
-        if (!line) {
-          line = { y: item.y, items: [] };
-          lines.push(line);
-        }
-
-        line.items.push(item);
-        line.y = line.items.reduce((sum, part) => sum + part.y, 0) / line.items.length;
-      }
-
-      lines.sort((a, b) => b.y - a.y);
-
-      const pageText = lines.map(line => {
-        const rtlCount = line.items.filter(item => item.dir === "rtl").length;
-        const ltrCount = line.items.filter(item => item.dir !== "rtl").length;
-        const rtlLine = rtlCount > ltrCount;
-
-        line.items.sort((a, b) => rtlLine ? b.x - a.x : a.x - b.x);
-
-        return line.items.reduce((result, item, index, ordered) => {
-          if (index === 0) return item.str;
-
-          const previous = ordered[index - 1];
-          const previousLeft = previous.x;
-          const previousRight = previous.x + previous.width;
-          const currentLeft = item.x;
-          const currentRight = item.x + item.width;
-
-          const gap = rtlLine
-            ? previousLeft - currentRight
-            : currentLeft - previousRight;
-
-          const threshold = Math.max(
-            1,
-            Math.max(previous.height, item.height) * 0.08
-          );
-
-          const startsWithPunctuation = "،؛:,.!?؟)»".includes(item.str[0] || "");
-          const endsWithOpeningPunctuation =
-            previous.str.endsWith("(") || previous.str.endsWith("«");
-          const addSpace =
-            gap > threshold &&
-            !startsWithPunctuation &&
-            !endsWithOpeningPunctuation;
-
-          return result + (addSpace ? " " : "") + item.str;
-        }, "").replace(/\s+/g, " ").trim();
-      }).filter(Boolean).join("\n");
+      const baseViewport = page.getViewport({ scale: 1 });
+      const layout = window.MedStepAILayoutEngine.extractPageLayout(
+        content.items,
+        content.styles,
+        baseViewport.width
+      );
+      const pageText = String(layout?.text || "").trim();
 
       if (pageText) {
         pageTexts.push("— الصفحة " + pageNumber + " —\n" + pageText);
