@@ -18,7 +18,7 @@
   function close(){$("medstepGuidePanel").hidden=true;$("medstepGuideToggle").setAttribute("aria-expanded","false");}
   function startBlinking(){
     const mascot=$("medstepGuideToggle");
-    if(!mascot || window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    if(!mascot)return;
     let timer=null;
     const blink=()=>{
       if(document.hidden){timer=setTimeout(blink,1200);return;}
