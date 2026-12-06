@@ -5,7 +5,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   const canvas=button?.querySelector('.medstep-guide-3d-canvas');
   if(!canvas)return;
   const scene=new THREE.Scene();
-  const camera=new THREE.PerspectiveCamera(29,1,.1,40); camera.position.set(0,1.65,8.8); camera.lookAt(0,1.42,0);
+  const camera=new THREE.PerspectiveCamera(29,1,.1,40); camera.position.set(0,1.62,7.2); camera.lookAt(0,1.52,0);
   const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6)); renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
@@ -13,24 +13,52 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   const key=new THREE.DirectionalLight(0xffffff,2.7);key.position.set(-3,5,6);scene.add(key);
   const rim=new THREE.DirectionalLight(0x8c83ff,1.6);rim.position.set(4,2,-4);scene.add(rim);
   const mat=(color,roughness=.55,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
-  const skin=mat(0xe7b99e,.66), skinShadow=mat(0xc98e76), coat=mat(0xf4f7ff,.38), coatShade=mat(0xdce5f3), purple=mat(0x6248bd,.42), purpleLight=mat(0x8a73dc), dark=mat(0x26334b,.28), eyeWhite=mat(0xffffff,.22), iris=mat(0x644a3d,.28), teal=mat(0x35b9b0,.3), sole=mat(0x59637b,.7);
+  const skin=mat(0xe9bea8,.58), skinShadow=mat(0xb97967), coat=mat(0xf8faff,.34), coatShade=mat(0xd9e2f0), purple=mat(0x5942ad,.38), purpleLight=mat(0x8a73dc), dark=mat(0x26334b,.3), eyeWhite=mat(0xffffff,.2), iris=mat(0x59463c,.25), teal=mat(0x35b9b0,.3), sole=mat(0x30384c,.55), brow=mat(0x59443b,.7);
   const root=new THREE.Group();scene.add(root);
   const sphere=(parent,material,pos,scale,segments=32)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,segments,Math.max(16,segments/2)),material);m.position.set(...pos);m.scale.set(...scale);parent.add(m);return m;};
   const cylinder=(parent,material,top,bottom,height,pos)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,height,32),material);m.position.set(...pos);parent.add(m);return m;};
-  for(const x of [-.29,.29]){cylinder(root,dark,.14,.17,.78,[x,.52,0]);sphere(root,sole,[x,.13,.12],[.2,.1,.34]);}
-  sphere(root,coat,[0,1.43,0],[.66,.77,.34]);sphere(root,purple,[0,1.48,.30],[.28,.59,.09]);
-  const lapelL=new THREE.Mesh(new THREE.ConeGeometry(.2,.72,4),coatShade);lapelL.position.set(-.2,1.68,.33);lapelL.rotation.z=-.18;root.add(lapelL);
-  const lapelR=new THREE.Mesh(new THREE.ConeGeometry(.2,.72,4),coat);lapelR.position.set(.2,1.68,.33);lapelR.rotation.z=.18;root.add(lapelR);
-  cylinder(root,skin,.16,.18,.25,[0,2.08,0]);
-  const head=new THREE.Group();head.position.set(0,2.55,0);root.add(head);
-  sphere(head,skin,[0,0,0],[.48,.59,.43],48);
-  for(const x of [-.48,.48])sphere(head,skinShadow,[x,-.03,0],[.09,.16,.09]);
+  // Tailored trousers and shoes, with a more natural human silhouette.
+  for(const x of [-.25,.25]){cylinder(root,dark,.135,.16,.83,[x,.52,0]);sphere(root,sole,[x,.13,.14],[.19,.095,.31]);}
+  // Tapered chest/waist form beneath the open lab coat.
+  const torsoPts=[new THREE.Vector2(.31,0),new THREE.Vector2(.38,.16),new THREE.Vector2(.39,.38),new THREE.Vector2(.49,.67),new THREE.Vector2(.62,.91),new THREE.Vector2(.57,1.08),new THREE.Vector2(.34,1.13)];
+  const torsoGeo=new THREE.LatheGeometry(torsoPts,48);torsoGeo.rotateX(Math.PI/2);
+  const torso=new THREE.Mesh(torsoGeo,coat);torso.position.set(0,.98,0);root.add(torso);
+  sphere(root,purple,[0,1.52,.315],[.245,.57,.075]);
+  // Structured shoulders and open coat fronts.
+  for(const side of [-1,1]){
+    sphere(root,coat,[side*.52,1.88,0],[.22,.22,.27]);
+    const panel=sphere(root,coat,[side*.32,1.48,.245],[.22,.66,.12]);panel.rotation.z=side*-.08;
+  }
+  // Clean lapels with subtle dimensional edges.
+  const lapelL=new THREE.Mesh(new THREE.ConeGeometry(.19,.78,3),coatShade);lapelL.position.set(-.19,1.69,.37);lapelL.rotation.z=-.18;root.add(lapelL);
+  const lapelR=new THREE.Mesh(new THREE.ConeGeometry(.19,.78,3),coat);lapelR.position.set(.19,1.69,.37);lapelR.rotation.z=.18;root.add(lapelR);
+  cylinder(root,skin,.14,.16,.28,[0,2.1,0]);
+  const head=new THREE.Group();head.position.set(0,2.57,0);root.add(head);
+  // Smooth bald head, softly tapered jaw and cheek structure.
+  sphere(head,skin,[0,0,0],[.405,.52,.375],48);
+  for(const x of [-.405,.405]){sphere(head,skin,[x,-.035,0],[.075,.135,.085]);sphere(head,skinShadow,[x,-.04,.055],[.025,.07,.025]);}
+  sphere(head,skin,[0,-.24,.18],[.29,.22,.22]);
   const eyes=[];
-  for(const x of [-.18,.18]){sphere(head,eyeWhite,[x,.07,.376],[.105,.125,.055]);sphere(head,iris,[x,.065,.424],[.047,.065,.025]);sphere(head,eyeWhite,[x-.014,.09,.446],[.016,.02,.01]);const lid=sphere(head,skin,[x,.09,.43],[.11,.002,.052]);eyes.push(lid);}
-  sphere(head,skinShadow,[0,-.065,.415],[.045,.075,.04]);
-  const smile=new THREE.Mesh(new THREE.TorusGeometry(.09,.012,8,24,Math.PI),skinShadow);smile.position.set(0,-.22,.385);smile.rotation.z=Math.PI;head.add(smile);
+  for(const x of [-.15,.15]){
+    sphere(head,eyeWhite,[x,.055,.335],[.083,.091,.045]);
+    sphere(head,iris,[x,.052,.371],[.039,.052,.02]);
+    sphere(head,eyeWhite,[x-.012,.071,.388],[.013,.016,.008]);
+    const browLine=new THREE.Mesh(new THREE.TorusGeometry(.075,.012,6,20,Math.PI),brow);browLine.position.set(x,.17,.34);browLine.rotation.z=Math.PI;head.add(browLine);
+    const lid=sphere(head,skin,[x,.065,.37],[.088,.002,.035]);eyes.push(lid);
+  }
+  // Defined nose bridge and a subtle friendly smile.
+  sphere(head,skinShadow,[0,-.045,.365],[.032,.082,.035]);
+  sphere(head,skin,[0,-.105,.375],[.052,.032,.035]);
+  const smile=new THREE.Mesh(new THREE.TorusGeometry(.072,.009,8,24,Math.PI),skinShadow);smile.position.set(0,-.205,.345);smile.rotation.z=Math.PI;head.add(smile);
   const arms=[];
-  for(const side of [-1,1]){const pivot=new THREE.Group();pivot.position.set(side*.59,1.83,0);root.add(pivot);const upper=cylinder(pivot,coat,.16,.14,.56,[side*.07,-.27,0]);upper.rotation.z=side*-.2;sphere(pivot,coat,[side*.14,-.53,0],[.15,.16,.15]);const fore=cylinder(pivot,coat,.12,.14,.48,[side*.19,-.75,.08]);fore.rotation.z=side*-.28;sphere(pivot,skin,[side*.2,-1.02,.1],[.13,.14,.13]);arms.push({pivot,side});}
+  for(const side of [-1,1]){
+    const pivot=new THREE.Group();pivot.position.set(side*.64,1.84,0);root.add(pivot);
+    const sleeve=cylinder(pivot,coat,.145,.115,.62,[side*.07,-.31,0]);sleeve.rotation.z=side*-.13;
+    sphere(pivot,coat,[side*.14,-.61,0],[.125,.13,.13]);
+    const fore=cylinder(pivot,coat,.105,.12,.48,[side*.19,-.83,.06]);fore.rotation.z=side*-.22;
+    sphere(pivot,skin,[side*.2,-1.1,.09],[.105,.12,.105]);
+    arms.push({pivot,side});
+  }
   const tube=new THREE.Mesh(new THREE.TorusGeometry(.11,.018,8,28,Math.PI),teal);tube.position.set(.31,1.65,.36);tube.rotation.z=Math.PI/2;root.add(tube);sphere(root,teal,[.31,1.48,.37],[.045,.045,.025]);
   const badge=new THREE.Mesh(new THREE.CircleGeometry(.075,32),purpleLight);badge.position.set(-.39,1.57,.34);root.add(badge);
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(.8,48),new THREE.MeshBasicMaterial({color:0x555c88,transparent:true,opacity:.12,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.02;root.add(shadow);
