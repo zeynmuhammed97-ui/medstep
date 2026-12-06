@@ -8918,3 +8918,49 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
     left:8px;
   }
 }
+
+
+/* Step 1: gentle idle movement and natural blinking for the original mascot */
+#medstepGuideToggle .medstep-guide-mascot{
+  transform-origin:50% 92%;
+  animation:medstepMascotFloat 4.8s ease-in-out infinite;
+}
+#medstepGuideToggle .medstep-mascot-eyelid{
+  position:absolute;
+  z-index:2;
+  display:block;
+  width:5.2%;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:#f3b99f;
+  opacity:0;
+  transform:scaleY(.12);
+  transform-origin:center;
+  pointer-events:none;
+}
+#medstepGuideToggle .medstep-mascot-eyelid-left{
+  left:37.1%;
+  top:23.8%;
+}
+#medstepGuideToggle .medstep-mascot-eyelid-right{
+  left:52.2%;
+  top:26.1%;
+}
+#medstepGuideToggle.medstep-mascot-blinking .medstep-mascot-eyelid{
+  opacity:1;
+  transform:scaleY(.38);
+  border-bottom:1.5px solid #bd806c;
+  animation:medstepMascotBlink .14s ease-in-out;
+}
+@keyframes medstepMascotFloat{
+  0%,100%{transform:translateY(0) rotate(0)}
+  50%{transform:translateY(-3px) rotate(-.5deg)}
+}
+@keyframes medstepMascotBlink{
+  0%,100%{transform:scaleY(.12)}
+  45%,65%{transform:scaleY(1)}
+}
+@media(prefers-reduced-motion:reduce){
+  #medstepGuideToggle .medstep-guide-mascot{animation:none}
+  #medstepGuideToggle.medstep-mascot-blinking .medstep-mascot-eyelid{animation:none}
+}
