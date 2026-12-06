@@ -8288,3 +8288,19 @@ body[data-palette] #statsSection .analytics-hero time {
   #statsSection .analytics-quiz-kpis article { flex-basis: 100%; border-inline-start: 0; border-bottom: 1px solid var(--panel-border); }
   #statsSection .analytics-quiz-kpis article:last-child { border-bottom: 0; }
 }
+
+
+/* Statistics appendices share the compact disclosure treatment. */
+#statsSection .stats-appendix {
+  margin-top: 8px;
+  border-top: 1px solid var(--panel-border);
+}
+#statsSection .stats-appendix > summary {
+  padding-block: 10px;
+  color: var(--text-main);
+  font-size: .8rem;
+}
+#smartPlanAnalytics { margin-top: 0; }
+#smartPlanAnalytics .spa-appendix-content { padding: 2px 0 10px; }
+#smartPlanAnalytics .spa-heading { margin: 2px 0 10px; }
+#smartPlanAnalytics .spa-heading h3 { font-size: .9rem; }
