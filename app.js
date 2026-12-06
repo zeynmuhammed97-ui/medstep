@@ -4275,7 +4275,7 @@ function medStepAISelectLecture(lectureId) {
   if (name) name.textContent = lecture.name || "محاضرة بلا عنوان";
   if (subject) subject.textContent = resolveLectureSubject(lecture.subject || "غير مصنف");
   const source = lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl;
-  if (indexButton) { indexButton.disabled = !source; indexButton.textContent = "استخراج النص للمراجعة"; }
+  if (indexButton) { indexButton.disabled = !source; indexButton.textContent = source ? "استخراج النص للمراجعة" : "الملف غير متاح"; }
   if (question) question.disabled = true;
   if (searchButton) searchButton.disabled = true;
   if (status) status.textContent = "جارٍ التحقق من الفهرسة المحلية…";
@@ -4408,7 +4408,10 @@ function medStepAICancelReview() {
   medStepAIReviewSourceSize = 0;
   medStepAIHideReview();
   const button = document.getElementById("medstepAIIndexButton");
-  if (button) button.textContent = "استخراج النص للمراجعة";
+  if (button) {
+    const status = document.getElementById("medstepAIStatus")?.textContent || "";
+    button.textContent = status === "مفهرسة" ? "مراجعة النص وإعادة الفهرسة" : "استخراج النص للمراجعة";
+  }
 }
 
 async function medStepAIRefreshLectureStatus(lectureId) {
@@ -4419,19 +4422,23 @@ async function medStepAIRefreshLectureStatus(lectureId) {
     if (id !== medStepAICurrentLectureId) return;
     const status = document.getElementById("medstepAIStatus");
     const meta = document.getElementById("medstepAIIndexMeta");
+    const indexButton = document.getElementById("medstepAIIndexButton");
     const searchButton = document.getElementById("medstepAISearchButton");
     const question = document.getElementById("medstepAIQuestion");
     if (record && Number(record.engineVersion || 1) >= 32) {
+      if (indexButton) indexButton.textContent = "مراجعة النص وإعادة الفهرسة";
       if (status) status.textContent = "مفهرسة";
       if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
       if (searchButton) searchButton.disabled = false;
       if (question) question.disabled = false;
     } else if (record) {
+      if (indexButton) indexButton.textContent = "إعادة استخراج النص للمراجعة";
       if (status) status.textContent = "تحتاج إعادة فهرسة";
       if (meta) meta.textContent = "تم تحديث ترتيب النصوص المختلطة عربي/إنجليزي. أعد فهرسة هذه المحاضرة لتطبيق الإصلاح.";
       if (searchButton) searchButton.disabled = true;
       if (question) question.disabled = true;
     } else {
+      if (indexButton) indexButton.textContent = "استخراج النص للمراجعة";
       if (status) status.textContent = "غير مفهرسة";
       if (meta) meta.textContent = "الفهرسة مطلوبة قبل البحث.";
       if (searchButton) searchButton.disabled = true;
