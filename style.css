@@ -8990,3 +8990,37 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   0%,100%{transform:translate3d(0,0,0)}
   50%{transform:translate3d(0,-2px,0)}
 }
+
+/* MedStep mascot: hide the original post beyond the viewport edge.
+   Keep the source PNG proportions and keep eyelid overlays attached to the same art layer. */
+#medstepSiteGuide {
+  left: 0 !important;
+  right: auto !important;
+  width: 88px !important;
+  height: 164px !important;
+  overflow: visible !important;
+}
+#medstepGuideToggle {
+  overflow: hidden !important;
+}
+#medstepGuideToggle .medstep-mascot-art {
+  left: -33.333% !important;
+  bottom: 0 !important;
+  height: 100% !important;
+  width: auto !important;
+  aspect-ratio: 919 / 1710 !important;
+}
+@media(max-width:700px) {
+  #medstepSiteGuide {
+    left: 0 !important;
+    width: 80px !important;
+    height: 149px !important;
+  }
+}
+@media(max-width:390px) {
+  #medstepSiteGuide {
+    left: 0 !important;
+    width: 74px !important;
+    height: 138px !important;
+  }
+}
