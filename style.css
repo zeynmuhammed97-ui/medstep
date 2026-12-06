@@ -8990,3 +8990,38 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   0%,100%{transform:translate3d(0,0,0)}
   50%{transform:translate3d(0,-2px,0)}
 }
+
+
+/* Independent eye detail: subtle pupil movement */
+#medstepGuideToggle .medstep-mascot-art .medstep-mascot-pupil{
+  position:absolute;
+  z-index:1;
+  display:block;
+  width:1.45%;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#76564c 0 12%,#382824 48%,#211918 100%);
+  box-shadow:0 0 0 .35px rgba(35,22,18,.28);
+  pointer-events:none;
+  animation:medstepMascotLook 6.2s ease-in-out infinite;
+}
+#medstepGuideToggle .medstep-mascot-art .medstep-mascot-pupil-left{
+  left:56.8%;
+  top:24.95%;
+}
+#medstepGuideToggle .medstep-mascot-art .medstep-mascot-pupil-right{
+  left:71.2%;
+  top:27.35%;
+  animation-delay:-.08s;
+}
+@keyframes medstepMascotLook{
+  0%,18%,100%{transform:translate3d(0,0,0)}
+  25%,38%{transform:translate3d(1px,.3px,0)}
+  48%,62%{transform:translate3d(-.7px,.2px,0)}
+  72%,86%{transform:translate3d(0,-.4px,0)}
+}
+@media(prefers-reduced-motion:reduce){
+  #medstepGuideToggle .medstep-mascot-art .medstep-mascot-pupil{
+    animation:none;
+  }
+}
