@@ -8959,12 +8959,12 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   pointer-events:none;
 }
 #medstepGuideToggle .medstep-mascot-art .medstep-mascot-eyelid-left{
-  left:53.3%;
-  top:23.9%;
+  left:54%;
+  top:24.3%;
 }
 #medstepGuideToggle .medstep-mascot-art .medstep-mascot-eyelid-right{
-  left:68%;
-  top:26.3%;
+  left:68.7%;
+  top:26.7%;
 }
 #medstepGuideToggle.medstep-mascot-blinking .medstep-mascot-eyelid{
   opacity:1;
