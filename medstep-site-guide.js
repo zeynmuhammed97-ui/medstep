@@ -19,25 +19,43 @@
   function startBlinking(){
     const mascot=$("medstepGuideToggle");
     if(!mascot)return;
-    let timer=null;
-    const blink=()=>{
-      if(document.hidden){timer=setTimeout(blink,1200);return;}
-      mascot.classList.add("medstep-mascot-blinking");
-      setTimeout(()=>mascot.classList.remove("medstep-mascot-blinking"),190);
-      if(Math.random()<0.22){
-        setTimeout(()=>{
-          if(!document.hidden){
-            mascot.classList.add("medstep-mascot-blinking");
-            setTimeout(()=>mascot.classList.remove("medstep-mascot-blinking"),190);
-          }
-        },260);
-      }
-      timer=setTimeout(blink,2800+Math.random()*3000);
+
+    // This is the only active blink scheduler for the site mascot.
+    const timers=new Set();
+    const later=(callback,delay)=>{
+      const id=window.setTimeout(()=>{
+        timers.delete(id);
+        callback();
+      },delay);
+      timers.add(id);
+      return id;
     };
-    timer=setTimeout(blink,1800+Math.random()*2200);
+    const clearTimers=()=>{
+      timers.forEach(id=>window.clearTimeout(id));
+      timers.clear();
+    };
+    const closeBlink=()=>{
+      if(mascot.isConnected)mascot.classList.remove("medstep-mascot-blinking");
+    };
+    const blink=()=>{
+      if(document.hidden||!mascot.isConnected)return;
+      mascot.classList.add("medstep-mascot-blinking");
+      later(closeBlink,190);
+      if(Math.random()<0.2){
+        later(()=>{
+          if(document.hidden||!mascot.isConnected)return;
+          mascot.classList.add("medstep-mascot-blinking");
+          later(closeBlink,190);
+        },270);
+      }
+      later(blink,3000+Math.random()*2600);
+    };
+
+    later(blink,1800+Math.random()*1800);
     document.addEventListener("visibilitychange",()=>{
-      if(document.hidden){clearTimeout(timer);mascot.classList.remove("medstep-mascot-blinking");}
-      else {clearTimeout(timer);timer=setTimeout(blink,900+Math.random()*1400);}
+      clearTimers();
+      closeBlink();
+      if(!document.hidden)later(blink,900+Math.random()*1200);
     });
   }
   function init(){if(!$('medstepSiteGuide'))return;startBlinking();$("medstepGuideToggle").addEventListener("click",()=>$("medstepGuidePanel").hidden?open():close());$("medstepGuideClose").addEventListener("click",close);document.addEventListener("keydown",event=>{if(event.key==="Escape")close();});const observer=new MutationObserver(()=>{if(!$('medstepGuidePanel').hidden)render();});document.querySelectorAll(".app-view").forEach(node=>observer.observe(node,{attributes:true,attributeFilter:["class"]}));}
