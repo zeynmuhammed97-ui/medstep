@@ -8736,3 +8736,68 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   .medstep-guide-root { left: -16px !important; width: 82px !important; height: 164px !important; }
   .medstep-guide-panel { left: 74px !important; width: min(280px, calc(100vw - 82px)) !important; }
 }
+
+
+/* MedStep guide: original peeking doctor attached to the left viewport edge */
+.medstep-guide-root{
+  left:-34px!important;
+  right:auto!important;
+  inset-inline-start:auto!important;
+  inset-inline-end:auto!important;
+  bottom:calc(88px + env(safe-area-inset-bottom))!important;
+  width:150px!important;
+  height:202px!important;
+  pointer-events:none!important;
+}
+.medstep-guide-fab{
+  position:absolute!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  overflow:visible!important;
+  pointer-events:auto!important;
+}
+.medstep-guide-fab:hover{transform:translateY(-2px)!important;box-shadow:none!important}
+.medstep-guide-mascot{
+  display:block!important;
+  position:absolute!important;
+  left:0!important;
+  bottom:0!important;
+  width:100%!important;
+  height:100%!important;
+  object-fit:contain!important;
+  object-position:left bottom!important;
+  filter:drop-shadow(0 5px 8px rgba(25,25,55,.18));
+  pointer-events:none!important;
+}
+.medstep-guide-fab-mark{display:none!important}
+.medstep-guide-fab-dot{left:84px!important;right:auto!important;top:28px!important;z-index:3}
+.medstep-guide-panel{
+  left:104px!important;
+  right:auto!important;
+  bottom:10px!important;
+  width:min(340px,calc(100vw - 118px))!important;
+  pointer-events:auto!important;
+}
+@media(max-width:700px){
+  .medstep-guide-root{
+    left:-29px!important;
+    right:auto!important;
+    bottom:calc(78px + env(safe-area-inset-bottom))!important;
+    width:120px!important;
+    height:166px!important;
+  }
+  .medstep-guide-fab-dot{left:68px!important;top:23px!important;width:11px!important;height:11px!important}
+  .medstep-guide-panel{
+    left:82px!important;
+    right:auto!important;
+    bottom:6px!important;
+    width:min(300px,calc(100vw - 94px))!important;
+  }
+}
