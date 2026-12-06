@@ -281,24 +281,14 @@
           <article><span>متوسط العلامات</span><strong id="quizAnalyticsAverage">—</strong></article>
           <article><span>أفضل نتيجة</span><strong id="quizAnalyticsBest">—</strong></article>
         </div>
-        <div class="analytics-quiz-grid">
+        <details class="stats-extra-details">
+          <summary>تفاصيل النتائج حسب المحاولة والمادة</summary>
+          <div class="analytics-quiz-grid">
           <section class="analytics-panel"><div class="analytics-panel-heading"><div><h3>تطور النتائج</h3><p>آخر 8 محاولات، من الأقدم إلى الأحدث</p></div></div><div id="quizAnalyticsTrend" class="quiz-trend-chart"></div></section>
           <section class="analytics-panel"><div class="analytics-panel-heading"><div><h3>المواد حسب متوسط العلامة</h3><p>المواد الأقل متوسطاً تظهر أولاً</p></div></div><div id="quizAnalyticsSubjects" class="quiz-subject-list"></div></section>
-        </div>
-      </section>
-      <section class="lecture-progress-panel" aria-label="تقدم المحاضرات">
-        <div class="lecture-progress-heading">
-          <div class="lecture-progress-title">
-            <span class="lecture-progress-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 5.5v13A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 10h7"/></svg></span>
-            <div><h3>تقدم المحاضرات</h3><p>ملخص سريع لما أنجزته داخل محاضراتك</p></div>
           </div>
-          <button type="button" class="lecture-progress-open" onclick="openDrawerTab('lect')">استعراض المحاضرات <span aria-hidden="true">←</span></button>
-        </div>
-        <div id="lectureProgressStats" class="lecture-progress-content" aria-live="polite">
-          <span class="lecture-progress-loading">جارٍ حساب تقدم المحاضرات...</span>
-        </div>
+        </details>
       </section>
-
     </section></div>
         <div id="lecturesView" class="app-view lecture-library-view">
 <div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"></path><path d="M5 9v11h14V9"></path><path d="M9 20v-6h6v6"></path></svg><span>الرئيسية</span></button></div>
