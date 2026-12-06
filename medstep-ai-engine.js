@@ -281,41 +281,68 @@
     return chunks;
   }
 
-  async function indexPdf(lectureId, source, metadata) {
-    const id = String(lectureId || "").trim();
-    if (!id) throw new Error("معرّف المحاضرة غير صالح.");
+  // Shared PDF extraction pipeline used by both preview/review and indexing.
+  // The layout engine is the single source of truth for Arabic/English reading order.
+  async function extractPdfPages(source) {
     if (!window.pdfjsLib) throw new Error("مكتبة PDF غير جاهزة. أعد تحميل الصفحة وحاول مجدداً.");
 
     const bytes = await toPdfBytes(source);
     const loadingTask = window.pdfjsLib.getDocument({ data: bytes });
     const pdf = await loadingTask.promise;
     const pageCount = pdf.numPages;
-    const allChunks = [];
-    let extractedCharacters = 0;
+    const pages = [];
+    let characterCount = 0;
 
     try {
-      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
         const page = await pdf.getPage(pageNumber);
-        const content = await page.getTextContent();
-        const layout = window.MedStepAILayoutEngine && window.MedStepAILayoutEngine.extractPageLayout
-          ? window.MedStepAILayoutEngine.extractPageLayout(
-              content.items,
-              content.styles,
-              page.getViewport({ scale: 1 }).width
-            )
-          : null;
-        const pageText = layout && layout.text ? layout.text : extractPageText(content.items);
-        extractedCharacters += pageText.length;
-        allChunks.push.apply(allChunks, splitIntoChunks(pageText, id, pageNumber));
-        if (page.cleanup) page.cleanup();
+        try {
+          const content = await page.getTextContent();
+          const layout = window.MedStepAILayoutEngine && window.MedStepAILayoutEngine.extractPageLayout
+            ? window.MedStepAILayoutEngine.extractPageLayout(
+                content.items,
+                content.styles,
+                page.getViewport({ scale: 1 }).width
+              )
+            : null;
+          const text = String(layout && layout.text ? layout.text : extractPageText(content.items)).trim();
+          characterCount += text.length;
+          pages.push({
+            pageNumber: pageNumber,
+            text: text,
+            headingCount: Number(layout && layout.stats && layout.stats.headingCount) || 0,
+            bulletCount: Number(layout && layout.stats && layout.stats.bulletCount) || 0,
+            paragraphCount: Number(layout && layout.stats && layout.stats.paragraphCount) || 0
+          });
+        } finally {
+          if (page.cleanup) page.cleanup();
+        }
       }
     } finally {
       try { await pdf.destroy(); } catch (error) {}
     }
 
-    if (!extractedCharacters) {
+    if (!characterCount) {
       throw new Error("لم يُعثر على نص قابل للاستخراج. قد تكون المحاضرة صوراً ممسوحة ضوئياً، ولا يدعم الإصدار الحالي OCR.");
     }
+
+    return {
+      pages: pages,
+      pageCount: pageCount,
+      characterCount: characterCount,
+      sourceSize: bytes.byteLength
+    };
+  }
+
+  async function indexPdf(lectureId, source, metadata) {
+    const id = String(lectureId || "").trim();
+    if (!id) throw new Error("معرّف المحاضرة غير صالح.");
+
+    const extraction = await extractPdfPages(source);
+    const allChunks = [];
+    extraction.pages.forEach(function (page) {
+      allChunks.push.apply(allChunks, splitIntoChunks(page.text, id, page.pageNumber));
+    });
 
     const database = await openDatabase();
     const transaction = database.transaction([CHUNK_STORE, META_STORE], "readwrite");
@@ -334,13 +361,13 @@
           lectureId: id,
           name: String((metadata && metadata.name) || ""),
           subject: String((metadata && metadata.subject) || ""),
-          pageCount: pdf.numPages,
+          pageCount: extraction.pageCount,
           chunkCount: allChunks.length,
-          characterCount: extractedCharacters,
+          characterCount: extraction.characterCount,
           sourceName: String((metadata && metadata.sourceName) || ""),
-          sourceSize: bytes.byteLength,
+          sourceSize: extraction.sourceSize,
           indexedAt: new Date().toISOString(),
-          engineVersion: 38
+          engineVersion: 39
         });
       }
     };
@@ -348,9 +375,9 @@
     await transactionDone(transaction);
     return {
       lectureId: id,
-      pageCount: pageCount,
+      pageCount: extraction.pageCount,
       chunkCount: allChunks.length,
-      characterCount: extractedCharacters,
+      characterCount: extraction.characterCount,
       indexedAt: new Date().toISOString()
     };
   }
@@ -834,6 +861,7 @@
     version: 1,
     normalizeText: normalizeText,
     tokenize: tokenize,
+    extractPdfPages: extractPdfPages,
     indexPdf: indexPdf,
     getLectureStatus: getLectureStatus,
     getIndexedLectureIds: getIndexedLectureIds,
