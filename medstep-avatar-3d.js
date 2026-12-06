@@ -21,7 +21,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
   for(const x of [-.25,.25]){cylinder(root,dark,.135,.16,.83,[x,.52,0]);sphere(root,sole,[x,.13,.14],[.19,.095,.31]);}
   // Tapered chest/waist form beneath the open lab coat.
   const torsoPts=[new THREE.Vector2(.31,0),new THREE.Vector2(.38,.16),new THREE.Vector2(.39,.38),new THREE.Vector2(.49,.67),new THREE.Vector2(.62,.91),new THREE.Vector2(.57,1.08),new THREE.Vector2(.34,1.13)];
-  const torsoGeo=new THREE.LatheGeometry(torsoPts,48);torsoGeo.rotateX(Math.PI/2);
+  const torsoGeo=new THREE.LatheGeometry(torsoPts,48);
   const torso=new THREE.Mesh(torsoGeo,coat);torso.position.set(0,.98,0);root.add(torso);
   sphere(root,purple,[0,1.52,.315],[.245,.57,.075]);
   // Structured shoulders and open coat fronts.
