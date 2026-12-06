@@ -84,12 +84,14 @@
         </section>
         <main class="medstep-ai-chat-panel">
           <div class="medstep-ai-chat-heading"><div><h3>محادثة المحاضرة</h3><p id="medstepAIStatus">اختر محاضرة مفهرسة للبحث في محتواها.</p></div></div>
-          <nav class="medstep-ai-quick-tools" aria-label="أدوات المحاضرة السريعة">
-            <span>أدوات سريعة</span>
-            <button type="button" onclick="medStepAIUseQuickAction('organize-all')" title="ترتيب المحاضرة كاملة"><span aria-hidden="true">☷</span> تنظيم المحاضرة</button>
-            <button type="button" onclick="medStepAIUseQuickAction('organize-topic')" title="ترتيب فقرة محددة"><span aria-hidden="true">¶</span> تنظيم فقرة</button>
-            <button type="button" onclick="medStepAIUseQuickAction('search')" title="البحث في المحاضرة"><span aria-hidden="true">⌕</span> بحث</button>
-          </nav>
+          <details class="medstep-ai-tools-menu">
+            <summary><span aria-hidden="true">☷</span> أدوات المحاضرة</summary>
+            <nav class="medstep-ai-quick-tools" aria-label="أدوات المحاضرة السريعة">
+              <button type="button" onclick="medStepAIUseQuickAction('organize-all')" title="ترتيب المحاضرة كاملة"><span aria-hidden="true">☷</span> تنظيم المحاضرة كاملة</button>
+              <button type="button" onclick="medStepAIUseQuickAction('organize-topic')" title="ترتيب فقرة محددة"><span aria-hidden="true">¶</span> تنظيم فقرة</button>
+              <button type="button" onclick="medStepAIUseQuickAction('search')" title="البحث في المحاضرة"><span aria-hidden="true">⌕</span> بحث في المحاضرة</button>
+            </nav>
+          </details>
           <details class="medstep-ai-diagnostic">
             <summary>أداة تشخيص استخراج النص (مؤقتة)</summary>
             <p>اختر رقم الصفحة لفحص بيانات PDF.js. تُحفظ بيانات التشخيص المحدودة مؤقتاً في KV لمدة 10 دقائق، ويمكنك تنزيل نسخة JSON لإرفاقها بالمحادثة.</p>
@@ -103,7 +105,7 @@
             <textarea id="medstepAIDiagnosticOutput" rows="12" readonly placeholder="سيظهر تقرير التشخيص هنا…" dir="auto"></textarea>
           </details>
           <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"><p class="lecture-details-placeholder">اختر محاضرة من القائمة، ثم افهرسها لتبدأ البحث المحلي.</p></div>
-          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">اكتب طلبك للمحاضرة</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="500" placeholder="مثلاً: رتّب المحاضرة كاملة أو اسأل عن موضوع محدد" autocomplete="off" disabled><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
+          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">سؤالك أو طلبك</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="500" placeholder="اسأل عن معلومة أو اطلب تنظيم المحاضرة…" autocomplete="off" disabled><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
           <p class="medstep-ai-local-disclaimer">تتم الفهرسة والبحث والتنظيم محلياً داخل متصفحك، دون إرسال ملفاتك إلى خدمة خارجية.</p>
         </main>
       </div>
