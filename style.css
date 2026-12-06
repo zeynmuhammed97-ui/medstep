@@ -8920,107 +8920,8 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
 }
 
 
-/* Step 1: gentle idle movement and natural blinking for the original mascot */
-#medstepGuideToggle .medstep-guide-mascot{
-  transform-origin:50% 92%;
-  animation:medstepMascotFloat 4.8s ease-in-out infinite;
-}
-#medstepGuideToggle .medstep-mascot-eyelid{
-  position:absolute;
-  z-index:2;
-  display:block;
-  width:5.2%;
-  aspect-ratio:1;
-  border-radius:50%;
-  background:#f3b99f;
-  opacity:0;
-  transform:scaleY(.12);
-  transform-origin:center;
-  pointer-events:none;
-}
-#medstepGuideToggle .medstep-mascot-eyelid-left{
-  left:37.1%;
-  top:23.8%;
-}
-#medstepGuideToggle .medstep-mascot-eyelid-right{
-  left:52.2%;
-  top:26.1%;
-}
-#medstepGuideToggle.medstep-mascot-blinking .medstep-mascot-eyelid{
-  opacity:1;
-  transform:scaleY(.38);
-  border-bottom:1.5px solid #bd806c;
-  animation:medstepMascotBlink .14s ease-in-out;
-}
-@keyframes medstepMascotFloat{
-  0%,100%{transform:translateY(0) rotate(0)}
-  50%{transform:translateY(-3px) rotate(-.5deg)}
-}
-@keyframes medstepMascotBlink{
-  0%,100%{transform:scaleY(.12)}
-  45%,65%{transform:scaleY(1)}
-}
-@media(prefers-reduced-motion:reduce){
-  #medstepGuideToggle .medstep-guide-mascot{animation:none}
-  #medstepGuideToggle.medstep-mascot-blinking .medstep-mascot-eyelid{animation:none}
-}
-
-/* Fine alignment of the eyelids to the eyes in the supplied PNG */
-#medstepGuideToggle .medstep-mascot-eyelid{width:4.2%}
-#medstepGuideToggle .medstep-mascot-eyelid-left{left:37.2%;top:24.5%}
-#medstepGuideToggle .medstep-mascot-eyelid-right{left:47.8%;top:27.0%}
-
-
-/* Refined eyelid overlays: align with the two white eyes in doctor-peeking.png */
-#medstepGuideToggle .medstep-mascot-eyelid{
-  width:4.5%;
-  height:2.55%;
-  aspect-ratio:auto;
-  border-radius:50%;
-  background:#f2b79f;
-  box-shadow:inset 0 -1px 0 rgba(130,75,58,.12);
-  opacity:0;
-  transform:scaleY(.08);
-  transform-origin:center;
-}
-#medstepGuideToggle .medstep-mascot-eyelid-left{
-  left:37.2%;
-  top:24.45%;
-}
-#medstepGuideToggle .medstep-mascot-eyelid-right{
-  left:47.8%;
-  top:26.95%;
-}
-#medstepGuideToggle.medstep-mascot-blinking .medstep-mascot-eyelid{
-  opacity:1;
-  transform:scaleY(1);
-  border-bottom:1.5px solid #bd806c;
-  animation:medstepMascotBlink .14s ease-in-out;
-}
-
-
-/* Step 1 refinement: make the mascot's idle motion visible */
-#medstepGuideToggle .medstep-guide-mascot{
-  animation:medstepMascotFloatVisible 3.6s ease-in-out infinite !important;
-  will-change:transform;
-}
-@keyframes medstepMascotFloatVisible{
-  0%,100%{transform:translate3d(0,0,0) rotate(0deg)}
-  50%{transform:translate3d(0,-7px,0) rotate(-1deg)}
-}
-@media(prefers-reduced-motion:reduce){
-  #medstepGuideToggle .medstep-guide-mascot{
-    animation:medstepMascotFloatReduced 5s ease-in-out infinite !important;
-  }
-}
-@keyframes medstepMascotFloatReduced{
-  0%,100%{transform:translate3d(0,0,0)}
-  50%{transform:translate3d(0,-2px,0)}
-}
-
-
-/* Mascot alignment: position overlays relative to the original 919x1706 artwork.
-   The artwork wrapper keeps the same aspect ratio on desktop and mobile. */
+/* MedStep mascot: one authoritative artwork, eyelid and idle-motion rule set.
+   The overlay percentages are relative to the original 919x1706 PNG. */
 #medstepGuideToggle .medstep-mascot-art{
   position:absolute;
   left:0;
@@ -9029,8 +8930,8 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   width:auto;
   aspect-ratio:919 / 1706;
   display:block;
-  transform-origin:50% 92%;
-  animation:medstepMascotFloatVisible 3.6s ease-in-out infinite;
+  transform-origin:56% 27%;
+  animation:medstepMascotIdle 3.8s ease-in-out infinite;
   will-change:transform;
 }
 #medstepGuideToggle .medstep-mascot-art .medstep-guide-mascot{
@@ -9045,40 +8946,45 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   position:absolute;
   z-index:2;
   display:block;
-  width:5.1%;
+  width:5%;
   height:2.7%;
+  margin:0;
   border:0;
-  border-radius:48% 48% 52% 52%;
+  border-radius:50%;
   background:#f2b99f;
   box-shadow:inset 0 -1px 1px rgba(128,76,58,.2);
   opacity:0;
-  pointer-events:none;
+  transform:scaleY(.05);
   transform-origin:center;
+  pointer-events:none;
 }
 #medstepGuideToggle .medstep-mascot-art .medstep-mascot-eyelid-left{
-  left:53.25%;
-  top:23.95%;
+  left:53.2%;
+  top:23.9%;
 }
 #medstepGuideToggle .medstep-mascot-art .medstep-mascot-eyelid-right{
-  left:67.85%;
+  left:67.8%;
   top:26.25%;
 }
 #medstepGuideToggle.medstep-mascot-blinking .medstep-mascot-eyelid{
   opacity:1;
-  transform:scaleY(1);
   border-bottom:1.5px solid #bd806c;
-  animation:medstepMascotBlink .14s ease-in-out;
+  animation:medstepMascotBlink .18s ease-in-out both;
 }
-@keyframes medstepMascotFloatVisible{
+@keyframes medstepMascotBlink{
+  0%,100%{transform:scaleY(.05)}
+  45%,65%{transform:scaleY(1)}
+}
+@keyframes medstepMascotIdle{
   0%,100%{transform:translate3d(0,0,0) rotate(0deg)}
-  50%{transform:translate3d(0,-7px,0) rotate(-1deg)}
+  50%{transform:translate3d(0,-6px,0) rotate(-.55deg)}
 }
 @media(prefers-reduced-motion:reduce){
   #medstepGuideToggle .medstep-mascot-art{
-    animation:medstepMascotFloatReduced 5s ease-in-out infinite;
+    animation:medstepMascotIdleReduced 5s ease-in-out infinite;
   }
 }
-@keyframes medstepMascotFloatReduced{
+@keyframes medstepMascotIdleReduced{
   0%,100%{transform:translate3d(0,0,0)}
   50%{transform:translate3d(0,-2px,0)}
 }
