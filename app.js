@@ -472,28 +472,7 @@ function formatReviewDue(dateValue) {
 // القاموس الطبي
 // =====================================
 
-const medicalDictionary = {
-  "dyspnea": {
-    ar: "زلة تنفسية / ضيق في التنفس",
-    root: "Dys- (صعب/مضطرب) + -pnea (تنفس)"
-  },
-  "tachycardia": {
-    ar: "تسرّع القلب",
-    root: "Tachy- (سريع) + cardi- (قلب) + -ia (حالة)"
-  },
-  "bradycardia": {
-    ar: "بطء القلب",
-    root: "Brady- (بطيء) + cardi- (قلب) + -ia (حالة)"
-  },
-  "hypertension": {
-    ar: "فرط ضغط الدم",
-    root: "Hyper- (مفرط) + tension (ضغط)"
-  },
-  "hypotension": {
-    ar: "انخفاض ضغط الدم",
-    root: "Hypo- (منخفض) + tension (ضغط)"
-  }
-};
+
 
 // =====================================
 // أدوات عامة
@@ -2476,35 +2455,6 @@ document.addEventListener("keydown", event => {
 // الترجمة الطبية
 // =====================================
 
-function findDictionaryMatch(term, dir) {
-  const normalized = term.toLowerCase().trim();
-
-  if (
-    dir === "en|ar" &&
-    medicalDictionary[normalized]
-  ) {
-    return {
-      term,
-      ...medicalDictionary[normalized]
-    };
-  }
-
-  if (dir === "ar|en") {
-    const entry = Object.entries(medicalDictionary)
-      .find(([, val]) =>
-        val.ar.toLowerCase().includes(normalized)
-      );
-
-    if (entry) {
-      return {
-        term: entry[0],
-        ...entry[1]
-      };
-    }
-  }
-
-  return null;
-}
 
 let translatorSessionHistory = [];
 
