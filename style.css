@@ -9142,3 +9142,31 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   .top-header .top-header-action { padding-inline: 6px !important; font-size: .66rem !important; }
   .top-header .settings-header-btn span { display: none !important; }
 }
+
+@media (max-width: 360px) {
+  .top-header {
+    gap: 4px !important;
+    padding-inline: 6px !important;
+  }
+  .top-header .medstep-name {
+    font-size: 1.08rem !important;
+    letter-spacing: -.04em !important;
+  }
+  .top-header .header-actions {
+    gap: 3px !important;
+  }
+  .top-header .top-header-action {
+    gap: 3px !important;
+    padding-inline: 4px !important;
+    font-size: .61rem !important;
+  }
+  .top-header .top-header-action svg {
+    width: 14px !important;
+    height: 14px !important;
+    flex-basis: 14px !important;
+  }
+  .top-header .btn-review span,
+  .top-header .medstep-ai-launch-btn span {
+    letter-spacing: -.02em;
+  }
+}
