@@ -36,7 +36,17 @@ The following function names and behaviors were confirmed in the current develop
 
 Important: in exam mode, answer confirmation does not reveal correctness in the UI. The mascot must not reveal the answer either. For exam mode, keep `thinking` on confirmation and only use a result state after the quiz is finished.
 
-The regular flashcard review flow includes `startReview()` and `renderReviewCard()`. The full answer-rating handlers still need a focused inspection before mapping correct/again/hard/easy outcomes. Do not guess those hook names.
+The regular flashcard review flow was also inspected:
+
+| Function | Verified behavior | Future state/event |
+|---|---|---|
+| `startReview()` | Opens review section, prepares due-card queue, initializes session, renders first card | `thinking` |
+| `revealReviewAnswer()` | Reveals the current card answer | `explaining` |
+| `rateCard(ratingValue)` | Applies FSRS rating, saves the updated card, advances the queue | `retry` for Again; restrained `thinking` for Hard; brief `success` for Good/Easy, then return to `thinking` |
+| `renderReviewCard()` | Renders active card or completion screen when queue is empty | Keep current context; completion can play a short `success` |
+| `endReview()` | Hides review section and clears session state | Return to view-derived state / `idle` |
+
+Important: FSRS ratings are the learner's self-assessment of recall, not an independently verified answer key. Therefore, use a gentle feedback motion rather than presenting Good/Easy as a correctness judgment.
 
 ## 3. State priority and return rules
 
@@ -74,7 +84,7 @@ Do not add these calls until the visual rig exists and the state interface is im
 
 ## 6. Remaining source inspection before wiring
 
-Before connecting flashcard-review feedback, inspect the exact functions that reveal an answer and record the user's rating. Confirm how each rating maps to the existing FSRS scheduling logic; do not infer success/retry semantics from CSS classes or labels alone.
+The key review and quiz hooks are now identified. Before wiring them, confirm whether the final review-session completion state should use the same positive gesture as a correct quiz answer or a distinct completion pose. No rating or quiz behavior should be changed as part of the mascot integration.
 
 ## 7. Current implementation boundary
 
@@ -82,6 +92,7 @@ Completed now:
 - Audited the current guide view mapping.
 - Confirmed the existing blink scheduler and its initialization.
 - Confirmed the quiz lifecycle hook names and training/exam distinction.
+- Inspected the flashcard review reveal and FSRS rating functions.
 - Documented a state priority and safe event contract.
 
 Not done yet:
