@@ -2506,106 +2506,81 @@ function findDictionaryMatch(term, dir) {
   return null;
 }
 
+let translatorSessionHistory = [];
+
+function renderTranslatorDictionary() {
+  const list = document.getElementById("translatorDictionaryList");
+  const search = document.getElementById("translatorDictionarySearch");
+  if (!list) return;
+  const query = (search?.value || "").trim().toLowerCase();
+  const entries = Object.entries(medicalDictionary).filter(([term, item]) =>
+    !query || term.includes(query) || item.ar.toLowerCase().includes(query) || item.root.toLowerCase().includes(query)
+  );
+  list.innerHTML = entries.length ? entries.map(([term, item]) =>
+    `<div class="translator-dictionary-item"><strong>${escapeHTML(term)}</strong><span>${escapeHTML(item.ar)}</span></div>`
+  ).join("") : '<span class="translator-input-hint">ما لقينا نتائج مطابقة ضمن القاموس الحالي.</span>';
+}
+
+function renderTranslatorHistory() {
+  const list = document.getElementById("translatorHistoryList");
+  if (!list) return;
+  list.innerHTML = translatorSessionHistory.length ? translatorSessionHistory.map(item =>
+    `<div class="translator-history-item"><strong>${escapeHTML(item.source)}</strong><span>${escapeHTML(item.translated)}</span></div>`
+  ).join("") : '<span class="translator-input-hint">لا توجد ترجمات بعد.</span>';
+}
+
+function updateTranslatorPanels(source, translated, dictionaryMatch) {
+  const compare = document.getElementById("translatorCompare");
+  const explain = document.getElementById("translatorExplain");
+  if (compare) compare.innerHTML = `<div><small>النص الأصلي</small>${escapeHTML(source)}</div><div><small>النص المترجم</small>${escapeHTML(translated)}</div>`;
+  if (explain) explain.textContent = dictionaryMatch
+    ? dictionaryMatch.root
+    : "لا يتوفر شرح موثوق لهذا المصطلح ضمن القاموس الحالي. الترجمة العامة لا تكفي وحدها لشرح المعنى الطبي.";
+  translatorSessionHistory.unshift({ source, translated });
+  translatorSessionHistory = translatorSessionHistory.slice(0, 12);
+  renderTranslatorHistory();
+}
+
 async function translateMedicalTerm() {
   const inputEl = document.getElementById("medicalTermInput");
   const resultEl = document.getElementById("translationResult");
   const dirEl = document.getElementById("translateDirection");
-
   if (!inputEl || !resultEl || !dirEl) return;
 
   const term = inputEl.value.trim();
   const dir = dirEl.value;
-
   if (!term) {
-    resultEl.innerHTML = `
-      <span style="color:#f87171;">
-        أدخل مصطلحاً.
-      </span>
-    `;
-
+    resultEl.textContent = "أدخل مصطلحاً أو نصاً أولاً.";
     return;
   }
 
   const dictMatch = findDictionaryMatch(term, dir);
-
   if (dictMatch) {
-    resultEl.innerHTML = `
-      <div>
-        <strong>المصطلح:</strong>
-        ${escapeHTML(dictMatch.term)}
-      </div>
-
-      <div>
-        <strong>الترجمة:</strong>
-        <span style="color:#c084fc;">
-          ${escapeHTML(dictMatch.ar)}
-        </span>
-      </div>
-
-      <div style="
-        font-size:12px;
-        color:var(--text-muted);
-        margin-top:4px;
-      ">
-        <strong>التحليل:</strong>
-        ${escapeHTML(dictMatch.root)}
-      </div>
-    `;
-
+    const translated = dir === "ar|en" ? dictMatch.term : dictMatch.ar;
+    resultEl.innerHTML = `<div><strong>الأصلي:</strong> ${escapeHTML(term)}</div><div><strong>الترجمة:</strong> <span>${escapeHTML(translated)}</span></div>`;
+    updateTranslatorPanels(term, translated, dictMatch);
     return;
   }
 
-  resultEl.innerHTML = `
-    <span style="color:var(--text-muted);">
-      جاري الترجمة...
-    </span>
-  `;
-
+  resultEl.textContent = "جاري الترجمة...";
   try {
     const [fromLang, toLang] = dir.split("|");
-
-    const res = await fetch(
-      `https://api.mymemory.translated.net/get?q=${encodeURIComponent(term)}&langpair=${encodeURIComponent(fromLang)}|${encodeURIComponent(toLang)}`
-    );
-
-    if (!res.ok) {
-      throw new Error("Network response error");
-    }
-
+    const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(term)}&langpair=${encodeURIComponent(fromLang)}|${encodeURIComponent(toLang)}`);
+    if (!res.ok) throw new Error("Translation service unavailable");
     const data = await res.json();
-
     const translated = data?.responseData?.translatedText;
-
-    if (translated) {
-      resultEl.innerHTML = `
-        <div>
-          <strong>الأصلي:</strong>
-          ${escapeHTML(term)}
-        </div>
-
-        <div>
-          <strong>الترجمة:</strong>
-          <span style="color:#c084fc;">
-            ${escapeHTML(translated)}
-          </span>
-        </div>
-      `;
-    } else {
-      resultEl.innerHTML = `
-        <span style="color:#f87171;">
-          تعذرت الترجمة.
-        </span>
-      `;
-    }
-
-  } catch (e) {
-    resultEl.innerHTML = `
-      <span style="color:#f87171;">
-        لا يوجد اتصال أو تعذّر الوصول لخدمة الترجمة.
-      </span>
-    `;
+    if (!translated) throw new Error("No translation returned");
+    resultEl.innerHTML = `<div><strong>الأصلي:</strong> ${escapeHTML(term)}</div><div><strong>الترجمة:</strong> <span>${escapeHTML(translated)}</span></div>`;
+    updateTranslatorPanels(term, translated, null);
+  } catch (error) {
+    resultEl.textContent = "تعذرت الترجمة حالياً. تحقق من الاتصال وحاول مرة أخرى.";
   }
 }
+
+document.addEventListener("DOMContentLoaded", () => {
+  renderTranslatorDictionary();
+  renderTranslatorHistory();
+});
 
 // =====================================
 // استخراج النص من ملفات PDF
