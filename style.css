@@ -9598,3 +9598,27 @@ html body .app-container > header.top-header.card-panel > .header-actions {
 .translator-compare-grid small { display:block; margin-bottom:5px; color:var(--text-muted); }
 .translator-explanation { padding:10px; border-radius:10px; background:var(--bg-soft); line-height:1.7; font-size:.85rem; }
 @media(max-width:680px){.translator-tools-grid,.translator-compare-grid{grid-template-columns:1fr}}
+
+
+/* Keep optional translator tools tucked away until requested. */
+.translator-hero-compact { padding: 12px 16px; gap: 11px; border-radius: 15px; }
+.translator-hero-compact .translator-hero-icon { width: 42px; height: 42px; border-radius: 12px; }
+.translator-hero-compact .translator-hero-icon svg { width: 22px; height: 22px; }
+.translator-hero-compact .translator-hero-copy { gap: 2px; }
+.translator-hero-compact .translator-hero-copy h2 { font-size: 1.22rem; }
+.translator-hero-compact .translator-hero-copy p { font-size: .8rem; line-height: 1.45; }
+.translator-hero-compact .translator-hero-tag { padding: 6px 9px; font-size: .7rem; }
+.translator-tools-grid { grid-template-columns:1fr; gap:9px; }
+.translator-collapsible { padding:0; overflow:hidden; }
+.translator-collapsible summary { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 15px; cursor:pointer; list-style:none; font-weight:750; font-size:.9rem; }
+.translator-collapsible summary::-webkit-details-marker { display:none; }
+.translator-collapsible summary::after { content:"+"; color:var(--accent); font-size:1.2rem; line-height:1; }
+.translator-collapsible[open] summary::after { content:"−"; }
+.translator-toggle-hint { margin-inline-start:auto; color:var(--text-muted); font-size:.72rem; font-weight:500; }
+.translator-collapsible > p { margin:0; padding:0 15px 8px; }
+.translator-collapsible .translator-history-list,.translator-collapsible .translator-compare-grid { margin:0; padding:0 15px 14px; }
+.translator-history-list { max-height:230px; overflow:auto; }
+@media(max-width:680px) {
+ .translator-hero-compact { padding:11px 12px; }
+ .translator-hero-compact .translator-hero-tag { margin-inline-start:0; }
+}
