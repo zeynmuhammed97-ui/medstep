@@ -9559,3 +9559,42 @@ html body .app-container > header.top-header.card-panel > .header-actions {
   .translator-shortcut { width: 100%; text-align: center; }
   .translator-output-status { display: none; }
 }
+
+
+/* Translator compact layout refinement */
+.translator-page-view { max-width: 900px; gap: 12px; }
+.translator-hero { padding: 16px 20px; gap: 13px; border-radius: 17px; }
+.translator-hero-icon { width: 48px; height: 48px; border-radius: 14px; }
+.translator-hero-icon svg { width: 24px; height: 24px; }
+.translator-hero-copy h2 { font-size: 1.35rem; }
+.translator-hero-copy p { font-size: .86rem; line-height: 1.55; }
+.translator-workspace-card,.translator-output-card { gap: 13px; padding: 16px 18px; border-radius: 16px; }
+.translator-workspace-heading h3,.translator-output-heading h3 { font-size: 1rem; }
+.translator-heading-mark { width: 36px; height: 36px; border-radius: 11px; }
+.translator-language-row { gap: 12px; }
+.translator-input-field textarea { min-height: 104px; padding: 11px 13px; border-radius: 11px; }
+.translator-submit-button { min-height: 40px; min-width: 150px; }
+.translator-output-heading { padding-bottom: 9px; }
+.translator-result { min-height: 56px; padding: 10px 12px; }
+.translator-empty-state { min-height: 65px; gap: 4px; }
+.translator-empty-icon { width: 32px; height: 32px; border-radius: 10px; }
+.translator-empty-icon svg { width: 17px; height: 17px; }
+@media (max-width: 680px) {
+ .translator-page-view { gap: 10px; }
+ .translator-hero { padding: 14px; gap: 10px; }
+ .translator-workspace-card,.translator-output-card { padding: 13px; gap: 11px; }
+ .translator-input-field textarea { min-height: 96px; }
+}
+.translator-tools-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.translator-tool-card { min-width:0; padding:14px; border:1px solid var(--panel-border); border-radius:15px; background:var(--panel-bg); }
+.translator-tool-card h3 { margin:0 0 9px; font-size:.98rem; }
+.translator-tool-card p { color:var(--text-muted); font-size:.8rem; line-height:1.65; }
+.translator-tool-card input { width:100%; min-width:0; padding:10px 11px; border:1px solid var(--panel-border); border-radius:10px; background:var(--bg-soft); color:var(--text-main); font:inherit; }
+.translator-dictionary-list,.translator-history-list { display:grid; gap:7px; margin-top:10px; }
+.translator-dictionary-item,.translator-history-item { padding:9px 10px; border-radius:10px; background:var(--bg-soft); font-size:.82rem; }
+.translator-dictionary-item strong,.translator-history-item strong { display:block; margin-bottom:3px; }
+.translator-compare-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
+.translator-compare-grid > div { min-width:0; padding:10px; border-radius:10px; background:var(--bg-soft); overflow-wrap:anywhere; }
+.translator-compare-grid small { display:block; margin-bottom:5px; color:var(--text-muted); }
+.translator-explanation { padding:10px; border-radius:10px; background:var(--bg-soft); line-height:1.7; font-size:.85rem; }
+@media(max-width:680px){.translator-tools-grid,.translator-compare-grid{grid-template-columns:1fr}}
