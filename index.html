@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261207-translator-design2" />
+  <link rel="stylesheet" href="style.css?v=20261207-translator-tools3" />
 </head>
 <body>
 <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
@@ -360,6 +360,27 @@
               <span class="translator-output-status"><span></span> النتيجة تظهر هنا</span>
             </div>
             <div id="translationResult" class="translation-box translator-result" aria-live="polite" aria-atomic="true"><div class="translator-empty-state"><span class="translator-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></span><strong>بانتظار النص المراد ترجمته</strong><span>ستظهر الترجمة والتحليل في هذه المساحة بعد بدء العملية.</span></div></div>
+          </section>
+
+          <section class="translator-tools-grid" aria-label="أدوات المترجم الإضافية">
+            <div class="translator-tool-card">
+              <h3>القاموس الطبي</h3>
+              <input id="translatorDictionarySearch" type="search" placeholder="ابحث عن مصطلح طبي..." oninput="renderTranslatorDictionary()" aria-label="البحث في القاموس الطبي">
+              <div id="translatorDictionaryList" class="translator-dictionary-list"></div>
+            </div>
+            <div class="translator-tool-card">
+              <h3>سجل الترجمة</h3>
+              <p>يحفظ الترجمات خلال جلسة الصفحة الحالية فقط.</p>
+              <div id="translatorHistoryList" class="translator-history-list"><span class="translator-input-hint">لا توجد ترجمات بعد.</span></div>
+            </div>
+            <div class="translator-tool-card">
+              <h3>مقارنة النص والترجمة</h3>
+              <div id="translatorCompare" class="translator-compare-grid"><div><small>النص الأصلي</small>بانتظار الترجمة</div><div><small>النص المترجم</small>بانتظار الترجمة</div></div>
+            </div>
+            <div class="translator-tool-card">
+              <h3>شرح المصطلح</h3>
+              <div id="translatorExplain" class="translator-explanation">سيظهر شرح جذور المصطلح عند توفره في القاموس الطبي.</div>
+            </div>
           </section>
         </div>
         <div id="cardsView" class="app-view">
@@ -840,7 +861,7 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261207-translator-design2"></script>
+  <script src="app.js?v=20261207-translator-tools3"></script>
   <script src="medstep-ai-engine.js?v=20261206-extract1"></script>
   <script src="medstep-ai-layout-engine.js?v=20261204-05"></script>
   <script src="smart-planner.js?v=20261205-schedule-fix1"></script>
