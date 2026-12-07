@@ -9263,3 +9263,46 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
     flex-basis: 17px !important;
   }
 }
+
+
+/* Floating header controls: remove the shared bar and let each icon float on its own. */
+.top-header.card-panel {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.top-header .top-header-action,
+.top-header .btn-review,
+.top-header .medstep-ai-launch-btn,
+.top-header .main-navigation-toggle,
+.top-header .settings-header-btn {
+  background: var(--surface, rgba(255,255,255,.92)) !important;
+  border: 1px solid rgba(105, 112, 140, .12) !important;
+  border-radius: 50% !important;
+  box-shadow: 0 3px 10px rgba(35, 42, 65, .10), 0 1px 2px rgba(35, 42, 65, .06) !important;
+  color: var(--text-primary, #344054) !important;
+  transform: none !important;
+}
+.top-header .top-header-action:hover,
+.top-header .top-header-action:focus-visible,
+.top-header .btn-review:hover,
+.top-header .medstep-ai-launch-btn:hover,
+.top-header .main-navigation-toggle:hover,
+.top-header .settings-header-btn:hover {
+  background: var(--surface, #fff) !important;
+  border-color: rgba(113, 105, 168, .28) !important;
+  box-shadow: 0 5px 14px rgba(35, 42, 65, .14) !important;
+  color: var(--accent-purple, #7169a8) !important;
+  transform: translateY(-2px) !important;
+}
+.top-header .top-header-action:active,
+.top-header .btn-review:active,
+.top-header .medstep-ai-launch-btn:active,
+.top-header .main-navigation-toggle:active,
+.top-header .settings-header-btn:active {
+  transform: translateY(0) scale(.96) !important;
+  box-shadow: 0 2px 5px rgba(35, 42, 65, .10) !important;
+}
