@@ -9114,3 +9114,5 @@ header.top-header::after,
   stroke-linecap: round !important;
   stroke-linejoin: round !important;
 }
+
+.top-header .top-header-action { color: var(--text-main) !important; }
