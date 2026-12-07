@@ -9024,3 +9024,77 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
     height: 138px !important;
   }
 }
+
+
+/* Main-site header correction: remove the entire shared panel, not just button borders. */
+.app-container > header.top-header,
+header.top-header.card-panel,
+.top-header.card-panel {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 5px 0 !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+header.top-header::before,
+header.top-header::after,
+.top-header.card-panel::before,
+.top-header.card-panel::after {
+  content: none !important;
+  display: none !important;
+}
+.top-header .brand-kicker { display: none !important; }
+.top-header .header-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+}
+.top-header .icon-btn,
+.top-header .btn-review,
+.top-header .medstep-ai-launch-btn {
+  width: 38px !important;
+  min-width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+  border: 1px solid rgba(105,112,140,.12) !important;
+  border-radius: 50% !important;
+  background: rgba(255,255,255,.92) !important;
+  box-shadow: 0 3px 10px rgba(35,42,65,.10), 0 1px 2px rgba(35,42,65,.06) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: var(--text-main) !important;
+}
+.top-header .btn-review,
+.top-header .medstep-ai-launch-btn {
+  font-size: 0 !important;
+  color: transparent !important;
+}
+.top-header .btn-review::before { content: "↻"; font-size: 19px; color: var(--text-main); }
+.top-header .medstep-ai-launch-btn::before { content: "✦"; font-size: 19px; color: var(--text-main); }
+.top-header .icon-btn svg { width: 18px !important; height: 18px !important; }
+@media(max-width:700px) {
+  .top-header .icon-btn,
+  .top-header .btn-review,
+  .top-header .medstep-ai-launch-btn {
+    width: 36px !important; min-width: 36px !important;
+    height: 36px !important; min-height: 36px !important;
+  }
+}
+@media(max-width:390px) {
+  .top-header .icon-btn,
+  .top-header .btn-review,
+  .top-header .medstep-ai-launch-btn {
+    width: 33px !important; min-width: 33px !important;
+    height: 33px !important; min-height: 33px !important;
+  }
+}
