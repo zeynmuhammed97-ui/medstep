@@ -9024,3 +9024,314 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
     height: 138px !important;
   }
 }
+
+
+/* =========================================
+   MedStep compact top header — preview branch
+   Keep the existing palette and action handlers.
+   ========================================= */
+.top-header {
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  width: 100% !important;
+  min-height: 76px !important;
+  padding: 10px 18px !important;
+  border-radius: 16px !important;
+}
+.top-header .brand-block {
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+}
+.top-header .brand-title {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 1px !important;
+}
+.top-header .medstep-name {
+  margin: 0 !important;
+  font-size: clamp(1.45rem, 2.2vw, 1.9rem) !important;
+  line-height: 1.05 !important;
+}
+.top-header .brand-kicker {
+  margin: 0 !important;
+  font-size: .58rem !important;
+  letter-spacing: .12em !important;
+}
+.top-header .header-actions {
+  display: flex !important;
+  flex: 0 1 auto !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  flex-wrap: nowrap !important;
+  width: auto !important;
+  gap: 8px !important;
+  margin-inline-start: auto !important;
+}
+.top-header .top-header-action {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  min-height: 38px !important;
+  padding: 7px 11px !important;
+  border-radius: 10px !important;
+  font-size: .82rem !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  text-decoration: none !important;
+}
+.top-header .top-header-action svg {
+  display: block !important;
+  width: 17px !important;
+  height: 17px !important;
+  flex: 0 0 17px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.8 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+.top-header .main-navigation-toggle {
+  width: auto !important;
+  height: auto !important;
+}
+.top-header .settings-header-btn {
+  width: auto !important;
+  height: auto !important;
+}
+.top-header .btn-review,
+.top-header .medstep-ai-launch-btn {
+  min-height: 38px !important;
+  box-shadow: none !important;
+}
+.top-header .medstep-ai-launch-btn {
+  border: 1px solid rgba(255,255,255,.3) !important;
+}
+@media (max-width: 700px) {
+  .top-header {
+    min-height: 64px !important;
+    padding: 8px 10px !important;
+    gap: 8px !important;
+  }
+  .top-header .brand-kicker { display: none !important; }
+  .top-header .medstep-name { font-size: 1.35rem !important; }
+  .top-header .header-actions { gap: 5px !important; }
+  .top-header .top-header-action {
+    min-height: 36px !important;
+    padding: 6px 8px !important;
+    gap: 5px !important;
+    font-size: .72rem !important;
+  }
+  .top-header .top-header-action svg {
+    width: 16px !important;
+    height: 16px !important;
+    flex-basis: 16px !important;
+  }
+  .top-header .main-navigation-toggle { display: none !important; }
+}
+@media (max-width: 390px) {
+  .top-header { padding-inline: 8px !important; gap: 5px !important; }
+  .top-header .medstep-name { font-size: 1.2rem !important; }
+  .top-header .top-header-action { padding-inline: 6px !important; font-size: .66rem !important; }
+  .top-header .settings-header-btn span { display: none !important; }
+}
+
+@media (max-width: 360px) {
+  .top-header {
+    gap: 4px !important;
+    padding-inline: 6px !important;
+  }
+  .top-header .medstep-name {
+    font-size: 1.08rem !important;
+    letter-spacing: -.04em !important;
+  }
+  .top-header .header-actions {
+    gap: 3px !important;
+  }
+  .top-header .top-header-action {
+    gap: 3px !important;
+    padding-inline: 4px !important;
+    font-size: .61rem !important;
+  }
+  .top-header .top-header-action svg {
+    width: 14px !important;
+    height: 14px !important;
+    flex-basis: 14px !important;
+  }
+  .top-header .btn-review span,
+  .top-header .medstep-ai-launch-btn span {
+    letter-spacing: -.02em;
+  }
+}
+
+
+/* Refined minimal header: compact icon controls, no heavy rectangular chrome. */
+.top-header.card-panel {
+  min-height: 58px !important;
+  padding: 5px 8px !important;
+  gap: 12px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.top-header .medstep-name {
+  font-size: clamp(1.3rem, 2vw, 1.65rem) !important;
+}
+.top-header .brand-kicker { display: none !important; }
+.top-header .header-actions {
+  gap: 7px !important;
+}
+.top-header .top-header-action,
+.top-header .btn-review,
+.top-header .medstep-ai-launch-btn,
+.top-header .main-navigation-toggle,
+.top-header .settings-header-btn {
+  width: 38px !important;
+  min-width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-primary, #344054) !important;
+  transition: background-color .18s ease, color .18s ease, transform .18s ease !important;
+}
+.top-header .top-header-action span { display: none !important; }
+.top-header .top-header-action svg {
+  width: 19px !important;
+  height: 19px !important;
+  flex: 0 0 19px !important;
+  stroke-width: 1.75 !important;
+}
+.top-header .top-header-action:hover,
+.top-header .top-header-action:focus-visible {
+  background: rgba(110, 105, 160, .10) !important;
+  color: var(--accent-purple, #7169a8) !important;
+  transform: translateY(-1px);
+}
+.top-header .top-header-action:focus-visible {
+  outline: 2px solid var(--accent-purple, #7169a8) !important;
+  outline-offset: 2px !important;
+}
+.top-header .medstep-ai-launch-btn {
+  color: var(--accent-purple, #7169a8) !important;
+}
+@media (max-width: 700px) {
+  .top-header.card-panel {
+    min-height: 52px !important;
+    padding: 4px 5px !important;
+    gap: 7px !important;
+  }
+  .top-header .header-actions { gap: 4px !important; }
+  .top-header .top-header-action,
+  .top-header .btn-review,
+  .top-header .medstep-ai-launch-btn,
+  .top-header .main-navigation-toggle,
+  .top-header .settings-header-btn {
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+  }
+  .top-header .main-navigation-toggle { display: inline-flex !important; }
+}
+@media (max-width: 390px) {
+  .top-header .top-header-action,
+  .top-header .btn-review,
+  .top-header .medstep-ai-launch-btn,
+  .top-header .main-navigation-toggle,
+  .top-header .settings-header-btn {
+    width: 33px !important;
+    min-width: 33px !important;
+    height: 33px !important;
+    min-height: 33px !important;
+  }
+  .top-header .top-header-action svg {
+    width: 17px !important;
+    height: 17px !important;
+    flex-basis: 17px !important;
+  }
+}
+
+
+/* Floating header controls: remove the shared bar and let each icon float on its own. */
+.top-header.card-panel {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.top-header .top-header-action,
+.top-header .btn-review,
+.top-header .medstep-ai-launch-btn,
+.top-header .main-navigation-toggle,
+.top-header .settings-header-btn {
+  background: var(--surface, rgba(255,255,255,.92)) !important;
+  border: 1px solid rgba(105, 112, 140, .12) !important;
+  border-radius: 50% !important;
+  box-shadow: 0 3px 10px rgba(35, 42, 65, .10), 0 1px 2px rgba(35, 42, 65, .06) !important;
+  color: var(--text-primary, #344054) !important;
+  transform: none !important;
+}
+.top-header .top-header-action:hover,
+.top-header .top-header-action:focus-visible,
+.top-header .btn-review:hover,
+.top-header .medstep-ai-launch-btn:hover,
+.top-header .main-navigation-toggle:hover,
+.top-header .settings-header-btn:hover {
+  background: var(--surface, #fff) !important;
+  border-color: rgba(113, 105, 168, .28) !important;
+  box-shadow: 0 5px 14px rgba(35, 42, 65, .14) !important;
+  color: var(--accent-purple, #7169a8) !important;
+  transform: translateY(-2px) !important;
+}
+.top-header .top-header-action:active,
+.top-header .btn-review:active,
+.top-header .medstep-ai-launch-btn:active,
+.top-header .main-navigation-toggle:active,
+.top-header .settings-header-btn:active {
+  transform: translateY(0) scale(.96) !important;
+  box-shadow: 0 2px 5px rgba(35, 42, 65, .10) !important;
+}
+
+
+/* Final override: the top bar itself must be invisible; show only wordmark and floating actions. */
+.app-container > header.top-header,
+.app-container > .top-header.card-panel,
+.top-header.card-panel {
+  display: flex !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 5px 0 !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+.app-container > header.top-header::before,
+.app-container > header.top-header::after,
+.top-header.card-panel::before,
+.top-header.card-panel::after {
+  content: none !important;
+  display: none !important;
+}
+.top-header .brand-kicker { display: none !important; }
