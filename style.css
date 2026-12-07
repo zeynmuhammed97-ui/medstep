@@ -9098,3 +9098,19 @@ header.top-header::after,
     height: 33px !important; min-height: 33px !important;
   }
 }
+
+
+/* Agreed header markup: retain the original SVG icons, hide labels, and keep controls independent. */
+.top-header .top-header-action span { display: none !important; }
+.top-header .btn-review::before,
+.top-header .medstep-ai-launch-btn::before { content: none !important; display: none !important; }
+.top-header .top-header-action svg {
+  display: block !important;
+  width: 18px !important;
+  height: 18px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.8 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
