@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261207-translator-page1" />
+  <link rel="stylesheet" href="style.css?v=20261207-translator-design2" />
 </head>
 <body>
 <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
@@ -317,27 +317,49 @@
         </div>
         <div id="translatorView" class="app-view translator-page-view">
           <div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"></path><path d="M5 9v11h14V9"></path><path d="M9 20v-6h6v6"></path></svg><span>الرئيسية</span></button></div>
-          <section class="card-panel translator-page-panel" aria-labelledby="translatorPageTitle">
-            <div class="translator-page-intro">
-              <span class="translator-page-kicker">MEDSTEP · MEDICAL TRANSLATOR</span>
+
+          <section class="translator-hero" aria-labelledby="translatorPageTitle">
+            <div class="translator-hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 8 6 8"/><path d="m4 14 6-8 2-2"/><path d="M2 5h12"/><path d="M12 19h10"/><path d="m16 5 5 14"/></svg></div>
+            <div class="translator-hero-copy">
+              <span class="translator-page-kicker">MEDSTEP · MEDICAL TOOLS</span>
               <h2 id="translatorPageTitle">المترجم الطبي</h2>
-              <p>ترجم المصطلحات الطبية وتعرّف إلى معناها باللغة التي تختارها.</p>
+              <p>ترجمة المصطلحات والنصوص الطبية بواجهة واضحة تساعدك على الفهم والمراجعة.</p>
             </div>
-            <div class="translator-page-workspace">
-              <div class="field-group">
+            <span class="translator-hero-tag"><span></span> أداة دراسية</span>
+          </section>
+
+          <section class="translator-workspace-card" aria-label="أداة الترجمة الطبية">
+            <div class="translator-workspace-heading">
+              <div><h3>ابدأ الترجمة</h3><p>أدخل المصطلح أو النص الذي تريد ترجمته.</p></div>
+              <span class="translator-heading-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></span>
+            </div>
+            <div class="translator-language-row">
+              <div class="field-group translator-language-field">
                 <label for="translateDirection">اتجاه الترجمة</label>
                 <select id="translateDirection">
-                  <option value="en|ar">إنجليزي ← عربي</option>
-                  <option value="ar|en">عربي ← إنجليزي</option>
+                  <option value="en|ar">الإنجليزية إلى العربية</option>
+                  <option value="ar|en">العربية إلى الإنجليزية</option>
                 </select>
               </div>
-              <div class="field-group">
-                <label for="medicalTermInput">المصطلح الطبي</label>
-                <input type="text" id="medicalTermInput" placeholder="مثال: dyspnea أو تسرّع القلب..." onkeydown="if(event.key==='Enter'){event.preventDefault();translateMedicalTerm();}" />
-              </div>
-              <button type="button" class="btn btn-primary translator-submit-button" onclick="translateMedicalTerm()">ترجمة وتحليل</button>
-              <div id="translationResult" class="translation-box translator-result" aria-live="polite">أدخل مصطلحاً للبحث في القاموس الطبي أو الترجمة الفورية.</div>
+              <div class="translator-language-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg><span>راجع المصطلحات المتخصصة عند الحاجة</span></div>
             </div>
+            <div class="field-group translator-input-field">
+              <label for="medicalTermInput">النص الطبي</label>
+              <textarea id="medicalTermInput" rows="5" placeholder="اكتب مصطلحاً أو فقرة طبية هنا..." onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();translateMedicalTerm();}"></textarea>
+              <span class="translator-input-hint">يمكنك إدخال مصطلح منفرد أو نص أطول</span>
+            </div>
+            <div class="translator-action-row">
+              <button type="button" class="btn btn-primary translator-submit-button" onclick="translateMedicalTerm()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 6 8"/><path d="m4 14 6-8 2-2"/><path d="M2 5h12"/><path d="M12 19h10"/><path d="m16 5 5 14"/></svg><span>ترجمة وتحليل</span></button>
+              <span class="translator-shortcut">اختصار الترجمة: Ctrl + Enter</span>
+            </div>
+          </section>
+
+          <section class="translator-output-card" aria-labelledby="translatorOutputTitle">
+            <div class="translator-output-heading">
+              <div><span class="translator-output-eyebrow">TRANSLATION RESULT</span><h3 id="translatorOutputTitle">نتيجة الترجمة</h3></div>
+              <span class="translator-output-status"><span></span> النتيجة تظهر هنا</span>
+            </div>
+            <div id="translationResult" class="translation-box translator-result" aria-live="polite" aria-atomic="true"><div class="translator-empty-state"><span class="translator-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></span><strong>بانتظار النص المراد ترجمته</strong><span>ستظهر الترجمة والتحليل في هذه المساحة بعد بدء العملية.</span></div></div>
           </section>
         </div>
         <div id="cardsView" class="app-view">
@@ -818,7 +840,7 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261207-translator-page1"></script>
+  <script src="app.js?v=20261207-translator-design2"></script>
   <script src="medstep-ai-engine.js?v=20261206-extract1"></script>
   <script src="medstep-ai-layout-engine.js?v=20261204-05"></script>
   <script src="smart-planner.js?v=20261205-schedule-fix1"></script>
