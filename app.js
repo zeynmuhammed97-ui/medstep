@@ -6140,7 +6140,8 @@ function toggleMainNavigation(force) {
   } else {
     if (typeof force === "boolean" && force === false) return;
     document.body.classList.toggle("main-nav-collapsed");
-    if (toggle) toggle.setAttribute("aria-expanded", document.body.classList.contains("main-nav-collapsed") ? "true" : "false");
+    const isExpanded = !document.body.classList.contains("main-nav-collapsed");
+    if (toggle) toggle.setAttribute("aria-expanded", isExpanded ? "true" : "false");
   }
 }
 
