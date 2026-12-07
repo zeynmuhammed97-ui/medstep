@@ -86,19 +86,40 @@ Do not add these calls until the visual rig exists and the state interface is im
 
 The key review and quiz hooks are now identified. Before wiring them, confirm whether the final review-session completion state should use the same positive gesture as a correct quiz answer or a distinct completion pose. No rating or quiz behavior should be changed as part of the mascot integration.
 
-## 7. Current implementation boundary
+## 7. Isolated controller added
+
+Added `medstep-doctor-motion.js` on this development branch. It is a state coordinator only; it does not move or redraw the mascot.
+
+Available API:
+- `MedStepDoctor.setContext("idle" | "thinking" | "explaining")`
+- `MedStepDoctor.playFeedback("success" | "retry", optionalDurationMs)`
+- `MedStepDoctor.resetFeedback()`
+- `MedStepDoctor.getState()`
+- `MedStepDoctor.destroy()`
+
+Behavior:
+- Feedback temporarily takes priority over the page/activity context, then returns to that context.
+- Feedback duration defaults to 1100 ms and is clamped to 400–2500 ms.
+- The feedback countdown pauses while the document is hidden and resumes when visible.
+- The controller writes `data-mascot-state` to the existing guide root/toggle and emits `medstep:doctor-statechange` for a future visual rig.
+- Initialization is idempotent; it does not add a blink scheduler and does not own any CSS transforms.
+
+**Integration boundary:** the file is intentionally not referenced from `index.html` and no calls have been added to `app.js` or `medstep-site-guide.js` yet. This keeps the live site behavior unchanged until the transparent layer assets are inspected and the visual rig can consume these states.
+
+## 8. Current implementation boundary
 
 Completed now:
 - Audited the current guide view mapping.
 - Confirmed the existing blink scheduler and its initialization.
 - Confirmed the quiz lifecycle hook names and training/exam distinction.
 - Inspected the flashcard review reveal and FSRS rating functions.
-- Documented a state priority and safe event contract.
+- Documented the state priority and event contract.
+- Added the isolated state controller on the development branch.
 
 Not done yet:
-- No runtime source files changed.
-- No animation controller added.
-- No image layers added.
+- The controller is not loaded by the site and has not been exercised in the browser.
+- No animation transforms or visual layer rig have been added.
+- No image layers have been added.
 - No changes to production `main`.
 
 Reason: the original aligned transparent layers and reconstructed joint areas are prerequisites for safe, visible animation.
