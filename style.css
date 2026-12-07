@@ -9367,3 +9367,58 @@ html body .app-container > header.top-header.card-panel > .header-actions {
   border: 0 !important;
   box-shadow: none !important;
 }
+
+
+/* صفحة المترجم المستقلة — مرحلة الفصل البنيوي */
+.translator-page-view {
+  width: 100%;
+  max-width: 980px;
+  margin-inline: auto;
+}
+.translator-page-panel {
+  display: grid;
+  gap: 22px;
+}
+.translator-page-intro {
+  display: grid;
+  gap: 8px;
+  text-align: start;
+}
+.translator-page-kicker {
+  color: var(--text-muted);
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.translator-page-intro h2 {
+  margin: 0;
+  font-size: clamp(1.45rem, 3vw, 2rem);
+}
+.translator-page-intro p {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.8;
+}
+.translator-page-workspace {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+}
+.translator-page-workspace .field-group {
+  margin: 0;
+}
+.translator-submit-button {
+  min-height: 46px;
+  justify-self: start;
+  min-width: 170px;
+}
+.translator-result {
+  min-height: 100px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .translator-page-panel { padding: 16px; gap: 18px; }
+  .translator-page-workspace { gap: 13px; }
+  .translator-submit-button { width: 100%; }
+}
