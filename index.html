@@ -142,14 +142,19 @@
         </div>
       </div>
 
-      <div class="header-actions">
-        <button type="button" id="mainNavigationToggle" class="icon-btn main-navigation-toggle" onclick="toggleMainNavigation()" title="فتح القائمة" aria-label="فتح القائمة" aria-expanded="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      <div class="header-actions" aria-label="إجراءات سريعة">
+        <button type="button" id="mainNavigationToggle" class="icon-btn main-navigation-toggle top-header-action" onclick="toggleMainNavigation()" title="فتح القائمة" aria-label="فتح القائمة" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>القائمة</span>
         </button>
-        <button type="button" class="icon-btn settings-header-btn" onclick="toggleSettingsView()" title="الإعدادات" aria-label="الإعدادات">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 2h4l.6 2.4a7.8 7.8 0 0 1 1.7 1l2.3-.8 2 3.5-1.8 1.7a8 8 0 0 1 0 2l1.8 1.7-2 3.5-2.3-.8a7.8 7.8 0 0 1-1.7 1L14 20h-4l-.6-2.4a7.8 7.8 0 0 1-1.7-1l-2.3.8-2-3.5 1.8-1.7a8 8 0 0 1 0-2L3.4 8.5l2-3.5 2.3.8a7.8 7.8 0 0 1 1.7-1L10 2Z"/><circle cx="12" cy="11" r="2.5"/></svg>
-        </button><button type="button" class="btn btn-review" onclick="showAppView('home'); startReview()">مراجعة البطاقات</button>
-        <button type="button" class="btn medstep-ai-launch-btn" onclick="openMedStepAI()">MedStep AI</button>
+        <button type="button" class="icon-btn settings-header-btn top-header-action" onclick="toggleSettingsView()" title="الإعدادات" aria-label="الإعدادات">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 2h4l.6 2.4a7.8 7.8 0 0 1 1.7 1l2.3-.8 2 3.5-1.8 1.7a8 8 0 0 1 0 2l1.8 1.7-2 3.5-2.3-.8a7.8 7.8 0 0 1-1.7 1L14 20h-4l-.6-2.4a7.8 7.8 0 0 1-1.7-1l-2.3.8-2-3.5 1.8-1.7a8 8 0 0 1 0-2L3.4 8.5l2-3.5 2.3.8a7.8 7.8 0 0 1 1.7-1L10 2Z"/><circle cx="12" cy="11" r="2.5"/></svg><span>الإعدادات</span>
+        </button>
+        <button type="button" class="btn btn-review top-header-action" onclick="showAppView('home'); startReview()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/></svg><span>مراجعة البطاقات</span>
+        </button>
+        <button type="button" class="btn medstep-ai-launch-btn top-header-action" onclick="openMedStepAI()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"/><path d="m19 14 1 2.5 2 1-2 1L19 21l-1-2.5-2-1 2-1 1-2.5Z"/></svg><span>MedStep AI</span>
+        </button>
       </div>
     </header>
     <div class="workspace-layout">
