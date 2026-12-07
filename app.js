@@ -2438,60 +2438,17 @@ function endReview() {
   isRatingCard = false;
 }
 
-// =====================================
-// القائمة الجانبية
-// =====================================
-
-function toggleDrawer(forceOpen) {
-  const drawer = document.getElementById("studyDrawer");
-  const backdrop = document.getElementById("studyDrawerBackdrop");
-  if (!drawer || !backdrop) return;
-
-  const shouldOpen = typeof forceOpen === "boolean"
-    ? forceOpen
-    : !drawer.classList.contains("open");
-
-  drawer.classList.toggle("open", shouldOpen);
-  backdrop.classList.toggle("open", shouldOpen);
-}
-
-function switchTab(tab) {
-  const tabs = {
-    trans: { panel: "tabTrans", index: 0 },
-    lect: { panel: "tabLect", index: 1 }
-  };
-  const selected = tabs[tab] || tabs.trans;
-
-  document.querySelectorAll(".drawer-tab-panel")
-    .forEach(panel => panel.classList.remove("active"));
-  document.querySelectorAll(".drawer-tab-btn")
-    .forEach(button => button.classList.remove("active"));
-
-  document.getElementById(selected.panel)?.classList.add("active");
-  if (selected.index !== null) {
-    document.querySelectorAll(".drawer-tab-btn")[selected.index]
-      ?.classList.add("active");
-  }
-}
-
+// توافق مع الأزرار القديمة التي ما زالت تستدعي هذه الدالة.
 function openDrawerTab(tab) {
   if (tab === "lect") {
     showAppView("lectures");
     return;
   }
-
   if (tab === "pdf") {
     openPdfExtractor();
     return;
   }
-
-  const drawer = document.getElementById("studyDrawer");
-  const backdrop = document.getElementById("studyDrawerBackdrop");
-  if (!drawer || !backdrop) return;
-
-  switchTab(tab);
-  drawer.classList.add("open");
-  backdrop.classList.add("open");
+  if (tab === "trans") showAppView("translator");
 }
 
 function openPdfExtractor() {
@@ -6159,12 +6116,13 @@ function showAppView(viewName) {
     quizzes: document.getElementById("quizzesView"),
     focus: document.getElementById("focusView"),
     planner: document.getElementById("plannerView"),
+    translator: document.getElementById("translatorView"),
     settings: document.getElementById("settingsView")
   };
   if (!views[viewName]) return;
   if (viewName !== "stats") document.getElementById("lectureRelatedResultsPanel")?.remove();
   if (viewName !== "planner") document.getElementById("lectureRelatedTasksPanel")?.remove();
-  const animatedPageViews = new Set(["lectures", "cards", "quizzes", "focus", "planner"]);
+  const animatedPageViews = new Set(["lectures", "cards", "quizzes", "focus", "planner", "translator"]);
   Object.entries(views).forEach(([name, element]) => {
     if (!element) return;
     element.classList.remove("view-enter");
