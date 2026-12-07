@@ -9344,3 +9344,30 @@ body .app-container > header.top-header.card-panel .top-header-action {
     min-height: 16px !important;
   }
 }
+
+
+/* Tighten mobile icon cluster: no inherited margins or distributed spacing. */
+@media (max-width: 700px) {
+  body .app-container > header.top-header.card-panel .header-actions {
+    width: fit-content !important;
+    justify-content: flex-start !important;
+    column-gap: 2px !important;
+    row-gap: 0 !important;
+  }
+  body .app-container > header.top-header.card-panel .header-actions > .top-header-action {
+    margin: 0 !important;
+  }
+}
+@media (max-width: 390px) {
+  body .app-container > header.top-header.card-panel .header-actions {
+    column-gap: 1px !important;
+  }
+  body .app-container > header.top-header.card-panel .header-actions > .top-header-action {
+    flex-basis: 30px !important;
+    width: 30px !important;
+    min-width: 30px !important;
+    max-width: 30px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+  }
+}
