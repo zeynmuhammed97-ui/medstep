@@ -9116,3 +9116,116 @@ header.top-header::after,
 }
 
 .top-header .top-header-action { color: var(--text-main) !important; }
+
+
+/* Final authoritative header override — must follow all theme and card-panel rules. */
+body .app-container > header.top-header.card-panel,
+body:not(.light-mode) .app-container > header.top-header.card-panel,
+body.light-mode .app-container > header.top-header.card-panel {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 5px 0 !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+body .app-container > header.top-header.card-panel::before,
+body .app-container > header.top-header.card-panel::after {
+  content: none !important;
+  display: none !important;
+}
+body .app-container > header.top-header.card-panel .header-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+body .app-container > header.top-header.card-panel .top-header-action {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  position: relative !important;
+  display: inline-flex !important;
+  flex: 0 0 38px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 38px !important;
+  min-width: 38px !important;
+  max-width: 38px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+  border: 1px solid rgba(125,135,155,.28) !important;
+  border-radius: 50% !important;
+  background: var(--panel-bg, rgba(255,255,255,.12)) !important;
+  background-image: none !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,.12) !important;
+  color: var(--text-main, currentColor) !important;
+  font-size: 0 !important;
+  line-height: 1 !important;
+  text-indent: 0 !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+}
+body .app-container > header.top-header.card-panel .top-header-action span {
+  display: none !important;
+}
+body .app-container > header.top-header.card-panel .top-header-action::before,
+body .app-container > header.top-header.card-panel .top-header-action::after {
+  content: none !important;
+  display: none !important;
+}
+body .app-container > header.top-header.card-panel .top-header-action svg {
+  display: block !important;
+  flex: 0 0 18px !important;
+  width: 18px !important;
+  min-width: 18px !important;
+  height: 18px !important;
+  min-height: 18px !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  overflow: visible !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.8 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+body .app-container > header.top-header.card-panel .top-header-action svg path,
+body .app-container > header.top-header.card-panel .top-header-action svg circle,
+body .app-container > header.top-header.card-panel .top-header-action svg rect,
+body .app-container > header.top-header.card-panel .top-header-action svg line,
+body .app-container > header.top-header.card-panel .top-header-action svg polyline {
+  fill: none !important;
+  stroke: currentColor !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+body .app-container > header.top-header.card-panel .brand-kicker {
+  display: none !important;
+}
+@media (max-width: 700px) {
+  body .app-container > header.top-header.card-panel .top-header-action {
+    flex-basis: 36px !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    max-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+  }
+}
+@media (max-width: 390px) {
+  body .app-container > header.top-header.card-panel .top-header-action {
+    flex-basis: 34px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+  }
+}
