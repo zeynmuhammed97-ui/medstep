@@ -9335,3 +9335,35 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   display: none !important;
 }
 .top-header .brand-kicker { display: none !important; }
+
+
+/* Hard reset for the shared header strip: only the individual round controls retain surfaces. */
+html body .app-container > header.top-header.card-panel {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html body .app-container > header.top-header.card-panel::before,
+html body .app-container > header.top-header.card-panel::after,
+html body .app-container > header.top-header.card-panel > .brand-block,
+html body .app-container > header.top-header.card-panel > .brand-block::before,
+html body .app-container > header.top-header.card-panel > .brand-block::after,
+html body .app-container > header.top-header.card-panel > .header-actions::before,
+html body .app-container > header.top-header.card-panel > .header-actions::after {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html body .app-container > header.top-header.card-panel > .header-actions {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
