@@ -5,7 +5,38 @@ import { runInNewContext } from "node:vm";
 
 const engineSource = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
 const browserWindow = {};
-runInNewContext(engineSource, { window: browserWindow, console, Map, Set, Math, String, Number, Array, Object, RegExp });
+let indexedChunks = [];
+const fakeDatabase = {
+  objectStoreNames: { contains: () => true },
+  transaction: () => ({
+    objectStore: () => ({
+      index: () => ({
+        getAll: () => {
+          const request = {};
+          queueMicrotask(() => {
+            request.result = indexedChunks;
+            if (request.onsuccess) request.onsuccess();
+          });
+          return request;
+        }
+      })
+    })
+  })
+};
+const fakeIndexedDB = {
+  open: () => {
+    const request = {};
+    queueMicrotask(() => {
+      request.result = fakeDatabase;
+      if (request.onsuccess) request.onsuccess();
+    });
+    return request;
+  }
+};
+runInNewContext(engineSource, {
+  window: browserWindow, console, Map, Set, Math, String, Number, Array, Object, RegExp,
+  indexedDB: fakeIndexedDB, IDBKeyRange: { only: value => value }, queueMicrotask
+});
 
 test("offline medical concept expansion links Arabic terms with English equivalents", () => {
   const result = browserWindow.MedStepAIEngine.expandSemanticQuery("أعراض احتشاء عضلة القلب");
@@ -64,4 +95,27 @@ test("relevance filtering rejects results without original query support", () =>
     { originalMatchCount: 0, queryCoverage: 0, semanticMatchCount: 4, score: 10 }
   ]);
   assert.equal(results.length, 0);
+});
+
+test("real lecture search retrieves English passages for Arabic medical concepts", async () => {
+  indexedChunks = [
+    { id: "en-1", lectureId: "demo", pageNumber: 4, text: "Myocardial infarction is a condition caused by reduced blood flow to the heart muscle." },
+    { id: "ar-2", lectureId: "demo", pageNumber: 7, text: "ارتفاع ضغط الدم حالة مزمنة تحتاج إلى متابعة منتظمة." },
+    { id: "noise", lectureId: "demo", pageNumber: 9, text: "تتكون الكلية من وحدات وظيفية تسمى النيفرون." }
+  ];
+  const raw = await browserWindow.MedStepAIEngine.searchLecture("demo", "احتشاء عضلة القلب", { limit: 10 });
+  const selected = browserWindow.MedStepAIEngine.filterRelevantResults(raw, { limit: 5 });
+  assert.ok(raw.some(item => item.pageNumber === 4 && item.semanticMatchCount >= 2));
+  assert.ok(selected.some(item => item.pageNumber === 4));
+  assert.ok(!selected.some(item => item.pageNumber === 9));
+});
+
+test("real lecture search does not return unrelated chunks for an unknown query", async () => {
+  indexedChunks = [
+    { id: "a", lectureId: "demo", pageNumber: 1, text: "The cardiovascular system transports blood around the body." },
+    { id: "b", lectureId: "demo", pageNumber: 2, text: "The renal system filters blood and produces urine." }
+  ];
+  const raw = await browserWindow.MedStepAIEngine.searchLecture("demo", "موضوع غير معروف إطلاقاً", { limit: 10 });
+  const selected = browserWindow.MedStepAIEngine.filterRelevantResults(raw);
+  assert.equal(selected.length, 0);
 });
