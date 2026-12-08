@@ -9642,3 +9642,10 @@ body.lecture-file-preview-open { overflow:hidden; }
  .lecture-file-preview-footer { align-items:flex-start; flex-direction:column; }
  .lecture-file-preview-footer .btn { width:100%; text-align:center; }
 }
+
+
+/* MedStep AI assistant quick actions */
+.medstep-ai-tools-menu .medstep-ai-quick-tools button{white-space:nowrap}
+.medstep-ai-tools-menu .medstep-ai-quick-tools button:focus-visible{outline:2px solid var(--accent-purple);outline-offset:2px}
+.medstep-ai-chat-label span{display:inline-flex;align-items:center;padding:2px 7px;border-radius:20px;background:var(--bg-soft)}
+@media(max-width:520px){.medstep-ai-tools-menu .medstep-ai-quick-tools button{font-size:.64rem;min-height:32px}}
