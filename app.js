@@ -4620,8 +4620,11 @@ async function medStepAISearchLecture(lectureId) {
               }
             }
             if (!context) {
-              const matches = await window.MedStepAIEngine.searchLecture(id, question, { limit: 8 });
-              const selected = (matches || []).slice(0, 7).sort((a, b) => a.pageNumber - b.pageNumber);
+              const matches = await window.MedStepAIEngine.searchLecture(id, question, { limit: 12 });
+              const relevantMatches = window.MedStepAIEngine.filterRelevantResults
+                ? window.MedStepAIEngine.filterRelevantResults(matches, { limit: 5 })
+                : (matches || []).filter(item => Number(item.queryCoverage) >= 0.2).slice(0, 5);
+              const selected = relevantMatches.slice().sort((a, b) => a.pageNumber - b.pageNumber);
               context = selected.map(item => "— الصفحة " + Number(item.pageNumber || 1) + " —\n" + String(item.text || "")).join("\n\n").slice(0, 10500);
               sourcePages = Array.from(new Set(selected.map(item => Number(item.pageNumber)).filter(Boolean)));
             }
