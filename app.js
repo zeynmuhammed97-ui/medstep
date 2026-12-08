@@ -4620,7 +4620,7 @@ async function medStepAISearchLecture(lectureId) {
               }
             }
             if (!context) {
-              const matches = await window.MedStepAIEngine.searchLecture(id, question, { limit: 12 });
+              const matches = await (window.MedStepAIEngine.searchLectureByParts || window.MedStepAIEngine.searchLecture)(id, question, { limit: 12 });
               const relevantMatches = window.MedStepAIEngine.filterRelevantResults
                 ? window.MedStepAIEngine.filterRelevantResults(matches, { limit: 5 })
                 : (matches || []).filter(item => Number(item.queryCoverage) >= 0.2).slice(0, 5);
