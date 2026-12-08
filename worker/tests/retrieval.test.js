@@ -182,6 +182,8 @@ test("compound lecture search retrieves evidence for separate parts and records 
   assert.ok(selected.some(item => item.pageNumber === 2), "cause evidence should be retrieved");
   assert.ok(selected.some(item => item.pageNumber === 6), "diagnosis evidence should be retrieved");
   assert.ok(selected.some(item => item.pageNumber === 9), "prevention evidence should be retrieved");
+  const preventionEvidence = selected.find(item => item.pageNumber === 9);
+  assert.ok(preventionEvidence.matchedQueryParts.some(part => part.text === "طرق الوقاية من فقر الدم"));
   assert.deepEqual(Array.from(assembled.sourcePages), [2, 6, 9]);
   assert.ok(assembled.context.includes("أسباب فقر الدم"));
   assert.ok(assembled.context.includes("يتم تشخيص فقر الدم"));
