@@ -4074,8 +4074,14 @@ const MEDSTEP_AI_ASSISTANT_URL = "https://medstep-quiz.zeynmuhammed97.workers.de
 let medStepAIMode = "guide";
 function getMedStepAIPageContext() {
   const activeView = document.querySelector(".app-view.active");
-  const pageName = activeView?.querySelector("h1,h2,h3")?.textContent?.trim() || document.querySelector(".main-nav-btn.active span")?.textContent?.trim() || "الصفحة الرئيسية";
-  return { pageName, pageId: activeView?.id || "homeView" };
+  const pageNames = {
+    homeView: "الرئيسية", statsView: "الإحصائيات", lecturesView: "المحاضرات",
+    cardsView: "البطاقات", quizzesView: "الاختبارات", focusView: "التركيز",
+    plannerView: "مخطط الدراسة", translatorView: "المترجم الطبي", settingsView: "الإعدادات"
+  };
+  const pageId = activeView?.id || "homeView";
+  const pageName = pageNames[pageId] || activeView?.querySelector("h1,h2,h3")?.textContent?.trim() || "الصفحة الرئيسية";
+  return { pageName, pageId };
 }
 function setMedStepAIMode(mode) {
   medStepAIMode = mode === "study" ? "study" : "guide";
@@ -4176,7 +4182,7 @@ function medStepAISelectLecture(lectureId) {
     if (indexButton) { indexButton.disabled = true; indexButton.textContent = "استخراج النص للمراجعة"; }
     if (searchButton) searchButton.disabled = false;
     if (question) question.disabled = false;
-    if (status) status.textContent = "محادثة عامة جاهزة — اختر محاضرة مفهرسة لإضافة مصادرها إلى الإجابات.";
+    if (status) status.textContent = medStepAIMode === "guide" ? "دليل استخدام MedStep — الصفحة الحالية: " + getMedStepAIPageContext().pageName : "محادثة دراسية عامة جاهزة — اختر محاضرة مفهرسة لإضافة مصادرها إلى الإجابات.";
     if (meta) meta.textContent = "يمكنك استخدام المساعد دون اختيار محاضرة.";
     medStepAIRenderConversation(); return;
   }
