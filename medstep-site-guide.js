@@ -53,7 +53,6 @@
   function openPageGuide(){
     hideHint();
     const pageId=activePageId();
-    const pageName=pageLabels[pageId]||"هذه الصفحة";
     if(typeof window.openMedStepAI!=="function")return;
     window.openMedStepAI();
     if(typeof window.setMedStepAIMode==="function")window.setMedStepAIMode("guide");
