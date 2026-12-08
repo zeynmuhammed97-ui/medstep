@@ -9796,3 +9796,24 @@ body.lecture-file-preview-open { overflow:hidden; }
 .medstep-ai-page-suggestion:hover{background:color-mix(in srgb,var(--accent-purple) 12%,var(--panel-bg));border-color:color-mix(in srgb,var(--accent-purple) 42%,var(--panel-border));color:var(--text-main)}
 .medstep-ai-page-suggestion>span:first-child{color:var(--accent-purple);font-size:.95rem}
 .medstep-ai-page-suggestion[hidden]{display:none!important}
+
+
+/* Refined, editorial chat typography for Nuwa */
+.medstep-ai-chat-row{gap:11px;}
+.medstep-ai-chat-content{gap:6px;max-width:min(780px,calc(100% - 44px));}
+.medstep-ai-chat-label{display:flex;align-items:center;gap:7px;margin:0 2px;color:var(--text-main);font-size:.76rem;font-weight:850;letter-spacing:.01em;}
+.medstep-ai-chat-label span{color:var(--text-muted);font-size:.66rem;font-weight:600;}
+.medstep-ai-chat-row.is-user{justify-content:flex-start;}
+.medstep-ai-chat-row.is-user .medstep-ai-chat-content{max-width:min(680px,calc(100% - 34px));}
+.medstep-ai-user-bubble{background:color-mix(in srgb,var(--accent-purple) 8%,var(--panel-bg));border-color:color-mix(in srgb,var(--accent-purple) 22%,var(--panel-border));border-start-end-radius:5px;font-size:.86rem;line-height:1.85;white-space:pre-wrap;}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble{background:var(--panel-bg);border-color:color-mix(in srgb,var(--accent-purple) 17%,var(--panel-border));border-start-start-radius:5px;padding:16px 18px;font-size:.9rem;line-height:2.05;}
+.medstep-ai-chat-avatar{margin-top:1px;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent-purple) 20%,var(--panel-border));}
+.medstep-ai-chat-avatar img{display:block;width:100%;height:100%;object-fit:cover;}
+.medstep-ai-chat-source{width:fit-content;padding:3px 8px;border-radius:7px;background:var(--bg-soft);color:var(--text-muted);font-size:.68rem;line-height:1.5;}
+.medstep-ai-excerpt{gap:10px;}
+.medstep-ai-excerpt p{font-size:.9rem;line-height:2.05;}
+.medstep-ai-excerpt h5{margin-top:5px;padding:5px 0;border-bottom:1px solid color-mix(in srgb,var(--accent-purple) 16%,var(--panel-border));font-size:.96rem;line-height:1.75;}
+.medstep-ai-excerpt strong{color:var(--text-main);font-weight:850;background:color-mix(in srgb,var(--accent-purple) 8%,transparent);border-radius:4px;padding-inline:2px;}
+.medstep-ai-excerpt .is-bullet{padding-inline-start:2px;}
+.medstep-ai-excerpt .is-bullet>span:last-child{flex:1;min-width:0;}
+@media(max-width:520px){.medstep-ai-chat-content{max-width:calc(100% - 40px)}.medstep-ai-chat-row.is-user .medstep-ai-chat-content{max-width:calc(100% - 18px)}.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble{padding:13px 14px;font-size:.86rem}.medstep-ai-excerpt p{font-size:.86rem}}
