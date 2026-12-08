@@ -191,3 +191,42 @@ test("compound lecture search retrieves evidence for separate parts and records 
   assert.ok(!assembled.sourcePages.includes(12));
 });
 
+
+ 
+test("evidence coverage marks every compound part covered when each has matching retrieved support", () => {
+  const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("الأسباب وكيف التشخيص وما الوقاية", [
+    { pageNumber: 2, matchedQueryParts: [{ index: 1, text: "الأسباب" }] },
+    { pageNumber: 6, matchedQueryParts: [{ index: 2, text: "التشخيص" }] },
+    { pageNumber: 9, matchedQueryParts: [{ index: 3, text: "الوقاية" }] }
+  ]);
+  assert.equal(coverage.isComplete, true);
+  assert.equal(coverage.coveredParts, 3);
+  assert.deepEqual(Array.from(coverage.parts, part => part.pages[0]), [2, 6, 9]);
+  assert.equal(coverage.missingParts.length, 0);
+});
+
+test("evidence coverage identifies the exact missing part when retrieval is partial", () => {
+  const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("الأسباب وكيف التشخيص وما الوقاية", [
+    { pageNumber: 2, matchedQueryParts: [{ index: 1, text: "الأسباب" }] },
+    { pageNumber: 6, matchedQueryParts: [{ index: 2, text: "التشخيص" }] }
+  ]);
+  assert.equal(coverage.isComplete, false);
+  assert.equal(coverage.coveredParts, 2);
+  assert.equal(coverage.missingParts.length, 1);
+  assert.match(coverage.missingParts[0].text, /الوقاية/);
+});
+
+test("evidence coverage reports no support for empty or unrelated retrieval", () => {
+  const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح أسباب موضوع غير معروف", []);
+  assert.equal(coverage.isComplete, false);
+  assert.equal(coverage.coveredParts, 0);
+  assert.equal(coverage.missingParts.length, coverage.totalParts);
+});
+
+test("single-part question keeps its normal evidence coverage behavior", () => {
+  const covered = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح فقر الدم", [{ pageNumber: 4, text: "تعريف فقر الدم" }]);
+  const empty = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح فقر الدم", []);
+  assert.equal(covered.isComplete, true);
+  assert.equal(covered.totalParts, 1);
+  assert.equal(empty.isComplete, false);
+});
