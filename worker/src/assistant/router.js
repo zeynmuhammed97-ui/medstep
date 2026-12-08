@@ -46,12 +46,12 @@ export function buildAssistantMessages(input) {
   const userContent = [
     mode === "guide" ? "وضع دليل الموقع. الصفحة الحالية: " + page : "",
     subject ? "المادة الدراسية: " + subject : "",
-    context ? "مقتطفات من محاضرة الطالب (قد تتضمن أرقام الصفحات):\\n" + context : "لا يوجد نص محاضرة مرفق لهذا السؤال.",
-    evidenceCoverage ? "تقرير تغطية الأدلة (بيانات استرجاع آلية وليست حقائق علمية):\\n" + evidenceCoverage.parts.map(part =>
+    context ? "مقتطفات من محاضرة الطالب (قد تتضمن أرقام الصفحات):\n" + context : "لا يوجد نص محاضرة مرفق لهذا السؤال.",
+    evidenceCoverage ? "تقرير تغطية الأدلة (بيانات استرجاع آلية وليست حقائق علمية):\n" + evidenceCoverage.parts.map(part =>
       "الجزء " + part.index + ": " + part.text + " — " + (part.covered ? "وُجد دليل مسترجع" : "لا يوجد دليل كافٍ مسترجع") +
       (part.pages.length ? " — الصفحات: " + part.pages.join(", ") : "")
-    ).join("\\n") + "\\nالتغطية: " + evidenceCoverage.coveredParts + " من " + evidenceCoverage.totalParts + " أجزاء." : "",
-    "سؤال الطالب:\\n" + question
+    ).join("\n") + "\nالتغطية: " + evidenceCoverage.coveredParts + " من " + evidenceCoverage.totalParts + " أجزاء." : "",
+    "سؤال الطالب:\n" + question
   ].filter(Boolean).join("\n\n");
   messages.push({ role: "user", content: userContent });
   return messages;
