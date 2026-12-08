@@ -4090,15 +4090,19 @@ function setMedStepAIMode(mode) {
   const tools = modal?.querySelector(".medstep-ai-tools-menu");
   const diagnostic = modal?.querySelector(".medstep-ai-diagnostic");
   const leader = modal?.querySelector(".medstep-ai-leader p");
+  const leaderTitle = modal?.querySelector("#medstepAILeaderTitle");
   const title = modal?.querySelector(".medstep-ai-chat-heading p");
+  const chatHeading = modal?.querySelector(".medstep-ai-chat-heading h3");
   const disclaimer = modal?.querySelector(".medstep-ai-local-disclaimer");
   modal?.classList.toggle("medstep-ai-guide-mode", medStepAIMode === "guide");
   modal?.classList.toggle("medstep-ai-study-mode", medStepAIMode === "study");
   if (lectureBar) lectureBar.hidden = medStepAIMode !== "study";
   if (tools) tools.hidden = medStepAIMode !== "study";
   if (diagnostic) diagnostic.hidden = medStepAIMode !== "study";
-  if (leader) leader.textContent = medStepAIMode === "study" ? "أنا مساعدك الدراسي. أشرح وألخّص وأعيد صياغة الفقرات وأساعدك على التدريب من محتوى محاضراتك." : "أنا دليلك داخل MedStep. أخبرني عن الصفحة التي تتصفحها وسأشرح لك وظيفتها وكيف تستخدم أدواتها.";
-  if (title) title.textContent = medStepAIMode === "study" ? "المساعد الدراسي جاهز لمساعدتك في الفهم والمراجعة." : "دليل استخدام MedStep — اسألني عن هذه الصفحة أو أي أداة فيها.";
+  if (leaderTitle) leaderTitle.textContent = medStepAIMode === "study" ? "مساعد الدراسة" : "مساعد الموقع";
+  if (leader) leader.textContent = medStepAIMode === "study" ? "ألخّص وأشرح وأجهّز لك أسئلة." : "أشرح لك الصفحات والأدوات ببساطة.";
+  if (chatHeading) chatHeading.textContent = medStepAIMode === "study" ? "محادثة الدراسة" : "محادثة الموقع";
+  if (title) title.textContent = medStepAIMode === "study" ? "اسألني عن محاضرتك." : "اسألني عن هذه الصفحة.";
   if (disclaimer) disclaimer.hidden = medStepAIMode !== "study";
 }
 function openMedStepAI(preferredLectureId) {
