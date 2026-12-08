@@ -113,3 +113,26 @@ test("omits evidence report for ordinary single questions without a lecture inde
   assert.doesNotMatch(messages.at(-1).content, /تقرير تغطية الأدلة/);
   assert.match(messages.at(-1).content, /لا يوجد نص محاضرة مرفق/);
 });
+
+
+test("bounds untrusted evidence coverage metadata before prompt assembly", () => {
+  const input = normalizeAssistantRequest({
+    question: "سؤال",
+    evidenceCoverage: {
+      totalParts: 99,
+      coveredParts: 99,
+      isComplete: true,
+      parts: Array.from({ length: 6 }, (_, index) => ({
+        index: index + 1,
+        text: "x".repeat(300),
+        covered: true,
+        pages: Array.from({ length: 10 }, (_, page) => page + 1)
+      }))
+    }
+  });
+  assert.equal(input.evidenceCoverage.totalParts, 4);
+  assert.equal(input.evidenceCoverage.coveredParts, 4);
+  assert.equal(input.evidenceCoverage.parts.length, 4);
+  assert.equal(input.evidenceCoverage.parts[0].text.length, 240);
+  assert.equal(input.evidenceCoverage.parts[0].pages.length, 8);
+});
