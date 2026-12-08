@@ -132,3 +132,29 @@ test("real lecture search removes isolated word matches but keeps the complete e
   assert.ok(selected.some(item => item.pageNumber === 3), "the explanatory passage should remain");
   assert.ok(!selected.some(item => item.pageNumber === 1), "the isolated keyword match should be removed");
 });
+
+test("context assembly combines relevant chunks from multiple pages and preserves citations", () => {
+  const assembled = browserWindow.MedStepAIEngine.assembleLectureContext([
+    { chunkId: "demo:5:1", pageNumber: 5, text: "تبدأ الآلية بتغيرات في الأوعية.", relevanceScore: 0.8, score: 4 },
+    { chunkId: "demo:2:0", pageNumber: 2, text: "تشرح الفقرة العامل المسبب.", relevanceScore: 0.9, score: 5 },
+    { chunkId: "demo:5:1", pageNumber: 5, text: "نسخة مكررة لا يجب إضافتها.", relevanceScore: 0.7, score: 3 },
+    { chunkId: "demo:8:0", pageNumber: 8, text: "توضح الفقرة النتيجة السريرية.", relevanceScore: 0.6, score: 2 }
+  ]);
+  assert.equal(assembled.chunkCount, 3);
+  assert.deepEqual(Array.from(assembled.sourcePages), [2, 5, 8]);
+  assert.deepEqual(assembled.sources.map(item => item.chunkId), ["demo:2:0", "demo:5:1", "demo:8:0"]);
+  assert.ok(assembled.context.indexOf("العامل المسبب") < assembled.context.indexOf("تغيرات في الأوعية"));
+  assert.ok(assembled.context.includes("الصفحة 8"));
+});
+
+test("context assembly respects chunk and character budgets without losing page references", () => {
+  const assembled = browserWindow.MedStepAIEngine.assembleLectureContext([
+    { chunkId: "demo:1:0", pageNumber: 1, text: "A".repeat(700), relevanceScore: 0.9 },
+    { chunkId: "demo:2:0", pageNumber: 2, text: "B".repeat(700), relevanceScore: 0.8 },
+    { chunkId: "demo:3:0", pageNumber: 3, text: "C".repeat(700), relevanceScore: 0.7 }
+  ], { maxChunks: 2, maxChars: 1500 });
+  assert.equal(assembled.chunkCount, 2);
+  assert.deepEqual(Array.from(assembled.sourcePages), [1, 2]);
+  assert.ok(assembled.context.length <= 1500);
+  assert.equal(assembled.sources.length, 2);
+});
