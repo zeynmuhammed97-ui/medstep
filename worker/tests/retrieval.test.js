@@ -234,6 +234,25 @@ test("single-part question keeps its normal evidence coverage behavior", () => {
 });
 
 
+
+
+test("evidence coverage rejects a high-looking ratio based on only one matched term in a multi-term query", () => {
+  const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح أسباب فقر الدم", [
+    { pageNumber: 5, text: "ذكر فقر الدم دون شرح الأسباب", originalMatchCount: 1, queryCoverage: 0.5, relevanceScore: 0.5 }
+  ]);
+  assert.equal(coverage.isComplete, false);
+  assert.equal(coverage.coveredParts, 0);
+  assert.equal(coverage.parts[0].evidenceQuality, "weak_or_missing");
+});
+
+test("evidence coverage accepts near-exact support for a genuinely single-term query", () => {
+  const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("السكري", [
+    { pageNumber: 7, text: "السكري اضطراب استقلابي مزمن", originalMatchCount: 1, queryCoverage: 1, relevanceScore: 1 }
+  ]);
+  assert.equal(coverage.isComplete, true);
+  assert.equal(coverage.parts[0].evidenceQuality, "strong");
+});
+
 test("evidence coverage rejects weak keyword coincidence and accepts strong cross-language concept support", () => {
   const weak = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح أسباب فقر الدم", [
     { pageNumber: 3, text: "قائمة مصطلحات فيها كلمة الدم فقط", originalMatchCount: 1, queryCoverage: 0.12, relevanceScore: 0.12 }
