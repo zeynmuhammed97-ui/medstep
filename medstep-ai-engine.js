@@ -43,6 +43,65 @@
       });
   }
 
+  // Small offline medical concept map. This is transparent query expansion,
+  // not a neural embedding model; it adds known Arabic/English equivalents.
+  const MEDICAL_CONCEPTS = [
+    ["cardiac", ["قلب", "قلبي", "قلبيه", "cardiac", "heart"]],
+    ["myocardial-infarction", ["احتشاء عضله القلب", "احتشاء عضلة القلب", "جلطه قلبيه", "جلطة قلبية", "myocardial infarction", "heart attack"]],
+    ["hypertension", ["ارتفاع ضغط الدم", "ضغط الدم المرتفع", "فرط ضغط الدم", "hypertension", "high blood pressure"]],
+    ["hypotension", ["انخفاض ضغط الدم", "هبوط الضغط", "hypotension", "low blood pressure"]],
+    ["inflammation", ["التهاب", "التهابات", "inflammation", "inflammatory"]],
+    ["infection", ["عدوى", "انتان", "إنتان", "خمج", "infection"]],
+    ["edema", ["وذمه", "وذمة", "تورم", "احتباس السوائل", "edema", "oedema", "swelling"]],
+    ["anemia", ["فقر الدم", "انيميا", "أنيميا", "anemia"]],
+    ["thrombosis", ["خثره", "خثرة", "تجلط", "جلطه", "جلطة", "thrombosis", "clot"]],
+    ["dyspnea", ["ضيق التنفس", "عسر التنفس", "dyspnea", "shortness of breath"]],
+    ["tachycardia", ["تسرع القلب", "سرعه القلب", "سرعة القلب", "tachycardia", "rapid heart rate"]],
+    ["bradycardia", ["بطء القلب", "تباطؤ القلب", "bradycardia", "slow heart rate"]],
+    ["kidney", ["كلية", "كليه", "كلوي", "renal", "kidney"]],
+    ["liver", ["كبد", "كبدي", "hepatic", "liver"]],
+    ["stroke", ["سكتة دماغية", "جلطة دماغية", "حادث وعائي دماغي", "stroke", "cerebrovascular accident"]],
+    ["diabetes", ["سكري", "داء السكري", "مرض السكري", "diabetes", "diabetic"]],
+    ["respiration", ["تنفس", "تنفسي", "تهويه", "تهوية", "respiration", "ventilation"]],
+    ["neuron", ["عصبون", "خلية عصبية", "خليه عصبيه", "neuron", "nerve cell"]],
+    ["bone", ["عظم", "عظام", "نسيج عظمي", "bone", "osseous"]],
+    ["muscle", ["عضله", "عضلة", "عضلات", "muscle", "muscular"]]
+  ];
+
+  function expandSemanticQuery(query) {
+    const normalizedQuery = normalizeText(query);
+    const originalTerms = tokenize(query);
+    const terms = originalTerms.map(function (term) {
+      return { term: term, weight: 1, semantic: false };
+    });
+    const seen = new Set(originalTerms);
+    const matchedConcepts = [];
+
+    MEDICAL_CONCEPTS.forEach(function (concept) {
+      const aliases = concept[1].map(normalizeText);
+      const matched = aliases.some(function (alias) {
+        if (!alias) return false;
+        if (alias.includes(" ")) return normalizedQuery.includes(alias);
+        return originalTerms.includes(alias);
+      });
+      if (!matched) return;
+      matchedConcepts.push(concept[0]);
+      aliases.forEach(function (alias) {
+        tokenize(alias).forEach(function (term) {
+          if (seen.has(term)) return;
+          seen.add(term);
+          terms.push({ term: term, weight: 0.42, semantic: true });
+        });
+      });
+    });
+
+    return {
+      terms: terms,
+      originalTerms: originalTerms,
+      concepts: matchedConcepts
+    };
+  }
+
   function openDatabase() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise(function (resolve, reject) {
@@ -702,8 +761,10 @@
 
   async function searchLecture(lectureId, query, options) {
     const id = String(lectureId);
-    const terms = tokenize(query);
-    if (!terms.length) return [];
+    const expandedQuery = expandSemanticQuery(query);
+    const terms = expandedQuery.terms;
+    const originalTerms = expandedQuery.originalTerms;
+    if (!originalTerms.length) return [];
     const topK = Math.max(1, Math.min(20, Number(options && options.limit) || 6));
     const database = await openDatabase();
 
@@ -742,7 +803,10 @@
       let score = 0;
       const matched = new Set();
 
-      terms.forEach(function (queryTerm) {
+      const matchedOriginal = new Set();
+      const matchedSemantic = new Set();
+      terms.forEach(function (queryItem) {
+        const queryTerm = queryItem.term;
         const forms = searchTermForms(queryTerm);
         let bestFrequency = 0;
         let bestTerm = "";
@@ -760,27 +824,35 @@
         });
 
         if (!bestFrequency) return;
-        matched.add(queryTerm);
+        if (queryItem.semantic) matchedSemantic.add(queryTerm);
+        else {
+          matched.add(queryTerm);
+          matchedOriginal.add(queryTerm);
+        }
         const docsWithTerm = documentFrequency.get(bestTerm) || 0;
         const inverseFrequency = Math.log(1 + (totalDocuments - docsWithTerm + 0.5) / (docsWithTerm + 0.5));
         const k1 = 1.2;
         const b = 0.75;
         const length = chunk.length || 1;
-        score += inverseFrequency * ((bestFrequency * (k1 + 1)) / (bestFrequency + k1 * (1 - b + b * length / averageLength)));
+        score += queryItem.weight * inverseFrequency * ((bestFrequency * (k1 + 1)) / (bestFrequency + k1 * (1 - b + b * length / averageLength)));
       });
 
       // If stemming/prefix matching did not score a chunk, use a conservative
       // normalized phrase/substring fallback for Arabic compound word forms.
       if (score === 0) {
         const normalizedChunk = normalizeText(chunk.text || "");
-        const normalizedTerms = terms.map(function (term) {
-          return searchTermForms(term).find(function (form) {
+        const normalizedTerms = terms.map(function (item) {
+          const found = searchTermForms(item.term).find(function (form) {
             return normalizedChunk.includes(form);
           });
+          return found ? { term: item.term, weight: item.weight, semantic: item.semantic } : null;
         }).filter(Boolean);
         if (normalizedTerms.length) {
-          score = normalizedTerms.length / terms.length;
-          normalizedTerms.forEach(function (term) { matched.add(term); });
+          score = normalizedTerms.reduce(function (sum, item) { return sum + item.weight; }, 0) / originalTerms.length;
+          normalizedTerms.forEach(function (item) {
+            if (item.semantic) matchedSemantic.add(item.term);
+            else { matched.add(item.term); matchedOriginal.add(item.term); }
+          });
         }
       }
 
@@ -788,7 +860,7 @@
         // Reward chunks that cover more of the original query, not merely one
         // frequent term. A small exact-phrase bonus improves focused questions
         // without replacing the term-based BM25-style ranking.
-        const coverage = matched.size / terms.length;
+        const coverage = matchedOriginal.size / originalTerms.length;
         const normalizedQuery = normalizeText(query);
         const normalizedChunk = normalizeText(chunk.text || "");
         const phraseBonus = normalizedQuery.length >= 5 && normalizedChunk.includes(normalizedQuery)
@@ -802,7 +874,9 @@
           text: chunk.text,
           score: Number(adjustedScore.toFixed(4)),
           matchedTerms: Array.from(matched),
-          queryCoverage: Number(coverage.toFixed(3))
+          queryCoverage: Number(coverage.toFixed(3)),
+          semanticMatches: Array.from(matchedSemantic),
+          matchedConcepts: expandedQuery.concepts
         });
       }
     });
@@ -892,6 +966,7 @@
     version: 1,
     normalizeText: normalizeText,
     tokenize: tokenize,
+    expandSemanticQuery: expandSemanticQuery,
     extractPdfPages: extractPdfPages,
     indexReviewedPages: indexReviewedPages,
     indexPdf: indexPdf,
