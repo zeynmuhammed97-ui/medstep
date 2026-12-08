@@ -9649,3 +9649,13 @@ body.lecture-file-preview-open { overflow:hidden; }
 .medstep-ai-tools-menu .medstep-ai-quick-tools button:focus-visible{outline:2px solid var(--accent-purple);outline-offset:2px}
 .medstep-ai-chat-label span{display:inline-flex;align-items:center;padding:2px 7px;border-radius:20px;background:var(--bg-soft)}
 @media(max-width:520px){.medstep-ai-tools-menu .medstep-ai-quick-tools button{font-size:.64rem;min-height:32px}}
+
+
+/* Unified MedStep AI mascot identity */
+.medstep-ai-leader{align-items:center;gap:12px;padding:11px 14px}
+.medstep-ai-leader-avatar{display:grid!important;place-items:center;overflow:hidden;width:58px;height:58px;flex:0 0 58px;padding:0!important;border-radius:50%;background:linear-gradient(145deg,#fff,#e4e9ff);border:2px solid color-mix(in srgb,var(--accent-purple) 35%,transparent);box-shadow:0 4px 14px rgba(30,30,70,.14)}
+.medstep-ai-leader-avatar img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 24%}
+.medstep-ai-leader>div{flex:1;min-width:0}
+.medstep-ai-leader strong{font-size:.82rem;letter-spacing:.01em}
+.medstep-ai-leader p{font-size:.69rem;line-height:1.7}
+@media(max-width:560px){.medstep-ai-leader{margin-inline:9px;padding:9px 10px}.medstep-ai-leader-avatar{width:48px;height:48px;flex-basis:48px}}
