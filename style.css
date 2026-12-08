@@ -9701,3 +9701,12 @@ body.lecture-file-preview-open { overflow:hidden; }
 .medstep-ai-chat-avatar{display:block;overflow:hidden;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#d7f0ed;border:1px solid color-mix(in srgb,var(--accent-purple) 30%,transparent)}
 .medstep-ai-chat-avatar img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 @media(max-width:560px){.medstep-ai-brand-avatar{width:36px;height:36px;flex-basis:36px}.medstep-ai-leader-avatar{width:42px;height:42px;flex-basis:42px}}
+
+
+/* Compact, clear assistant headings */
+.medstep-ai-modal-brand h2{font-size:1rem;line-height:1.25;margin:0}
+.medstep-ai-modal-brand p{font-size:.72rem;line-height:1.35;margin:3px 0 0}
+.medstep-ai-leader strong{font-size:.86rem;line-height:1.35}
+.medstep-ai-leader p{font-size:.7rem;line-height:1.45}
+.medstep-ai-chat-heading h3{font-size:.9rem;line-height:1.3}
+.medstep-ai-chat-heading p{font-size:.7rem;line-height:1.4}
