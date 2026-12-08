@@ -785,11 +785,24 @@
       }
 
       if (score > 0) {
+        // Reward chunks that cover more of the original query, not merely one
+        // frequent term. A small exact-phrase bonus improves focused questions
+        // without replacing the term-based BM25-style ranking.
+        const coverage = matched.size / terms.length;
+        const normalizedQuery = normalizeText(query);
+        const normalizedChunk = normalizeText(chunk.text || "");
+        const phraseBonus = normalizedQuery.length >= 5 && normalizedChunk.includes(normalizedQuery)
+          ? 0.35
+          : 0;
+        const adjustedScore = score * (1 + coverage * 0.15) + phraseBonus;
         scored.push({
-          pageNumber: chunk.pageNumber,
+          lectureId: id,
+          chunkId: String(chunk.id || ""),
+          pageNumber: Math.max(1, Number(chunk.pageNumber) || 1),
           text: chunk.text,
-          score: Number(score.toFixed(4)),
-          matchedTerms: Array.from(matched)
+          score: Number(adjustedScore.toFixed(4)),
+          matchedTerms: Array.from(matched),
+          queryCoverage: Number(coverage.toFixed(3))
         });
       }
     });
