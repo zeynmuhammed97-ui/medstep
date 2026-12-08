@@ -16,7 +16,7 @@
         <div class="medstep-ai-modal-actions"><button type="button" class="medstep-ai-window-btn" id="medstepAIFullscreenButton" onclick="toggleMedStepAIFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button><button type="button" class="icon-btn" onclick="closeMedStepAI()" aria-label="إغلاق MedStep AI">✕</button></div>
       </header>
       <div class="medstep-ai-workspace medstep-ai-workspace-compact">
-        <section class="medstep-ai-leader" aria-label="قائد قسم الذكاء الاصطناعي"><span class="medstep-ai-leader-avatar"><canvas class="medstep-guide-3d-canvas" aria-label="شخصية مرشد MedStep ثلاثية الأبعاد"></canvas></span><div><strong>قائد MedStep AI</strong><p>اسألني بشكل عام أو اختر محاضرة لأجيبك اعتماداً على نصها وصفحاتها. أساعدك بالشرح والتلخيص والمقارنة والتدريب وتنظيم الدراسة.</p></div><span class="medstep-ai-leader-tag">AI GUIDE</span></section>
+        <section class="medstep-ai-leader" aria-label="شخصية مساعد MedStep AI"><span class="medstep-ai-leader-avatar"><img src="assets/doctor-peeking.png" alt="" loading="eager"></span><div><strong>مرشدك MedStep AI</strong><p>أنا رفيقك الدراسي داخل MedStep. أشرح وألخّص وأدرّبك، وأساعدك بتنظيم الدراسة والتنقل بين أدوات الموقع. اسألني مباشرة أو اختر محاضرة لنستند إلى محتواها.</p></div><span class="medstep-ai-leader-tag">AI GUIDE</span></section>
         <section class="medstep-ai-lecturebar" aria-label="اختيار المحاضرة وتجهيزها">
           <div class="medstep-ai-lecture-select-wrap">
             <label for="medstepAILectureSelect">1 · اختر المحاضرة</label>
@@ -869,11 +869,8 @@
   <script src="smart-planner-support.js?v=20261205-planner-tabs1"></script>
   <script src="smart-planner-settings.js?v=20261205-planner-compact1"></script>
   <div class="medstep-guide-root" id="medstepSiteGuide">
-    <button type="button" class="medstep-guide-fab" id="medstepGuideToggle" aria-expanded="false" aria-controls="medstepGuidePanel" aria-label="افتح مرشد MedStep"><span class="medstep-mascot-art" aria-hidden="true"><img class="medstep-guide-mascot" src="assets/doctor-peeking.png" alt=""><span class="medstep-mascot-eyelid medstep-mascot-eyelid-left"></span><span class="medstep-mascot-eyelid medstep-mascot-eyelid-right"></span></span></button>
-    <section class="medstep-guide-panel" id="medstepGuidePanel" hidden aria-label="مرشد MedStep">
-      <header class="medstep-guide-header"><span class="medstep-guide-avatar"><span class="medstep-avatar-3d-placeholder" aria-hidden="true">✦</span></span><div><strong id="medstepGuideTitle">مرشد MedStep</strong><small id="medstepGuideSubtitle">مساعدك في استخدام الموقع</small></div><button type="button" id="medstepGuideClose" aria-label="إغلاق المرشد">×</button></header>
-      <div class="medstep-guide-body"><p id="medstepGuideMessage"></p><div class="medstep-guide-actions" id="medstepGuideActions"></div><small class="medstep-guide-note" id="medstepGuideNote">أنا مرشد استخدام الموقع؛ المساعدة الطبية المتقدمة موجودة في قسم MedStep AI.</small></div>
-    </section>
+    <button type="button" class="medstep-guide-fab" id="medstepGuideToggle" aria-label="افتح مساعد MedStep AI"><span class="medstep-mascot-art" aria-hidden="true"><img class="medstep-guide-mascot" src="assets/doctor-peeking.png" alt=""><span class="medstep-mascot-eyelid medstep-mascot-eyelid-left"></span><span class="medstep-mascot-eyelid medstep-mascot-eyelid-right"></span></span></button>
+
   </div>
   <script src="medstep-site-guide.js?v=20261206-mascot-eyes2"></script>
 
