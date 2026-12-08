@@ -923,6 +923,54 @@
       .slice(0, limit);
   }
 
+
+  // Assemble independently relevant chunks while preserving their page citations.
+  function assembleLectureContext(results, options) {
+    const settings = options || {};
+    const maxChunks = Math.max(1, Math.min(12, Number(settings.maxChunks) || 6));
+    const maxChars = Math.max(500, Math.min(20000, Number(settings.maxChars) || 10500));
+    const seen = new Set();
+    const ranked = (Array.isArray(results) ? results : [])
+      .filter(function (item) { return item && String(item.text || "").trim(); })
+      .slice()
+      .sort(function (a, b) {
+        return (Number(b.relevanceScore) || Number(b.queryCoverage) || 0) -
+          (Number(a.relevanceScore) || Number(a.queryCoverage) || 0) ||
+          (Number(b.score) || 0) - (Number(a.score) || 0);
+      });
+    const selected = [];
+    let usedChars = 0;
+    ranked.forEach(function (item) {
+      const text = String(item.text || "").trim();
+      const pageNumber = Math.max(1, Number(item.pageNumber) || 1);
+      const chunkId = String(item.chunkId || "");
+      const identity = chunkId || (pageNumber + ":" + normalizeText(text));
+      if (seen.has(identity) || selected.length >= maxChunks) return;
+      const header = "— الصفحة " + pageNumber + " —";
+      const addition = (selected.length ? 2 : 0) + header.length + 1 + text.length;
+      if (usedChars + addition > maxChars) return;
+      seen.add(identity);
+      selected.push({ chunkId: chunkId, pageNumber: pageNumber, text: text });
+      usedChars += addition;
+    });
+    selected.sort(function (a, b) {
+      if (a.pageNumber !== b.pageNumber) return a.pageNumber - b.pageNumber;
+      const ai = Number((a.chunkId.match(/:(\\d+)$/) || [])[1]);
+      const bi = Number((b.chunkId.match(/:(\\d+)$/) || [])[1]);
+      return (Number.isFinite(ai) ? ai : 0) - (Number.isFinite(bi) ? bi : 0);
+    });
+    return {
+      context: selected.map(function (item) {
+        return "— الصفحة " + item.pageNumber + " —\\n" + item.text;
+      }).join("\\n\\n"),
+      sourcePages: Array.from(new Set(selected.map(function (item) { return item.pageNumber; }))),
+      sources: selected.map(function (item) { return { chunkId: item.chunkId, pageNumber: item.pageNumber }; }),
+      selected: selected,
+      chunkCount: selected.length,
+      characterCount: selected.reduce(function (sum, item) { return sum + item.text.length; }, 0)
+    };
+  }
+
   async function diagnosePdfPage(source, pageNumber) {
     if (!window.pdfjsLib) throw new Error("مكتبة PDF غير جاهزة.");
     const requestedPage = Math.max(1, Math.floor(Number(pageNumber) || 1));
@@ -1012,6 +1060,7 @@
     organizeText: organizeText,
     diagnosePdfPage: diagnosePdfPage,
     searchLecture: searchLecture,
-    filterRelevantResults: filterRelevantResults
+    filterRelevantResults: filterRelevantResults,
+    assembleLectureContext: assembleLectureContext
   });
 })();
