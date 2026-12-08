@@ -121,3 +121,14 @@ test("real lecture search does not return unrelated chunks for an unknown query"
   const selected = browserWindow.MedStepAIEngine.filterRelevantResults(raw);
   assert.equal(selected.length, 0);
 });
+
+test("real lecture search removes isolated word matches but keeps the complete explanation", async () => {
+  indexedChunks = [
+    { id: "weak", lectureId: "demo", pageNumber: 1, text: "تظهر أعراض عامة في أمراض متعددة ولا يشرح هذا المقطع احتشاء القلب." },
+    { id: "strong", lectureId: "demo", pageNumber: 3, text: "تشمل أعراض احتشاء عضلة القلب ألماً وضغطاً في الصدر وقد يمتد إلى الذراع والفك." }
+  ];
+  const raw = await browserWindow.MedStepAIEngine.searchLecture("demo", "أعراض احتشاء عضلة القلب", { limit: 10 });
+  const selected = browserWindow.MedStepAIEngine.filterRelevantResults(raw, { limit: 5 });
+  assert.ok(selected.some(item => item.pageNumber === 3), "the explanatory passage should remain");
+  assert.ok(!selected.some(item => item.pageNumber === 1), "the isolated keyword match should be removed");
+});
