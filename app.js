@@ -3913,6 +3913,7 @@ function openLectureRelatedCards(lectureId) {
   cardLibraryLectureId = String(lecture.id);
   renderCards();
   window.scrollTo({ top: 0, behavior: "smooth" });
+  if (typeof window.medStepNuwaOnPageChange === "function") window.medStepNuwaOnPageChange(viewName);
 }
 
 function openLectureRelatedQuizzes(lectureId) {
