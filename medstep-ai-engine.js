@@ -759,6 +759,50 @@
     return Array.from(forms).filter(Boolean);
   }
 
+
+  function splitCompoundQuery(query) {
+    const source = String(query || "").replace(/\\s+/g, " ").trim();
+    if (!source) return [];
+    const separators = /\\s+(?:وكيف|وما(?:ذا)?|ولماذا|واذكر|ووضح|وقارن|واشرح|بالإضافة إلى|إضافة إلى ذلك|كذلك|ثم|and how|and what|and why|also explain|compare with)\\s+/i;
+    const parts = source.split(separators).map(function (part) { return part.trim(); }).filter(function (part) {
+      return tokenize(part).length >= 2;
+    });
+    if (parts.length < 2) return [source];
+    return parts.slice(0, 4);
+  }
+
+  async function searchLectureByParts(lectureId, query, options) {
+    const parts = splitCompoundQuery(query);
+    if (parts.length <= 1) return searchLecture(lectureId, query, options);
+    const perPartLimit = Math.max(2, Math.min(8, Number(options && options.perPartLimit) || 4));
+    const merged = new Map();
+    for (let index = 0; index < parts.length; index += 1) {
+      const matches = await searchLecture(lectureId, parts[index], { limit: perPartLimit });
+      matches.forEach(function (item) {
+        const key = item.chunkId || (item.pageNumber + ":" + normalizeText(item.text));
+        const current = merged.get(key);
+        const partEvidence = { index: index + 1, text: parts[index] };
+        if (current) {
+          current.score = Number((current.score + item.score).toFixed(4));
+          current.matchedQueryParts.push(partEvidence);
+          current.queryCoverage = Math.max(current.queryCoverage || 0, item.queryCoverage || 0);
+          current.relevanceScore = Math.max(current.relevanceScore || 0, item.relevanceScore || 0);
+          current.originalMatchCount = Math.max(current.originalMatchCount || 0, item.originalMatchCount || 0);
+          current.semanticMatchCount = Math.max(current.semanticMatchCount || 0, item.semanticMatchCount || 0);
+        } else {
+          merged.set(key, Object.assign({}, item, {
+            matchedQueryParts: [partEvidence],
+            queryPartCount: parts.length
+          }));
+        }
+      });
+    }
+    return Array.from(merged.values()).sort(function (a, b) {
+      return b.matchedQueryParts.length - a.matchedQueryParts.length ||
+        b.score - a.score || a.pageNumber - b.pageNumber;
+    }).slice(0, Math.max(1, Math.min(20, Number(options && options.limit) || 12)));
+  }
+
   async function searchLecture(lectureId, query, options) {
     const id = String(lectureId);
     const expandedQuery = expandSemanticQuery(query);
@@ -1060,6 +1104,8 @@
     organizeText: organizeText,
     diagnosePdfPage: diagnosePdfPage,
     searchLecture: searchLecture,
+    splitCompoundQuery: splitCompoundQuery,
+    searchLectureByParts: searchLectureByParts,
     filterRelevantResults: filterRelevantResults,
     assembleLectureContext: assembleLectureContext
   });
