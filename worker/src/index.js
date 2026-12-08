@@ -162,7 +162,7 @@ async function handleAssistantRequest(request, env) {
     return json({ success: false, error: "صيغة الطلب غير صالحة." }, 400);
   }
 
-  const question = String(body.question || "").trim().slice(0, 1200);
+  const question = String(body.question || "").trim().slice(0, 6000);
   const context = String(body.context || "").trim().slice(0, 12000);
   const subject = String(body.subject || "").trim().slice(0, 100);
   const history = (Array.isArray(body.history) ? body.history : [])
