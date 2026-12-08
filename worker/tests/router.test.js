@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { normalizeAssistantRequest, buildAssistantMessages } from "../src/assistant/router.js";
+
+test("normalizes assistant input with existing size limits and defaults", () => {
+  const input = normalizeAssistantRequest({
+    question: "  سؤال  ",
+    context: " سياق ",
+    subject: " مادة ",
+    page: " صفحة ",
+    mode: "unknown",
+    history: Array.from({ length: 10 }, (_, i) => ({ role: i === 9 ? "assistant" : "user", content: " م" + i + " " }))
+  });
+  assert.equal(input.question, "سؤال");
+  assert.equal(input.context, "سياق");
+  assert.equal(input.subject, "مادة");
+  assert.equal(input.page, "صفحة");
+  assert.equal(input.mode, "guide");
+  assert.equal(input.history.length, 8);
+  assert.equal(input.history[0].content, "م2");
+  assert.equal(input.history.at(-1).role, "assistant");
+});
+
+test("normalizes study mode and bounds long fields", () => {
+  const input = normalizeAssistantRequest({
+    question: "q".repeat(7000),
+    context: "c".repeat(13000),
+    subject: "s".repeat(120),
+    page: "p".repeat(120),
+    mode: "study",
+    history: [{ role: "system", content: "history" }]
+  });
+  assert.equal(input.question.length, 6000);
+  assert.equal(input.context.length, 12000);
+  assert.equal(input.subject.length, 100);
+  assert.equal(input.page.length, 100);
+  assert.equal(input.mode, "study");
+  assert.equal(input.history[0].role, "user");
+});
+
+test("assembles study messages with history, subject, context, and question", () => {
+  const messages = buildAssistantMessages({
+    question: "اشرح",
+    context: "نص المحاضرة",
+    subject: "تشريح",
+    history: [{ role: "assistant", content: "سابقاً" }],
+    mode: "study",
+    page: "المحاضرات"
+  });
+  assert.equal(messages.length, 3);
+  assert.equal(messages[1].content, "سابقاً");
+  assert.match(messages[0].content, /المساعد الدراسي/);
+  assert.match(messages[2].content, /المادة الدراسية: تشريح/);
+  assert.match(messages[2].content, /نص المحاضرة/);
+  assert.match(messages[2].content, /سؤال الطالب:\\nاشرح/);
+});
+
+test("assembles guide messages with active page and no lecture context fallback", () => {
+  const messages = buildAssistantMessages({
+    question: "كيف أستخدمها؟",
+    context: "",
+    subject: "",
+    history: [],
+    mode: "guide",
+    page: "البطاقات"
+  });
+  assert.equal(messages.length, 2);
+  assert.match(messages[2 - 1].content, /وضع دليل الموقع. الصفحة الحالية: البطاقات/);
+  assert.match(messages[1].content, /لا يوجد نص محاضرة مرفق/);
+});
