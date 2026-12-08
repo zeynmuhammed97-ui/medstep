@@ -9710,3 +9710,16 @@ body.lecture-file-preview-open { overflow:hidden; }
 .medstep-ai-leader p{font-size:.7rem;line-height:1.45}
 .medstep-ai-chat-heading h3{font-size:.9rem;line-height:1.3}
 .medstep-ai-chat-heading p{font-size:.7rem;line-height:1.4}
+
+/* One simple assistant identity row, no extra intro cards or chat headings */
+.medstep-ai-leader,.medstep-ai-chat-heading{display:none!important}
+.medstep-ai-chat-label{display:none!important}
+.medstep-ai-chat-source{margin-top:5px;font-size:.65rem;color:var(--text-muted)}
+.medstep-ai-modal-brand{display:flex!important;align-items:center!important;gap:10px!important;min-width:0}
+.medstep-ai-modal-brand>div{min-width:0}
+.medstep-ai-brand-avatar{display:block!important;width:44px!important;height:44px!important;flex:0 0 44px!important;border-radius:50%!important;object-fit:cover!important;object-position:center!important;background:transparent!important;overflow:hidden!important}
+.medstep-ai-modal-brand h2{margin:0!important;font-size:1rem!important;line-height:1.3!important}
+.medstep-ai-modal-brand p{margin:2px 0 0!important;font-size:.72rem!important;line-height:1.35!important}
+.medstep-ai-chat-avatar{width:30px!important;height:30px!important;flex:0 0 30px!important;border-radius:50%!important;overflow:hidden!important;background:transparent!important}
+.medstep-ai-chat-avatar img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important}
+@media(max-width:560px){.medstep-ai-brand-avatar{width:40px!important;height:40px!important;flex-basis:40px!important}}
