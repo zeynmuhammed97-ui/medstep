@@ -4071,20 +4071,50 @@ let medStepAIReviewSourceSize = 0;
 const medStepAIConversationsByLecture = {};
 const MEDSTEP_AI_ASSISTANT_URL = "https://medstep-quiz.zeynmuhammed97.workers.dev/assistant";
 
+let medStepAIMode = "guide";
+function getMedStepAIPageContext() {
+  const activeView = document.querySelector(".app-view.active");
+  const pageName = activeView?.querySelector("h1,h2,h3")?.textContent?.trim() || document.querySelector(".main-nav-btn.active span")?.textContent?.trim() || "الصفحة الرئيسية";
+  return { pageName, pageId: activeView?.id || "homeView" };
+}
+function setMedStepAIMode(mode) {
+  medStepAIMode = mode === "study" ? "study" : "guide";
+  const modal = document.getElementById("medstepAIModal");
+  const lectureBar = modal?.querySelector(".medstep-ai-lecturebar");
+  const tools = modal?.querySelector(".medstep-ai-tools-menu");
+  const diagnostic = modal?.querySelector(".medstep-ai-diagnostic");
+  const leader = modal?.querySelector(".medstep-ai-leader p");
+  const title = modal?.querySelector(".medstep-ai-chat-heading p");
+  const disclaimer = modal?.querySelector(".medstep-ai-local-disclaimer");
+  modal?.classList.toggle("medstep-ai-guide-mode", medStepAIMode === "guide");
+  modal?.classList.toggle("medstep-ai-study-mode", medStepAIMode === "study");
+  if (lectureBar) lectureBar.hidden = medStepAIMode !== "study";
+  if (tools) tools.hidden = medStepAIMode !== "study";
+  if (diagnostic) diagnostic.hidden = medStepAIMode !== "study";
+  if (leader) leader.textContent = medStepAIMode === "study" ? "أنا مساعدك الدراسي. أشرح وألخّص وأعيد صياغة الفقرات وأساعدك على التدريب من محتوى محاضراتك." : "أنا دليلك داخل MedStep. أخبرني عن الصفحة التي تتصفحها وسأشرح لك وظيفتها وكيف تستخدم أدواتها.";
+  if (title) title.textContent = medStepAIMode === "study" ? "المساعد الدراسي جاهز لمساعدتك في الفهم والمراجعة." : "دليل استخدام MedStep — اسألني عن هذه الصفحة أو أي أداة فيها.";
+  if (disclaimer) disclaimer.hidden = medStepAIMode !== "study";
+}
 function openMedStepAI(preferredLectureId) {
   const modal = document.getElementById("medstepAIModal");
   const select = document.getElementById("medstepAILectureSelect");
   if (!modal || !select) return;
+  const detailPanel = document.getElementById("lectureDetailsPanel");
+  const inLectureStudy = Boolean(preferredLectureId || (activeLectureDetailsId && detailPanel && !detailPanel.hidden));
+  const mode = inLectureStudy ? "study" : "guide";
   const previous = select.value;
   select.innerHTML = '<option value="">اختر محاضرة</option>' + lectures.map(item => '<option value="' + escapeAttr(item.id) + '">' + escapeHTML(item.name || "محاضرة بلا عنوان") + ' · ' + escapeHTML(resolveLectureSubject(item.subject || "غير مصنف")) + '</option>').join("");
-  const requested = String(preferredLectureId || activeLectureDetailsId || previous || localStorage.getItem("medstep_last_lecture_id") || "");
-  const target = lectures.some(item => String(item.id) === requested) ? requested : "";
+  const requested = String(preferredLectureId || (inLectureStudy ? activeLectureDetailsId : "") || (inLectureStudy ? previous : ""));
+  const target = inLectureStudy && lectures.some(item => String(item.id) === requested) ? requested : "";
+  setMedStepAIMode(mode);
   modal.classList.add("open");
   modal.setAttribute("aria-hidden", "false");
   document.body.classList.add("medstep-ai-modal-open");
   select.value = target;
   medStepAISelectLecture(target);
-  setTimeout(() => document.getElementById("medstepAIQuestion")?.focus(), 30);
+  const input = document.getElementById("medstepAIQuestion");
+  if (input) input.placeholder = mode === "study" ? "اطلب تلخيصاً أو أسئلة أو إعادة صياغة فقرة..." : "اسألني عن وظيفة هذه الصفحة أو طريقة استخدام MedStep...";
+  setTimeout(() => input?.focus(), 30);
 }
 
 function closeMedStepAI() {
@@ -4544,7 +4574,7 @@ async function medStepAISearchLecture(lectureId) {
       const response = await fetch(MEDSTEP_AI_ASSISTANT_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, history: previousHistory, context, subject })
+        body: JSON.stringify({ question, history: previousHistory, context, subject, mode: medStepAIMode, page: medStepAIMode === "guide" ? getMedStepAIPageContext().pageName : "" })
       });
       let data;
       try { data = await response.json(); }
@@ -4557,7 +4587,7 @@ async function medStepAISearchLecture(lectureId) {
         sourceNote: context ? "من مقتطفات المحاضرة" : ""
       });
       const status = document.getElementById("medstepAIStatus");
-      if (status) status.textContent = context ? "إجابة مدعومة بمقتطفات من المحاضرة." : "إجابة عامة — اختر محاضرة مفهرسة للحصول على إجابات موثقة بصفحاتها.";
+      if (status) status.textContent = medStepAIMode === "guide" ? "دليل استخدام MedStep — الصفحة الحالية: " + getMedStepAIPageContext().pageName : (context ? "إجابة مدعومة بمقتطفات من المحاضرة." : "إجابة دراسية عامة — اختر محاضرة مفهرسة لإضافة مصادرها.");
     }
     if (input) input.value = "";
   } catch (error) {
@@ -6333,12 +6363,14 @@ function medStepAIUseQuickAction(action) {
   if (!input) return;
   const prompts = {
     explain: "اشرح لي المفهوم الأساسي في هذه المحاضرة بطريقة مبسطة، مع مثال تعليمي.",
-    summarize: "لخّص المحاضرة أو الموضوع المحدد، ورتّب أهم الأفكار والعلاقات بينها.",
+    summarize: "أنشئ ملخصاً دراسياً منظماً للمحاضرة أو الفقرة المحددة: ابدأ بالفكرة العامة، ثم العناوين والأفكار الأساسية، واشرح العلاقات المهمة، واختم بنقاط مراجعة سريعة. التزم بالمصدر وميّز أي معلومة غير موجودة فيه.",
+    rewrite: "أعد صياغة الفقرة التي سأرسلها بلغة عربية واضحة وسلسة مناسبة لطالب الطب، مع الحفاظ الكامل على المعنى العلمي والمصطلحات الأساسية. لا تحذف فكرة مهمة ولا تضف معلومة جديدة. بعد الصياغة، أضف توضيحاً قصيراً للمصطلحات الصعبة عند الحاجة.",
     compare: "قارن بين أهم مفهومين مرتبطين بسؤالي في جدول أو نقاط واضحة.",
-    quiz: "اختبرني من محتوى المحاضرة: اسألني سؤالاً واحداً في كل مرة وانتظر إجابتي ثم صححها واشرح السبب.",
+    quiz: "أنشئ جلسة تدريب من محتوى المحاضرة بأسئلة متنوعة تقيس الفهم والتذكر والتطبيق. اطرح سؤالاً واحداً فقط في كل رسالة، وانتظر إجابتي، ثم قيّمها واشرح سبب صحة الإجابة مع الإشارة إلى صفحة المصدر إن توفرت. لا تكشف الإجابة قبل أن أجيب.",
     flashcards: "استخرج أهم المعلومات وحوّلها إلى بطاقات مراجعة بصيغة سؤال وجواب واضحة.",
     plan: "اقترح خطة مذاكرة عملية لهذا الموضوع مع تقسيمه إلى جلسات ومراجعة."
   };
+  if (action === "rewrite") { input.value = "أعد صياغة الفقرة التالية بلغة أوضح مع الحفاظ على المعنى العلمي:\n"; input.placeholder = "الصق الفقرة بعد هذا الطلب..."; input.focus(); input.setSelectionRange?.(input.value.length, input.value.length); return; }
   if (action === "organize-all") input.value = "رتّب المحاضرة كاملة";
   else if (action === "organize-topic") input.value = "رتّب الفقرة المتعلقة بـ ";
   else if (action === "search") {
