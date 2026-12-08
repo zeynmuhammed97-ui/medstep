@@ -968,6 +968,29 @@
   }
 
 
+  // Measure whether every independently split question part has relevant lecture evidence.
+  function evaluateEvidenceCoverage(query, results) {
+    const parts = splitCompoundQuery(query);
+    const safeResults = Array.isArray(results) ? results : [];
+    const coverageParts = parts.map(function (part, index) {
+      const matching = safeResults.filter(function (item) {
+        if (parts.length <= 1) return true;
+        return Array.isArray(item && item.matchedQueryParts) && item.matchedQueryParts.some(function (matched) {
+          return Number(matched.index) === index + 1;
+        });
+      });
+      const pages = Array.from(new Set(matching.map(function (item) { return Math.max(1, Number(item.pageNumber) || 1); }))).sort(function (a, b) { return a - b; });
+      return { index: index + 1, text: part, covered: matching.length > 0, evidenceCount: matching.length, pages: pages };
+    });
+    const coveredParts = coverageParts.filter(function (part) { return part.covered; }).length;
+    return {
+      totalParts: coverageParts.length,
+      coveredParts: coveredParts,
+      missingParts: coverageParts.filter(function (part) { return !part.covered; }).map(function (part) { return { index: part.index, text: part.text }; }),
+      parts: coverageParts,
+      isComplete: coverageParts.length > 0 && coveredParts === coverageParts.length
+    };
+  }
   // Assemble independently relevant chunks while preserving their page citations.
   function assembleLectureContext(results, options) {
     const settings = options || {};
@@ -1112,6 +1135,7 @@
     searchLecture: searchLecture,
     splitCompoundQuery: splitCompoundQuery,
     searchLectureByParts: searchLectureByParts,
+    evaluateEvidenceCoverage: evaluateEvidenceCoverage,
     filterRelevantResults: filterRelevantResults,
     assembleLectureContext: assembleLectureContext
   });
