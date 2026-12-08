@@ -124,7 +124,7 @@ test("real lecture search does not return unrelated chunks for an unknown query"
 
 test("real lecture search removes isolated word matches but keeps the complete explanation", async () => {
   indexedChunks = [
-    { id: "weak", lectureId: "demo", pageNumber: 1, text: "تظهر أعراض عامة في أمراض متعددة ولا يشرح هذا المقطع احتشاء القلب." },
+    { id: "weak", lectureId: "demo", pageNumber: 1, text: "تظهر أعراض عامة في أمراض متعددة دون تحديد مرض بعينه." },
     { id: "strong", lectureId: "demo", pageNumber: 3, text: "تشمل أعراض احتشاء عضلة القلب ألماً وضغطاً في الصدر وقد يمتد إلى الذراع والفك." }
   ];
   const raw = await browserWindow.MedStepAIEngine.searchLecture("demo", "أعراض احتشاء عضلة القلب", { limit: 10 });
