@@ -194,7 +194,7 @@ test("compound lecture search retrieves evidence for separate parts and records 
 
  
 test("evidence coverage marks every compound part covered when each has matching retrieved support", () => {
-  const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("الأسباب وكيف التشخيص وما الوقاية", [
+  const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح أسباب فقر الدم وكيف يتم تشخيص فقر الدم وما طرق الوقاية من فقر الدم", [
     { pageNumber: 2, matchedQueryParts: [{ index: 1, text: "الأسباب" }] },
     { pageNumber: 6, matchedQueryParts: [{ index: 2, text: "التشخيص" }] },
     { pageNumber: 9, matchedQueryParts: [{ index: 3, text: "الوقاية" }] }
@@ -206,7 +206,7 @@ test("evidence coverage marks every compound part covered when each has matching
 });
 
 test("evidence coverage identifies the exact missing part when retrieval is partial", () => {
-  const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("الأسباب وكيف التشخيص وما الوقاية", [
+  const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح أسباب فقر الدم وكيف يتم تشخيص فقر الدم وما طرق الوقاية من فقر الدم", [
     { pageNumber: 2, matchedQueryParts: [{ index: 1, text: "الأسباب" }] },
     { pageNumber: 6, matchedQueryParts: [{ index: 2, text: "التشخيص" }] }
   ]);
