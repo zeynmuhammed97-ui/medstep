@@ -14,6 +14,8 @@ npm test
 
 The tests use Node's built-in test runner and mock the Workers AI binding. They do not call Cloudflare, external AI providers, GitHub, or production services.
 
+Assistant code is split into `src/assistant/router.js` (request normalization and message assembly) and `src/assistant/prompts.js` (system instructions and response formatting).
+
 ## Deployment
 
 Deployment remains managed through the existing Cloudflare Git integration and `wrangler.toml`. Running the local tests does not deploy or change Cloudflare settings.

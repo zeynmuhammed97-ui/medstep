@@ -68,3 +68,13 @@ test("assembles guide messages with active page and no lecture context fallback"
   assert.match(messages[2 - 1].content, /وضع دليل الموقع. الصفحة الحالية: البطاقات/);
   assert.match(messages[1].content, /لا يوجد نص محاضرة مرفق/);
 });
+
+test("handles null and non-object payloads without throwing", () => {
+  for (const payload of [null, undefined, "invalid", 42]) {
+    const input = normalizeAssistantRequest(payload);
+    assert.equal(input.question, "");
+    assert.equal(input.mode, "guide");
+    assert.equal(input.page, "الصفحة الحالية");
+    assert.deepEqual(input.history, []);
+  }
+});

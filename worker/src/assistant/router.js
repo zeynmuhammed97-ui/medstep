@@ -2,6 +2,7 @@ import { buildAssistantPrompts } from "./prompts.js";
 
 // Normalize untrusted client input while preserving the existing API limits.
 export function normalizeAssistantRequest(body = {}) {
+  body = body && typeof body === "object" ? body : {};
   const question = String(body.question || "").trim().slice(0, 6000);
   const context = String(body.context || "").trim().slice(0, 12000);
   const subject = String(body.subject || "").trim().slice(0, 100);
