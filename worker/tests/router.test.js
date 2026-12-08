@@ -78,3 +78,38 @@ test("handles null and non-object payloads without throwing", () => {
     assert.deepEqual(input.history, []);
   }
 });
+
+ 
+test("passes complete evidence coverage into the study prompt", () => {
+  const input = normalizeAssistantRequest({
+    question: "الأسباب والتشخيص", context: "— الصفحة 2 — دليل الأسباب", mode: "study",
+    evidenceCoverage: { totalParts: 2, coveredParts: 2, isComplete: true, parts: [
+      { index: 1, text: "الأسباب", covered: true, pages: [2] },
+      { index: 2, text: "التشخيص", covered: true, pages: [6] }
+    ] }
+  });
+  const messages = buildAssistantMessages(input);
+  assert.match(messages.at(-1).content, /تقرير تغطية الأدلة/);
+  assert.match(messages.at(-1).content, /التغطية: 2 من 2 أجزاء/);
+  assert.match(messages.at(-1).content, /الصفحات: 6/);
+});
+
+test("passes partial and missing evidence explicitly without inventing pages", () => {
+  const input = normalizeAssistantRequest({
+    question: "الأسباب والتشخيص", context: "— الصفحة 2 — دليل الأسباب", mode: "study",
+    evidenceCoverage: { totalParts: 2, coveredParts: 1, isComplete: false, parts: [
+      { index: 1, text: "الأسباب", covered: true, pages: [2] },
+      { index: 2, text: "التشخيص", covered: false, pages: [] }
+    ] }
+  });
+  const messages = buildAssistantMessages(input);
+  assert.match(messages.at(-1).content, /التشخيص — لا يوجد دليل كافٍ مسترجع/);
+  assert.doesNotMatch(messages.at(-1).content, /التشخيص.*الصفحات:/);
+});
+
+test("omits evidence report for ordinary single questions without a lecture index", () => {
+  const input = normalizeAssistantRequest({ question: "ما هو فقر الدم؟", mode: "study" });
+  const messages = buildAssistantMessages(input);
+  assert.doesNotMatch(messages.at(-1).content, /تقرير تغطية الأدلة/);
+  assert.match(messages.at(-1).content, /لا يوجد نص محاضرة مرفق/);
+});
