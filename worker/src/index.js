@@ -198,7 +198,9 @@ async function handleAssistantRequest(request, env) {
 لا تخترع مراجع أو صفحات أو حقائق. إذا كان السؤال طبياً، فاجعل الإجابة تعليمية عامة ولا تشخّص حالة شخصية ولا تصف علاجاً فردياً أو جرعات دوائية؛ وجّه الحالات الصحية الشخصية إلى مختص مؤهل.
 لا تدّع أنك بحثت على الإنترنت أو فتحت ملفات غير المرفقة.`;;
 
-  const messages = [{ role: "system", content: system }];
+  const responseGuidance = `فكّر بعناية قبل صياغة الإجابة، وراجع دقتها وترابطها، لكن لا تعرض خطوات التفكير الداخلية أو المداولات. قدّم النتيجة فقط بأسلوب احترافي واضح.
+نسّق الإجابة لتكون سهلة القراءة داخل محادثة: ابدأ بجواب مباشر أو خلاصة قصيرة، ثم استخدم عناوين قصيرة عند تعدد الأفكار، ونقاطاً مرتبة عند سرد الخطوات أو المقارنات، وفقرات قصيرة مع مسافات واضحة. استخدم **الخط العريض** للمصطلحات والمفاهيم الأساسية باعتدال، واشرح المصطلح الطبي عند أول ظهور له إذا كان ذلك مفيداً. تجنب الجمل الطويلة والكتل النصية المتصلة والتكرار والزخرفة الزائدة. لا تستخدم جدولاً إلا إذا كان يسهّل مقارنة فعلية. حافظ على الدقة العلمية، واذكر حدود المعلومات عند الحاجة.`;
+  const messages = [{ role: "system", content: system + "\\n\\n" + responseGuidance }];
   history.forEach(item => messages.push({ role: item.role, content: item.content }));
   const userContent = [
     mode === "guide" ? "وضع دليل الموقع. الصفحة الحالية: " + page : "",
@@ -211,9 +213,9 @@ async function handleAssistantRequest(request, env) {
   try {
     const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
       messages,
-      max_completion_tokens: 1800,
-      temperature: 0.35,
-      chat_template_kwargs: { enable_thinking: false }
+      max_completion_tokens: 2600,
+      temperature: 0.25,
+      chat_template_kwargs: { enable_thinking: true }
     });
     const answer = String(result?.choices?.[0]?.message?.content || result?.response || "").trim();
     if (!answer) {
