@@ -973,9 +973,17 @@
     if (!item || !String(item.text || "").trim()) return false;
     const originalCount = Math.max(0, Number(item.originalMatchCount) || 0);
     const coverage = Math.max(0, Number(item.queryCoverage) || 0);
+    const relevance = Math.max(0, Number(item.relevanceScore) || 0);
     const semanticCount = Math.max(0, Number(item.semanticMatchCount) || 0);
     const hasKnownConcept = Array.isArray(item.matchedConcepts) && item.matchedConcepts.length > 0;
-    return coverage >= 0.35 || (hasKnownConcept && semanticCount >= 2);
+
+    // Multi-term evidence needs at least two original terms plus meaningful
+    // coverage. A single-term query is accepted only with near-exact support.
+    const strongOriginalEvidence =
+      (originalCount >= 2 && coverage >= 0.35) ||
+      (originalCount === 1 && coverage >= 0.75 && relevance >= 0.75);
+    const strongSemanticEvidence = hasKnownConcept && semanticCount >= 2;
+    return strongOriginalEvidence || strongSemanticEvidence;
   }
 
   // Measure per-part evidence quality after context selection and page-budget limits.
@@ -1002,7 +1010,8 @@
         covered: evidenceCount > 0,
         evidenceCount: evidenceCount,
         pages: pages,
-        confidence: evidenceCount ? "supported" : "insufficient"
+        confidence: evidenceCount ? "supported" : "insufficient",
+        evidenceQuality: evidenceCount ? "strong" : "weak_or_missing"
       };
     });
     const coveredParts = coverageParts.filter(function (part) { return part.covered; }).length;
