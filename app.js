@@ -4107,21 +4107,36 @@ function setMedStepAIMode(mode) {
   if (disclaimer) disclaimer.hidden = medStepAIMode !== "study";
 }
 function openMedStepAIHowItWorks() {
-  const message = [
-    "نُوى هو مساعد ذكي مدمج في MedStep، ويتبدّل أسلوبه حسب مكان استخدامك:",
-    "",
-    "• في صفحات الموقع: يساعدك على فهم الصفحة الحالية وكيفية استخدام أدواتها.",
-    "• في الدراسة: يساعدك على شرح المفاهيم وتلخيص المحاضرات وإعادة صياغة الفقرات وإنشاء تدريب وأسئلة.",
-    "",
-    "لإجابات مرتبطة بمحاضرة، اخترها ثم استخرج النص وراجعه واعتمده للفهرسة. عندها يستطيع نُوى الاستناد إلى المقاطع المفهرسة وذكر أرقام الصفحات المتاحة.",
-    "",
-    "قدّم لنُوى طلباً واضحاً، وحدد الفقرة أو الموضوع عند الحاجة. ويمكنك استخدام أدوات المساعد السريعة للمهام الشائعة.",
-    "",
-    "ملاحظات مهمة: نُوى قد يخطئ؛ راجع المعلومات المهمة. إذا لم تتوفر مادة كافية، ينبغي أن يوضح ذلك ولا يخترع مراجع أو أرقام صفحات. إجاباته الطبية تعليمية عامة وليست تشخيصاً أو علاجاً شخصياً.",
-    "",
-    "الخصوصية: عند السؤال عن محاضرة، تُرسل مقتطفات مرتبطة بالسؤال فقط إلى خدمة المساعد، وليس ملف PDF كاملاً."
-  ].join("\\n");
-  medStepAlert(message, "طريقة العمل");
+  const { pageName, pageId } = getMedStepAIPageContext();
+  const descriptions = {
+    homeView: "الرئيسية هي نقطة الانطلاق في MedStep. منها تصل بسرعة إلى المحاضرات والبطاقات والاختبارات ومخطط الدراسة، وتتابع آخر ما كنت تدرسه وملخص نشاطك. استخدمها للانتقال إلى الأداة التي تحتاجها ومتابعة دراستك من مكان واحد.",
+    lecturesView: "مكتبة المحاضرات مخصصة لإضافة ملفاتك وتنظيمها حسب المادة. يمكنك رفع ملفات المحاضرات، والبحث عنها، وفتح تفاصيل كل محاضرة لمتابعة محتواها واستخدامها في الدراسة. كما يمكن تجهيز نص المحاضرة للاستفادة منه في المساعد والاختبارات عندما يكون استخراج النص مدعوماً.",
+    cardsView: "مكتبة البطاقات تساعدك على تحويل المعلومات إلى أسئلة وأجوبة قصيرة للمراجعة النشطة. أضف بطاقاتك، ونظّمها وابحث فيها، ثم راجعها بشكل متكرر لترسيخ المعلومات واسترجاعها دون الاكتفاء بإعادة القراءة.",
+    quizzesView: "مركز الاختبارات يتيح لك إنشاء اختبار ذكي اعتماداً على محاضراتك أو إعداد اختبار يدوي بأسئلتك الخاصة. اختر نمط الاختبار وإعداداته، ثم استخدم النتائج لمراجعة ما أتقنته وتحديد المواضيع التي تحتاج إلى مزيد من الدراسة.",
+    plannerView: "مخطط الدراسة يساعدك على تنظيم أهدافك الدراسية ضمن خطط مرتبطة بمادة أو امتحان. أنشئ خطة، وحدد أولوياتها وموعدها عند الحاجة، واربط بها المحاضرات والمهام لمتابعة التقدم بصورة أوضح.",
+    focusView: "صفحة التركيز توفر مؤقتاً لجلسات الدراسة والاستراحات. ابدأ الجلسة أو أوقفها وأعد ضبطها، واضبط إعدادات المؤقت بما يناسبك، وتابع وقت التركيز وسجل الجلسات للمساعدة على تنظيم وقت الدراسة.",
+    statsView: "لوحة الأداء الدراسي تعرض مؤشرات تساعدك على متابعة نشاطك وتقدمك، مثل المحاضرات والمهام والمراجعات والبطاقات. استخدمها لملاحظة انتظامك وتحديد الجوانب التي تحتاج إلى اهتمام أكبر.",
+    translatorView: "المترجم الطبي أداة لمساعدتك على ترجمة المصطلحات والنصوص الطبية بين اللغتين المتاحتين. اختر اتجاه الترجمة، وأدخل النص المطلوب، ثم راجع الناتج في سياقه العلمي لأن بعض المصطلحات الطبية قد تحمل أكثر من معنى بحسب السياق.",
+    settingsView: "الإعدادات تجمع خيارات تخصيص MedStep، مثل المظهر والألوان ووضع العرض وإعدادات القراءة والتخطيط والتذكيرات والنسخ الاحتياطي. راجع الخيارات المتاحة وعدّلها بما يناسب طريقة استخدامك."
+  };
+  const title = document.getElementById("medstepAIPageInfoTitle");
+  const content = document.getElementById("medstepAIPageInfoContent");
+  const modal = document.getElementById("medstepAIPageInfoModal");
+  if (!title || !content || !modal) return;
+  title.textContent = "طريقة العمل — " + pageName;
+  content.textContent = descriptions[pageId] || ("هذه صفحة " + pageName + " في MedStep. تعرض الصفحة الأدوات والخيارات المرتبطة بهذا القسم، ويمكنك استخدام العناصر الظاهرة فيها لإنجاز مهامه.");
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  document.body.classList.add("medstep-ai-page-info-open");
+  content.focus();
+}
+
+function closeMedStepAIPageInfo() {
+  const modal = document.getElementById("medstepAIPageInfoModal");
+  if (!modal) return;
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("medstep-ai-page-info-open");
 }
 
 function openMedStepAI(preferredLectureId) {
@@ -4146,26 +4161,6 @@ function openMedStepAI(preferredLectureId) {
     input.value = "";
     input.placeholder = mode === "study" ? "اطلب تلخيصاً أو أسئلة أو إعادة صياغة فقرة..." : "اكتب سؤالك هنا عندما تحتاج...";
   }
-  const pageSuggestion = document.getElementById("medstepAIPageSuggestion");
-  if (pageSuggestion) pageSuggestion.hidden = true;
-}
-
-let medStepAIPageSuggestionName = "";
-
-function medStepAISetPageSuggestion(pageName) {
-  medStepAIPageSuggestionName = String(pageName || "هذه الصفحة");
-  const suggestion = document.getElementById("medstepAIPageSuggestion");
-  if (suggestion) {
-    suggestion.hidden = false;
-    suggestion.setAttribute("aria-label", "اقتراح: شرح " + medStepAIPageSuggestionName);
-  }
-}
-
-function medStepAISendPageSuggestion() {
-  const input = document.getElementById("medstepAIQuestion");
-  if (!input || !medStepAIPageSuggestionName) return;
-  input.value = "اشرح لي وظيفة صفحة " + medStepAIPageSuggestionName + "، وما الذي أستطيع فعله فيها، وكيف أستخدم أهم الأدوات الموجودة فيها. اجعل الشرح مختصراً وعملياً.";
-  medStepAISearchLecture("");
 }
 
 function closeMedStepAI() {
@@ -4201,7 +4196,12 @@ document.addEventListener("fullscreenchange", () => {
   button.setAttribute("aria-label", button.title);
 });
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && document.getElementById("medstepAIModal")?.classList.contains("open") && !document.fullscreenElement) closeMedStepAI();
+  if (event.key !== "Escape") return;
+  if (document.getElementById("medstepAIPageInfoModal")?.classList.contains("open")) {
+    closeMedStepAIPageInfo();
+    return;
+  }
+  if (document.getElementById("medstepAIModal")?.classList.contains("open") && !document.fullscreenElement) closeMedStepAI();
 });
 
 function medStepAISelectLecture(lectureId) {
@@ -4227,7 +4227,7 @@ function medStepAISelectLecture(lectureId) {
     if (indexButton) { indexButton.disabled = true; indexButton.textContent = "استخراج النص للمراجعة"; }
     if (searchButton) searchButton.disabled = false;
     if (question) question.disabled = false;
-    if (status) status.textContent = medStepAIMode === "guide" ? "دليل استخدام MedStep — الصفحة الحالية: " + getMedStepAIPageContext().pageName : "محادثة دراسية عامة جاهزة — اختر محاضرة مفهرسة لإضافة مصادرها إلى الإجابات.";
+    if (status) status.textContent = medStepAIMode === "guide" ? "الصفحة الحالية: " + getMedStepAIPageContext().pageName : "محادثة دراسية عامة جاهزة — اختر محاضرة مفهرسة لإضافة مصادرها إلى الإجابات.";
     if (meta) meta.textContent = "يمكنك استخدام المساعد دون اختيار محاضرة.";
     medStepAIRenderConversation(); return;
   }
@@ -4647,7 +4647,7 @@ async function medStepAISearchLecture(lectureId) {
         sourceNote: context ? "من مقتطفات المحاضرة" : ""
       });
       const status = document.getElementById("medstepAIStatus");
-      if (status) status.textContent = medStepAIMode === "guide" ? "دليل استخدام MedStep — الصفحة الحالية: " + getMedStepAIPageContext().pageName : (context ? "إجابة مدعومة بمقتطفات من المحاضرة." : "إجابة دراسية عامة — اختر محاضرة مفهرسة لإضافة مصادرها.");
+      if (status) status.textContent = medStepAIMode === "guide" ? "الصفحة الحالية: " + getMedStepAIPageContext().pageName : (context ? "إجابة مدعومة بمقتطفات من المحاضرة." : "إجابة دراسية عامة — اختر محاضرة مفهرسة لإضافة مصادرها.");
     }
     if (input) input.value = "";
   } catch (error) {
