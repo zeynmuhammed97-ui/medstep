@@ -31,3 +31,37 @@ test("unrecognized queries do not receive invented semantic concepts", () => {
   assert.equal(result.concepts.length, 0);
   assert.ok(result.terms.every(item => !item.semantic));
 });
+
+test("relevance filtering rejects weak keyword coincidences", () => {
+  const results = browserWindow.MedStepAIEngine.filterRelevantResults([
+    { originalMatchCount: 1, queryCoverage: 0.1, semanticMatchCount: 0, score: 9 },
+    { originalMatchCount: 2, queryCoverage: 0.4, semanticMatchCount: 0, score: 2 }
+  ]);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].queryCoverage, 0.4);
+});
+
+test("relevance filtering permits a supported semantic match with modest original coverage", () => {
+  const results = browserWindow.MedStepAIEngine.filterRelevantResults([
+    { originalMatchCount: 1, queryCoverage: 0.15, semanticMatchCount: 1, relevanceScore: 0.18 },
+    { originalMatchCount: 1, queryCoverage: 0.1, semanticMatchCount: 2, relevanceScore: 0.16 }
+  ]);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].queryCoverage, 0.15);
+});
+
+test("relevance filtering ranks by query relevance before raw score and respects limit", () => {
+  const results = browserWindow.MedStepAIEngine.filterRelevantResults([
+    { originalMatchCount: 2, queryCoverage: 0.4, semanticMatchCount: 0, relevanceScore: 0.4, score: 10 },
+    { originalMatchCount: 3, queryCoverage: 0.8, semanticMatchCount: 0, relevanceScore: 0.8, score: 1 }
+  ], { limit: 1 });
+  assert.equal(results.length, 1);
+  assert.equal(results[0].queryCoverage, 0.8);
+});
+
+test("relevance filtering rejects results without original query support", () => {
+  const results = browserWindow.MedStepAIEngine.filterRelevantResults([
+    { originalMatchCount: 0, queryCoverage: 0, semanticMatchCount: 4, score: 10 }
+  ]);
+  assert.equal(results.length, 0);
+});
