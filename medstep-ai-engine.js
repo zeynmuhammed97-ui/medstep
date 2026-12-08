@@ -876,7 +876,10 @@
           matchedTerms: Array.from(matched),
           queryCoverage: Number(coverage.toFixed(3)),
           semanticMatches: Array.from(matchedSemantic),
-          matchedConcepts: expandedQuery.concepts
+          matchedConcepts: expandedQuery.concepts,
+          originalMatchCount: matchedOriginal.size,
+          semanticMatchCount: matchedSemantic.size,
+          relevanceScore: Number(Math.min(1.15, coverage + Math.min(0.15, matchedSemantic.size * 0.03)).toFixed(4))
         });
       }
     });
@@ -887,6 +890,30 @@
     return scored.slice(0, topK);
   }
 
+
+  // Keep weak keyword coincidences out of the assistant context. Semantic
+  // matches may lower the original-term threshold slightly, but never replace
+  // the requirement for at least one original query term to match.
+  function filterRelevantResults(results, options) {
+    const settings = options || {};
+    const minCoverage = Math.max(0, Math.min(1, Number(settings.minCoverage) || 0.2));
+    const minSemanticCoverage = Math.max(0, Math.min(1, Number(settings.minSemanticCoverage) || 0.12));
+    const limit = Math.max(1, Math.min(20, Number(settings.limit) || 6));
+    return (Array.isArray(results) ? results : [])
+      .filter(function (item) {
+        if (!item || !(Number(item.originalMatchCount) > 0)) return false;
+        const coverage = Number(item.queryCoverage) || 0;
+        const semanticCount = Number(item.semanticMatchCount) || 0;
+        return coverage >= minCoverage || (semanticCount > 0 && coverage >= minSemanticCoverage);
+      })
+      .slice()
+      .sort(function (a, b) {
+        return (Number(b.relevanceScore) || Number(b.queryCoverage) || 0) -
+          (Number(a.relevanceScore) || Number(a.queryCoverage) || 0) ||
+          (Number(b.score) || 0) - (Number(a.score) || 0);
+      })
+      .slice(0, limit);
+  }
 
   async function diagnosePdfPage(source, pageNumber) {
     if (!window.pdfjsLib) throw new Error("مكتبة PDF غير جاهزة.");
@@ -976,6 +1003,7 @@
     getLectureContent: getLectureContent,
     organizeText: organizeText,
     diagnosePdfPage: diagnosePdfPage,
-    searchLecture: searchLecture
+    searchLecture: searchLecture,
+    filterRelevantResults: filterRelevantResults
   });
 })();
