@@ -761,9 +761,9 @@
 
 
   function splitCompoundQuery(query) {
-    const source = String(query || "").replace(/\\s+/g, " ").trim();
+    const source = String(query || "").replace(/\s+/g, " ").trim();
     if (!source) return [];
-    const separators = /\\s+(?:وكيف|وما(?:ذا)?|ولماذا|واذكر|ووضح|وقارن|واشرح|بالإضافة إلى|إضافة إلى ذلك|كذلك|ثم|and how|and what|and why|also explain|compare with)\\s+/i;
+    const separators = /\s+(?:وكيف|وما(?:ذا)?|ولماذا|واذكر|ووضح|وقارن|واشرح|بالإضافة إلى|إضافة إلى ذلك|كذلك|ثم|and how|and what|and why|also explain|compare with)\s+/i;
     const parts = source.split(separators).map(function (part) { return part.trim(); }).filter(function (part) {
       return tokenize(part).length >= 2;
     });
@@ -990,11 +990,14 @@
       const chunkId = String(item.chunkId || "");
       const identity = chunkId || (pageNumber + ":" + normalizeText(text));
       if (seen.has(identity) || selected.length >= maxChunks) return;
-      const header = "— الصفحة " + pageNumber + " —";
+      const partLabel = item.matchedQueryParts && item.matchedQueryParts.length
+        ? " — جزء السؤال: " + String(item.matchedQueryParts[0].text || "").slice(0, 90)
+        : "";
+      const header = "— الصفحة " + pageNumber + partLabel + " —";
       const addition = (selected.length ? 2 : 0) + header.length + 1 + text.length;
       if (usedChars + addition > maxChars) return;
       seen.add(identity);
-      selected.push({ chunkId: chunkId, pageNumber: pageNumber, text: text });
+      selected.push({ chunkId: chunkId, pageNumber: pageNumber, text: text, matchedQueryParts: item.matchedQueryParts || [] });
       usedChars += addition;
     });
     selected.sort(function (a, b) {
@@ -1005,7 +1008,10 @@
     });
     return {
       context: selected.map(function (item) {
-        return "— الصفحة " + item.pageNumber + " —\\n" + item.text;
+        const partLabel = item.matchedQueryParts && item.matchedQueryParts.length
+          ? " — جزء السؤال: " + String(item.matchedQueryParts[0].text || "").slice(0, 90)
+          : "";
+        return "— الصفحة " + item.pageNumber + partLabel + " —\\n" + item.text;
       }).join("\\n\\n"),
       sourcePages: Array.from(new Set(selected.map(function (item) { return item.pageNumber; }))),
       sources: selected.map(function (item) { return { chunkId: item.chunkId, pageNumber: item.pageNumber }; }),
