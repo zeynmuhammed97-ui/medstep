@@ -57,11 +57,7 @@
     if(typeof window.openMedStepAI!=="function")return;
     window.openMedStepAI();
     if(typeof window.setMedStepAIMode==="function")window.setMedStepAIMode("guide");
-    const input=document.getElementById("medstepAIQuestion");
-    if(input){
-      input.value="اشرح لي وظيفة صفحة "+pageName+"، وما الذي أستطيع فعله فيها، وكيف أستخدم أهم الأدوات الموجودة فيها. اجعل الشرح مختصراً وعملياً.";
-      if(typeof window.medStepAISearchLecture==="function")window.medStepAISearchLecture("");
-    }
+    if(typeof window.medStepAISetPageSuggestion==="function")window.medStepAISetPageSuggestion(pageName);
   }
   function init(){
     const mascot=document.getElementById("medstepGuideToggle");
