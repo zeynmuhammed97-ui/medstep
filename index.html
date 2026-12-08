@@ -12,11 +12,11 @@
 <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
     <section id="medstepAIDialog" class="medstep-ai-dialog" role="dialog" aria-modal="true" aria-labelledby="medstepAITitle">
       <header class="medstep-ai-modal-header">
-        <div class="medstep-ai-modal-brand"><img class="medstep-ai-brand-avatar" src="assets/medstep-ai-avatar.svg" alt="" aria-hidden="true"><div><h2 id="medstepAITitle">MedStep AI</h2><p>مساعدك الدراسي والطبي الذكي داخل MedStep</p></div></div>
+        <div class="medstep-ai-modal-brand"><img class="medstep-ai-brand-avatar" src="assets/medstep-ai-avatar.svg" alt="" aria-hidden="true"><div><h2 id="medstepAITitle">مساعد MedStep</h2><p>اسألني عن الموقع أو دراستك</p></div></div>
         <div class="medstep-ai-modal-actions"><button type="button" class="medstep-ai-window-btn" id="medstepAIFullscreenButton" onclick="toggleMedStepAIFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button><button type="button" class="icon-btn" onclick="closeMedStepAI()" aria-label="إغلاق MedStep AI">✕</button></div>
       </header>
       <div class="medstep-ai-workspace medstep-ai-workspace-compact">
-        <section class="medstep-ai-leader" aria-label="شخصية مساعد MedStep AI"><span class="medstep-ai-leader-avatar"><img src="assets/medstep-ai-avatar.svg" alt="" loading="eager"></span><div><strong>مرشدك الدراسي داخل MedStep</strong><p>يشرح أدوات الموقع، ويلخّص المحاضرات، ويساعدك على التدريب.</p></div><span class="medstep-ai-leader-tag">AI GUIDE</span></section>
+        <section class="medstep-ai-leader" aria-label="شخصية مساعد MedStep AI"><span class="medstep-ai-leader-avatar"><img src="assets/medstep-ai-avatar.svg" alt="" loading="eager"></span><div><strong id="medstepAILeaderTitle">كيف أساعدك؟</strong><p>أشرح لك الموقع وأساعدك بالدراسة.</p></div><span class="medstep-ai-leader-tag">جاهز</span></section>
         <section class="medstep-ai-lecturebar" aria-label="اختيار المحاضرة وتجهيزها">
           <div class="medstep-ai-lecture-select-wrap">
             <label for="medstepAILectureSelect">1 · اختر المحاضرة</label>
@@ -44,7 +44,7 @@
           </div>
         </section>
         <main class="medstep-ai-chat-panel">
-          <div class="medstep-ai-chat-heading"><div><h3>محادثة MedStep AI</h3><p id="medstepAIStatus">اسألني عن وظيفة الصفحة الحالية وكيفية استخدام أدوات MedStep.</p></div></div>
+          <div class="medstep-ai-chat-heading"><div><h3>المحادثة</h3><p id="medstepAIStatus">اسألني عن وظيفة الصفحة الحالية وكيفية استخدام أدوات MedStep.</p></div></div>
           <details class="medstep-ai-tools-menu">
             <summary><span aria-hidden="true">☷</span> أدوات المساعد</summary>
             <nav class="medstep-ai-quick-tools" aria-label="أدوات المساعد السريعة">
