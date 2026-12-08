@@ -9730,3 +9730,7 @@ body.lecture-file-preview-open { overflow:hidden; }
 .top-header .medstep-ai-launch-btn .medstep-ai-launch-avatar,.medstep-ai-modal-brand .medstep-ai-brand-avatar,.medstep-ai-chat-avatar img{object-fit:cover!important;object-position:center center!important;background:transparent!important}
 .top-header .medstep-ai-launch-btn .medstep-ai-launch-avatar{border-radius:50%!important;overflow:hidden!important}
 .medstep-ai-chat-avatar{border-radius:50%!important;overflow:hidden!important;background:transparent!important}
+
+
+/* Uploaded square portrait is only for the small AI button and chat avatar */
+.medstep-ai-launch-avatar,.medstep-ai-brand-avatar,.medstep-ai-chat-avatar img{object-fit:cover!important;object-position:center!important;background:transparent!important}
