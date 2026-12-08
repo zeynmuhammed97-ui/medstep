@@ -275,7 +275,11 @@ export default {
       }
     }
 
-    if (request.method === "POST" && url.pathname === "/assistant") {\n      return await handleAssistantRequest(request, env);\n    }\n\n    if (request.method !== "POST" || url.pathname !== "/generate") {
+    if (request.method === "POST" && url.pathname === "/assistant") {
+      return await handleAssistantRequest(request, env);
+    }
+
+    if (request.method !== "POST" || url.pathname !== "/generate") {
       return json({ success: false, error: "المسار غير صحيح" }, 404);
     }
 
