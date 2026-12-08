@@ -4603,6 +4603,7 @@ async function medStepAISearchLecture(lectureId) {
       let context = "";
       let sourcePages = [];
       let subject = "";
+      let evidenceCoverage = null;
       const lecture = lectures.find(item => String(item.id) === id);
       if (lecture && window.MedStepAIEngine) {
         subject = resolveLectureSubject(lecture.subject || "عام");
@@ -4624,6 +4625,9 @@ async function medStepAISearchLecture(lectureId) {
               const relevantMatches = window.MedStepAIEngine.filterRelevantResults
                 ? window.MedStepAIEngine.filterRelevantResults(matches, { limit: 5 })
                 : (matches || []).filter(item => Number(item.queryCoverage) >= 0.2).slice(0, 5);
+              if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
+                evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, relevantMatches);
+              }
               if (window.MedStepAIEngine.assembleLectureContext) {
                 const assembled = window.MedStepAIEngine.assembleLectureContext(relevantMatches, {
                   maxChunks: 6, maxChars: 10500
@@ -4645,7 +4649,7 @@ async function medStepAISearchLecture(lectureId) {
       const response = await fetch(MEDSTEP_AI_ASSISTANT_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, history: previousHistory, context, subject, mode: medStepAIMode, page: medStepAIMode === "guide" ? getMedStepAIPageContext().pageName : "" })
+        body: JSON.stringify({ question, history: previousHistory, context, subject, evidenceCoverage, mode: medStepAIMode, page: medStepAIMode === "guide" ? getMedStepAIPageContext().pageName : "" })
       });
       let data;
       try { data = await response.json(); }
