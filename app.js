@@ -4311,14 +4311,14 @@ async function medStepAIRefreshLectureStatus(lectureId) {
       if (question) question.disabled = false;
     } else if (record) {
       if (indexButton) indexButton.textContent = "إعادة استخراج النص للمراجعة";
-      if (status) status.textContent = "تحتاج إعادة فهرسة";
-      if (meta) meta.textContent = "تم تحديث ترتيب النصوص المختلطة عربي/إنجليزي. أعد فهرسة هذه المحاضرة لتطبيق الإصلاح.";
+      if (status) status.textContent = "المحاضرة تحتاج إعادة فهرسة";
+      if (meta) meta.textContent = "المحادثة العامة تعمل؛ أعد فهرسة المحاضرة لإضافة مقتطفاتها إلى الإجابات.";
       if (searchButton) searchButton.disabled = false;
       if (question) question.disabled = false;
     } else {
       if (indexButton) indexButton.textContent = "استخراج النص للمراجعة";
-      if (status) status.textContent = "غير مفهرسة";
-      if (meta) meta.textContent = "الفهرسة مطلوبة قبل البحث.";
+      if (status) status.textContent = "المحاضرة غير مفهرسة";
+      if (meta) meta.textContent = "المحادثة العامة تعمل؛ الفهرسة مطلوبة لإضافة محتوى هذه المحاضرة إلى الإجابات.";
       if (searchButton) searchButton.disabled = false;
       if (question) question.disabled = false;
     }
