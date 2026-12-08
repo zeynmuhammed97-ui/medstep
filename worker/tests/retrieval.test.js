@@ -106,7 +106,8 @@ test("real lecture search retrieves English passages for Arabic medical concepts
   ];
   const raw = await browserWindow.MedStepAIEngine.searchLecture("demo", "احتشاء عضلة القلب", { limit: 10 });
   const selected = browserWindow.MedStepAIEngine.filterRelevantResults(raw, { limit: 5 });
-  assert.ok(raw.some(item => item.pageNumber === 4 && item.semanticMatchCount >= 2));
+  assert.ok(raw.some(item => item.pageNumber === 4 && item.semanticMatchCount >= 2 &&
+    item.matchedConcepts.includes("myocardial-infarction")));
   assert.ok(selected.some(item => item.pageNumber === 4));
   assert.ok(!selected.some(item => item.pageNumber === 9));
 });
