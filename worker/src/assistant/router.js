@@ -6,6 +6,18 @@ export function normalizeAssistantRequest(body = {}) {
   const question = String(body.question || "").trim().slice(0, 6000);
   const context = String(body.context || "").trim().slice(0, 12000);
   const subject = String(body.subject || "").trim().slice(0, 100);
+  const rawCoverage = body.evidenceCoverage && typeof body.evidenceCoverage === "object" ? body.evidenceCoverage : null;
+  const evidenceCoverage = rawCoverage ? {
+    totalParts: Math.max(0, Math.min(4, Math.floor(Number(rawCoverage.totalParts) || 0))),
+    coveredParts: Math.max(0, Math.min(4, Math.floor(Number(rawCoverage.coveredParts) || 0))),
+    isComplete: rawCoverage.isComplete === true,
+    parts: (Array.isArray(rawCoverage.parts) ? rawCoverage.parts : []).slice(0, 4).map((part, index) => ({
+      index: Math.max(1, Math.floor(Number(part && part.index) || index + 1)),
+      text: String(part && part.text || "").trim().slice(0, 240),
+      covered: part && part.covered === true,
+      pages: (Array.isArray(part && part.pages) ? part.pages : []).slice(0, 8).map(page => Math.max(1, Math.floor(Number(page) || 1)))
+    }))
+  } : null;
   const history = (Array.isArray(body.history) ? body.history : [])
     .slice(-8)
     .map(item => ({
@@ -18,6 +30,7 @@ export function normalizeAssistantRequest(body = {}) {
     question,
     context,
     subject,
+    evidenceCoverage,
     history,
     mode: body.mode === "study" ? "study" : "guide",
     page: String(body.page || "الصفحة الحالية").trim().slice(0, 100)
@@ -26,15 +39,19 @@ export function normalizeAssistantRequest(body = {}) {
 
 // Build the model messages separately from HTTP handling and provider execution.
 export function buildAssistantMessages(input) {
-  const { question, context, subject, history, mode, page } = input;
+  const { question, context, subject, evidenceCoverage, history, mode, page } = input;
   const { system, responseGuidance } = buildAssistantPrompts(mode, page);
   const messages = [{ role: "system", content: system + "\n\n" + responseGuidance }];
   history.forEach(item => messages.push({ role: item.role, content: item.content }));
   const userContent = [
     mode === "guide" ? "وضع دليل الموقع. الصفحة الحالية: " + page : "",
     subject ? "المادة الدراسية: " + subject : "",
-    context ? "مقتطفات من محاضرة الطالب (قد تتضمن أرقام الصفحات):\n" + context : "لا يوجد نص محاضرة مرفق لهذا السؤال.",
-    "سؤال الطالب:\n" + question
+    context ? "مقتطفات من محاضرة الطالب (قد تتضمن أرقام الصفحات):\\n" + context : "لا يوجد نص محاضرة مرفق لهذا السؤال.",
+    evidenceCoverage ? "تقرير تغطية الأدلة (بيانات استرجاع آلية وليست حقائق علمية):\\n" + evidenceCoverage.parts.map(part =>
+      "الجزء " + part.index + ": " + part.text + " — " + (part.covered ? "وُجد دليل مسترجع" : "لا يوجد دليل كافٍ مسترجع") +
+      (part.pages.length ? " — الصفحات: " + part.pages.join(", ") : "")
+    ).join("\\n") + "\\nالتغطية: " + evidenceCoverage.coveredParts + " من " + evidenceCoverage.totalParts + " أجزاء." : "",
+    "سؤال الطالب:\\n" + question
   ].filter(Boolean).join("\n\n");
   messages.push({ role: "user", content: userContent });
   return messages;
