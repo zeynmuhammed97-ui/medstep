@@ -4520,7 +4520,7 @@ body.medstep-ai-expanded-open{overflow:hidden}
   border-inline-start:3px solid var(--accent-purple);
   border-radius:5px;
   background:color-mix(in srgb,var(--accent-purple) 8%,var(--panel-bg));
-  color:var(--text-primary);
+  color:var(--text-main);
   font-size:1rem;
   font-weight:900;
   line-height:1.7;
@@ -5053,7 +5053,7 @@ button:focus-visible,[role="button"]:focus-visible,summary:focus-visible,input:f
   display:inline-flex;align-items:center;justify-content:center;gap:7px;
   width:auto;max-width:100%;min-height:34px;margin:0 0 12px;
   padding:6px 11px;border:1px solid var(--panel-border);
-  border-radius:8px;background:transparent;color:var(--text-primary);
+  border-radius:8px;background:transparent;color:var(--text-main);
   font-size:.8rem;font-weight:650;text-align:center;
   box-shadow:none;cursor:pointer;transition:background .15s ease,border-color .15s ease;
 }
@@ -5175,7 +5175,7 @@ body:not(.light-mode) .lecture-library-view .lecture-folder-delete{color:#f87171
   border:1px solid var(--panel-border);
   border-radius:8px;
   background:var(--panel-bg);
-  color:var(--text-primary);
+  color:var(--text-main);
   font-size:.76rem;
   font-weight:700;
   line-height:1.2;
@@ -5334,7 +5334,7 @@ body:not(.light-mode) .lecture-library-view .lecture-folder-delete{color:#f87171
   border: 1px solid var(--panel-border);
   border-radius: 9px;
   background: var(--bg-soft);
-  color: var(--text-primary);
+  color: var(--text-main);
   cursor: pointer;
   font: inherit;
 }
@@ -9750,7 +9750,7 @@ body.lecture-file-preview-open { overflow:hidden; }
   border:1px solid color-mix(in srgb,var(--accent-purple) 24%,var(--panel-border));
   border-radius:15px;
   background:var(--panel-bg);
-  color:var(--text-primary);
+  color:var(--text-main);
   box-shadow:0 8px 26px rgba(20,25,55,.16);
   font-size:13px;
   line-height:1.65;
@@ -9772,7 +9772,7 @@ body.lecture-file-preview-open { overflow:hidden; }
   padding:0;
   border:0;
   border-radius:50%;
-  background:color-mix(in srgb,var(--text-primary) 8%,transparent);
+  background:color-mix(in srgb,var(--text-main) 8%,transparent);
   color:inherit;
   font-size:18px;
   line-height:1;
