@@ -9789,3 +9789,10 @@ body.lecture-file-preview-open { overflow:hidden; }
 @media(prefers-reduced-motion:reduce){
   #medstepSiteGuide .medstep-nuwa-hint{transition:none}
 }
+
+
+/* اقتراح شرح الصفحة في مساعد نُوى */
+.medstep-ai-page-suggestion{display:flex;align-items:center;gap:8px;width:fit-content;max-width:100%;margin:4px 0 12px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--accent-purple) 24%,var(--panel-border));border-radius:999px;background:color-mix(in srgb,var(--accent-purple) 6%,var(--panel-bg));color:var(--text-muted);font:inherit;font-size:.78rem;line-height:1.5;text-align:start;cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease}
+.medstep-ai-page-suggestion:hover{background:color-mix(in srgb,var(--accent-purple) 12%,var(--panel-bg));border-color:color-mix(in srgb,var(--accent-purple) 42%,var(--panel-border));color:var(--text-main)}
+.medstep-ai-page-suggestion>span:first-child{color:var(--accent-purple);font-size:.95rem}
+.medstep-ai-page-suggestion[hidden]{display:none!important}
