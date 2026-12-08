@@ -73,7 +73,7 @@
             <textarea id="medstepAIDiagnosticOutput" rows="12" readonly placeholder="سيظهر تقرير التشخيص هنا…" dir="auto"></textarea>
           </details>
           <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"><p class="lecture-details-placeholder">يمكنك سؤالي عن أي موضوع، أو اختيار محاضرة وفهرستها للحصول على إجابات مرتبطة بمحتواها.</p></div>
-          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">سؤالك أو طلبك</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="500" placeholder="اسألني عن وظيفة هذه الصفحة أو طريقة استخدام MedStep…" autocomplete="off"><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
+          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">سؤالك أو طلبك</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="6000" placeholder="اسألني عن وظيفة هذه الصفحة أو طريقة استخدام MedStep…" autocomplete="off"><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
           <p class="medstep-ai-local-disclaimer">تُفهرس ملفاتك محلياً. عند السؤال عن محاضرة، تُرسل مقتطفات مرتبطة بالسؤال فقط إلى خدمة MedStep AI لتوليد الإجابة؛ لا يُرسل ملف PDF كاملاً.</p>
         </main>
       </div>
