@@ -4393,8 +4393,8 @@ async function medStepAIRefreshLectureStatus(lectureId) {
 
 function medStepAIFormatInlineText(value) {
   // Render safe inline emphasis while preserving mixed Arabic/Latin directionality.
-  const emphasized = String(value || "").split(/(\\*\\*[^*]+\\*\\*)/g);
-  if (emphasized.length > 1) return emphasized.map(part => /^\\*\\*[^*]+\\*\\*$/.test(part)
+  const emphasized = String(value || "").split(/(\*\*[^*]+\*\*)/g);
+  if (emphasized.length > 1) return emphasized.map(part => /^\*\*[^*]+\*\*$/.test(part)
     ? "<strong>" + medStepAIFormatInlineText(part.slice(2, -2)) + "</strong>"
     : medStepAIFormatInlineTextPlain(part)).join("");
   return medStepAIFormatInlineTextPlain(value);
