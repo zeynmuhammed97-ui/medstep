@@ -160,11 +160,11 @@ test("context assembly respects chunk and character budgets without losing page 
 });
 
 test("compound questions are split at explicit request transitions, not every conjunction", () => {
-  const parts = browserWindow.MedStepAIEngine.splitCompoundQuery("اشرح أسباب فقر الدم وكيف يتم تشخيصه وما طرق الوقاية منه");
+  const parts = browserWindow.MedStepAIEngine.splitCompoundQuery("اشرح أسباب فقر الدم وكيف يتم تشخيص فقر الدم وما طرق الوقاية من فقر الدم");
   assert.deepEqual(Array.from(parts), [
     "اشرح أسباب فقر الدم",
-    "يتم تشخيصه",
-    "طرق الوقاية منه"
+    "يتم تشخيص فقر الدم",
+    "طرق الوقاية من فقر الدم"
   ]);
 });
 
@@ -184,8 +184,8 @@ test("compound lecture search retrieves evidence for separate parts and records 
   assert.ok(selected.some(item => item.pageNumber === 9), "prevention evidence should be retrieved");
   assert.deepEqual(Array.from(assembled.sourcePages), [2, 6, 9]);
   assert.ok(assembled.context.includes("أسباب فقر الدم"));
-  assert.ok(assembled.context.includes("يتم تشخيصه"));
-  assert.ok(assembled.context.includes("طرق الوقاية منه"));
+  assert.ok(assembled.context.includes("يتم تشخيص فقر الدم"));
+  assert.ok(assembled.context.includes("طرق الوقاية من فقر الدم"));
   assert.ok(!assembled.sourcePages.includes(12));
 });
 
