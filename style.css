@@ -9734,3 +9734,58 @@ body.lecture-file-preview-open { overflow:hidden; }
 
 /* Uploaded square portrait is only for the small AI button and chat avatar */
 .medstep-ai-launch-avatar,.medstep-ai-brand-avatar,.medstep-ai-chat-avatar img{object-fit:cover!important;object-position:center!important;background:transparent!important}
+
+
+/* Nuwa contextual welcome hint */
+#medstepSiteGuide .medstep-nuwa-hint{
+  position:absolute;
+  z-index:20;
+  left:76px;
+  bottom:clamp(92px, 10vw, 126px);
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  width:min(290px,calc(100vw - 112px));
+  padding:12px 13px;
+  border:1px solid color-mix(in srgb,var(--accent-purple) 24%,var(--panel-border));
+  border-radius:15px;
+  background:var(--panel-bg);
+  color:var(--text-primary);
+  box-shadow:0 8px 26px rgba(20,25,55,.16);
+  font-size:13px;
+  line-height:1.65;
+  opacity:0;
+  transform:translateY(7px);
+  pointer-events:none;
+  transition:opacity .22s ease,transform .22s ease;
+}
+#medstepSiteGuide .medstep-nuwa-hint[hidden]{display:none}
+#medstepSiteGuide .medstep-nuwa-hint.is-visible{
+  opacity:1;
+  transform:translateY(0);
+  pointer-events:auto;
+}
+#medstepSiteGuide .medstep-nuwa-hint button{
+  flex:0 0 23px;
+  width:23px;
+  height:23px;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:color-mix(in srgb,var(--text-primary) 8%,transparent);
+  color:inherit;
+  font-size:18px;
+  line-height:1;
+  cursor:pointer;
+}
+@media(max-width:600px){
+  #medstepSiteGuide .medstep-nuwa-hint{
+    left:66px;
+    bottom:104px;
+    width:min(260px,calc(100vw - 92px));
+    font-size:12px;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  #medstepSiteGuide .medstep-nuwa-hint{transition:none}
+}
