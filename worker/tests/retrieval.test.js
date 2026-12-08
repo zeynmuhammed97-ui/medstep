@@ -195,9 +195,9 @@ test("compound lecture search retrieves evidence for separate parts and records 
  
 test("evidence coverage marks every compound part covered when each has matching retrieved support", () => {
   const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح أسباب فقر الدم وكيف يتم تشخيص فقر الدم وما طرق الوقاية من فقر الدم", [
-    { pageNumber: 2, matchedQueryParts: [{ index: 1, text: "الأسباب" }] },
-    { pageNumber: 6, matchedQueryParts: [{ index: 2, text: "التشخيص" }] },
-    { pageNumber: 9, matchedQueryParts: [{ index: 3, text: "الوقاية" }] }
+    { pageNumber: 2, text: "أسباب فقر الدم", originalMatchCount: 3, queryCoverage: 0.75, relevanceScore: 0.8, matchedQueryParts: [{ index: 1, text: "الأسباب" }] },
+    { pageNumber: 6, text: "تشخيص فقر الدم", originalMatchCount: 3, queryCoverage: 0.7, relevanceScore: 0.75, matchedQueryParts: [{ index: 2, text: "التشخيص" }] },
+    { pageNumber: 9, text: "الوقاية من فقر الدم", originalMatchCount: 3, queryCoverage: 0.8, relevanceScore: 0.85, matchedQueryParts: [{ index: 3, text: "الوقاية" }] }
   ]);
   assert.equal(coverage.isComplete, true);
   assert.equal(coverage.coveredParts, 3);
@@ -207,8 +207,8 @@ test("evidence coverage marks every compound part covered when each has matching
 
 test("evidence coverage identifies the exact missing part when retrieval is partial", () => {
   const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح أسباب فقر الدم وكيف يتم تشخيص فقر الدم وما طرق الوقاية من فقر الدم", [
-    { pageNumber: 2, matchedQueryParts: [{ index: 1, text: "الأسباب" }] },
-    { pageNumber: 6, matchedQueryParts: [{ index: 2, text: "التشخيص" }] }
+    { pageNumber: 2, text: "أسباب فقر الدم", originalMatchCount: 3, queryCoverage: 0.75, relevanceScore: 0.8, matchedQueryParts: [{ index: 1, text: "الأسباب" }] },
+    { pageNumber: 6, text: "تشخيص فقر الدم", originalMatchCount: 3, queryCoverage: 0.7, relevanceScore: 0.75, matchedQueryParts: [{ index: 2, text: "التشخيص" }] }
   ]);
   assert.equal(coverage.isComplete, false);
   assert.equal(coverage.coveredParts, 2);
@@ -224,9 +224,25 @@ test("evidence coverage reports no support for empty or unrelated retrieval", ()
 });
 
 test("single-part question keeps its normal evidence coverage behavior", () => {
-  const covered = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح فقر الدم", [{ pageNumber: 4, text: "تعريف فقر الدم" }]);
+  const covered = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح فقر الدم", [{ pageNumber: 4, text: "تعريف فقر الدم", originalMatchCount: 2, queryCoverage: 0.67 }]);
+  const weak = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح فقر الدم", [{ pageNumber: 5, text: "ذكر كلمة الدم فقط", originalMatchCount: 1, queryCoverage: 0.1 }]);
   const empty = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح فقر الدم", []);
   assert.equal(covered.isComplete, true);
   assert.equal(covered.totalParts, 1);
+  assert.equal(weak.isComplete, false, "weak keyword overlap must not count as evidence");
   assert.equal(empty.isComplete, false);
+});
+
+
+test("evidence coverage rejects weak keyword coincidence and accepts strong cross-language concept support", () => {
+  const weak = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح أسباب فقر الدم", [
+    { pageNumber: 3, text: "قائمة مصطلحات فيها كلمة الدم فقط", originalMatchCount: 1, queryCoverage: 0.12, relevanceScore: 0.12 }
+  ]);
+  assert.equal(weak.coveredParts, 0);
+  assert.equal(weak.isComplete, false);
+  const semantic = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح احتشاء عضلة القلب", [
+    { pageNumber: 8, text: "Myocardial infarction occurs when blood flow to heart muscle is reduced.", originalMatchCount: 0, queryCoverage: 0, semanticMatchCount: 3, matchedConcepts: ["myocardial-infarction"] }
+  ]);
+  assert.equal(semantic.isComplete, true);
+  assert.deepEqual(Array.from(semantic.parts[0].pages), [8]);
 });
