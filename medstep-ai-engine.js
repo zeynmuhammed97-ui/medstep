@@ -896,7 +896,7 @@
   // the requirement for at least one original query term to match.
   function filterRelevantResults(results, options) {
     const settings = options || {};
-    const minCoverage = Math.max(0, Math.min(1, Number(settings.minCoverage) || 0.2));
+    const minCoverage = Math.max(0, Math.min(1, Number(settings.minCoverage) || 0.35));
     const minSemanticCoverage = Math.max(0, Math.min(1, Number(settings.minSemanticCoverage) || 0.12));
     const limit = Math.max(1, Math.min(20, Number(settings.limit) || 6));
     return (Array.isArray(results) ? results : [])
