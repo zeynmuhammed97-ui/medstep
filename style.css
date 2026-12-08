@@ -9844,3 +9844,17 @@ body.lecture-file-preview-open { overflow:hidden; }
   outline:2px solid var(--accent-purple);
   outline-offset:3px;
 }
+
+
+/* Page-specific help window */
+.medstep-ai-page-info-modal{display:none;position:fixed;inset:0;z-index:12100;align-items:center;justify-content:center;padding:18px;background:rgba(8,15,30,.58);backdrop-filter:blur(4px)}
+.medstep-ai-page-info-modal.open{display:flex}
+.medstep-ai-page-info-dialog{display:flex;flex-direction:column;width:min(560px,100%);max-height:min(620px,88vh);overflow:hidden;border:1px solid var(--panel-border);border-radius:18px;background:var(--panel-bg);color:var(--text-main);box-shadow:0 22px 70px rgba(0,0,0,.24)}
+.medstep-ai-page-info-header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 19px;border-bottom:1px solid var(--panel-border);background:var(--bg-soft)}
+.medstep-ai-page-info-eyebrow{display:block;margin-bottom:5px;color:var(--text-muted);font-size:.64rem;font-weight:800;letter-spacing:.04em}
+.medstep-ai-page-info-header h2{margin:0;color:var(--text-main);font-size:1rem}
+.medstep-ai-page-info-content{overflow:auto;padding:20px;color:var(--text-main);font-size:.88rem;line-height:1.95;white-space:pre-line}
+.medstep-ai-page-info-content:focus{outline:none}
+.medstep-ai-page-info-footer{display:flex;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--panel-border)}
+body.medstep-ai-page-info-open{overflow:hidden}
+@media(max-width:520px){.medstep-ai-page-info-modal{padding:10px}.medstep-ai-page-info-dialog{max-height:90vh;border-radius:14px}.medstep-ai-page-info-header{padding:14px}.medstep-ai-page-info-content{padding:16px;font-size:.84rem}}
