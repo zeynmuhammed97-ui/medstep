@@ -33,6 +33,7 @@ const fakeIndexedDB = {
     return request;
   }
 };
+browserWindow.indexedDB = fakeIndexedDB;
 runInNewContext(engineSource, {
   window: browserWindow, console, Map, Set, Math, String, Number, Array, Object, RegExp,
   indexedDB: fakeIndexedDB, IDBKeyRange: { only: value => value }, queueMicrotask
