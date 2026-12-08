@@ -158,3 +158,34 @@ test("context assembly respects chunk and character budgets without losing page 
   assert.ok(assembled.context.length <= 1500);
   assert.equal(assembled.sources.length, 2);
 });
+
+test("compound questions are split at explicit request transitions, not every conjunction", () => {
+  const parts = browserWindow.MedStepAIEngine.splitCompoundQuery("اشرح أسباب فقر الدم وكيف يتم تشخيصه وما طرق الوقاية منه");
+  assert.deepEqual(Array.from(parts), [
+    "اشرح أسباب فقر الدم",
+    "يتم تشخيصه",
+    "طرق الوقاية منه"
+  ]);
+});
+
+test("compound lecture search retrieves evidence for separate parts and records their page sources", async () => {
+  indexedChunks = [
+    { id: "cause", lectureId: "demo", pageNumber: 2, text: "من أسباب فقر الدم نقص الحديد وسوء التغذية." },
+    { id: "diagnosis", lectureId: "demo", pageNumber: 6, text: "يتم تشخيص فقر الدم عبر تعداد الدم الكامل وقياس الهيموغلوبين." },
+    { id: "prevention", lectureId: "demo", pageNumber: 9, text: "للوقاية من فقر الدم ينصح بتناول غذاء متوازن غني بالحديد." },
+    { id: "noise", lectureId: "demo", pageNumber: 12, text: "تشرح هذه الفقرة آلية انقباض العضلات الهيكلية." }
+  ];
+  const query = "اشرح أسباب فقر الدم وكيف يتم تشخيصه وما طرق الوقاية منه";
+  const raw = await browserWindow.MedStepAIEngine.searchLectureByParts("demo", query, { limit: 12, perPartLimit: 4 });
+  const selected = browserWindow.MedStepAIEngine.filterRelevantResults(raw, { limit: 12 });
+  const assembled = browserWindow.MedStepAIEngine.assembleLectureContext(selected, { maxChunks: 6, maxChars: 5000 });
+  assert.ok(selected.some(item => item.pageNumber === 2), "cause evidence should be retrieved");
+  assert.ok(selected.some(item => item.pageNumber === 6), "diagnosis evidence should be retrieved");
+  assert.ok(selected.some(item => item.pageNumber === 9), "prevention evidence should be retrieved");
+  assert.deepEqual(Array.from(assembled.sourcePages), [2, 6, 9]);
+  assert.ok(assembled.context.includes("أسباب فقر الدم"));
+  assert.ok(assembled.context.includes("يتم تشخيصه"));
+  assert.ok(assembled.context.includes("طرق الوقاية منه"));
+  assert.ok(!assembled.sourcePages.includes(12));
+});
+
