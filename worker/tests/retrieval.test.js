@@ -28,6 +28,6 @@ test("semantic expansion keeps original query terms at full weight", () => {
 
 test("unrecognized queries do not receive invented semantic concepts", () => {
   const result = browserWindow.MedStepAIEngine.expandSemanticQuery("موضوع غير موجود في القاموس");
-  assert.deepEqual(result.concepts, []);
+  assert.equal(result.concepts.length, 0);
   assert.ok(result.terms.every(item => !item.semantic));
 });
