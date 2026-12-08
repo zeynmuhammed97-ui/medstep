@@ -142,7 +142,7 @@ test("context assembly combines relevant chunks from multiple pages and preserve
   ]);
   assert.equal(assembled.chunkCount, 3);
   assert.deepEqual(Array.from(assembled.sourcePages), [2, 5, 8]);
-  assert.deepEqual(assembled.sources.map(item => item.chunkId), ["demo:2:0", "demo:5:1", "demo:8:0"]);
+  assert.deepEqual(Array.from(assembled.sources, item => item.chunkId), ["demo:2:0", "demo:5:1", "demo:8:0"]);
   assert.ok(assembled.context.indexOf("العامل المسبب") < assembled.context.indexOf("تغيرات في الأوعية"));
   assert.ok(assembled.context.includes("الصفحة 8"));
 });
