@@ -2739,13 +2739,7 @@ function openLecture(id) {
     return;
   }
   if (!String(lecture.type || "").includes("pdf") && !/\.pdf($|[?#])/i.test(lecture.name || "")) {
-    const viewer = window.open("about:blank", "_blank");
-    if (!viewer) {
-      medStepAlert("المتصفح منع فتح الملف. اسمح بالنوافذ المنبثقة ثم أعد المحاولة.");
-      return;
-    }
-    try { viewer.location.href = targetUrl; }
-    catch (error) { viewer.close(); medStepAlert("تعذّر فتح الملف: " + (error?.message || error)); }
+    openLectureFilePreview(lecture, targetUrl);
     return;
   }
   openLectureReader(lecture, targetUrl);
@@ -2753,6 +2747,35 @@ function openLecture(id) {
 // =====================================
 // قارئ PDF الداخلي للمحاضرات
 // =====================================
+function openLectureFilePreview(lecture, source) {
+  const modal = document.getElementById("lectureFilePreviewModal");
+  const frame = document.getElementById("lectureFilePreviewFrame");
+  const title = document.getElementById("lectureFilePreviewTitle");
+  const hint = document.getElementById("lectureFilePreviewHint");
+  const download = document.getElementById("lectureFilePreviewDownload");
+  if (!modal || !frame || !download) {
+    medStepAlert("تعذّر فتح معاينة الملف داخل الموقع.");
+    return;
+  }
+  title.textContent = lecture.name || "معاينة الملف";
+  hint.textContent = "المعاينة داخل MedStep؛ بعض صيغ Office قد تحتاج إلى تنزيل لعرضها.";
+  frame.src = source;
+  download.href = source;
+  download.download = lecture.name || "lecture-file";
+  modal.hidden = false;
+  modal.setAttribute("aria-hidden", "false");
+  document.body.classList.add("lecture-file-preview-open");
+  modal.querySelector("button")?.focus();
+}
+function closeLectureFilePreview() {
+  const modal = document.getElementById("lectureFilePreviewModal");
+  const frame = document.getElementById("lectureFilePreviewFrame");
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  modal.setAttribute("aria-hidden", "true");
+  if (frame) frame.src = "about:blank";
+  document.body.classList.remove("lecture-file-preview-open");
+}
 let activePdfReader = null;
 const PDF_READER_STORAGE_KEY = "medstep_pdf_reader_data";
 
