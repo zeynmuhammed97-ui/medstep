@@ -871,7 +871,14 @@
   </div>
   <script src="medstep-site-guide.js?v=20261206-mascot-eyes2"></script>
 
-  <div id="medStepDialogOverlay" class="medstep-dialog-overlay" hidden aria-hidden="true" onclick="if(event.target===this)resolveMedStepDialog(false)">
+  <div id="lectureFilePreviewModal" class="lecture-file-preview-modal" hidden aria-hidden="true" onclick="if(event.target===this)closeLectureFilePreview()">
+  <section class="lecture-file-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="lectureFilePreviewTitle">
+    <header class="lecture-file-preview-header"><div><h3 id="lectureFilePreviewTitle">معاينة الملف</h3><p id="lectureFilePreviewHint">تظهر الملفات المدعومة هنا داخل MedStep.</p></div><button type="button" class="icon-btn" onclick="closeLectureFilePreview()" aria-label="إغلاق المعاينة">✕</button></header>
+    <iframe id="lectureFilePreviewFrame" title="معاينة ملف المحاضرة" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe>
+    <footer class="lecture-file-preview-footer"><span>إذا لم يظهر محتوى الملف، استخدم زر التنزيل.</span><a id="lectureFilePreviewDownload" class="btn btn-primary" download>تنزيل الملف</a></footer>
+  </section>
+</div>
+<div id="medStepDialogOverlay" class="medstep-dialog-overlay" hidden aria-hidden="true" onclick="if(event.target===this)resolveMedStepDialog(false)">
     <section class="medstep-dialog" role="dialog" aria-modal="true" aria-labelledby="medStepDialogTitle" aria-describedby="medStepDialogMessage">
       <div class="medstep-dialog-mark" aria-hidden="true"><span></span><span></span><span></span></div>
       <h3 id="medStepDialogTitle">تنبيه من MedStep</h3>
