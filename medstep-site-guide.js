@@ -57,7 +57,6 @@
     if(typeof window.openMedStepAI!=="function")return;
     window.openMedStepAI();
     if(typeof window.setMedStepAIMode==="function")window.setMedStepAIMode("guide");
-    if(typeof window.medStepAISetPageSuggestion==="function")window.medStepAISetPageSuggestion(pageName);
   }
   function init(){
     const mascot=document.getElementById("medstepGuideToggle");
