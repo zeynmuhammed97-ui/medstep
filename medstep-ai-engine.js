@@ -968,19 +968,42 @@
   }
 
 
-  // Measure whether every independently split question part has relevant lecture evidence.
+  // Evidence must have meaningful query support, not merely appear in a ranked result.
+  function hasStrongEvidence(item) {
+    if (!item || !String(item.text || "").trim()) return false;
+    const originalCount = Math.max(0, Number(item.originalMatchCount) || 0);
+    const coverage = Math.max(0, Number(item.queryCoverage) || 0);
+    const semanticCount = Math.max(0, Number(item.semanticMatchCount) || 0);
+    const hasKnownConcept = Array.isArray(item.matchedConcepts) && item.matchedConcepts.length > 0;
+    return coverage >= 0.35 || (hasKnownConcept && semanticCount >= 2);
+  }
+
+  // Measure per-part evidence quality after context selection and page-budget limits.
   function evaluateEvidenceCoverage(query, results) {
     const parts = splitCompoundQuery(query);
     const safeResults = Array.isArray(results) ? results : [];
     const coverageParts = parts.map(function (part, index) {
-      const matching = safeResults.filter(function (item) {
-        if (parts.length <= 1) return true;
-        return Array.isArray(item && item.matchedQueryParts) && item.matchedQueryParts.some(function (matched) {
-          return Number(matched.index) === index + 1;
-        });
+      const candidates = safeResults.filter(function (item) {
+        if (parts.length > 1) {
+          const tagged = Array.isArray(item && item.matchedQueryParts) && item.matchedQueryParts.some(function (matched) {
+            return Number(matched.index) === index + 1;
+          });
+          if (!tagged) return false;
+        }
+        return hasStrongEvidence(item);
       });
-      const pages = Array.from(new Set(matching.map(function (item) { return Math.max(1, Number(item.pageNumber) || 1); }))).sort(function (a, b) { return a - b; });
-      return { index: index + 1, text: part, covered: matching.length > 0, evidenceCount: matching.length, pages: pages };
+      const pages = Array.from(new Set(candidates.map(function (item) {
+        return Math.max(1, Number(item.pageNumber) || 1);
+      }))).sort(function (a, b) { return a - b; });
+      const evidenceCount = candidates.length;
+      return {
+        index: index + 1,
+        text: part,
+        covered: evidenceCount > 0,
+        evidenceCount: evidenceCount,
+        pages: pages,
+        confidence: evidenceCount ? "supported" : "insufficient"
+      };
     });
     const coveredParts = coverageParts.filter(function (part) { return part.covered; }).length;
     return {
@@ -1136,6 +1159,7 @@
     splitCompoundQuery: splitCompoundQuery,
     searchLectureByParts: searchLectureByParts,
     evaluateEvidenceCoverage: evaluateEvidenceCoverage,
+    hasStrongEvidence: hasStrongEvidence,
     filterRelevantResults: filterRelevantResults,
     assembleLectureContext: assembleLectureContext
   });
