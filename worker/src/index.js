@@ -1,4 +1,4 @@
-import { buildAssistantPrompts } from "./assistant/prompts.js";
+import { buildAssistantMessages, normalizeAssistantRequest } from "./assistant/router.js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -164,36 +164,14 @@ async function handleAssistantRequest(request, env) {
     return json({ success: false, error: "صيغة الطلب غير صالحة." }, 400);
   }
 
-  const question = String(body.question || "").trim().slice(0, 6000);
-  const context = String(body.context || "").trim().slice(0, 12000);
-  const subject = String(body.subject || "").trim().slice(0, 100);
-  const history = (Array.isArray(body.history) ? body.history : [])
-    .slice(-8)
-    .map(item => ({
-      role: item && item.role === "assistant" ? "assistant" : "user",
-      content: String(item && item.content || "").trim().slice(0, 1200)
-    }))
-    .filter(item => item.content);
-
-  if (!question) {
+  const assistantInput = normalizeAssistantRequest(body);
+  if (!assistantInput.question) {
     return json({ success: false, error: "اكتب سؤالك أولاً." }, 400);
   }
   if (!env.AI) {
     return json({ success: false, error: "خدمة الذكاء الاصطناعي غير متاحة حالياً." }, 503);
   }
-
-  const mode = body.mode === "study" ? "study" : "guide";
-  const page = String(body.page || "الصفحة الحالية").trim().slice(0, 100);
-  const { system, responseGuidance } = buildAssistantPrompts(mode, page);
-  const messages = [{ role: "system", content: system + "\n\n" + responseGuidance }];
-  history.forEach(item => messages.push({ role: item.role, content: item.content }));
-  const userContent = [
-    mode === "guide" ? "وضع دليل الموقع. الصفحة الحالية: " + page : "",
-    subject ? "المادة الدراسية: " + subject : "",
-    context ? "مقتطفات من محاضرة الطالب (قد تتضمن أرقام الصفحات):\n" + context : "لا يوجد نص محاضرة مرفق لهذا السؤال.",
-    "سؤال الطالب:\n" + question
-  ].filter(Boolean).join("\n\n");
-  messages.push({ role: "user", content: userContent });
+  const messages = buildAssistantMessages(assistantInput);
 
   try {
     const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
