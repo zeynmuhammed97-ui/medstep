@@ -991,7 +991,7 @@
       const identity = chunkId || (pageNumber + ":" + normalizeText(text));
       if (seen.has(identity) || selected.length >= maxChunks) return;
       const partLabel = item.matchedQueryParts && item.matchedQueryParts.length
-        ? " — جزء السؤال: " + String(item.matchedQueryParts[0].text || "").slice(0, 90)
+        ? " — جزء السؤال: " + item.matchedQueryParts.map(function (part) { return String(part.text || "").slice(0, 90); }).join(" / ")
         : "";
       const header = "— الصفحة " + pageNumber + partLabel + " —";
       const addition = (selected.length ? 2 : 0) + header.length + 1 + text.length;
@@ -1009,7 +1009,7 @@
     return {
       context: selected.map(function (item) {
         const partLabel = item.matchedQueryParts && item.matchedQueryParts.length
-          ? " — جزء السؤال: " + String(item.matchedQueryParts[0].text || "").slice(0, 90)
+          ? " — جزء السؤال: " + item.matchedQueryParts.map(function (part) { return String(part.text || "").slice(0, 90); }).join(" / ")
           : "";
         return "— الصفحة " + item.pageNumber + partLabel + " —\\n" + item.text;
       }).join("\\n\\n"),
