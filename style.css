@@ -9665,3 +9665,23 @@ body.lecture-file-preview-open { overflow:hidden; }
 .medstep-ai-modal .medstep-ai-lecturebar[hidden],.medstep-ai-modal .medstep-ai-tools-menu[hidden],.medstep-ai-modal .medstep-ai-diagnostic[hidden],.medstep-ai-modal .medstep-ai-local-disclaimer[hidden]{display:none!important}
 .medstep-ai-guide-mode .medstep-ai-leader{border-color:color-mix(in srgb,var(--accent-purple) 24%,transparent)}
 .medstep-ai-study-mode .medstep-ai-leader{border-color:color-mix(in srgb,var(--accent) 24%,transparent)}
+
+
+/* Circular MedStep AI avatar in the floating header button */
+.top-header .medstep-ai-launch-btn .medstep-ai-launch-avatar {
+  display: block !important;
+  width: 29px !important;
+  height: 29px !important;
+  flex: 0 0 29px !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  overflow: hidden !important;
+  background: #d7f0ed !important;
+  box-shadow: 0 1px 4px rgba(20, 70, 75, .18) !important;
+}
+.top-header .medstep-ai-launch-btn { overflow: visible !important; }
+@media (max-width: 390px) {
+  .top-header .medstep-ai-launch-btn .medstep-ai-launch-avatar {
+    width: 27px !important; height: 27px !important; flex-basis: 27px !important;
+  }
+}
