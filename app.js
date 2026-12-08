@@ -4625,19 +4625,22 @@ async function medStepAISearchLecture(lectureId) {
               const relevantMatches = window.MedStepAIEngine.filterRelevantResults
                 ? window.MedStepAIEngine.filterRelevantResults(matches, { limit: 5 })
                 : (matches || []).filter(item => Number(item.queryCoverage) >= 0.2).slice(0, 5);
-              if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
-                evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, relevantMatches);
-              }
               if (window.MedStepAIEngine.assembleLectureContext) {
                 const assembled = window.MedStepAIEngine.assembleLectureContext(relevantMatches, {
                   maxChunks: 6, maxChars: 10500
                 });
                 context = assembled.context;
                 sourcePages = assembled.sourcePages;
+                if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
+                  evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, assembled.selected);
+                }
               } else {
                 const selected = relevantMatches.slice().sort((a, b) => a.pageNumber - b.pageNumber);
                 context = selected.map(item => "— الصفحة " + Number(item.pageNumber || 1) + " —\\n" + String(item.text || "")).join("\\n\\n").slice(0, 10500);
                 sourcePages = Array.from(new Set(selected.map(item => Number(item.pageNumber)).filter(Boolean)));
+                if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
+                  evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, selected);
+                }
               }
             }
           }
