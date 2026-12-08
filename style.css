@@ -9659,3 +9659,9 @@ body.lecture-file-preview-open { overflow:hidden; }
 .medstep-ai-leader strong{font-size:.82rem;letter-spacing:.01em}
 .medstep-ai-leader p{font-size:.69rem;line-height:1.7}
 @media(max-width:560px){.medstep-ai-leader{margin-inline:9px;padding:9px 10px}.medstep-ai-leader-avatar{width:48px;height:48px;flex-basis:48px}}
+
+
+/* MedStep AI: page-guide and study modes */
+.medstep-ai-modal .medstep-ai-lecturebar[hidden],.medstep-ai-modal .medstep-ai-tools-menu[hidden],.medstep-ai-modal .medstep-ai-diagnostic[hidden],.medstep-ai-modal .medstep-ai-local-disclaimer[hidden]{display:none!important}
+.medstep-ai-guide-mode .medstep-ai-leader{border-color:color-mix(in srgb,var(--accent-purple) 24%,transparent)}
+.medstep-ai-study-mode .medstep-ai-leader{border-color:color-mix(in srgb,var(--accent) 24%,transparent)}
