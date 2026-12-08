@@ -52,7 +52,7 @@ test("assembles study messages with history, subject, context, and question", ()
   assert.match(messages[0].content, /المساعد الدراسي/);
   assert.match(messages[2].content, /المادة الدراسية: تشريح/);
   assert.match(messages[2].content, /نص المحاضرة/);
-  assert.match(messages[2].content, /سؤال الطالب:\\nاشرح/);
+  assert.match(messages[2].content, /سؤال الطالب:\nاشرح/);
 });
 
 test("assembles guide messages with active page and no lecture context fallback", () => {

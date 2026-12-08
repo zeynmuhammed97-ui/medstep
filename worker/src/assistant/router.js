@@ -27,14 +27,14 @@ export function normalizeAssistantRequest(body = {}) {
 export function buildAssistantMessages(input) {
   const { question, context, subject, history, mode, page } = input;
   const { system, responseGuidance } = buildAssistantPrompts(mode, page);
-  const messages = [{ role: "system", content: system + "\\n\\n" + responseGuidance }];
+  const messages = [{ role: "system", content: system + "\n\n" + responseGuidance }];
   history.forEach(item => messages.push({ role: item.role, content: item.content }));
   const userContent = [
     mode === "guide" ? "وضع دليل الموقع. الصفحة الحالية: " + page : "",
     subject ? "المادة الدراسية: " + subject : "",
-    context ? "مقتطفات من محاضرة الطالب (قد تتضمن أرقام الصفحات):\\n" + context : "لا يوجد نص محاضرة مرفق لهذا السؤال.",
-    "سؤال الطالب:\\n" + question
-  ].filter(Boolean).join("\\n\\n");
+    context ? "مقتطفات من محاضرة الطالب (قد تتضمن أرقام الصفحات):\n" + context : "لا يوجد نص محاضرة مرفق لهذا السؤال.",
+    "سؤال الطالب:\n" + question
+  ].filter(Boolean).join("\n\n");
   messages.push({ role: "user", content: userContent });
   return messages;
 }
