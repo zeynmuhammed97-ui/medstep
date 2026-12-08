@@ -72,11 +72,21 @@
             <textarea id="medstepAIDiagnosticOutput" rows="12" readonly placeholder="سيظهر تقرير التشخيص هنا…" dir="auto"></textarea>
           </details>
           <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"><p class="lecture-details-placeholder">يمكنك سؤالي عن أي موضوع، أو اختيار محاضرة وفهرستها للحصول على إجابات مرتبطة بمحتواها.</p></div>
-          <button type="button" class="medstep-ai-page-suggestion" id="medstepAIPageSuggestion" onclick="medStepAISendPageSuggestion()" hidden><span aria-hidden="true">✦</span><span>اقتراح من نُوى: اشرح لي هذه الصفحة</span></button>
+          
           <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">سؤالك أو طلبك</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="6000" placeholder="اكتب سؤالك هنا عندما تحتاج..." autocomplete="off"><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
           <p class="medstep-ai-local-disclaimer">تُفهرس ملفاتك محلياً. عند السؤال عن محاضرة، تُرسل مقتطفات مرتبطة بالسؤال فقط إلى المساعد نُوى لتوليد الإجابة؛ لا يُرسل ملف PDF كاملاً.</p>
         </main>
       </div>
+    </section>
+  </div>
+  <div id="medstepAIPageInfoModal" class="medstep-ai-page-info-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAIPageInfo()">
+    <section class="medstep-ai-page-info-dialog" role="dialog" aria-modal="true" aria-labelledby="medstepAIPageInfoTitle">
+      <header class="medstep-ai-page-info-header">
+        <div><span class="medstep-ai-page-info-eyebrow">MEDSTEP · معلومات الصفحة</span><h2 id="medstepAIPageInfoTitle">طريقة العمل</h2></div>
+        <button type="button" class="icon-btn" onclick="closeMedStepAIPageInfo()" aria-label="إغلاق نافذة طريقة العمل">✕</button>
+      </header>
+      <div id="medstepAIPageInfoContent" class="medstep-ai-page-info-content" tabindex="0"></div>
+      <footer class="medstep-ai-page-info-footer"><button type="button" class="btn btn-primary" onclick="closeMedStepAIPageInfo()">فهمت</button></footer>
     </section>
   </div>
   <div id="pdfExtractorModal" class="pdf-extractor-modal" aria-hidden="true" onclick="if(event.target===this) closePdfExtractor()">
