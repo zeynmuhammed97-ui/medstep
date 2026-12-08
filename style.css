@@ -9725,12 +9725,6 @@ body.lecture-file-preview-open { overflow:hidden; }
 @media(max-width:560px){.medstep-ai-brand-avatar{width:40px!important;height:40px!important;flex-basis:40px!important}}
 
 
-/* Force the original character artwork to render in every assistant avatar */
-.medstep-ai-launch-avatar,.medstep-ai-brand-avatar,.medstep-ai-chat-avatar img,#medstepGuideToggle .medstep-guide-mascot{display:block!important;visibility:visible!important;opacity:1!important;object-fit:cover!important;object-position:center center!important;background-color:transparent!important;filter:none!important}
-.medstep-ai-launch-avatar{width:29px!important;height:29px!important;flex:0 0 29px!important;border-radius:50%!important}
-.medstep-ai-brand-avatar{width:44px!important;height:44px!important;flex:0 0 44px!important;border-radius:50%!important}
-.medstep-ai-chat-avatar{display:block!important;overflow:hidden!important;width:30px!important;height:30px!important;flex:0 0 30px!important;border-radius:50%!important;background:transparent!important}
-.medstep-ai-chat-avatar img{width:100%!important;height:100%!important;border-radius:50%!important}
-#medstepGuideToggle .medstep-mascot-art{display:block!important;width:100%!important;height:100%!important;overflow:hidden!important;border-radius:50%!important;background:transparent!important}
-#medstepGuideToggle .medstep-guide-mascot{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border-radius:50%!important;object-position:center 34%!important}
-#medstepGuideToggle .medstep-mascot-eyelid{display:none!important}
+/* Use the original mascot artwork for compact circular assistant portraits */
+.medstep-ai-launch-avatar,.medstep-ai-brand-avatar,.medstep-ai-chat-avatar img{object-fit:cover!important;object-position:center 16%!important;background:transparent!important}
+.medstep-ai-chat-avatar{background:transparent!important}
