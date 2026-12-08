@@ -4089,10 +4089,10 @@ function setMedStepAIMode(mode) {
   const lectureBar = modal?.querySelector(".medstep-ai-lecturebar");
   const tools = modal?.querySelector(".medstep-ai-tools-menu");
   const diagnostic = modal?.querySelector(".medstep-ai-diagnostic");
-  const leader = modal?.querySelector(".medstep-ai-leader p");
-  const leaderTitle = modal?.querySelector("#medstepAILeaderTitle");
-  const title = modal?.querySelector(".medstep-ai-chat-heading p");
-  const chatHeading = modal?.querySelector(".medstep-ai-chat-heading h3");
+  const leader = null;
+  const leaderTitle = null;
+  const title = modal?.querySelector("#medstepAISubtitle");
+  const chatHeading = null;
   const disclaimer = modal?.querySelector(".medstep-ai-local-disclaimer");
   modal?.classList.toggle("medstep-ai-guide-mode", medStepAIMode === "guide");
   modal?.classList.toggle("medstep-ai-study-mode", medStepAIMode === "study");
@@ -4101,7 +4101,7 @@ function setMedStepAIMode(mode) {
   if (diagnostic) diagnostic.hidden = medStepAIMode !== "study";
   if (leaderTitle) leaderTitle.textContent = medStepAIMode === "study" ? "مساعد الدراسة" : "مساعد الموقع";
   if (leader) leader.textContent = medStepAIMode === "study" ? "ألخّص وأشرح وأجهّز لك أسئلة." : "أشرح لك الصفحات والأدوات ببساطة.";
-  if (chatHeading) chatHeading.textContent = medStepAIMode === "study" ? "محادثة الدراسة" : "محادثة الموقع";
+  
   if (title) title.textContent = medStepAIMode === "study" ? "اسألني عن محاضرتك." : "اسألني عن هذه الصفحة.";
   if (disclaimer) disclaimer.hidden = medStepAIMode !== "study";
 }
@@ -4455,7 +4455,7 @@ function medStepAIRenderConversation() {
         Number(message.paragraphCount || 0).toLocaleString("ar") + ' فقرات · ' +
         Number(message.bulletCount || 0).toLocaleString("ar") + ' نقاط</div>'
       : "";
-    return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true"><img src="assets/medstep-ai-avatar.svg" alt=""></div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">مساعد MedStep ' + sourceLabel + '</div><div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + medStepAIFormatExcerpt(message.text) + '</div>' + organizationMeta + qualityNote + (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "") + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
+    return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true"><img src="assets/medstep-ai-avatar.svg" alt=""></div><div class="medstep-ai-chat-content">' + (sourceLabel ? '<div class="medstep-ai-chat-source">' + sourceLabel + '</div>' : '') + '<div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + medStepAIFormatExcerpt(message.text) + '</div>' + organizationMeta + qualityNote + (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "") + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
   }).join("");
   box.scrollTop = box.scrollHeight;
 }
