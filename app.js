@@ -4124,8 +4124,30 @@ function openMedStepAI(preferredLectureId) {
   select.value = target;
   medStepAISelectLecture(target);
   const input = document.getElementById("medstepAIQuestion");
-  if (input) input.placeholder = mode === "study" ? "اطلب تلخيصاً أو أسئلة أو إعادة صياغة فقرة..." : "اسألني عن وظيفة هذه الصفحة أو طريقة استخدام MedStep...";
-  setTimeout(() => input?.focus(), 30);
+  if (input) {
+    input.value = "";
+    input.placeholder = mode === "study" ? "اطلب تلخيصاً أو أسئلة أو إعادة صياغة فقرة..." : "اكتب سؤالك هنا عندما تحتاج...";
+  }
+  const pageSuggestion = document.getElementById("medstepAIPageSuggestion");
+  if (pageSuggestion) pageSuggestion.hidden = true;
+}
+
+let medStepAIPageSuggestionName = "";
+
+function medStepAISetPageSuggestion(pageName) {
+  medStepAIPageSuggestionName = String(pageName || "هذه الصفحة");
+  const suggestion = document.getElementById("medstepAIPageSuggestion");
+  if (suggestion) {
+    suggestion.hidden = false;
+    suggestion.setAttribute("aria-label", "اقتراح: شرح " + medStepAIPageSuggestionName);
+  }
+}
+
+function medStepAISendPageSuggestion() {
+  const input = document.getElementById("medstepAIQuestion");
+  if (!input || !medStepAIPageSuggestionName) return;
+  input.value = "اشرح لي وظيفة صفحة " + medStepAIPageSuggestionName + "، وما الذي أستطيع فعله فيها، وكيف أستخدم أهم الأدوات الموجودة فيها. اجعل الشرح مختصراً وعملياً.";
+  medStepAISearchLecture("");
 }
 
 function closeMedStepAI() {
