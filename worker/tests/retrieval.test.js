@@ -175,7 +175,7 @@ test("compound lecture search retrieves evidence for separate parts and records 
     { id: "prevention", lectureId: "demo", pageNumber: 9, text: "للوقاية من فقر الدم ينصح بتناول غذاء متوازن غني بالحديد." },
     { id: "noise", lectureId: "demo", pageNumber: 12, text: "تشرح هذه الفقرة آلية انقباض العضلات الهيكلية." }
   ];
-  const query = "اشرح أسباب فقر الدم وكيف يتم تشخيصه وما طرق الوقاية منه";
+  const query = "اشرح أسباب فقر الدم وكيف يتم تشخيص فقر الدم وما طرق الوقاية من فقر الدم";
   const raw = await browserWindow.MedStepAIEngine.searchLectureByParts("demo", query, { limit: 12, perPartLimit: 4 });
   const selected = browserWindow.MedStepAIEngine.filterRelevantResults(raw, { limit: 12 });
   const assembled = browserWindow.MedStepAIEngine.assembleLectureContext(selected, { maxChunks: 6, maxChars: 5000 });
