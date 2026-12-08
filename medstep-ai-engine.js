@@ -901,13 +901,15 @@
     const limit = Math.max(1, Math.min(20, Number(settings.limit) || 6));
     return (Array.isArray(results) ? results : [])
       .filter(function (item) {
-        if (!item || !(Number(item.originalMatchCount) > 0)) return false;
+        if (!item) return false;
+        const originalMatchCount = Number(item.originalMatchCount) || 0;
         const coverage = Number(item.queryCoverage) || 0;
         const semanticCount = Number(item.semanticMatchCount) || 0;
         const hasConceptEvidence = Boolean(item.matchedConcepts && item.matchedConcepts.length > 0);
         // Allow a strong known-concept match across languages even without
         // a literal token shared with the original query language.
         const strongCrossLanguageMatch = hasConceptEvidence && semanticCount >= 2;
+        if (originalMatchCount <= 0 && !strongCrossLanguageMatch) return false;
         return coverage >= minCoverage ||
           (semanticCount > 0 && coverage >= minSemanticCoverage) ||
           strongCrossLanguageMatch;
