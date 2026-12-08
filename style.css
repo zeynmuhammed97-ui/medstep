@@ -9725,6 +9725,8 @@ body.lecture-file-preview-open { overflow:hidden; }
 @media(max-width:560px){.medstep-ai-brand-avatar{width:40px!important;height:40px!important;flex-basis:40px!important}}
 
 
-/* Use the original mascot artwork for compact circular assistant portraits */
-.medstep-ai-launch-avatar,.medstep-ai-brand-avatar,.medstep-ai-chat-avatar img{object-fit:cover!important;object-position:center 16%!important;background:transparent!important}
-.medstep-ai-chat-avatar{background:transparent!important}
+
+/* Compact assistant portrait: use the centered, verified square artwork */
+.top-header .medstep-ai-launch-btn .medstep-ai-launch-avatar,.medstep-ai-modal-brand .medstep-ai-brand-avatar,.medstep-ai-chat-avatar img{object-fit:cover!important;object-position:center center!important;background:transparent!important}
+.top-header .medstep-ai-launch-btn .medstep-ai-launch-avatar{border-radius:50%!important;overflow:hidden!important}
+.medstep-ai-chat-avatar{border-radius:50%!important;overflow:hidden!important;background:transparent!important}
