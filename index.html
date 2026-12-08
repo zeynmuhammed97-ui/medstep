@@ -12,8 +12,8 @@
 <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
     <section id="medstepAIDialog" class="medstep-ai-dialog" role="dialog" aria-modal="true" aria-labelledby="medstepAITitle">
       <header class="medstep-ai-modal-header">
-        <div class="medstep-ai-modal-brand"><img class="medstep-ai-brand-avatar" src="assets/medstep-ai-avatar.webp?v=20261208-avatar-real1" alt="" aria-hidden="true"><div><h2 id="medstepAITitle">مساعد MedStep</h2><p id="medstepAISubtitle">اسألني عن الموقع أو دراستك</p></div></div>
-        <div class="medstep-ai-modal-actions"><button type="button" class="medstep-ai-window-btn" id="medstepAIFullscreenButton" onclick="toggleMedStepAIFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button><button type="button" class="icon-btn" onclick="closeMedStepAI()" aria-label="إغلاق MedStep AI">✕</button></div>
+        <div class="medstep-ai-modal-brand"><img class="medstep-ai-brand-avatar" src="assets/medstep-ai-avatar.webp?v=20261208-avatar-real1" alt="" aria-hidden="true"><div><h2 id="medstepAITitle">المساعد نُوى</h2><p id="medstepAISubtitle">اسألني عن الموقع أو دراستك</p></div></div>
+        <div class="medstep-ai-modal-actions"><button type="button" class="medstep-ai-window-btn" id="medstepAIFullscreenButton" onclick="toggleMedStepAIFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button><button type="button" class="icon-btn" onclick="closeMedStepAI()" aria-label="إغلاق المساعد نُوى">✕</button></div>
       </header>
       <div class="medstep-ai-workspace medstep-ai-workspace-compact">
         <section class="medstep-ai-lecturebar" aria-label="اختيار المحاضرة وتجهيزها">
@@ -73,7 +73,7 @@
           </details>
           <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"><p class="lecture-details-placeholder">يمكنك سؤالي عن أي موضوع، أو اختيار محاضرة وفهرستها للحصول على إجابات مرتبطة بمحتواها.</p></div>
           <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">سؤالك أو طلبك</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="6000" placeholder="اسألني عن وظيفة هذه الصفحة أو طريقة استخدام MedStep…" autocomplete="off"><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
-          <p class="medstep-ai-local-disclaimer">تُفهرس ملفاتك محلياً. عند السؤال عن محاضرة، تُرسل مقتطفات مرتبطة بالسؤال فقط إلى خدمة MedStep AI لتوليد الإجابة؛ لا يُرسل ملف PDF كاملاً.</p>
+          <p class="medstep-ai-local-disclaimer">تُفهرس ملفاتك محلياً. عند السؤال عن محاضرة، تُرسل مقتطفات مرتبطة بالسؤال فقط إلى المساعد نُوى لتوليد الإجابة؛ لا يُرسل ملف PDF كاملاً.</p>
         </main>
       </div>
     </section>
@@ -118,8 +118,8 @@
         <button type="button" class="btn btn-review top-header-action" onclick="showAppView('home'); startReview()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/></svg><span>مراجعة البطاقات</span>
         </button>
-        <button type="button" class="btn medstep-ai-launch-btn top-header-action" onclick="openMedStepAI()" aria-label="فتح مرشد MedStep AI" title="مرشد MedStep AI">
-          <img class="medstep-ai-launch-avatar" src="assets/medstep-ai-avatar.webp?v=20261208-avatar-real1" alt="" aria-hidden="true"><span>MedStep AI</span>
+        <button type="button" class="btn medstep-ai-launch-btn top-header-action" onclick="openMedStepAI()" aria-label="فتح المساعد نُوى" title="المساعد نُوى">
+          <img class="medstep-ai-launch-avatar" src="assets/medstep-ai-avatar.webp?v=20261208-avatar-real1" alt="" aria-hidden="true"><span>نُوى</span>
         </button>
       </div>
     </header>
@@ -869,7 +869,7 @@
   <script src="smart-planner-support.js?v=20261205-planner-tabs1"></script>
   <script src="smart-planner-settings.js?v=20261205-planner-compact1"></script>
   <div class="medstep-guide-root" id="medstepSiteGuide">
-    <button type="button" class="medstep-guide-fab" id="medstepGuideToggle" aria-label="افتح مساعد MedStep AI"><span class="medstep-mascot-art" aria-hidden="true"><img class="medstep-guide-mascot" src="assets/doctor-peeking.png" alt=""><span class="medstep-mascot-eyelid medstep-mascot-eyelid-left"></span><span class="medstep-mascot-eyelid medstep-mascot-eyelid-right"></span></span></button>
+    <button type="button" class="medstep-guide-fab" id="medstepGuideToggle" aria-label="افتح المساعد نُوى"><span class="medstep-mascot-art" aria-hidden="true"><img class="medstep-guide-mascot" src="assets/doctor-peeking.png" alt=""><span class="medstep-mascot-eyelid medstep-mascot-eyelid-left"></span><span class="medstep-mascot-eyelid medstep-mascot-eyelid-right"></span></span></button>
 
   </div>
   <script src="medstep-site-guide.js?v=20261208-unified-ai1"></script>
