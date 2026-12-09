@@ -15,7 +15,12 @@ export function normalizeAssistantRequest(body = {}) {
       index: Math.max(1, Math.floor(Number(part && part.index) || index + 1)),
       text: String(part && part.text || "").trim().slice(0, 240),
       covered: part && part.covered === true,
-      pages: (Array.isArray(part && part.pages) ? part.pages : []).slice(0, 8).map(page => Math.max(1, Math.floor(Number(page) || 1)))
+      confidence: ["strong", "weak", "none"].includes(part && part.confidence) ? part.confidence : (part && part.covered === true ? "strong" : "none"),
+      evidenceQuality: ["strong", "weak", "missing"].includes(part && part.evidenceQuality) ? part.evidenceQuality : (part && part.covered === true ? "strong" : "missing"),
+      evidenceCount: Math.max(0, Math.min(20, Math.floor(Number(part && part.evidenceCount) || 0))),
+      weakEvidenceCount: Math.max(0, Math.min(20, Math.floor(Number(part && part.weakEvidenceCount) || 0))),
+      pages: (Array.isArray(part && part.pages) ? part.pages : []).slice(0, 8).map(page => Math.max(1, Math.floor(Number(page) || 1))),
+      weakPages: (Array.isArray(part && part.weakPages) ? part.weakPages : []).slice(0, 8).map(page => Math.max(1, Math.floor(Number(page) || 1)))
     }))
   } : null;
   const history = (Array.isArray(body.history) ? body.history : [])
@@ -48,8 +53,10 @@ export function buildAssistantMessages(input) {
     subject ? "المادة الدراسية: " + subject : "",
     context ? "مقتطفات من محاضرة الطالب (قد تتضمن أرقام الصفحات):\n" + context : "لا يوجد نص محاضرة مرفق لهذا السؤال.",
     evidenceCoverage ? "تقرير تغطية الأدلة (بيانات استرجاع آلية وليست حقائق علمية):\n" + evidenceCoverage.parts.map(part =>
-      "الجزء " + part.index + ": " + part.text + " — " + (part.covered ? "وُجد دليل مسترجع" : "لا يوجد دليل كافٍ مسترجع") +
-      (part.pages.length ? " — الصفحات: " + part.pages.join(", ") : "")
+      "الجزء " + part.index + ": " + part.text + " — " +
+      (part.confidence === "strong" ? "دليل قوي" : (part.confidence === "weak" ? "توجد نتائج ضعيفة لا تكفي للاستناد" : "لا يوجد دليل كافٍ مسترجع")) +
+      (part.pages.length ? " — صفحات الدليل القوي: " + part.pages.join(", ") : "") +
+      (part.weakPages.length ? " — صفحات النتائج الضعيفة: " + part.weakPages.join(", ") : "")
     ).join("\n") + "\nالتغطية: " + evidenceCoverage.coveredParts + " من " + evidenceCoverage.totalParts + " أجزاء." : "",
     "سؤال الطالب:\n" + question
   ].filter(Boolean).join("\n\n");
