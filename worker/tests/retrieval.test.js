@@ -242,7 +242,7 @@ test("evidence coverage rejects a high-looking ratio based on only one matched t
   ]);
   assert.equal(coverage.isComplete, false);
   assert.equal(coverage.coveredParts, 0);
-  assert.equal(coverage.parts[0].evidenceQuality, "weak_or_missing");
+  assert.equal(coverage.parts[0].evidenceQuality, "weak");
 });
 
 test("evidence coverage accepts near-exact support for a genuinely single-term query", () => {
