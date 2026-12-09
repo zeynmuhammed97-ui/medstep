@@ -4817,16 +4817,16 @@ async function medStepAISearchLecture(lectureId) {
               const full = await window.MedStepAIEngine.getLectureContent(item.id);
               const pages = Array.isArray(full?.pages) ? full.pages.filter(page => String(page.text || "").trim()) : [];
               if (!pages.length) continue;
-              const pageText = pages.map(page => "— الصفحة " + page.pageNumber + " —\\n" + page.text).join("\\n\\n");
+              const pageText = pages.map(page => "— الصفحة " + page.pageNumber + " —\n" + page.text).join("\n\n");
               const excerpt = pageText.slice(0, perLectureBudget);
               if (excerpt.trim()) {
-                fallbackParts.push("المحاضرة: " + (item.name || "محاضرة بلا عنوان") + "\\n" + excerpt);
+                fallbackParts.push("المحاضرة: " + (item.name || "محاضرة بلا عنوان") + "\n" + excerpt);
                 const pageNumbers = pages.filter(page => excerpt.includes("— الصفحة " + page.pageNumber + " —")).map(page => Number(page.pageNumber)).filter(Boolean);
                 sourcePages = sourcePages.concat(pageNumbers);
               }
             }
             if (fallbackParts.length) {
-              context = fallbackParts.join("\\n\\n").slice(0, 10500);
+              context = fallbackParts.join("\n\n").slice(0, 10500);
               sourcePages = Array.from(new Set(sourcePages)).slice(0, 30);
             }
           }
