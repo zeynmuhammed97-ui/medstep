@@ -4112,6 +4112,28 @@ let medStepAIReviewSourceSize = 0;
 const medStepAIConversationsByLecture = {};
 let medStepAIConversationLoadToken = 0;
 const medStepAIConversationSaveQueues = new Map();
+let medStepAIRequestSequence = 0;
+let medStepAIActiveRequestId = 0;
+let medStepAIActiveAbortController = null;
+
+function medStepAINow() {
+  return typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now() : Date.now();
+}
+
+function medStepAICancelActiveRequest() {
+  if (medStepAIActiveAbortController) {
+    try { medStepAIActiveAbortController.abort(); } catch (error) {}
+  }
+  medStepAIActiveAbortController = null;
+  medStepAIActiveRequestId = ++medStepAIRequestSequence;
+  const button = document.getElementById("medstepAISearchButton");
+  if (button) {
+    button.disabled = false;
+    button.classList.remove("is-loading");
+  }
+  medStepAISetThinkingState("");
+}
 const MEDSTEP_AI_ASSISTANT_URL = "https://medstep-quiz.zeynmuhammed97.workers.dev/assistant";
 
 let medStepAIMode = "guide";
@@ -4145,6 +4167,7 @@ function medStepAISwitchConversation(lectureId) {
     medStepAIRenderConversation();
     return;
   }
+  medStepAICancelActiveRequest();
   if (previousId || medStepAIConversation.length) {
     medStepAIConversationsByLecture[previousId] = medStepAIConversation.slice(-30);
     medStepAISaveConversation(previousId);
@@ -4336,6 +4359,7 @@ function medStepAIToggleLectureSourcePicker() {
 }
 
 function medStepAIChangeAllLectureSources(checked) {
+  medStepAICancelActiveRequest();
   medStepAISelectedLectureIds = checked ? lectures.map(item => String(item.id)) : [];
   try { localStorage.setItem("medstep_ai_selected_lectures", JSON.stringify(medStepAISelectedLectureIds)); } catch (error) {}
   const list = document.getElementById("medstepAILectureSourceList");
@@ -4358,6 +4382,7 @@ function medStepAIChangeAllLectureSources(checked) {
 }
 
 function medStepAIChangeLectureSource(input) {
+  medStepAICancelActiveRequest();
   const id = String(input?.value || "");
   const next = new Set(medStepAISelectedLectureIds.map(String));
   if (input.checked) next.add(id); else next.delete(id);
@@ -4813,25 +4838,62 @@ function medStepAIBuildLectureSummaryChunks(lecture, pages, maxChars = 8500) {
   return chunks;
 }
 
-async function medStepAICallAssistant(question, context, subject = "") {
-  const response = await fetch(MEDSTEP_AI_ASSISTANT_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      question: String(question || "").slice(0, 5500),
-      history: [],
-      context: String(context || "").slice(0, 11500),
-      subject: String(subject || "").slice(0, 100),
-      mode: "study"
-    })
-  });
-  let data;
-  try { data = await response.json(); }
-  catch { throw new Error("وصل رد غير مفهوم من خدمة المساعد."); }
-  if (!response.ok || data.success === false || !data.answer) {
-    throw new Error(data.error || "تعذّر الحصول على إجابة من المساعد.");
+async function medStepAICallAssistant(question, context, subject = "", options = {}) {
+  const history = Array.isArray(options.history) ? options.history : [];
+  const controllerSignal = options.signal || null;
+  const timing = options.timing || null;
+  const maxAttempts = Math.max(1, Math.min(2, Number(options.maxAttempts) || 2));
+  let lastError = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (controllerSignal?.aborted) throw new DOMException("تم إلغاء الطلب بعد تغيير المحادثة.", "AbortError");
+    const controller = new AbortController();
+    let timedOut = false;
+    const abortFromOwner = () => controller.abort();
+    controllerSignal?.addEventListener("abort", abortFromOwner, { once: true });
+    const timeoutId = setTimeout(() => { timedOut = true; controller.abort(); }, 45000);
+    const startedAt = medStepAINow();
+    if (timing) timing.modelCalls += 1;
+
+    try {
+      const response = await fetch(MEDSTEP_AI_ASSISTANT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          question: String(question || "").slice(0, 5500),
+          history,
+          context: String(context || "").slice(0, 11500),
+          subject: String(subject || "").slice(0, 100),
+          evidenceCoverage: options.evidenceCoverage || null,
+          mode: options.mode || "study",
+          page: options.page || ""
+        })
+      });
+      let data;
+      try { data = await response.json(); }
+      catch { throw new Error("وصل رد غير مفهوم من خدمة المساعد."); }
+      if (!response.ok || data.success === false || !data.answer) {
+        const error = new Error(data.error || "تعذّر الحصول على إجابة من المساعد.");
+        error.status = response.status;
+        throw error;
+      }
+      return String(data.answer).trim();
+    } catch (error) {
+      lastError = timedOut
+        ? new Error("استغرق الطلب وقتاً أطول من المتوقع. حاول تقسيم المطلوب أو إعادة المحاولة.")
+        : error;
+      const retryable = !controllerSignal?.aborted && attempt + 1 < maxAttempts &&
+        (timedOut || error?.name === "TypeError" || [429, 500, 502, 503, 504].includes(Number(error?.status)));
+      if (!retryable) throw lastError;
+      await new Promise(resolve => setTimeout(resolve, 650));
+    } finally {
+      clearTimeout(timeoutId);
+      controllerSignal?.removeEventListener("abort", abortFromOwner);
+      if (timing) timing.workerMs += medStepAINow() - startedAt;
+    }
   }
-  return String(data.answer).trim();
+  throw lastError || new Error("تعذّر الحصول على إجابة من المساعد.");
 }
 
 function medStepAIBuildNoteBatches(notes, maxChars = 8500) {
