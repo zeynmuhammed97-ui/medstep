@@ -9928,3 +9928,20 @@ body.medstep-ai-page-info-open{overflow:hidden}
  .medstep-ai-lecturebar{padding:9px 10px!important}
 }
 @media(prefers-reduced-motion:reduce){.medstep-ai-results{scroll-behavior:auto!important}}
+
+
+/* Nuwa: minimal first-open conversation layout */
+.medstep-ai-lecturebar{display:flex;align-items:center;gap:10px;padding:10px 14px;min-height:0}
+.medstep-ai-lecture-select-wrap{width:auto;max-width:100%;flex:0 0 auto}
+.medstep-ai-lecture-select-wrap>label{display:none!important}
+.medstep-ai-lecture-identity-compact{display:none!important}
+.medstep-ai-index-meta[hidden]{display:none!important}
+.medstep-ai-tools-menu{margin:0 0 8px auto;width:max-content;max-width:100%;border:0;background:transparent}
+.medstep-ai-tools-menu>summary{list-style:none;cursor:pointer;padding:5px 9px;border-radius:8px;color:#64748b;font-size:12px;font-weight:600}
+.medstep-ai-tools-menu>summary::-webkit-details-marker{display:none}
+.medstep-ai-tools-menu>summary:hover{background:#f1f5f9;color:#334155}
+.medstep-ai-quick-tools{padding:8px;gap:6px;border:1px solid #e2e8f0;border-radius:12px;background:#fff;box-shadow:0 8px 24px rgba(15,23,42,.08)}
+.medstep-ai-results{padding-top:18px}
+.medstep-ai-empty-prompt{margin:0 auto;max-width:440px;padding:12px 16px;border:1px dashed #dbe5e8;border-radius:12px;background:#fbfdfd;color:#84939b;text-align:center;font-size:14px}
+.medstep-ai-local-disclaimer{display:none!important}
+@media(max-width:640px){.medstep-ai-lecturebar{padding:8px 10px}.medstep-ai-tools-menu{margin-bottom:5px}}
