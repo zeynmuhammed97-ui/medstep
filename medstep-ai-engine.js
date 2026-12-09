@@ -1040,21 +1040,19 @@
             bestTerm = form;
           }
         });
-        if (!bestFrequency) {
-          chunk.uniqueTerms.forEach(function (indexedTerm) {
-            for (let formIndex = 0; formIndex < forms.length; formIndex += 1) {
-              const form = forms[formIndex];
-              if (form.length >= 4 && indexedTerm.length >= 4 &&
-                  (indexedTerm.startsWith(form) || form.startsWith(indexedTerm))) {
-                const frequency = tokenCounts.get(indexedTerm) || 0;
-                if (frequency > bestFrequency) {
-                  bestFrequency = frequency;
-                  bestTerm = indexedTerm;
-                }
+        chunk.uniqueTerms.forEach(function (indexedTerm) {
+          for (let formIndex = 0; formIndex < forms.length; formIndex += 1) {
+            const form = forms[formIndex];
+            if (form.length >= 4 && indexedTerm.length >= 4 &&
+                (indexedTerm.startsWith(form) || form.startsWith(indexedTerm))) {
+              const frequency = tokenCounts.get(indexedTerm) || 0;
+              if (frequency > bestFrequency) {
+                bestFrequency = frequency;
+                bestTerm = indexedTerm;
               }
             }
-          });
-        }
+          }
+        });
 
         if (!bestFrequency) return;
         if (queryItem.semantic) matchedSemantic.add(queryTerm);
