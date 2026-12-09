@@ -176,8 +176,10 @@ test("recognizes organization wording used by the browser task classifier", asyn
 
 test("recognizes organization requests without an explicit verb", async () => {
   const { classifyAssistantTasks } = await import("../src/assistant/router.js");
-  assert.deepEqual(classifyAssistantTasks("اجعل النص بشكل منظم"), ["organize"]);
-});\n\ntest("defaults ordinary questions to a direct answer task", async () => {
+  assert.deepEqual(classifyAssistantTasks("اجعل النص بشكل منظم").tasks, ["organize"]);
+});
+
+test("defaults ordinary questions to a direct answer task", async () => {
   const { classifyAssistantTasks } = await import("../src/assistant/router.js");
   assert.deepEqual(classifyAssistantTasks("ما هو فقر الدم؟").tasks, ["answer"]);
 });
