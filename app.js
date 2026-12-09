@@ -4992,6 +4992,8 @@ async function medStepAISearchLecture(lectureId) {
       let sourcePages = [];
       let subject = "";
       let evidenceCoverage = null;
+      let wantsFullSummary = false;
+      let fullSummarySources = [];
       if (window.MedStepAIEngine) {
         try {
           // A selected lecture narrows retrieval. With no selection, search every indexed lecture in this browser.
@@ -5019,12 +5021,7 @@ async function medStepAISearchLecture(lectureId) {
             // Older indexes remain searchable; engineVersion alone must not hide valid stored chunks.
             if (record && Number(record.chunkCount || 0) > 0) eligibleLectures.push(item);
           }
-          const normalizedQuestion = String(question || "").normalize("NFKC")
-            .toLocaleLowerCase("ar")
-            .replace(/[إأآٱ]/g, "ا")
-            .replace(/[ًٌٍَُِّْـ]/g, "")
-            .replace(/ة/g, "ه");
-          const wantsFullSummary = request.tasks.includes("summarize") && request.scope !== "selected_text";
+          wantsFullSummary = request.tasks.includes("summarize") && request.scope !== "selected_text";
           if (selectedIds.length && eligibleLectures.length) {
             const selectedLecture = eligibleLectures.find(item => selectedIds.includes(String(item.id))) || eligibleLectures[0];
             subject = resolveLectureSubject(selectedLecture.subject || "عام");
@@ -5033,22 +5030,24 @@ async function medStepAISearchLecture(lectureId) {
             const summarySources = selectedIds.length
               ? eligibleLectures.filter(item => selectedIds.includes(String(item.id)))
               : eligibleLectures;
-            const perLectureBudget = Math.max(1200, Math.floor(10500 / Math.max(1, summarySources.length)));
-            const summaryParts = [];
             for (const source of summarySources) {
               const full = await window.MedStepAIEngine.getLectureContent(source.id);
-              const pages = Array.isArray(full?.pages) ? full.pages : [];
-              const fullText = String(full?.text || pages.map(page => "— الصفحة " + page.pageNumber + " —\n" + page.text).join("\n\n")).trim();
-              if (!fullText) continue;
-              summaryParts.push("المحاضرة: " + (source.name || "محاضرة بلا عنوان") + "\n" + fullText.slice(0, perLectureBudget));
-              sourcePages = sourcePages.concat(pages.map(page => Number(page.pageNumber)).filter(Boolean));
+              const pages = Array.isArray(full?.pages)
+                ? full.pages.filter(page => String(page.text || "").trim())
+                : [];
+              if (!pages.length) continue;
+              fullSummarySources.push({
+                name: source.name || full.name || "محاضرة بلا عنوان",
+                subject: resolveLectureSubject(source.subject || full.subject || "عام"),
+                pageCount: Number(full.pageCount) || pages.length,
+                pages
+              });
             }
-            if (summaryParts.length) {
-              context = summaryParts.join("\n\n").slice(0, 10500);
-              sourcePages = Array.from(new Set(sourcePages)).slice(0, 30);
+            if (summarySources.length) {
+              subject = summarySources.map(item => item.name || "محاضرة بلا عنوان").join("، ");
             }
           }
-          if (!context && eligibleLectures.length) {
+          if (!wantsFullSummary && !context && eligibleLectures.length) {
             const searchFn = window.MedStepAIEngine.searchLectureByParts || window.MedStepAIEngine.searchLecture;
             const perLectureResults = await Promise.all(eligibleLectures.map(async item => {
               const matches = await searchFn(String(item.id), question, { limit: 10 });
@@ -5084,7 +5083,7 @@ async function medStepAISearchLecture(lectureId) {
           }
           // If semantic retrieval finds no matching phrase, still provide real lecture text
           // so broad learning prompts can be answered from the selected source.
-          if (!context && eligibleLectures.length) {
+          if (!wantsFullSummary && !context && eligibleLectures.length) {
             const selectedLectureRecords = selectedIds.length
               ? lectures.filter(item => selectedIds.includes(String(item.id)))
               : [];
@@ -5118,7 +5117,33 @@ async function medStepAISearchLecture(lectureId) {
         }
       }
 
-      if (selectedIds.length && !context.trim()) {
+      if (wantsFullSummary) {
+        if (!fullSummarySources.length) {
+          await medStepAIAddAssistantMessage({
+            text: "لم أجد نصاً مفهرساً كافياً لتلخيص المحاضرة كاملة. افتح المحاضرة واضغط «استخراج النص للمراجعة» ثم اعتمد النص وفهرسه، وبعدها أعد الطلب.",
+            aiGenerated: true
+          });
+          const status = document.getElementById("medstepAIStatus");
+          if (status) status.textContent = "لا توجد صفحات مفهرسة قابلة للتلخيص.";
+          if (input) input.value = "";
+          return;
+        }
+        const summary = await medStepAIGenerateFullLectureAnswer(question, fullSummarySources, subject);
+        await medStepAIAddAssistantMessage({
+          text: summary.answer,
+          pageCount: summary.pageCount,
+          aiGenerated: true,
+          sourceNote: "تلخيص مجزأ يغطي " + summary.completedChunks + " من " + summary.chunkCount + " أجزاء"
+        });
+        const status = document.getElementById("medstepAIStatus");
+        if (status) status.textContent = summary.failedChunks
+          ? "اكتمل التلخيص جزئياً مع توضيح الأجزاء غير المعالجة."
+          : "اكتمل تلخيص جميع أجزاء المحاضرة.";
+        if (input) input.value = "";
+        return;
+      }
+
+      if (!wantsFullSummary && selectedIds.length && !context.trim()) {
         await medStepAIAddAssistantMessage({
           text: "المحاضرة محددة، لكن تعذّر الوصول إلى نصها المفهرس حالياً. لم أقدّم شرحاً عاماً حتى لا أخلطه بمحتوى محاضرتك. أعد فهرسة المحاضرة من صفحة المحاضرات ثم أعد المحاولة.",
           aiGenerated: true
