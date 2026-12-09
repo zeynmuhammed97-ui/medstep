@@ -49,7 +49,7 @@ test("assembles study messages with history, subject, context, and question", ()
   });
   assert.equal(messages.length, 3);
   assert.equal(messages[1].content, "سابقاً");
-  assert.match(messages[0].content, /المساعد الدراسي/);
+  assert.match(messages[0].content, /المساعد الذكي العام/);
   assert.match(messages[2].content, /المادة الدراسية: تشريح/);
   assert.match(messages[2].content, /نص المحاضرة/);
   assert.match(messages[2].content, /سؤال الطالب:\nاشرح/);
@@ -65,7 +65,7 @@ test("legacy guide requests are normalized to the general assistant", () => {
     page: "البطاقات"
   });
   assert.equal(messages.length, 2);
-  assert.match(messages[0].content, /المساعد الدراسي/);
+  assert.match(messages[0].content, /المساعد الذكي العام/);
   assert.match(messages[1].content, /يمكنك مساعدة الطالب في جميع أنواع الأسئلة/);
   assert.doesNotMatch(messages[1].content, /وضع دليل الموقع/);
   assert.match(messages[1].content, /لا يوجد نص محاضرة مرفق/);
