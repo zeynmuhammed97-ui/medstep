@@ -4181,7 +4181,7 @@ function openMedStepAI(preferredLectureId) {
   const inLectureStudy = Boolean(preferredLectureId || (activeLectureDetailsId && detailPanel && !detailPanel.hidden));
   const mode = "study";
   const previous = select.value;
-  select.innerHTML = '<option value="">اختر محاضرة</option>' + lectures.map(item => '<option value="' + escapeAttr(item.id) + '">' + escapeHTML(item.name || "محاضرة بلا عنوان") + ' · ' + escapeHTML(resolveLectureSubject(item.subject || "غير مصنف")) + '</option>').join("");
+  select.innerHTML = '<option value="">كل المحاضرات المفهرسة</option>' + lectures.map(item => '<option value="' + escapeAttr(item.id) + '">' + escapeHTML(item.name || "محاضرة بلا عنوان") + ' · ' + escapeHTML(resolveLectureSubject(item.subject || "غير مصنف")) + '</option>').join("");
   const requested = String(preferredLectureId || (inLectureStudy ? activeLectureDetailsId : "") || (inLectureStudy ? previous : ""));
   const target = inLectureStudy && lectures.some(item => String(item.id) === requested) ? requested : "";
   setMedStepAIMode(mode);
