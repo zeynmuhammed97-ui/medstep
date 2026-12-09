@@ -295,22 +295,25 @@ test("compound evidence is evaluated with per-part metrics instead of merged max
 });
 
 test("per-part semantic evidence requires a known concept and multiple semantic matches", () => {
-  const weak = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح احتشاء عضلة القلب", [{
+  const query = "اشرح أسباب فقر الدم وكيف يتم تشخيص فقر الدم";
+  const weak = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage(query, [{
     pageNumber: 3,
     text: "heart-related terms",
-    matchedQueryParts: [{ index: 1, text: "احتشاء عضلة القلب", semanticMatchCount: 3 }]
+    matchedQueryParts: [
+      { index: 1, text: "الأسباب", semanticMatchCount: 3 },
+      { index: 2, text: "التشخيص", originalMatchCount: 3, queryCoverage: 0.8, relevanceScore: 0.8 }
+    ]
   }]);
-  const strong = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح احتشاء عضلة القلب", [{
+  const strong = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage(query, [{
     pageNumber: 8,
     text: "Myocardial infarction reduces blood flow to the heart muscle.",
-    matchedQueryParts: [{
-      index: 1, text: "احتشاء عضلة القلب", originalMatchCount: 0,
-      queryCoverage: 0, relevanceScore: 0, semanticMatchCount: 3,
-      matchedConcepts: ["myocardial-infarction"]
-    }]
+    matchedQueryParts: [
+      { index: 1, text: "الأسباب", originalMatchCount: 0, queryCoverage: 0, relevanceScore: 0, semanticMatchCount: 3, matchedConcepts: ["myocardial-infarction"] },
+      { index: 2, text: "التشخيص", originalMatchCount: 3, queryCoverage: 0.8, relevanceScore: 0.8 }
+    ]
   }]);
-  assert.equal(weak.isComplete, false);
-  assert.equal(strong.isComplete, true);
+  assert.equal(weak.parts[0].covered, false);
+  assert.equal(strong.parts[0].covered, true);
   assert.deepEqual(Array.from(strong.parts[0].pages), [8]);
 });
 
