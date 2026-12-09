@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261209-chat-reading1" />
+  <link rel="stylesheet" href="style.css?v=20261209-chat-minimal2" />
 </head>
 <body>
 <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
@@ -21,11 +21,11 @@
             <label for="medstepAILectureSelect">تصفية البحث حسب محاضرة (اختياري)</label>
             <select id="medstepAILectureSelect" onchange="medStepAISelectLecture(this.value)" hidden><option value="">كل المحاضرات المفهرسة</option></select><button type="button" id="medstepAILectureSourceButton" class="medstep-ai-source-trigger" onclick="medStepAIToggleLectureSourcePicker()" aria-expanded="false" aria-controls="medstepAILectureSourcePanel"><span>محاضراتي</span><strong id="medstepAILectureSourceCount">كل المحاضرات</strong><span aria-hidden="true">⌄</span></button><div id="medstepAILectureSourcePanel" class="medstep-ai-source-panel" hidden><div class="medstep-ai-source-panel-head"><strong>حدد مصادر نُوى</strong><button type="button" onclick="medStepAIChangeAllLectureSources(true)">تحديد الكل</button><button type="button" onclick="medStepAIChangeAllLectureSources(false)">مسح</button></div><div id="medstepAILectureSourceList" class="medstep-ai-source-list"></div><p>المحاضرات غير المفهرسة لن تظهر كمصدر حتى يكتمل تجهيزها.</p></div>
           </div>
-          <div class="medstep-ai-lecture-identity" aria-live="polite">
+          <div class="medstep-ai-lecture-identity medstep-ai-lecture-identity-compact" aria-live="polite">
             <strong id="medstepAILectureName">كل المحاضرات</strong>
-            <span id="medstepAILectureSubject">ارفع ملف PDF إلى المكتبة وسيجهزه نُوى تلقائياً.</span>
+            <span id="medstepAILectureSubject"></span>
           </div>
-          <p id="medstepAIAutoIndexStatus" class="medstep-ai-index-meta" aria-live="polite">تتم فهرسة ملفات PDF تلقائياً بعد رفعها إلى مكتبة المحاضرات.</p>
+          <p id="medstepAIAutoIndexStatus" class="medstep-ai-index-meta" aria-live="polite" hidden></p>
         </section>
         <main class="medstep-ai-chat-panel">
           <p id="medstepAIStatus" class="medstep-ai-status-accessible">اسألني عن وظيفة الصفحة الحالية وكيفية استخدام أدوات MedStep.</p>
@@ -45,10 +45,10 @@
             </nav>
           </details>
 
-          <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"><p class="lecture-details-placeholder">يمكنك سؤالي عن أي موضوع، أو اختيار محاضرة وفهرستها للحصول على إجابات مرتبطة بمحتواها.</p></div>
+          <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"><p class="lecture-details-placeholder medstep-ai-empty-prompt">ابدأ بسؤالك…</p></div>
           
           <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><label for="medstepAIQuestion">سؤالك أو طلبك</label><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="6000" placeholder="اكتب سؤالك هنا عندما تحتاج..." autocomplete="off"><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
-          <p class="medstep-ai-local-disclaimer">تُفهرس ملفاتك محلياً. عند السؤال عن محاضرة، تُرسل مقتطفات مرتبطة بالسؤال فقط إلى المساعد نُوى لتوليد الإجابة؛ لا يُرسل ملف PDF كاملاً.</p>
+
         </main>
       </div>
     </section>
