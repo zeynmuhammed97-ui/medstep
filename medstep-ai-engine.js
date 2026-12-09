@@ -1011,7 +1011,10 @@
           const tag = Array.isArray(item.matchedQueryParts) && item.matchedQueryParts.find(function (matched) {
             return Number(matched.index) === index + 1;
           });
-          return tag ? { item: item, support: tag } : null;
+          const hasPartMetrics = tag && ["originalMatchCount", "queryCoverage", "relevanceScore", "semanticMatchCount", "matchedConcepts"].some(function (key) {
+            return Object.prototype.hasOwnProperty.call(tag, key);
+          });
+          return tag ? { item: item, support: hasPartMetrics ? tag : item } : null;
         }
         return { item: item, support: item };
       }).filter(Boolean);
