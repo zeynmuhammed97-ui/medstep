@@ -5031,7 +5031,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   if (failures.length) coverageItems.push("أجزاء تعذّرت معالجتها: " + failures.map(item => item.lectureName + " (الصفحات " + item.pages.join("، ") + ")").join("؛ "));
   if (pagesWithoutText.length) coverageItems.push("صفحات لا يتوفر لها نص مستخرج: " + pagesWithoutText.map(item => item.lectureName + "، صفحة " + item.pageNumber).join("؛ "));
   const coverageNote = coverageItems.length
-    ? "\\n\\nملاحظة تغطية: " + coverageItems.join(". ") + ". اذكر بوضوح أن التغطية جزئية ولا تستنتج محتوى هذه الصفحات."
+    ? "\n\nملاحظة تغطية: " + coverageItems.join(". ") + ". اذكر بوضوح أن التغطية جزئية ولا تستنتج محتوى هذه الصفحات."
     : "";
   const finalQuestion = [
     "أجب عن طلب الطالب الأصلي اعتماداً على الملاحظات المرحلية التالية التي تغطي أجزاء المحاضرة بترتيبها.",
@@ -5042,7 +5042,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   const answer = await medStepAICallAssistant(finalQuestion, currentNotes[0] + coverageNote, subject, { timing, signal });
   if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
   return {
-    answer: answer + (failures.length ? "\n\n**ملاحظة التغطية:** تعذّرت معالجة " + failures.length + " من أصل " + chunks.length + " أجزاء؛ لذلك فهذا ناتج جزئي وليس تلخيصاً كاملاً." : ""),
+    answer: answer + (failures.length || pagesWithoutText.length ? "\n\n**ملاحظة التغطية:** تعذّرت معالجة " + failures.length + " أجزاء، كما لا يتوفر نص مستخرج لـ " + pagesWithoutText.length + " صفحات؛ لذلك فهذا ناتج جزئي وليس تلخيصاً كاملاً." : ""),
     pageCount: totalPages,
     chunkCount: chunks.length + pagesWithoutText.length,
     completedChunks: chunks.length - failures.length,
