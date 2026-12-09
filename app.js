@@ -2650,9 +2650,14 @@ async function medStepAIAutoIndexLecture(lecture) {
       name: lecture.name || "",
       subject: lecture.subject || "عام",
       sourceName: lecture.name || ""
+    }, {
+      onProgress: progress => {
+        if (status && progress && progress.message) status.textContent = "جارٍ تجهيز «" + (lecture.name || "المحاضرة") + "»: " + progress.message;
+      }
     });
     if (status) status.textContent = "أصبحت «" + (lecture.name || "المحاضرة") + "» جاهزة لنُوى · " +
-      result.pageCount + " صفحة · " + result.chunkCount + " مقطع.";
+      result.pageCount + " صفحة · " + result.chunkCount + " مقطع" +
+      (result.ocrPages ? " · تعرّف OCR على " + result.ocrPages + " صفحة مصوّرة." : ".");
     return result;
   } catch (error) {
     console.error("MedStep AI automatic lecture indexing error:", error);
