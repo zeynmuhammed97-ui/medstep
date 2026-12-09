@@ -4919,7 +4919,8 @@ function medStepAIBuildNoteBatches(notes, maxChars = 8500) {
   return batches;
 }
 
-async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
+async function medStepAIGenerateFullLectureAnswer(question, sources, subject, timing, isCurrent, signal) {
+  const stillCurrent = typeof isCurrent === "function" ? isCurrent : () => !signal?.aborted;
   const chunks = [];
   const totalPages = sources.reduce((sum, source) => sum + (Number(source.pageCount) || 0), 0);
   sources.forEach(source => {
@@ -4942,6 +4943,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
     }))
   );
   for (let index = 0; index < chunks.length; index++) {
+    if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
     const chunk = chunks[index];
     medStepAISetThinkingState("يعالج الجزء " + (index + 1) + " من " + chunks.length);
     try {
@@ -4951,9 +4953,11 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
         "أخرج ملاحظات منظمة ومكثفة مع الإبقاء على أرقام الصفحات. لا تدّع أن هذا الجزء يمثل المحاضرة كلها.",
         "طلب الطالب الأصلي: " + question
       ].join("\n\n");
-      const answer = await medStepAICallAssistant(partQuestion, chunk.text, chunk.subject || subject);
+      const answer = await medStepAICallAssistant(partQuestion, chunk.text, chunk.subject || subject, { timing, signal });
+      if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
       notes.push("المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\n" + answer);
     } catch (error) {
+      if (!stillCurrent() || signal?.aborted) throw error;
       failures.push({ lectureName: chunk.lectureName, pages: chunk.pages, error: error?.message || "تعذّر معالجة الجزء" });
     }
   }
@@ -4968,13 +4972,15 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
     const batches = medStepAIBuildNoteBatches(currentNotes, 8500);
     const reduced = [];
     for (let index = 0; index < batches.length; index++) {
+      if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
       medStepAISetThinkingState("يدمج الملاحظات " + (index + 1) + " من " + batches.length);
       const reduceQuestion = [
         "ادمج الملاحظات المرحلية التالية في ملاحظات دراسية موحدة للمرحلة التالية.",
         "لا تُسقط معلومة فريدة أو تعريفاً أو استثناءً أو رقماً أو علاقة سببية. احذف التكرار فقط، واحتفظ بأسماء المحاضرات وأرقام الصفحات.",
         "هذه ليست الإجابة النهائية بعد؛ أعد ملاحظات منظمة شاملة ومكثفة."
       ].join("\n");
-      reduced.push(await medStepAICallAssistant(reduceQuestion, batches[index], subject));
+      reduced.push(await medStepAICallAssistant(reduceQuestion, batches[index], subject, { timing, signal }));
+      if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
     }
     if (reduced.length === currentNotes.length && reduced.every((note, index) => note.length >= currentNotes[index].length)) {
       throw new Error("تعذّر ضغط ملاحظات المحاضرة دون فقدان محتواها. لم يتم اقتطاع النص.");
@@ -4983,6 +4989,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
     reductionPass++;
   }
 
+  if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
   medStepAISetThinkingState("يصوغ الإجابة النهائية");
   const coverageItems = [];
   if (failures.length) coverageItems.push("أجزاء تعذّرت معالجتها: " + failures.map(item => item.lectureName + " (الصفحات " + item.pages.join("، ") + ")").join("؛ "));
@@ -4996,7 +5003,8 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
     failures.length ? "تنبيه: لم تنجح معالجة بعض الأجزاء. اذكر الصفحات المفقودة بوضوح ولا تملأ فجواتها بالتخمين." : "تمت معالجة جميع أجزاء النص المفهرس؛ لا تختصر الإجابة إلى فقرة عامة.",
     "طلب الطالب الأصلي: " + question
   ].join("\n\n");
-  const answer = await medStepAICallAssistant(finalQuestion, currentNotes[0] + coverageNote, subject);
+  const answer = await medStepAICallAssistant(finalQuestion, currentNotes[0] + coverageNote, subject, { timing, signal });
+  if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
   return {
     answer: answer + (failures.length ? "\n\n**ملاحظة التغطية:** تعذّرت معالجة " + failures.length + " من أصل " + chunks.length + " أجزاء؛ لذلك فهذا ناتج جزئي وليس تلخيصاً كاملاً." : ""),
     pageCount: totalPages,
