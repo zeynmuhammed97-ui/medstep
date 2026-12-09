@@ -190,6 +190,13 @@ test("distinguishes a whole-lecture request from a selected paragraph", async ()
   assert.equal(classifyAssistantTasks("لخص هذه الفقرة").scope, "selected_text");
 });
 
+test("treats a bare lecture summary as whole-lecture and a named topic as targeted", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  assert.equal(classifyAssistantTasks("لخص المحاضرة").scope, "whole_lecture");
+  assert.equal(classifyAssistantTasks("لخص موضوع النزف").scope, "selected_text");
+  assert.equal(classifyAssistantTasks("لخص أسباب النزف").scope, "request");
+});
+
 test("preserves an ordered list of requested tasks in the normalized payload", () => {
   const input = normalizeAssistantRequest({
     question: "لخص المحاضرة كاملة ثم قارن بين الأسباب واستخرج أهم النقاط وأنشئ أسئلة",
