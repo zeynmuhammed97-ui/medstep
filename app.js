@@ -4763,7 +4763,7 @@ function medStepAISplitLongText(value, maxChars) {
   while (start < source.length) {
     let end = Math.min(source.length, start + maxChars);
     if (end < source.length) {
-      const newline = source.lastIndexOf("\\n", end);
+      const newline = source.lastIndexOf("\n", end);
       const space = source.lastIndexOf(" ", end);
       const boundary = Math.max(newline, space);
       if (boundary > start + Math.floor(maxChars * 0.55)) end = boundary + 1;
@@ -4784,7 +4784,7 @@ function medStepAIBuildLectureSummaryChunks(lecture, pages, maxChars = 8500) {
       units.push({
         pageNumber,
         partIndex: partIndex + 1,
-        text: "— الصفحة " + pageNumber + " —\\n" + part.trim()
+        text: "— الصفحة " + pageNumber + " —\n" + part.trim()
       });
     });
   });
@@ -4797,8 +4797,8 @@ function medStepAIBuildLectureSummaryChunks(lecture, pages, maxChars = 8500) {
     chunks.push({
       index: chunks.length + 1,
       pages: pageNumbers,
-      text: "المحاضرة: " + String(lecture?.name || "محاضرة بلا عنوان") + "\\n" +
-        current.map(item => item.text).join("\\n\\n")
+      text: "المحاضرة: " + String(lecture?.name || "محاضرة بلا عنوان") + "\n" +
+        current.map(item => item.text).join("\n\n")
     });
     current = [];
     currentLength = 0;
@@ -4842,10 +4842,10 @@ function medStepAIBuildNoteBatches(notes, maxChars = 8500) {
     const pieces = medStepAISplitLongText(String(note || ""), maxChars - 100);
     pieces.forEach((piece, partIndex) => {
       const labeled = pieces.length > 1
-        ? "ملاحظات ممتدة " + (index + 1) + "، جزء " + (partIndex + 1) + ":\\n" + piece
+        ? "ملاحظات ممتدة " + (index + 1) + "، جزء " + (partIndex + 1) + ":\n" + piece
         : piece;
       if (current.length && length + labeled.length + 2 > maxChars) {
-        batches.push(current.join("\\n\\n"));
+        batches.push(current.join("\n\n"));
         current = [];
         length = 0;
       }
@@ -4853,7 +4853,7 @@ function medStepAIBuildNoteBatches(notes, maxChars = 8500) {
       length += labeled.length + 2;
     });
   });
-  if (current.length) batches.push(current.join("\\n\\n"));
+  if (current.length) batches.push(current.join("\n\n"));
   return batches;
 }
 
@@ -4882,9 +4882,9 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
         "نفّذ جميع المهام التي طلبها الطالب على هذا الجزء فقط. احتفظ بالتعاريف والآليات والأسباب والنتائج والاستثناءات والأرقام والمصطلحات المهمة، ولا تضف معلومة من خارج النص.",
         "أخرج ملاحظات منظمة ومكثفة مع الإبقاء على أرقام الصفحات. لا تدّع أن هذا الجزء يمثل المحاضرة كلها.",
         "طلب الطالب الأصلي: " + question
-      ].join("\\n\\n");
+      ].join("\n\n");
       const answer = await medStepAICallAssistant(partQuestion, chunk.text, chunk.subject || subject);
-      notes.push("المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\\n" + answer);
+      notes.push("المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\n" + answer);
     } catch (error) {
       failures.push({ lectureName: chunk.lectureName, pages: chunk.pages, error: error?.message || "تعذّر معالجة الجزء" });
     }
@@ -4905,7 +4905,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
         "ادمج الملاحظات المرحلية التالية في ملاحظات دراسية موحدة للمرحلة التالية.",
         "لا تُسقط معلومة فريدة أو تعريفاً أو استثناءً أو رقماً أو علاقة سببية. احذف التكرار فقط، واحتفظ بأسماء المحاضرات وأرقام الصفحات.",
         "هذه ليست الإجابة النهائية بعد؛ أعد ملاحظات منظمة شاملة ومكثفة."
-      ].join("\\n");
+      ].join("\n");
       reduced.push(await medStepAICallAssistant(reduceQuestion, batches[index], subject));
     }
     if (reduced.length === currentNotes.length && reduced.every((note, index) => note.length >= currentNotes[index].length)) {
@@ -4917,17 +4917,17 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
 
   medStepAISetThinkingState("يصوغ الإجابة النهائية");
   const coverageNote = failures.length
-    ? "\\n\\nأجزاء تعذّرت معالجتها: " + failures.map(item => item.lectureName + " (الصفحات " + item.pages.join("، ") + ")").join("؛ ") + ". اذكر بوضوح أن التغطية جزئية ولا تستنتج محتوى هذه الصفحات."
+    ? "\n\nأجزاء تعذّرت معالجتها: " + failures.map(item => item.lectureName + " (الصفحات " + item.pages.join("، ") + ")").join("؛ ") + ". اذكر بوضوح أن التغطية جزئية ولا تستنتج محتوى هذه الصفحات."
     : "";
   const finalQuestion = [
     "أجب عن طلب الطالب الأصلي اعتماداً على الملاحظات المرحلية التالية التي تغطي أجزاء المحاضرة بترتيبها.",
     "نفّذ كل المهام التي طلبها الطالب، لا مهمة واحدة فقط. اجعل الإجابة النهائية منظمة وواضحة، واحتفظ بالتفاصيل العلمية المهمة وأرقام الصفحات.",
     failures.length ? "تنبيه: لم تنجح معالجة بعض الأجزاء. اذكر الصفحات المفقودة بوضوح ولا تملأ فجواتها بالتخمين." : "تمت معالجة جميع أجزاء النص المفهرس؛ لا تختصر الإجابة إلى فقرة عامة.",
     "طلب الطالب الأصلي: " + question
-  ].join("\\n\\n");
+  ].join("\n\n");
   const answer = await medStepAICallAssistant(finalQuestion, currentNotes[0] + coverageNote, subject);
   return {
-    answer: answer + (failures.length ? "\\n\\n**ملاحظة التغطية:** تعذّرت معالجة " + failures.length + " من أصل " + chunks.length + " أجزاء؛ لذلك فهذا ناتج جزئي وليس تلخيصاً كاملاً." : ""),
+    answer: answer + (failures.length ? "\n\n**ملاحظة التغطية:** تعذّرت معالجة " + failures.length + " من أصل " + chunks.length + " أجزاء؛ لذلك فهذا ناتج جزئي وليس تلخيصاً كاملاً." : ""),
     pageCount: totalPages,
     chunkCount: chunks.length,
     completedChunks: chunks.length - failures.length,
