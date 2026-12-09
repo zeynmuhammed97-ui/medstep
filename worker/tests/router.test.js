@@ -91,7 +91,7 @@ test("passes complete evidence coverage into the study prompt", () => {
   const messages = buildAssistantMessages(input);
   assert.match(messages.at(-1).content, /تقرير تغطية الأدلة/);
   assert.match(messages.at(-1).content, /التغطية: 2 من 2 أجزاء/);
-  assert.match(messages.at(-1).content, /الصفحات: 6/);
+  assert.match(messages.at(-1).content, /صفحات الدليل القوي: 6/);
 });
 
 test("passes partial and missing evidence explicitly without inventing pages", () => {
