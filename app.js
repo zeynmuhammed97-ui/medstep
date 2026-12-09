@@ -4252,7 +4252,7 @@ function openMedStepAI(preferredLectureId) {
   medStepAISelectLecture(target);
   medStepAISelectedLectureIds = target ? [target] : (Array.isArray(savedSources) ? savedSources.map(String).filter(id => lectures.some(item => String(item.id) === id)) : []);
   try { localStorage.setItem("medstep_ai_selected_lectures", JSON.stringify(medStepAISelectedLectureIds)); } catch (error) {}
-  medStepAICurrentLectureId = medStepAISelectedLectureIds.length === 1 ? medStepAISelectedLectureIds[0] : "";
+  medStepAISwitchConversation(medStepAISelectedLectureIds.length === 1 ? medStepAISelectedLectureIds[0] : "");
   select.value = medStepAICurrentLectureId;
   medStepAIUpdateLectureSourcePicker();
   if (medStepAISelectedLectureIds.length !== 1) {
