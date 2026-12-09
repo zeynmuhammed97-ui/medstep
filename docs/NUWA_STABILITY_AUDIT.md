@@ -68,6 +68,30 @@ This audit branch is isolated from `main`. No Cloudflare deployment is performed
 - Executed the actual page-chunking helper against a multi-page sample containing a long page: all pages were represented, chunk order was retained, and chunks stayed within the configured limit.
 - Live browser/Workers AI end-to-end timing has not yet been tested. The chunked route makes multiple model requests for long lectures; request timing and controlled concurrency are the next optimization step.
 
+## Request lifecycle and UI stability — committed on audit branch
+
+- Added a request owner ID and AbortController so changing the selected lecture or source set cancels the previous assistant request.
+- Added a 45-second timeout and one bounded retry for timeout/network/temporary server errors (429/5xx).
+- Added request timing diagnostics for retrieval, indexing, Worker wait, persistence, rendering, model-call count, and total duration.
+- Summary chunk work uses bounded concurrency (two chunks at a time) while preserving source order; stale or cancelled work cannot append a reply to the newly selected conversation.
+- Fixed a restore race: if a student sends a message while IndexedDB is restoring a conversation, the restored history is merged with the live messages rather than overwriting them.
+- Fixed first-open restoration for the general conversation. Previously, selecting the already-active empty ID returned before querying IndexedDB.
+- Added timestamps to assistant messages so persisted and in-flight entries can be deduplicated reliably.
+
+## Nuwa visual cleanup — committed on audit branch
+
+- Removed the conflicting tail of repeated assistant-answer CSS overrides (369 lines).
+- Replaced it with one theme-aware section for assistant text, bullet rows, headings, emphasis, and source picker surfaces.
+- Kept the separate composer, suggestion, fullscreen, and close-button refinements intact.
+- Updated the stylesheet cache token to 20261210-nuwa-theme-clean1.
+
+### Additional validation
+- Browser app and IndexedDB engine pass JavaScript syntax checks.
+- Stylesheet braces are balanced (3,877 opening and 3,877 closing braces).
+- The old conflicting CSS tail is absent and the new canonical theme-aware section is present.
+- Simulated a temporary HTTP 503 followed by success against the actual assistant-fetch helper: the bounded retry succeeded on the second call.
+- A real browser reload/IndexedDB persistence test and visual checks across light/dark themes are still pending; these require a browser session and should not be claimed as completed.
+
 ## Phase 1 safety actions
 - Created isolated branch `audit/nuwa-stability-20261210`; `main` remains untouched.
 - Added local IndexedDB conversation persistence and assistant thread switching on this branch.
