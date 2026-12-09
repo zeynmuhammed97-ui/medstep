@@ -37,7 +37,7 @@ export function normalizeAssistantRequest(body = {}) {
     subject,
     evidenceCoverage,
     history,
-    mode: body.mode === "study" ? "study" : "guide",
+    mode: "study",
     page: String(body.page || "الصفحة الحالية").trim().slice(0, 100)
   };
 }
@@ -49,7 +49,7 @@ export function buildAssistantMessages(input) {
   const messages = [{ role: "system", content: system + "\n\n" + responseGuidance }];
   history.forEach(item => messages.push({ role: item.role, content: item.content }));
   const userContent = [
-    mode === "guide" ? "وضع دليل الموقع. الصفحة الحالية: " + page : "",
+    "يمكنك مساعدة الطالب في جميع أنواع الأسئلة، بما فيها الدراسة ومحتوى MedStep. إذا سأل عن طريقة استخدام الموقع، اشرحها مباشرة دون تحويل المحادثة إلى وضع مقيّد.",
     subject ? "المادة الدراسية: " + subject : "",
     context ? "مقتطفات من محاضرة الطالب (قد تتضمن أرقام الصفحات):\n" + context : "لا يوجد نص محاضرة مرفق لهذا السؤال.",
     evidenceCoverage ? "تقرير تغطية الأدلة (بيانات استرجاع آلية وليست حقائق علمية):\n" + evidenceCoverage.parts.map(part =>
