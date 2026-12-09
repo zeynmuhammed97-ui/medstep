@@ -184,6 +184,10 @@ test("compound lecture search retrieves evidence for separate parts and records 
   assert.ok(selected.some(item => item.pageNumber === 9), "prevention evidence should be retrieved");
   const preventionEvidence = selected.find(item => item.pageNumber === 9);
   assert.ok(preventionEvidence.matchedQueryParts.some(part => part.text === "طرق الوقاية من فقر الدم"));
+  const preventionPartMetrics = preventionEvidence.matchedQueryParts.find(part => part.text === "طرق الوقاية من فقر الدم");
+  assert.ok(Number(preventionPartMetrics.originalMatchCount) >= 2);
+  assert.ok(Number(preventionPartMetrics.queryCoverage) >= 0.35);
+  assert.ok(Number(preventionPartMetrics.relevanceScore) > 0);
   assert.deepEqual(Array.from(assembled.sourcePages), [2, 6, 9]);
   assert.ok(assembled.context.includes("أسباب فقر الدم"));
   assert.ok(assembled.context.includes("يتم تشخيص فقر الدم"));
