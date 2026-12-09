@@ -4199,7 +4199,7 @@ function openMedStepAI(preferredLectureId) {
   document.body.classList.add("medstep-ai-modal-open");
   select.value = target;
   medStepAISelectLecture(target);
-  medStepAISelectedLectureIds = target ? [target] : savedSources.map(String).filter(id => lectures.some(item => String(item.id) === id));
+  medStepAISelectedLectureIds = target ? [target] : (Array.isArray(savedSources) ? savedSources.map(String).filter(id => lectures.some(item => String(item.id) === id)) : []);
   try { localStorage.setItem("medstep_ai_selected_lectures", JSON.stringify(medStepAISelectedLectureIds)); } catch (error) {}
   medStepAICurrentLectureId = medStepAISelectedLectureIds.length === 1 ? medStepAISelectedLectureIds[0] : "";
   select.value = medStepAICurrentLectureId;
