@@ -4873,6 +4873,12 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
 
   const notes = [];
   const failures = [];
+  const pagesWithoutText = sources.flatMap(source =>
+    (Array.isArray(source.emptyPages) ? source.emptyPages : []).map(pageNumber => ({
+      lectureName: source.name || "محاضرة بلا عنوان",
+      pageNumber
+    }))
+  );
   for (let index = 0; index < chunks.length; index++) {
     const chunk = chunks[index];
     medStepAISetThinkingState("يعالج الجزء " + (index + 1) + " من " + chunks.length);
@@ -4916,8 +4922,11 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
   }
 
   medStepAISetThinkingState("يصوغ الإجابة النهائية");
-  const coverageNote = failures.length
-    ? "\n\nأجزاء تعذّرت معالجتها: " + failures.map(item => item.lectureName + " (الصفحات " + item.pages.join("، ") + ")").join("؛ ") + ". اذكر بوضوح أن التغطية جزئية ولا تستنتج محتوى هذه الصفحات."
+  const coverageItems = [];
+  if (failures.length) coverageItems.push("أجزاء تعذّرت معالجتها: " + failures.map(item => item.lectureName + " (الصفحات " + item.pages.join("، ") + ")").join("؛ "));
+  if (pagesWithoutText.length) coverageItems.push("صفحات لا يتوفر لها نص مستخرج: " + pagesWithoutText.map(item => item.lectureName + "، صفحة " + item.pageNumber).join("؛ "));
+  const coverageNote = coverageItems.length
+    ? "\\n\\nملاحظة تغطية: " + coverageItems.join(". ") + ". اذكر بوضوح أن التغطية جزئية ولا تستنتج محتوى هذه الصفحات."
     : "";
   const finalQuestion = [
     "أجب عن طلب الطالب الأصلي اعتماداً على الملاحظات المرحلية التالية التي تغطي أجزاء المحاضرة بترتيبها.",
@@ -4929,9 +4938,9 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
   return {
     answer: answer + (failures.length ? "\n\n**ملاحظة التغطية:** تعذّرت معالجة " + failures.length + " من أصل " + chunks.length + " أجزاء؛ لذلك فهذا ناتج جزئي وليس تلخيصاً كاملاً." : ""),
     pageCount: totalPages,
-    chunkCount: chunks.length,
+    chunkCount: chunks.length + pagesWithoutText.length,
     completedChunks: chunks.length - failures.length,
-    failedChunks: failures.length
+    failedChunks: failures.length + pagesWithoutText.length
   };
 }
 
@@ -5032,15 +5041,16 @@ async function medStepAISearchLecture(lectureId) {
               : eligibleLectures;
             for (const source of summarySources) {
               const full = await window.MedStepAIEngine.getLectureContent(source.id);
-              const pages = Array.isArray(full?.pages)
-                ? full.pages.filter(page => String(page.text || "").trim())
-                : [];
-              if (!pages.length) continue;
+              const allPages = Array.isArray(full?.pages) ? full.pages : [];
+              const pages = allPages.filter(page => String(page.text || "").trim());
+              const emptyPages = allPages.filter(page => !String(page.text || "").trim()).map(page => Number(page.pageNumber) || 0).filter(Boolean);
+              if (!pages.length && !emptyPages.length) continue;
               fullSummarySources.push({
                 name: source.name || full.name || "محاضرة بلا عنوان",
                 subject: resolveLectureSubject(source.subject || full.subject || "عام"),
-                pageCount: Number(full.pageCount) || pages.length,
-                pages
+                pageCount: Number(full.pageCount) || allPages.length,
+                pages,
+                emptyPages
               });
             }
             if (summarySources.length) {
