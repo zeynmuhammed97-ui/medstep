@@ -4774,7 +4774,12 @@ async function medStepAISearchLecture(lectureId) {
             // Older indexes remain searchable; engineVersion alone must not hide valid stored chunks.
             if (record && Number(record.chunkCount || 0) > 0) eligibleLectures.push(item);
           }
-          const wantsFullSummary = /لخص|تلخيص|ملخص|الخلاصة|المحاضرة كاملة|المحاضرة كلها/.test(question);
+          const normalizedQuestion = String(question || "").normalize("NFKC")
+            .toLocaleLowerCase("ar")
+            .replace(/[إأآٱ]/g, "ا")
+            .replace(/[ًٌٍَُِّْـ]/g, "")
+            .replace(/ة/g, "ه");
+          const wantsFullSummary = /لخص|تلخيص|ملخص|الخلاصه|المحاضره كامله|المحاضره كلها|تبسيط المحاضره كامله|شرح المحاضره كامله/.test(normalizedQuestion);
           if (selectedIds.length && eligibleLectures.length) {
             const selectedLecture = eligibleLectures.find(item => selectedIds.includes(String(item.id))) || eligibleLectures[0];
             subject = resolveLectureSubject(selectedLecture.subject || "عام");
@@ -4835,8 +4840,12 @@ async function medStepAISearchLecture(lectureId) {
           // If semantic retrieval finds no matching phrase, still provide real lecture text
           // so broad learning prompts can be answered from the selected source.
           if (!context && eligibleLectures.length) {
+            const selectedLectureRecords = selectedIds.length
+              ? lectures.filter(item => selectedIds.includes(String(item.id)))
+              : [];
+            const eligibleSelectedLectures = eligibleLectures.filter(item => selectedIds.includes(String(item.id)));
             const sourceLectures = selectedIds.length
-              ? eligibleLectures.filter(item => selectedIds.includes(String(item.id)))
+              ? (eligibleSelectedLectures.length ? eligibleSelectedLectures : selectedLectureRecords)
               : eligibleLectures;
             const perLectureBudget = Math.max(900, Math.floor(10500 / Math.max(1, sourceLectures.length)));
             const fallbackParts = [];
@@ -4862,6 +4871,16 @@ async function medStepAISearchLecture(lectureId) {
         } catch (contextError) {
           console.warn("MedStep AI local context retrieval failed:", contextError);
         }
+      }
+
+      if (selectedIds.length && !context.trim()) {
+        await medStepAIAddAssistantMessage({
+          text: "المحاضرة محددة، لكن تعذّر الوصول إلى نصها المفهرس حالياً. لم أقدّم شرحاً عاماً حتى لا أخلطه بمحتوى محاضرتك. أعد فهرسة المحاضرة من صفحة المحاضرات ثم أعد المحاولة.",
+          aiGenerated: true
+        });
+        const status = document.getElementById("medstepAIStatus");
+        if (status) status.textContent = "تعذّر الوصول إلى نص المحاضرة المحددة.";
+        return;
       }
 
       medStepAISetThinkingState("يحضّر الإجابة");
