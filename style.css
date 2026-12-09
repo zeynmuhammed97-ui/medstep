@@ -10564,3 +10564,32 @@ body.medstep-ai-page-info-open{overflow:hidden}
   color:var(--text-main)!important;
   -webkit-text-fill-color:var(--text-main)!important;
 }
+
+
+/* Nuwa final fix: keep answer blocks visibly theme-tinted, never white */
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt .is-bullet{
+  background:color-mix(in srgb,var(--accent-purple) 24%,var(--panel-bg))!important;
+  background-color:color-mix(in srgb,var(--accent-purple) 24%,var(--panel-bg))!important;
+  border:1px solid color-mix(in srgb,var(--accent-purple) 42%,var(--panel-border))!important;
+  border-radius:10px!important;
+  box-shadow:none!important;
+  color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+}
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt .is-bullet :is(span,strong,b){
+  background:transparent!important;
+  background-color:transparent!important;
+  color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+}
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt h5{
+  background:color-mix(in srgb,var(--accent-purple) 18%,var(--panel-bg))!important;
+  border-inline-start:3px solid var(--accent-purple)!important;
+  color:var(--text-main)!important;
+}
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt strong{
+  background:transparent!important;
+  padding:0!important;
+  color:var(--accent-purple)!important;
+  -webkit-text-fill-color:var(--accent-purple)!important;
+}
