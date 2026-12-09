@@ -4359,7 +4359,7 @@ function medStepAISelectLecture(lectureId) {
     if (indexButton) { indexButton.disabled = true; indexButton.textContent = "استخراج النص للمراجعة"; }
     if (searchButton) searchButton.disabled = false;
     if (question) question.disabled = false;
-    if (status) status.textContent = medStepAIMode === "guide" ? "الصفحة الحالية: " + getMedStepAIPageContext().pageName : "سيبحث نُوى تلقائياً في جميع محاضراتك المفهرسة عند سؤالك عن محتواها.";
+    if (status) status.textContent = medStepAIMode === "guide" ? "الصفحة الحالية: " + getMedStepAIPageContext().pageName : "";
     if (meta) meta.textContent = "لا يلزم اختيار محاضرة يدوياً؛ البحث يشمل كل المحاضرات المفهرسة على هذا المتصفح.";
     medStepAIRenderConversation(); return;
   }
