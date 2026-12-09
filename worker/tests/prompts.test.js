@@ -2,14 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildAssistantPrompts } from "../src/assistant/prompts.js";
 
-test("guide prompts include the active page and page-specific scope", () => {
+test("assistant remains general even when a legacy guide mode is requested", () => {
   const { system, responseGuidance } = buildAssistantPrompts("guide", "المحاضرات");
-  assert.match(system, /الصفحة التي يتصفحها الطالب حالياً: المحاضرات/);
-  assert.match(system, /ليس أداء دور المساعد الدراسي/);
-  assert.match(responseGuidance, /لا توجّهه إلى أيقونة علامة الاستفهام/);
+  assert.match(system, /المساعد الذكي العام/);
+  assert.match(responseGuidance, /جميع أنواع الأسئلة المناسبة/);
+  assert.match(responseGuidance, /شرح أدوات MedStep/);
+  assert.doesNotMatch(system, /ليس أداء دور المساعد الدراسي/);
 });
 
-test("study prompts preserve lecture-grounding and medical-safety instructions", () => {
+test("general assistant preserves lecture-grounding and medical-safety instructions", () => {
   const { system } = buildAssistantPrompts("study", "المحاضرات");
   assert.match(system, /اعتمد عليه أولاً/);
   assert.match(system, /لا تشخّص حالة شخصية/);
