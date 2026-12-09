@@ -158,3 +158,28 @@ test("normalizes evidence strength and distinguishes weak pages", () => {
   assert.match(userMessage, /صفحات النتائج الضعيفة: 3, 5/);
   assert.doesNotMatch(userMessage, /صفحات الدليل القوي/);
 });
+
+test("classifies multiple requested study tasks without dropping any", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  const result = classifyAssistantTasks("لخص المحاضرة كاملة ثم قارن بين الأسباب واستخرج أهم النقاط وأنشئ أسئلة");
+  assert.deepEqual(result.tasks, ["summarize", "compare", "extract", "questions"]);
+  assert.equal(result.scope, "whole_lecture");
+  assert.match(result.labels.join(" "), /تلخيص/);
+  assert.match(result.labels.join(" "), /مقارنة/);
+});
+
+test("defaults ordinary questions to a direct answer task", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  assert.deepEqual(classifyAssistantTasks("ما هو فقر الدم؟").tasks, ["answer"]);
+});
+
+test("adds explicit task intent to the model prompt", () => {
+  const input = normalizeAssistantRequest({
+    question: "لخص المحاضرة كاملة ثم قارن بين الأسباب",
+    context: "محتوى المحاضرة",
+    history: []
+  });
+  const userMessage = buildAssistantMessages(input).at(-1).content;
+  assert.match(userMessage, /المهام المطلوبة: تلخيص \+ مقارنة/);
+  assert.match(userMessage, /النطاق: المحاضرة كاملة/);
+});
