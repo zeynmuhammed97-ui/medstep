@@ -58,7 +58,10 @@ export function normalizeAssistantRequest(body = {}) {
     }))
     .filter(item => item.content);
 
-  return {\n    question,\n    taskIntent: classifyAssistantTasks(question),\n    context,
+  return {
+    question,
+    taskIntent: classifyAssistantTasks(question),
+    context,
     subject,
     evidenceCoverage,
     history,
