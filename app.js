@@ -2631,6 +2631,37 @@ async function extractPdfText(event) {
 // رفع ملفات المحاضرات
 // =====================================
 
+async function medStepAIAutoIndexLecture(lecture) {
+  const id = String(lecture?.id || "");
+  const source = lecture && (lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl);
+  const isPdf = /pdf/i.test(String(lecture?.type || "")) || String(lecture?.name || "").toLowerCase().endsWith(".pdf");
+  const status = document.getElementById("medstepAIAutoIndexStatus");
+  if (!lecture || !id || !isPdf) {
+    if (status && lecture) status.textContent = "تمت إضافة الملف. الفهرسة التلقائية متاحة حالياً لملفات PDF.";
+    return { skipped: true };
+  }
+  if (!source || !window.MedStepAIEngine?.indexPdf) {
+    if (status) status.textContent = "تعذّر بدء الفهرسة التلقائية؛ تحقق من توفر الملف ومحرك PDF.";
+    return { error: true };
+  }
+  if (status) status.textContent = "جارٍ تجهيز «" + (lecture.name || "المحاضرة") + "» لنُوى تلقائياً…";
+  try {
+    const result = await window.MedStepAIEngine.indexPdf(id, source, {
+      name: lecture.name || "",
+      subject: lecture.subject || "عام",
+      sourceName: lecture.name || ""
+    });
+    if (status) status.textContent = "أصبحت «" + (lecture.name || "المحاضرة") + "» جاهزة لنُوى · " +
+      result.pageCount + " صفحة · " + result.chunkCount + " مقطع.";
+    return result;
+  } catch (error) {
+    console.error("MedStep AI automatic lecture indexing error:", error);
+    if (status) status.textContent = "تعذّرت فهرسة «" + (lecture.name || "المحاضرة") + "»: " +
+      (error?.message || "خطأ غير معروف") + ".";
+    return { error: true, message: error?.message || String(error) };
+  }
+}
+
 function handleLectureUpload(event) {
   const files = Array.from(event.target?.files || []);
 
@@ -2726,6 +2757,9 @@ function handleLectureUpload(event) {
     if (event.target) {
       event.target.value = "";
     }
+
+    // Index uploaded PDFs automatically; no manual extraction/review step is required.
+    newItems.forEach(item => { void medStepAIAutoIndexLecture(item); });
   }
 }
 
