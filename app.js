@@ -4112,6 +4112,7 @@ let medStepAIReviewSourceSize = 0;
 const medStepAIConversationsByLecture = {};
 let medStepAIConversationLoadToken = 0;
 const medStepAIConversationSaveQueues = new Map();
+const medStepAILoadedConversationIds = new Set();
 let medStepAIRequestSequence = 0;
 let medStepAIActiveRequestId = 0;
 let medStepAIActiveAbortController = null;
@@ -4162,13 +4163,14 @@ function medStepAISaveConversation(lectureId = medStepAICurrentLectureId) {
 function medStepAISwitchConversation(lectureId) {
   const id = String(lectureId || "");
   const previousId = medStepAICurrentLectureId;
-  if (previousId === id) {
+  const conversationKey = medStepAIConversationKey(id);
+  if (previousId === id && medStepAILoadedConversationIds.has(conversationKey)) {
     medStepAIConversation = (medStepAIConversationsByLecture[id] || medStepAIConversation || []).slice(-30);
     medStepAIRenderConversation();
     return;
   }
-  medStepAICancelActiveRequest();
-  if (previousId || medStepAIConversation.length) {
+  if (previousId !== id) medStepAICancelActiveRequest();
+  if (previousId !== id && (previousId || medStepAIConversation.length)) {
     medStepAIConversationsByLecture[previousId] = medStepAIConversation.slice(-30);
     medStepAISaveConversation(previousId);
   }
@@ -4177,8 +4179,11 @@ function medStepAISwitchConversation(lectureId) {
   const initialSnapshot = medStepAIConversation.slice();
   const token = ++medStepAIConversationLoadToken;
   medStepAIRenderConversation();
-  if (!window.MedStepAIEngine?.getChatConversation) return;
-  window.MedStepAIEngine.getChatConversation(medStepAIConversationKey(id)).then(messages => {
+  if (!window.MedStepAIEngine?.getChatConversation) {
+    medStepAILoadedConversationIds.add(conversationKey);
+    return;
+  }
+  window.MedStepAIEngine.getChatConversation(conversationKey).then(messages => {
     if (token !== medStepAIConversationLoadToken || id !== medStepAICurrentLectureId) return;
     const restored = Array.isArray(messages) ? messages.slice(-30) : [];
     const live = medStepAIConversation.slice(-30);
@@ -4195,6 +4200,7 @@ function medStepAISwitchConversation(lectureId) {
       medStepAIConversation = restored;
     }
     medStepAIConversationsByLecture[id] = medStepAIConversation.slice();
+    medStepAILoadedConversationIds.add(conversationKey);
     medStepAIRenderConversation();
     medStepAISaveConversation(id);
   }).catch(error => {
