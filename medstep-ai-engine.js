@@ -967,18 +967,20 @@
     const originalTerms = expandedQuery.originalTerms;
     if (!originalTerms.length) return [];
     const topK = Math.max(1, Math.min(20, Number(options && options.limit) || 6));
+    const database = await openDatabase();
+    const chunks = await new Promise(function (resolve, reject) {
+      const transaction = database.transaction(CHUNK_STORE, "readonly");
+      const request = transaction.objectStore(CHUNK_STORE).index("lectureId").getAll(IDBKeyRange.only(id));
+      request.onsuccess = function () { resolve(request.result || []); };
+      request.onerror = function () { reject(request.error || new Error("تعذّر البحث في فهرس المحاضرة.")); };
+    });
+    if (!chunks.length) return [];
+    const cacheFingerprint = chunks.map(function (chunk) {
+      return String(chunk.id || "") + ":" + String((chunk.text || "").length);
+    }).join("|");
     let searchIndex = searchIndexCache.get(id);
 
-    if (!searchIndex) {
-      const database = await openDatabase();
-      const chunks = await new Promise(function (resolve, reject) {
-        const transaction = database.transaction(CHUNK_STORE, "readonly");
-        const request = transaction.objectStore(CHUNK_STORE).index("lectureId").getAll(IDBKeyRange.only(id));
-        request.onsuccess = function () { resolve(request.result || []); };
-        request.onerror = function () { reject(request.error || new Error("تعذّر البحث في فهرس المحاضرة.")); };
-      });
-      if (!chunks.length) return [];
-
+    if (!searchIndex || searchIndex.fingerprint !== cacheFingerprint) {
       // Prepare token maps once per indexed lecture, rather than re-tokenizing
       // every stored chunk on every question.
       const prepared = chunks.map(function (chunk) {
@@ -1001,6 +1003,7 @@
       });
       const averageLength = prepared.reduce(function (sum, chunk) { return sum + chunk.length; }, 0) / prepared.length || 1;
       searchIndex = rememberSearchIndex(id, {
+        fingerprint: cacheFingerprint,
         prepared: prepared,
         documentFrequency: documentFrequency,
         averageLength: averageLength,
