@@ -4773,7 +4773,9 @@ function medStepAIClassifyRequest(question) {
   add("rewrite", /(?:اعد صياغه|اعاده صياغه|حسن الصياغه)/);
   add("translate", /(?:ترجم|ترجمه)/);
   const organize = tasks.includes("organize");
-  const wholeLecture = /(?:المحاضره كلها|المحاضره كامله|كامل المحاضره|كل المحاضره|المحاضره بالكامل|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized);
+  const targetedScope = /(?:الفقره|المقطع|الجزء|هذا النص|النص التالي|الموضوع|موضوع|المصطلح|مصطلح|التعريف|تعريف|الفصل|الباب|الصفحه|صفحات|المحاضره\\s+(?:عن|حول))/.test(normalized);
+  const wholeLecture = /(?:المحاضره كلها|المحاضره كامله|كامل المحاضره|كل المحاضره|المحاضره بالكامل|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized) ||
+    (/(?:المحاضره|محاضره)/.test(normalized) && !targetedScope);
   const cleanedTopic = value
     .replace(/^(?:من فضلك\s*)?(?:رتب|نظم|نسق|اعادة تنظيم|إعادة تنظيم|نظم لي|رتب لي|رتبلي|نظملي)\s*/i, "")
     .replace(/(?:المحاضرة|المحاضره)\s*(?:كاملة|كامله|كلها|بالكامل)/gi, "")
@@ -4782,7 +4784,7 @@ function medStepAIClassifyRequest(question) {
     .replace(/^ب(?=ال)/, "")
     .replace(/[؟?!،,:؛.]+$/g, "")
     .trim();
-  const scope = wholeLecture ? "whole_lecture" : /(?:الفقره|المقطع|الجزء|هذا النص|النص التالي|الموضوع المحدد)/.test(normalized) ? "selected_text" : "request";
+  const scope = wholeLecture ? "whole_lecture" : targetedScope ? "selected_text" : "request";
   return { tasks: tasks.length ? Array.from(new Set(tasks)) : ["answer"], organize: organize, wholeLecture: wholeLecture, scope: scope, topic: cleanedTopic };
 }
 
@@ -5155,7 +5157,7 @@ async function medStepAISearchLecture(lectureId) {
             // Older indexes remain searchable; engineVersion alone must not hide valid stored chunks.
             if (record && Number(record.chunkCount || 0) > 0) eligibleLectures.push(item);
           }
-          wantsFullSummary = request.tasks.includes("summarize") && request.scope !== "selected_text";
+          wantsFullSummary = request.tasks.includes("summarize") && request.scope === "whole_lecture";
           if (selectedIds.length && eligibleLectures.length) {
             const selectedLecture = eligibleLectures.find(item => selectedIds.includes(String(item.id))) || eligibleLectures[0];
             subject = resolveLectureSubject(selectedLecture.subject || "عام");
