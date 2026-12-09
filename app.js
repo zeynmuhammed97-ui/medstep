@@ -4735,7 +4735,7 @@ function medStepAIClassifyRequest(question) {
     .replace(/^ب(?=ال)/, "")
     .replace(/[؟?!،,:؛.]+$/g, "")
     .trim();
-  const scope = wholeLecture ? "whole_lecture" : /(?:الفقرة|المقطع|الجزء|هذا النص|النص التالي|الموضوع المحدد)/.test(normalized) ? "selected_text" : "request";
+  const scope = wholeLecture ? "whole_lecture" : /(?:الفقره|المقطع|الجزء|هذا النص|النص التالي|الموضوع المحدد)/.test(normalized) ? "selected_text" : "request";
   return { tasks: tasks.length ? Array.from(new Set(tasks)) : ["answer"], organize: organize, wholeLecture: wholeLecture, scope: scope, topic: cleanedTopic };
 }
 
