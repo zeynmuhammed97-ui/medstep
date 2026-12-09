@@ -4106,6 +4106,7 @@ let medStepAIConversation = [];
 let medStepAICurrentResults = [];
 let medStepAICurrentIndex = 0;
 let medStepAICurrentLectureId = "";
+let medStepAISelectedLectureIds = [];
 let medStepAIReviewPages = null;
 let medStepAIReviewSourceSize = 0;
 const medStepAIConversationsByLecture = {};
@@ -4189,12 +4190,17 @@ function openMedStepAI(preferredLectureId) {
   select.innerHTML = '<option value="">كل المحاضرات المفهرسة</option>' + lectures.map(item => '<option value="' + escapeAttr(item.id) + '">' + escapeHTML(item.name || "محاضرة بلا عنوان") + ' · ' + escapeHTML(resolveLectureSubject(item.subject || "غير مصنف")) + '</option>').join("");
   const requested = String(preferredLectureId || (inLectureStudy ? activeLectureDetailsId : "") || (inLectureStudy ? previous : ""));
   const target = inLectureStudy && lectures.some(item => String(item.id) === requested) ? requested : "";
+  let savedSources = [];
+  try { savedSources = JSON.parse(localStorage.getItem("medstep_ai_selected_lectures") || "[]"); } catch (error) {}
+  medStepAISelectedLectureIds = target ? [target] : (Array.isArray(savedSources) ? savedSources.map(String).filter(id => lectures.some(item => String(item.id) === id)) : []);
   setMedStepAIMode(mode);
   modal.classList.add("open");
   modal.setAttribute("aria-hidden", "false");
   document.body.classList.add("medstep-ai-modal-open");
   select.value = target;
   medStepAISelectLecture(target);
+  if (!target && medStepAISelectedLectureIds.length) medStepAIUpdateLectureSourcePicker();
+  else if (target) { medStepAISelectedLectureIds = [target]; medStepAIUpdateLectureSourcePicker(); }
   const input = document.getElementById("medstepAIQuestion");
   if (input) {
     input.value = "";
@@ -4243,10 +4249,87 @@ document.addEventListener("keydown", event => {
   if (document.getElementById("medstepAIModal")?.classList.contains("open") && !document.fullscreenElement) closeMedStepAI();
 });
 
+
+function medStepAIUpdateLectureSourcePicker() {
+  const button = document.getElementById("medstepAILectureSourceButton");
+  const list = document.getElementById("medstepAILectureSourceList");
+  const count = document.getElementById("medstepAILectureSourceCount");
+  if (!button || !list) return;
+  const selected = new Set(medStepAISelectedLectureIds.map(String));
+  if (count) count.textContent = selected.size ? selected.size + " محددة" : "كل المحاضرات";
+  button.setAttribute("aria-expanded", "false");
+  list.innerHTML = lectures.length ? lectures.map(item => {
+    const id = String(item.id);
+    const checked = selected.has(id);
+    return '<label class="medstep-ai-source-option"><input type="checkbox" value="' + escapeAttr(id) + '"' + (checked ? ' checked' : '') + ' onchange="medStepAIChangeLectureSource(this)"><span><strong>' + escapeHTML(item.name || "محاضرة بلا عنوان") + '</strong><small>' + escapeHTML(resolveLectureSubject(item.subject || "غير مصنف")) + '</small></span></label>';
+  }).join("") : '<p class="lecture-details-placeholder">ما في محاضرات بالمكتبة حالياً.</p>';
+}
+function medStepAIToggleLectureSourcePicker() {
+  const panel = document.getElementById("medstepAILectureSourcePanel");
+  const button = document.getElementById("medstepAILectureSourceButton");
+  if (!panel || !button) return;
+  panel.hidden = !panel.hidden;
+  button.setAttribute("aria-expanded", String(!panel.hidden));
+  if (!panel.hidden) medStepAIUpdateLectureSourcePicker();
+}
+
+function medStepAIChangeAllLectureSources(checked) {
+  medStepAISelectedLectureIds = checked ? lectures.map(item => String(item.id)) : [];
+  try { localStorage.setItem("medstep_ai_selected_lectures", JSON.stringify(medStepAISelectedLectureIds)); } catch (error) {}
+  const list = document.getElementById("medstepAILectureSourceList");
+  if (list) list.querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = checked; });
+  const button = document.getElementById("medstepAILectureSourceButton");
+  if (button) button.setAttribute("aria-expanded", "true");
+  const count = document.getElementById("medstepAILectureSourceCount");
+  if (count) count.textContent = checked ? lectures.length + " محددة" : "كل المحاضرات";
+  const name = document.getElementById("medstepAILectureName");
+  if (name) name.textContent = checked ? lectures.length + " محاضرات محددة" : "كل المحاضرات";
+  const subject = document.getElementById("medstepAILectureSubject");
+  if (subject) subject.textContent = checked ? "نُوى سيبحث ضمن المحاضرات المحددة فقط." : "سيبحث نُوى في كل المحاضرات المفهرسة.";
+  const status = document.getElementById("medstepAIStatus");
+  if (status) status.textContent = checked ? "تم تحديد كل المحاضرات كمصادر." : "تم مسح التحديد؛ البحث مفتوح في كل المحاضرات المفهرسة.";
+  medStepAICurrentLectureId = "";
+  const select = document.getElementById("medstepAILectureSelect");
+  if (select) select.value = "";
+  const indexButton = document.getElementById("medstepAIIndexButton");
+  if (indexButton) indexButton.disabled = true;
+}
+
+function medStepAIChangeLectureSource(input) {
+  const id = String(input?.value || "");
+  const next = new Set(medStepAISelectedLectureIds.map(String));
+  if (input.checked) next.add(id); else next.delete(id);
+  medStepAISelectedLectureIds = Array.from(next).filter(value => lectures.some(item => String(item.id) === value));
+  try { localStorage.setItem("medstep_ai_selected_lectures", JSON.stringify(medStepAISelectedLectureIds)); } catch (error) {}
+  const primary = medStepAISelectedLectureIds.length === 1 ? medStepAISelectedLectureIds[0] : "";
+  const select = document.getElementById("medstepAILectureSelect");
+  if (select) select.value = primary;
+  medStepAICurrentLectureId = primary;
+  medStepAIReviewPages = null;
+  medStepAIHideReview();
+  const chosen = lectures.filter(item => medStepAISelectedLectureIds.includes(String(item.id)));
+  const name = document.getElementById("medstepAILectureName");
+  const subject = document.getElementById("medstepAILectureSubject");
+  const meta = document.getElementById("medstepAIIndexMeta");
+  if (name) name.textContent = chosen.length === 0 ? "كل المحاضرات" : chosen.length === 1 ? (chosen[0].name || "محاضرة بلا عنوان") : chosen.length + " محاضرات محددة";
+  if (subject) subject.textContent = chosen.length ? chosen.map(item => resolveLectureSubject(item.subject || "غير مصنف")).filter((v,i,a)=>a.indexOf(v)===i).join(" · ") : "سيبحث نُوى في كل المحاضرات المفهرسة.";
+  if (meta) meta.textContent = chosen.length ? "نُوى سيستخدم المحاضرات المحددة فقط كمصادر للإجابة." : "لم يتم تحديد مصادر؛ سيبحث نُوى في كل المحاضرات المفهرسة.";
+  if (chosen.length !== 1) {
+    const indexButton = document.getElementById("medstepAIIndexButton");
+    if (indexButton) indexButton.disabled = true;
+  } else medStepAIRefreshLectureStatus(primary);
+  medStepAIUpdateLectureSourcePicker();
+  const status = document.getElementById("medstepAIStatus");
+  if (status) status.textContent = chosen.length ? "تم تحديد " + chosen.length + " مصدر دراسي." : "البحث مفتوح ضمن كل المحاضرات المفهرسة.";
+}
+
 function medStepAISelectLecture(lectureId) {
   const id = String(lectureId || "");
   if (medStepAICurrentLectureId) medStepAIConversationsByLecture[medStepAICurrentLectureId] = medStepAIConversation.slice();
   medStepAICurrentLectureId = id;
+  medStepAISelectedLectureIds = id ? [id] : [];
+  try { localStorage.setItem("medstep_ai_selected_lectures", JSON.stringify(medStepAISelectedLectureIds)); } catch (error) {}
+  medStepAIUpdateLectureSourcePicker();
   medStepAIReviewPages = null;
   medStepAIReviewSourceSize = 0;
   medStepAIHideReview();
@@ -4590,7 +4673,8 @@ async function medStepAIAddAssistantMessage(message) {
 }
 
 async function medStepAISearchLecture(lectureId) {
-  const id = String(lectureId || "");
+  const selectedIds = medStepAISelectedLectureIds.filter(id => lectures.some(item => String(item.id) === String(id)));
+  const id = selectedIds.length === 1 ? String(selectedIds[0]) : "";
   const input = document.getElementById("medstepAIQuestion");
   const question = input?.value.trim() || "";
   const resultsBox = document.getElementById("medstepAIResults");
@@ -4646,8 +4730,8 @@ async function medStepAISearchLecture(lectureId) {
       if (window.MedStepAIEngine) {
         try {
           // A selected lecture narrows retrieval. With no selection, search every indexed lecture in this browser.
-          let searchLectures = id ? lectures.filter(item => String(item.id) === id) : lectures.slice();
-          if (!id && typeof window.MedStepAIEngine.getIndexedLectureIds === "function") {
+          let searchLectures = selectedIds.length ? lectures.filter(item => selectedIds.includes(String(item.id))) : lectures.slice();
+          if (!selectedIds.length && typeof window.MedStepAIEngine.getIndexedLectureIds === "function") {
             const indexedIds = new Set((await window.MedStepAIEngine.getIndexedLectureIds()).map(String));
             searchLectures = searchLectures.filter(item => indexedIds.has(String(item.id)));
           }
@@ -4702,7 +4786,8 @@ async function medStepAISearchLecture(lectureId) {
               }
             }
           }
-          if (!id && eligibleLectures.length) subject = "جميع المواد ذات المحاضرات المفهرسة";
+          if (!selectedIds.length && eligibleLectures.length) subject = "جميع المواد ذات المحاضرات المفهرسة";
+          if (selectedIds.length && eligibleLectures.length) subject = "المحاضرات المحددة: " + eligibleLectures.map(item => item.name || "محاضرة بلا عنوان").join("، ");
         } catch (contextError) {
           console.warn("MedStep AI local context retrieval failed:", contextError);
         }
@@ -4721,10 +4806,10 @@ async function medStepAISearchLecture(lectureId) {
       }
       await medStepAIAddAssistantMessage({
         text: data.answer, sourcePages, aiGenerated: true,
-        sourceNote: context ? "من مقتطفات المحاضرة" : ""
+        sourceNote: context ? "من المحاضرات المحددة" : ""
       });
       const status = document.getElementById("medstepAIStatus");
-      if (status) status.textContent = medStepAIMode === "guide" ? "الصفحة الحالية: " + getMedStepAIPageContext().pageName : (context ? "إجابة مدعومة بمقتطفات من المحاضرة." : "إجابة دراسية عامة — اختر محاضرة مفهرسة لإضافة مصادرها.");
+      if (status) status.textContent = medStepAIMode === "guide" ? "الصفحة الحالية: " + getMedStepAIPageContext().pageName : (context ? "إجابة مدعومة بمصادر من " + (selectedIds.length ? "المحاضرات المحددة." : "مكتبتك.") : "لم أجد نصاً مفهرساً مناسباً ضمن المصادر المختارة؛ تحقق من فهرسة المحاضرات أو اسأل سؤالاً عاماً.");
     }
     if (input) input.value = "";
   } catch (error) {
