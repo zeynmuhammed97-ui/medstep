@@ -10,8 +10,7 @@ This audit branch is isolated from `main`. No Cloudflare deployment is performed
 - `medStepAIConversationsByLecture` is an in-memory object.
 - Selecting a lecture switches between those in-memory arrays.
 - The only related persistent preference found is `medstep_ai_selected_lectures` in localStorage.
-- There is no conversation store in `medstep-ai-engine.js` (which currently has the `lecture_sources` store and DB_VERSION 2).
-- Therefore closing/reloading the page can discard chat history. This is a confirmed code-level defect.
+- The original implementation had no conversation store, so closing/reloading discarded chat history. This was confirmed and has now been addressed on the audit branch.
 
 ### Task routing and summary
 - Task routing is based on `medStepAIClassifyRequest` regular expressions.
@@ -35,13 +34,29 @@ This audit branch is isolated from `main`. No Cloudflare deployment is performed
 
 ### Asset versions
 - `style.css` query version is `20261210-nuwa-white-fix1`.
-- `app.js` query version was still `20261209-nuwa-ivory1`.
-- The app script cache version is advanced on this branch to avoid serving a stale script during subsequent testing.
+- `app.js` now uses `20261210-stability-audit1` and `medstep-ai-engine.js` uses `20261210-chat-store1` on this branch.
+
+## Conversation persistence implementation — committed on audit branch
+
+- Increased IndexedDB schema version from 2 to 3 without deleting or recreating existing stores.
+- Added the `chat_conversations` object store keyed by conversation ID.
+- Added save, restore, and delete APIs to `MedStepAIEngine`; each record keeps a bounded latest-30-message history and only the supported message metadata needed by the chat renderer.
+- Added per-conversation serialized write queues in `app.js` to prevent overlapping saves from overwriting newer snapshots.
+- Added per-lecture conversation restore and a load token so a late IndexedDB read cannot replace a different active thread.
+- Wired persistence to user-message submission, assistant replies, next-result insertion, conversation close, lecture changes, and source-selection changes.
+- Fixed assistant opening so a previously selected single lecture opens its own saved thread instead of merely changing the active conversation ID.
+- Updated the engine asset cache token.
+
+### Validation performed
+- Parsed both modified JavaScript files with the JavaScript runtime: syntax OK.
+- Confirmed the DB version, store creation, exported APIs, and both cache tokens by source checks.
+- Browser interaction tests (refresh restoration, lecture A/B isolation, and multi-tab upgrade behavior) have not yet been run. Do not treat these as visually or operationally verified until tested in a browser.
 
 ## Phase 1 safety actions
 - Created isolated branch `audit/nuwa-stability-20261210`; `main` remains untouched.
-- Advanced only the `app.js` cache-busting token in `index.html`.
-- No application logic, CSS appearance, Worker configuration, secrets, or deployment settings changed.
+- Added local IndexedDB conversation persistence and assistant thread switching on this branch.
+- Advanced the app and AI-engine cache-busting tokens in `index.html`.
+- No Cloudflare Worker configuration, secrets, deployment settings, or live deployment were changed.
 
 ## Implementation order
 1. Persist conversations locally with schema versioning, per-lecture keys, bounded history, safe write handling, migration from in-memory state, and explicit new/delete conversation actions.
