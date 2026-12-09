@@ -21,10 +21,10 @@ export function classifyAssistantTasks(question) {
   add("rewrite", /(?:اعد صياغه|اعاده صياغه|صغ.*باسلوب|حسن الصياغه)/);
   add("translate", /(?:ترجم|ترجمه)/);
   const uniqueTasks = tasks.length ? Array.from(new Set(tasks)) : ["answer"];
-  const scope = /(?:المحاضره كلها|المحاضره كامله|كامل المحاضره|كل المحاضره|المحاضره بالكامل|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized)
-    ? "whole_lecture"
-    : /(?:الفقره|المقطع|الجزء|هذا النص|النص التالي|الموضوع المحدد)/.test(normalized)
-      ? "selected_text" : "request";
+  const targetedScope = /(?:الفقره|المقطع|الجزء|هذا النص|النص التالي|الموضوع|موضوع|المصطلح|مصطلح|التعريف|تعريف|الفصل|الباب|الصفحه|صفحات|المحاضره\\s+(?:عن|حول))/.test(normalized);
+  const wholeLecture = /(?:المحاضره كلها|المحاضره كامله|كامل المحاضره|كل المحاضره|المحاضره بالكامل|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized) ||
+    (/(?:المحاضره|محاضره)/.test(normalized) && !targetedScope);
+  const scope = wholeLecture ? "whole_lecture" : targetedScope ? "selected_text" : "request";
   return { tasks: uniqueTasks, labels: uniqueTasks.map(task => TASK_LABELS[task] || "إجابة مباشرة"), scope };
 }
 
