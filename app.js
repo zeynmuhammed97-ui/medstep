@@ -4199,8 +4199,18 @@ function openMedStepAI(preferredLectureId) {
   document.body.classList.add("medstep-ai-modal-open");
   select.value = target;
   medStepAISelectLecture(target);
-  if (!target && medStepAISelectedLectureIds.length) medStepAIUpdateLectureSourcePicker();
-  else if (target) { medStepAISelectedLectureIds = [target]; medStepAIUpdateLectureSourcePicker(); }
+  medStepAISelectedLectureIds = target ? [target] : savedSources.map(String).filter(id => lectures.some(item => String(item.id) === id));
+  try { localStorage.setItem("medstep_ai_selected_lectures", JSON.stringify(medStepAISelectedLectureIds)); } catch (error) {}
+  medStepAICurrentLectureId = medStepAISelectedLectureIds.length === 1 ? medStepAISelectedLectureIds[0] : "";
+  select.value = medStepAICurrentLectureId;
+  medStepAIUpdateLectureSourcePicker();
+  if (medStepAISelectedLectureIds.length !== 1) {
+    const chosen = lectures.filter(item => medStepAISelectedLectureIds.includes(String(item.id)));
+    const name = document.getElementById("medstepAILectureName");
+    const subject = document.getElementById("medstepAILectureSubject");
+    if (name) name.textContent = chosen.length ? chosen.length + " محاضرات محددة" : "كل المحاضرات";
+    if (subject) subject.textContent = chosen.length ? "نُوى سيبحث ضمن المحاضرات المحددة فقط." : "سيبحث نُوى في كل المحاضرات المفهرسة.";
+  }
   const input = document.getElementById("medstepAIQuestion");
   if (input) {
     input.value = "";
