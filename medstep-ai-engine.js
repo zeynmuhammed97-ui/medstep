@@ -342,15 +342,19 @@
 
   // Shared PDF extraction pipeline used by both preview/review and indexing.
   // The layout engine is the single source of truth for Arabic/English reading order.
-  async function extractPdfPages(source) {
+  async function extractPdfPages(source, options) {
     if (!window.pdfjsLib) throw new Error("مكتبة PDF غير جاهزة. أعد تحميل الصفحة وحاول مجدداً.");
 
+    const settings = options || {};
+    const onProgress = typeof settings.onProgress === "function" ? settings.onProgress : function () {};
     const bytes = await toPdfBytes(source);
     const loadingTask = window.pdfjsLib.getDocument({ data: bytes });
     const pdf = await loadingTask.promise;
     const pageCount = pdf.numPages;
     const pages = [];
     let characterCount = 0;
+    let ocrWorker = null;
+    let ocrPages = 0;
 
     try {
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
@@ -364,31 +368,63 @@
                 page.getViewport({ scale: 1 }).width
               )
             : null;
-          const text = String(layout && layout.text ? layout.text : extractPageText(content.items)).trim();
+          let text = String(layout && layout.text ? layout.text : extractPageText(content.items)).trim();
+          const needsOcr = text.replace(/\\s/g, "").length < 40;
+
+          if (needsOcr) {
+            if (!window.Tesseract || typeof window.Tesseract.createWorker !== "function") {
+              throw new Error("هذه الصفحة تبدو ممسوحة ضوئياً، لكن مكتبة OCR غير متاحة. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
+            }
+            onProgress({ stage: "ocr", page: pageNumber, pageCount: pageCount, message: "يتعرّف OCR على الصفحة " + pageNumber + " من " + pageCount + "…" });
+            if (!ocrWorker) {
+              ocrWorker = await window.Tesseract.createWorker("ara+eng");
+            }
+            const viewport = page.getViewport({ scale: 2 });
+            const canvas = document.createElement("canvas");
+            const context = canvas.getContext("2d", { willReadFrequently: false });
+            if (!context) throw new Error("تعذّر تجهيز الصفحة لمعالجة OCR.");
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            await page.render({ canvasContext: context, viewport: viewport }).promise;
+            const recognized = await ocrWorker.recognize(canvas);
+            const ocrText = String(recognized && recognized.data && recognized.data.text || "").trim();
+            canvas.width = 0;
+            canvas.height = 0;
+            if (ocrText.replace(/\\s/g, "").length > text.replace(/\\s/g, "").length) {
+              text = ocrText;
+              ocrPages++;
+            }
+          }
           characterCount += text.length;
           pages.push({
             pageNumber: pageNumber,
             text: text,
+            extractionMethod: needsOcr ? "ocr" : "text",
             headingCount: Number(layout && layout.stats && layout.stats.headingCount) || 0,
             bulletCount: Number(layout && layout.stats && layout.stats.bulletCount) || 0,
             paragraphCount: Number(layout && layout.stats && layout.stats.paragraphCount) || 0
           });
+          onProgress({ stage: "extract", page: pageNumber, pageCount: pageCount, message: "تم تجهيز الصفحة " + pageNumber + " من " + pageCount + "…" });
         } finally {
           if (page.cleanup) page.cleanup();
         }
       }
     } finally {
+      if (ocrWorker) {
+        try { await ocrWorker.terminate(); } catch (error) {}
+      }
       try { await pdf.destroy(); } catch (error) {}
     }
 
     if (!characterCount) {
-      throw new Error("لم يُعثر على نص قابل للاستخراج. قد تكون المحاضرة صوراً ممسوحة ضوئياً، ولا يدعم الإصدار الحالي OCR.");
+      throw new Error("لم يُعثر على نص قابل للاستخراج حتى بعد محاولة OCR. قد تكون جودة الصور منخفضة جداً.");
     }
 
     return {
       pages: pages,
       pageCount: pageCount,
       characterCount: characterCount,
+      ocrPages: ocrPages,
       sourceSize: bytes.byteLength
     };
   }
@@ -452,11 +488,13 @@
     return indexExtractedPages(lectureId, pages, metadata, 0);
   }
 
-  async function indexPdf(lectureId, source, metadata) {
+  async function indexPdf(lectureId, source, metadata, options) {
     const id = String(lectureId || "").trim();
     if (!id) throw new Error("معرّف المحاضرة غير صالح.");
-    const extraction = await extractPdfPages(source);
-    return indexExtractedPages(id, extraction.pages, metadata, extraction.sourceSize);
+    const extraction = await extractPdfPages(source, options);
+    const result = await indexExtractedPages(id, extraction.pages, metadata, extraction.sourceSize);
+    result.ocrPages = extraction.ocrPages;
+    return result;
   }
 
   async function getLectureStatus(lectureId) {
