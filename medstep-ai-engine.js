@@ -992,7 +992,7 @@
     // Multi-term questions require at least two independently matched original
     // terms. Single-term questions need near-exact support and a high relevance.
     const strongOriginalEvidence =
-      (originalCount >= 2 && coverage >= 0.35 && relevance >= 0.25) ||
+      (originalCount >= 2 && coverage >= 0.35) ||
       (originalCount === 1 && coverage >= 0.75 && relevance >= 0.75);
     // Cross-language support is accepted only for a known mapped concept with
     // multiple semantic matches; a semantic count alone is never sufficient.
