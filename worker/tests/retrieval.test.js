@@ -334,3 +334,52 @@ test("evidence report distinguishes weak retrieved passages from missing passage
   assert.equal(coverage.weakParts.length, 1);
   assert.deepEqual(Array.from(coverage.parts[0].weakPages), [11]);
 });
+
+
+test("context assembly preserves single-question evidence metrics for the coverage evaluator", () => {
+  const strong = browserWindow.MedStepAIEngine.assembleLectureContext([{
+    chunkId: "single:4:0",
+    pageNumber: 4,
+    text: "يُعرّف فقر الدم بأنه انخفاض تركيز الهيموغلوبين، وقد ينتج عن نقص الحديد.",
+    originalMatchCount: 3,
+    queryCoverage: 0.75,
+    relevanceScore: 0.8,
+    score: 2.4
+  }]);
+  const weak = browserWindow.MedStepAIEngine.assembleLectureContext([{
+    chunkId: "single:5:0",
+    pageNumber: 5,
+    text: "ترد كلمة الدم ضمن قائمة مصطلحات دون شرح فقر الدم.",
+    originalMatchCount: 1,
+    queryCoverage: 0.1,
+    relevanceScore: 0.1,
+    score: 0.2
+  }]);
+  const strongReport = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح فقر الدم", strong.selected);
+  const weakReport = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح فقر الدم", weak.selected);
+  assert.equal(strongReport.isComplete, true);
+  assert.deepEqual(Array.from(strongReport.parts[0].pages), [4]);
+  assert.equal(weakReport.isComplete, false);
+  assert.deepEqual(Array.from(weakReport.parts[0].weakPages), [5]);
+});
+
+test("context assembly keeps per-part evidence metrics and original page citations", () => {
+  const assembled = browserWindow.MedStepAIEngine.assembleLectureContext([{
+    chunkId: "compound:6:1",
+    pageNumber: 6,
+    text: "يتم تشخيص فقر الدم عبر تعداد الدم الكامل.",
+    originalMatchCount: 3,
+    queryCoverage: 0.8,
+    relevanceScore: 0.9,
+    matchedQueryParts: [{
+      index: 2,
+      text: "يتم تشخيص فقر الدم",
+      originalMatchCount: 3,
+      queryCoverage: 0.8,
+      relevanceScore: 0.9
+    }]
+  }]);
+  assert.equal(assembled.selected[0].matchedQueryParts[0].originalMatchCount, 3);
+  assert.equal(assembled.selected[0].pageNumber, 6);
+  assert.deepEqual(Array.from(assembled.sourcePages), [6]);
+});
