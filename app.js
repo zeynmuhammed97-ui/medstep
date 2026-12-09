@@ -4214,7 +4214,7 @@ function openMedStepAI(preferredLectureId) {
   const input = document.getElementById("medstepAIQuestion");
   if (input) {
     input.value = "";
-    input.placeholder = "";
+    input.placeholder = "اكتب ما تريده هنا";
   }
 }
 
@@ -6634,6 +6634,14 @@ function medStepAIDownloadDiagnostic() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+
+function medStepAIHideSuggestions() {
+  const input = document.getElementById("medstepAIQuestion");
+  const panel = input?.closest(".medstep-ai-chat-panel");
+  panel?.classList.remove("has-input-focus");
+  input?.blur();
 }
 
 function medStepAIUseQuickAction(action) {
