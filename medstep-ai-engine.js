@@ -1085,7 +1085,14 @@
       const addition = (selected.length ? 2 : 0) + header.length + 1 + text.length;
       if (usedChars + addition > maxChars) return;
       seen.add(identity);
-      selected.push({ chunkId: chunkId, pageNumber: pageNumber, text: text, matchedQueryParts: item.matchedQueryParts || [] });
+      // Keep retrieval metrics through context assembly so evidence evaluation
+      // does not lose the strength scores before the assistant request is built.
+      selected.push(Object.assign({}, item, {
+        chunkId: chunkId,
+        pageNumber: pageNumber,
+        text: text,
+        matchedQueryParts: Array.isArray(item.matchedQueryParts) ? item.matchedQueryParts : []
+      }));
       usedChars += addition;
     });
     selected.sort(function (a, b) {
