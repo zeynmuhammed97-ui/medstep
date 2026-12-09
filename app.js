@@ -4174,14 +4174,29 @@ function medStepAISwitchConversation(lectureId) {
   }
   medStepAICurrentLectureId = id;
   medStepAIConversation = (medStepAIConversationsByLecture[id] || []).slice(-30);
+  const initialSnapshot = medStepAIConversation.slice();
   const token = ++medStepAIConversationLoadToken;
   medStepAIRenderConversation();
   if (!window.MedStepAIEngine?.getChatConversation) return;
   window.MedStepAIEngine.getChatConversation(medStepAIConversationKey(id)).then(messages => {
     if (token !== medStepAIConversationLoadToken || id !== medStepAICurrentLectureId) return;
-    medStepAIConversation = Array.isArray(messages) ? messages.slice(-30) : [];
+    const restored = Array.isArray(messages) ? messages.slice(-30) : [];
+    const live = medStepAIConversation.slice(-30);
+    const changedWhileLoading = JSON.stringify(live) !== JSON.stringify(initialSnapshot);
+    if (changedWhileLoading) {
+      const seen = new Set();
+      medStepAIConversation = restored.concat(live).filter(message => {
+        const signature = [message.role, message.savedAt || "", message.text || ""].join("|");
+        if (seen.has(signature)) return false;
+        seen.add(signature);
+        return true;
+      }).slice(-30);
+    } else {
+      medStepAIConversation = restored;
+    }
     medStepAIConversationsByLecture[id] = medStepAIConversation.slice();
     medStepAIRenderConversation();
+    medStepAISaveConversation(id);
   }).catch(error => {
     console.warn("Nuwa conversation restore failed:", error);
   });
@@ -4723,6 +4738,7 @@ function medStepAIShowNextResult() {
   const item = medStepAICurrentResults[medStepAICurrentIndex];
   medStepAIConversation.push({
     role: "assistant",
+    savedAt: new Date().toISOString(),
     pageNumber: Number(item.pageNumber) || 1,
     text: item.text || "",
     matchedTerms: item.matchedTerms || [],
@@ -4765,7 +4781,7 @@ function medStepAIClassifyRequest(question) {
 }
 
 async function medStepAIAddAssistantMessage(message) {
-  medStepAIConversation.push(Object.assign({ role: "assistant" }, message));
+  medStepAIConversation.push(Object.assign({ role: "assistant", savedAt: new Date().toISOString() }, message));
   if (medStepAIConversation.length > 30) medStepAIConversation = medStepAIConversation.slice(-30);
   medStepAIConversationsByLecture[medStepAICurrentLectureId] = medStepAIConversation.slice();
   medStepAIRenderConversation();
