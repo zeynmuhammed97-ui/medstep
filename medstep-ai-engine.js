@@ -4,9 +4,10 @@
   "use strict";
 
   const DB_NAME = "medstep_ai_local";
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
+  const SOURCE_STORE = "lecture_sources";
   const MAX_CHUNK_CHARS = 1100;
   const CHUNK_OVERLAP = 140;
 
@@ -119,6 +120,9 @@
         }
         if (!database.objectStoreNames.contains(META_STORE)) {
           database.createObjectStore(META_STORE, { keyPath: "lectureId" });
+        }
+        if (!database.objectStoreNames.contains(SOURCE_STORE)) {
+          database.createObjectStore(SOURCE_STORE, { keyPath: "lectureId" });
         }
       };
       request.onsuccess = function () {
@@ -427,6 +431,27 @@
       ocrPages: ocrPages,
       sourceSize: bytes.byteLength
     };
+  }
+
+
+  async function saveLectureSource(lectureId, file) {
+    const id = String(lectureId || "").trim();
+    if (!id || !file || typeof file.arrayBuffer !== "function") throw new Error("ملف المحاضرة غير صالح للحفظ.");
+    const database = await openDatabase();
+    const transaction = database.transaction(SOURCE_STORE, "readwrite");
+    transaction.objectStore(SOURCE_STORE).put({ lectureId: id, blob: file, name: String(file.name || ""), type: String(file.type || "application/pdf"), size: Number(file.size) || 0, savedAt: new Date().toISOString() });
+    await transactionDone(transaction);
+    return { lectureId: id, size: Number(file.size) || 0 };
+  }
+
+  async function getLectureSource(lectureId) {
+    const id = String(lectureId || "").trim();
+    const database = await openDatabase();
+    return new Promise(function(resolve, reject) {
+      const request = database.transaction(SOURCE_STORE, "readonly").objectStore(SOURCE_STORE).get(id);
+      request.onsuccess = function() { resolve(request.result || null); };
+      request.onerror = function() { reject(request.error || new Error("تعذّر استرجاع ملف المحاضرة المحفوظ.")); };
+    });
   }
 
   async function indexExtractedPages(lectureId, pages, metadata, sourceSize) {
@@ -1234,6 +1259,8 @@
     tokenize: tokenize,
     expandSemanticQuery: expandSemanticQuery,
     extractPdfPages: extractPdfPages,
+    saveLectureSource: saveLectureSource,
+    getLectureSource: getLectureSource,
     indexReviewedPages: indexReviewedPages,
     indexPdf: indexPdf,
     getLectureStatus: getLectureStatus,
