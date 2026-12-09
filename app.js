@@ -4759,16 +4759,28 @@ async function medStepAISearchLecture(lectureId) {
             // Older indexes remain searchable; engineVersion alone must not hide valid stored chunks.
             if (record && Number(record.chunkCount || 0) > 0) eligibleLectures.push(item);
           }
-          if (id && eligibleLectures[0]) {
-            subject = resolveLectureSubject(eligibleLectures[0].subject || "عام");
-            const wantsFullSummary = /لخص|تلخيص|ملخص|الخلاصة|المحاضرة كاملة|المحاضرة كلها/.test(question);
-            if (wantsFullSummary) {
-              const full = await window.MedStepAIEngine.getLectureContent(id);
-              if (full?.text && full.text.length <= 10500) {
-                context = "المحاضرة: " + (eligibleLectures[0].name || "محاضرة بلا عنوان") + "\n" + full.text;
-                const pages = Array.from(full.text.matchAll(/[—–-]\s*الصفحة\s+(\d+)/g)).map(match => Number(match[1])).filter(Boolean);
-                sourcePages = Array.from(new Set(pages)).slice(0, 30);
-              }
+          const wantsFullSummary = /لخص|تلخيص|ملخص|الخلاصة|المحاضرة كاملة|المحاضرة كلها/.test(question);
+          if (selectedIds.length && eligibleLectures.length) {
+            const selectedLecture = eligibleLectures.find(item => selectedIds.includes(String(item.id))) || eligibleLectures[0];
+            subject = resolveLectureSubject(selectedLecture.subject || "عام");
+          }
+          if (wantsFullSummary && eligibleLectures.length) {
+            const summarySources = selectedIds.length
+              ? eligibleLectures.filter(item => selectedIds.includes(String(item.id)))
+              : eligibleLectures;
+            const perLectureBudget = Math.max(1200, Math.floor(10500 / Math.max(1, summarySources.length)));
+            const summaryParts = [];
+            for (const source of summarySources) {
+              const full = await window.MedStepAIEngine.getLectureContent(source.id);
+              const pages = Array.isArray(full?.pages) ? full.pages : [];
+              const fullText = String(full?.text || pages.map(page => "— الصفحة " + page.pageNumber + " —\\n" + page.text).join("\\n\\n")).trim();
+              if (!fullText) continue;
+              summaryParts.push("المحاضرة: " + (source.name || "محاضرة بلا عنوان") + "\\n" + fullText.slice(0, perLectureBudget));
+              sourcePages = sourcePages.concat(pages.map(page => Number(page.pageNumber)).filter(Boolean));
+            }
+            if (summaryParts.length) {
+              context = summaryParts.join("\\n\\n").slice(0, 10500);
+              sourcePages = Array.from(new Set(sourcePages)).slice(0, 30);
             }
           }
           if (!context && eligibleLectures.length) {
@@ -6627,27 +6639,31 @@ function medStepAIDownloadDiagnostic() {
 function medStepAIUseQuickAction(action) {
   const input = document.getElementById("medstepAIQuestion");
   if (!input) return;
+  const chatPanel = input.closest(".medstep-ai-chat-panel");
+  chatPanel?.classList.remove("has-input-focus");
+  const suggestions = document.getElementById("medstepAISuggestions");
+  if (suggestions) suggestions.setAttribute("aria-hidden", "true");
   const prompts = {
     explain: "اشرح لي المفهوم الأساسي في هذه المحاضرة بطريقة مبسطة، مع مثال تعليمي.",
-    summarize: "أنشئ ملخصاً دراسياً منظماً للمحاضرة أو الفقرة المحددة: ابدأ بالفكرة العامة، ثم العناوين والأفكار الأساسية، واشرح العلاقات المهمة، واختم بنقاط مراجعة سريعة. التزم بالمصدر وميّز أي معلومة غير موجودة فيه.",
+    summarize: "لخّص المحاضرة المحددة كاملة اعتماداً على نصها المستخرج، ولا تطلب مني لصق فقرة. رتّب الملخص إلى فكرة عامة، عناوين رئيسية وفرعية، أهم النقاط والتفاصيل، ثم خلاصة للمراجعة. حافظ على المصطلحات العلمية ولا تخترع معلومات غير موجودة بالمصدر.",
     rewrite: "أعد صياغة الفقرة التي سأرسلها بلغة عربية واضحة وسلسة مناسبة لطالب الطب، مع الحفاظ الكامل على المعنى العلمي والمصطلحات الأساسية. لا تحذف فكرة مهمة ولا تضف معلومة جديدة. بعد الصياغة، أضف توضيحاً قصيراً للمصطلحات الصعبة عند الحاجة.",
     compare: "قارن بين أهم مفهومين مرتبطين بسؤالي في جدول أو نقاط واضحة.",
     quiz: "أنشئ جلسة تدريب من محتوى المحاضرة بأسئلة متنوعة تقيس الفهم والتذكر والتطبيق. اطرح سؤالاً واحداً فقط في كل رسالة، وانتظر إجابتي، ثم قيّمها واشرح سبب صحة الإجابة مع الإشارة إلى صفحة المصدر إن توفرت. لا تكشف الإجابة قبل أن أجيب.",
     flashcards: "استخرج أهم المعلومات وحوّلها إلى بطاقات مراجعة بصيغة سؤال وجواب واضحة.",
     plan: "اقترح خطة مذاكرة عملية لهذا الموضوع مع تقسيمه إلى جلسات ومراجعة."
   };
-  if (action === "rewrite") { input.value = "أعد صياغة الفقرة التالية بلغة أوضح مع الحفاظ على المعنى العلمي:\n"; input.placeholder = "الصق الفقرة بعد هذا الطلب..."; input.focus(); input.setSelectionRange?.(input.value.length, input.value.length); return; }
-  if (action === "organize-all") input.value = "رتّب المحاضرة كاملة";
-  else if (action === "organize-topic") input.value = "رتّب الفقرة المتعلقة بـ ";
+  if (action === "rewrite") { input.value = "أعد صياغة الفقرة التالية بلغة أوضح مع الحفاظ على المعنى العلمي:\n"; input.placeholder = "الصق الفقرة بعد هذا الطلب..."; input.setSelectionRange?.(input.value.length, input.value.length); return; }
+  if (action === "organize-all") input.value = "رتب المحاضرة كاملة";
+  else if (action === "organize-topic") input.value = "رتب الفقرة المتعلقة بـ ";
   else if (action === "search") {
     input.value = "";
     input.placeholder = "اكتب كلمة أو موضوعاً للبحث في المحاضرة";
   } else if (prompts[action]) {
     input.value = prompts[action];
+    input.blur();
     medStepAISearchLecture(medStepAICurrentLectureId);
     return;
   }
-  input.focus();
   if (typeof input.setSelectionRange === "function") {
     const end = input.value.length;
     input.setSelectionRange(end, end);
