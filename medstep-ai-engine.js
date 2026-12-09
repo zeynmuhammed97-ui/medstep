@@ -12,8 +12,24 @@
   const MAX_CHAT_MESSAGES = 30;
   const MAX_CHUNK_CHARS = 1100;
   const CHUNK_OVERLAP = 140;
+  const SEARCH_CACHE_LIMIT = 2;
 
   let dbPromise = null;
+  const searchIndexCache = new Map();
+
+  function invalidateSearchIndex(lectureId) {
+    searchIndexCache.delete(String(lectureId));
+  }
+
+  function rememberSearchIndex(lectureId, value) {
+    const id = String(lectureId);
+    searchIndexCache.delete(id);
+    searchIndexCache.set(id, value);
+    while (searchIndexCache.size > SEARCH_CACHE_LIMIT) {
+      searchIndexCache.delete(searchIndexCache.keys().next().value);
+    }
+    return value;
+  }
 
   const STOP_WORDS = new Set([
     "من", "في", "على", "الى", "إلى", "عن", "مع", "هذا", "هذه", "ذلك",
@@ -551,6 +567,7 @@
         cursor.continue();
       } else {
         allChunks.forEach(function (chunk) { chunkStore.put(chunk); });
+        invalidateSearchIndex(id);
         metaStore.put({
           lectureId: id,
           name: String((metadata && metadata.name) || ""),
@@ -626,6 +643,7 @@
     };
     transaction.objectStore(META_STORE).delete(id);
     await transactionDone(transaction);
+    invalidateSearchIndex(id);
     return true;
   }
 
@@ -949,62 +967,94 @@
     const originalTerms = expandedQuery.originalTerms;
     if (!originalTerms.length) return [];
     const topK = Math.max(1, Math.min(20, Number(options && options.limit) || 6));
-    const database = await openDatabase();
+    let searchIndex = searchIndexCache.get(id);
 
-    const chunks = await new Promise(function (resolve, reject) {
-      const transaction = database.transaction(CHUNK_STORE, "readonly");
-      const request = transaction.objectStore(CHUNK_STORE).index("lectureId").getAll(IDBKeyRange.only(id));
-      request.onsuccess = function () { resolve(request.result || []); };
-      request.onerror = function () { reject(request.error || new Error("تعذّر البحث في فهرس المحاضرة.")); };
-    });
-    if (!chunks.length) return [];
-
-    // Re-tokenize the stored text so improvements to Arabic normalization also
-    // apply to indexes created before this engine version.
-    const prepared = chunks.map(function (chunk) {
-      const tokens = tokenize(chunk.text || "");
-      return Object.assign({}, chunk, { tokens: tokens, length: tokens.length });
-    });
-
-    const documentFrequency = new Map();
-    prepared.forEach(function (chunk) {
-      const unique = new Set(chunk.tokens);
-      unique.forEach(function (term) {
-        documentFrequency.set(term, (documentFrequency.get(term) || 0) + 1);
+    if (!searchIndex) {
+      const database = await openDatabase();
+      const chunks = await new Promise(function (resolve, reject) {
+        const transaction = database.transaction(CHUNK_STORE, "readonly");
+        const request = transaction.objectStore(CHUNK_STORE).index("lectureId").getAll(IDBKeyRange.only(id));
+        request.onsuccess = function () { resolve(request.result || []); };
+        request.onerror = function () { reject(request.error || new Error("تعذّر البحث في فهرس المحاضرة.")); };
       });
-    });
+      if (!chunks.length) return [];
 
-    const averageLength = prepared.reduce(function (sum, chunk) { return sum + chunk.length; }, 0) / prepared.length || 1;
-    const totalDocuments = prepared.length;
+      // Prepare token maps once per indexed lecture, rather than re-tokenizing
+      // every stored chunk on every question.
+      const prepared = chunks.map(function (chunk) {
+        const tokenCounts = new Map();
+        tokenize(chunk.text || "").forEach(function (term) {
+          tokenCounts.set(term, (tokenCounts.get(term) || 0) + 1);
+        });
+        return Object.assign({}, chunk, {
+          tokenCounts: tokenCounts,
+          uniqueTerms: Array.from(tokenCounts.keys()),
+          length: Array.from(tokenCounts.values()).reduce(function (sum, count) { return sum + count; }, 0)
+        });
+      });
+
+      const documentFrequency = new Map();
+      prepared.forEach(function (chunk) {
+        chunk.uniqueTerms.forEach(function (term) {
+          documentFrequency.set(term, (documentFrequency.get(term) || 0) + 1);
+        });
+      });
+      const averageLength = prepared.reduce(function (sum, chunk) { return sum + chunk.length; }, 0) / prepared.length || 1;
+      searchIndex = rememberSearchIndex(id, {
+        prepared: prepared,
+        documentFrequency: documentFrequency,
+        averageLength: averageLength,
+        totalDocuments: prepared.length
+      });
+    } else {
+      // Refresh LRU position without rebuilding the index.
+      rememberSearchIndex(id, searchIndex);
+    }
+
+    const prepared = searchIndex.prepared;
+    const documentFrequency = searchIndex.documentFrequency;
+    const averageLength = searchIndex.averageLength;
+    const totalDocuments = searchIndex.totalDocuments;
+    const normalizedQuery = normalizeText(query);
     const scored = [];
 
     prepared.forEach(function (chunk) {
-      const tokenCounts = new Map();
-      chunk.tokens.forEach(function (term) {
-        tokenCounts.set(term, (tokenCounts.get(term) || 0) + 1);
-      });
+      const tokenCounts = chunk.tokenCounts;
       let score = 0;
       const matched = new Set();
-
       const matchedOriginal = new Set();
       const matchedSemantic = new Set();
+
       terms.forEach(function (queryItem) {
         const queryTerm = queryItem.term;
         const forms = searchTermForms(queryTerm);
         let bestFrequency = 0;
         let bestTerm = "";
 
+        // Exact normalized forms are O(1); scan unique vocabulary only for
+        // the prefix fallback, not every token occurrence in the chunk.
         forms.forEach(function (form) {
-          tokenCounts.forEach(function (frequency, indexedTerm) {
-            const closeMatch = indexedTerm === form ||
-              (form.length >= 4 && indexedTerm.length >= 4 &&
-                (indexedTerm.startsWith(form) || form.startsWith(indexedTerm)));
-            if (closeMatch && frequency > bestFrequency) {
-              bestFrequency = frequency;
-              bestTerm = indexedTerm;
+          const exactFrequency = tokenCounts.get(form) || 0;
+          if (exactFrequency > bestFrequency) {
+            bestFrequency = exactFrequency;
+            bestTerm = form;
+          }
+        });
+        if (!bestFrequency) {
+          chunk.uniqueTerms.forEach(function (indexedTerm) {
+            for (let formIndex = 0; formIndex < forms.length; formIndex += 1) {
+              const form = forms[formIndex];
+              if (form.length >= 4 && indexedTerm.length >= 4 &&
+                  (indexedTerm.startsWith(form) || form.startsWith(indexedTerm))) {
+                const frequency = tokenCounts.get(indexedTerm) || 0;
+                if (frequency > bestFrequency) {
+                  bestFrequency = frequency;
+                  bestTerm = indexedTerm;
+                }
+              }
             }
           });
-        });
+        }
 
         if (!bestFrequency) return;
         if (queryItem.semantic) matchedSemantic.add(queryTerm);
@@ -1020,8 +1070,6 @@
         score += queryItem.weight * inverseFrequency * ((bestFrequency * (k1 + 1)) / (bestFrequency + k1 * (1 - b + b * length / averageLength)));
       });
 
-      // If stemming/prefix matching did not score a chunk, use a conservative
-      // normalized phrase/substring fallback for Arabic compound word forms.
       if (score === 0) {
         const normalizedChunk = normalizeText(chunk.text || "");
         const normalizedTerms = terms.map(function (item) {
@@ -1040,13 +1088,8 @@
       }
 
       if (score > 0) {
-        // Reward chunks that cover more of the original query, not merely one
-        // frequent term. A small exact-phrase bonus improves focused questions
-        // without replacing the term-based BM25-style ranking.
         const coverage = matchedOriginal.size / originalTerms.length;
-        const normalizedQuery = normalizeText(query);
-        const normalizedChunk = normalizeText(chunk.text || "");
-        const phraseBonus = normalizedQuery.length >= 5 && normalizedChunk.includes(normalizedQuery)
+        const phraseBonus = normalizedQuery.length >= 5 && normalizeText(chunk.text || "").includes(normalizedQuery)
           ? 0.35
           : 0;
         const adjustedScore = score * (1 + coverage * 0.15) + phraseBonus;
