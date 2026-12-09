@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261209-chat-suggestions3" />
+  <link rel="stylesheet" href="style.css?v=20261209-chat-suggestions4" />
 </head>
 <body>
 <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
@@ -29,22 +29,11 @@
         </section>
         <main class="medstep-ai-chat-panel">
           <p id="medstepAIStatus" class="medstep-ai-status-accessible">اسألني عن وظيفة الصفحة الحالية وكيفية استخدام أدوات MedStep.</p>
-          <nav class="medstep-ai-quick-tools medstep-ai-suggestions" aria-label="اقتراحات المساعد" id="medstepAISuggestions">
-            <button type="button" onclick="medStepAIUseQuickAction('organize-all')">تنظيم المحاضرة</button>
-            <button type="button" onclick="medStepAIUseQuickAction('organize-topic')">تنظيم فقرة</button>
-            <button type="button" onclick="medStepAIUseQuickAction('search')">بحث بالمحاضرة</button>
-            <button type="button" onclick="medStepAIUseQuickAction('explain')">شرح مبسط</button>
-            <button type="button" onclick="medStepAIUseQuickAction('summarize')">تلخيص</button>
-            <button type="button" onclick="medStepAIUseQuickAction('rewrite')">إعادة صياغة</button>
-            <button type="button" onclick="medStepAIUseQuickAction('compare')">مقارنة</button>
-            <button type="button" onclick="medStepAIUseQuickAction('quiz')">اختبرني</button>
-            <button type="button" onclick="medStepAIUseQuickAction('flashcards')">بطاقات مراجعة</button>
-            <button type="button" onclick="medStepAIUseQuickAction('plan')">خطة دراسة</button>
-          </nav>
-
-          <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"></div>
+                    <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"></div>
           
-          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="6000" placeholder="" autocomplete="off" onfocus="this.closest('.medstep-ai-chat-panel')?.classList.add('has-input-focus')" oninput="this.closest('.medstep-ai-chat-panel')?.classList.add('has-input-focus')"><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
+          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><nav class="medstep-ai-quick-tools medstep-ai-suggestions" aria-label="اقتراحات المساعد" id="medstepAISuggestions">
+            <button type="button" onclick="medStepAIUseQuickAction('organize-all')">تنظيم المحاضرة</button><button type="button" onclick="medStepAIUseQuickAction('organize-topic')">تنظيم فقرة</button><button type="button" onclick="medStepAIUseQuickAction('search')">بحث بالمحاضرة</button><button type="button" onclick="medStepAIUseQuickAction('explain')">شرح مبسط</button><button type="button" onclick="medStepAIUseQuickAction('summarize')">تلخيص</button><button type="button" onclick="medStepAIUseQuickAction('rewrite')">إعادة صياغة</button><button type="button" onclick="medStepAIUseQuickAction('compare')">مقارنة</button><button type="button" onclick="medStepAIUseQuickAction('quiz')">اختبرني</button><button type="button" onclick="medStepAIUseQuickAction('flashcards')">بطاقات مراجعة</button><button type="button" onclick="medStepAIUseQuickAction('plan')">خطة دراسة</button>
+          </nav><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="6000" placeholder="اكتب ما تريده هنا" autocomplete="off" onfocus="this.closest('.medstep-ai-chat-panel')?.classList.add('has-input-focus')" oninput="this.closest('.medstep-ai-chat-panel')?.classList.add('has-input-focus')"><button type="submit" class="btn btn-primary" id="medstepAISearchButton" disabled>إرسال</button></div></form>
 
         </main>
       </div>
@@ -841,7 +830,7 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
   </script>
-  <script src="app.js?v=20261209-chat-suggestions3"></script>
+  <script src="app.js?v=20261209-chat-suggestions4"></script>
   <script src="medstep-ai-engine.js?v=20261209-ocr1"></script>
   <script src="medstep-ai-layout-engine.js?v=20261204-05"></script>
   <script src="smart-planner.js?v=20261205-schedule-fix1"></script>
