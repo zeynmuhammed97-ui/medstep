@@ -10513,3 +10513,28 @@ body.medstep-ai-page-info-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){
   .medstep-ai-thinking-mark,.medstep-ai-thinking-dots i,.medstep-ai-send-button.is-loading svg{animation:none!important}
 }
+
+
+/* Nuwa: remove white full-width action/list strips inside assistant replies */
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt .medstep-ai-excerpt-line,
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt .is-bullet,
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt li{
+  background:transparent!important;
+  background-color:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  border-radius:0!important;
+  color:var(--text-main)!important;
+}
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt .is-bullet{
+  display:flex!important;
+  width:100%!important;
+  padding:3px 0!important;
+  margin:0 0 7px!important;
+}
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt .is-bullet strong,
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt .is-bullet span{
+  background:transparent!important;
+  color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+}
