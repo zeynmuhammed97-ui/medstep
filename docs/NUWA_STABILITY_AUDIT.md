@@ -86,6 +86,11 @@ This audit branch is isolated from `main`. No Cloudflare deployment is performed
 - Updated the stylesheet cache token to 20261210-nuwa-theme-clean1.
 
 ### Additional validation
+- Refined summary scope detection: a bare request to summarize a lecture triggers a full-lecture pass; a named topic, term, chapter, paragraph, or a lecture subsection such as "المحاضرة عن النزف" stays on targeted retrieval and no longer pulls the entire lecture by default.
+- Added Worker regression cases for bare lecture summaries versus targeted topics. The updated pull-request workflow run is tracked separately after the latest commit.
+- Executed the real browser-side classifier against six Arabic requests and confirmed browser/Worker scope agreement for lecture-wide, targeted, and ordinary-topic requests.
+- Executed the real chunked-summary orchestration with six generated chunks, checking complete and simulated partial processing; missing extracted pages are reported explicitly in the returned answer.
+
 - Browser app and IndexedDB engine pass JavaScript syntax checks.
 - Stylesheet braces are balanced (3,877 opening and 3,877 closing braces).
 - The old conflicting CSS tail is absent and the new canonical theme-aware section is present.
