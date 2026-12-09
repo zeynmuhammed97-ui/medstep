@@ -4773,13 +4773,13 @@ async function medStepAISearchLecture(lectureId) {
             for (const source of summarySources) {
               const full = await window.MedStepAIEngine.getLectureContent(source.id);
               const pages = Array.isArray(full?.pages) ? full.pages : [];
-              const fullText = String(full?.text || pages.map(page => "— الصفحة " + page.pageNumber + " —\\n" + page.text).join("\\n\\n")).trim();
+              const fullText = String(full?.text || pages.map(page => "— الصفحة " + page.pageNumber + " —\n" + page.text).join("\n\n")).trim();
               if (!fullText) continue;
-              summaryParts.push("المحاضرة: " + (source.name || "محاضرة بلا عنوان") + "\\n" + fullText.slice(0, perLectureBudget));
+              summaryParts.push("المحاضرة: " + (source.name || "محاضرة بلا عنوان") + "\n" + fullText.slice(0, perLectureBudget));
               sourcePages = sourcePages.concat(pages.map(page => Number(page.pageNumber)).filter(Boolean));
             }
             if (summaryParts.length) {
-              context = summaryParts.join("\\n\\n").slice(0, 10500);
+              context = summaryParts.join("\n\n").slice(0, 10500);
               sourcePages = Array.from(new Set(sourcePages)).slice(0, 30);
             }
           }
@@ -6641,8 +6641,6 @@ function medStepAIUseQuickAction(action) {
   if (!input) return;
   const chatPanel = input.closest(".medstep-ai-chat-panel");
   chatPanel?.classList.remove("has-input-focus");
-  const suggestions = document.getElementById("medstepAISuggestions");
-  if (suggestions) suggestions.setAttribute("aria-hidden", "true");
   const prompts = {
     explain: "اشرح لي المفهوم الأساسي في هذه المحاضرة بطريقة مبسطة، مع مثال تعليمي.",
     summarize: "لخّص المحاضرة المحددة كاملة اعتماداً على نصها المستخرج، ولا تطلب مني لصق فقرة. رتّب الملخص إلى فكرة عامة، عناوين رئيسية وفرعية، أهم النقاط والتفاصيل، ثم خلاصة للمراجعة. حافظ على المصطلحات العلمية ولا تخترع معلومات غير موجودة بالمصدر.",
