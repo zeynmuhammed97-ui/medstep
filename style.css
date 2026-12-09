@@ -9858,3 +9858,17 @@ body.lecture-file-preview-open { overflow:hidden; }
 .medstep-ai-page-info-footer{display:flex;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--panel-border)}
 body.medstep-ai-page-info-open{overflow:hidden}
 @media(max-width:520px){.medstep-ai-page-info-modal{padding:10px}.medstep-ai-page-info-dialog{max-height:90vh;border-radius:14px}.medstep-ai-page-info-header{padding:14px}.medstep-ai-page-info-content{padding:16px;font-size:.84rem}}
+
+.medstep-ai-source-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:38px;padding:7px 10px;border:1px solid var(--panel-border);border-radius:9px;background:var(--panel-bg);color:var(--text-main);font:inherit;font-size:.78rem;cursor:pointer}
+.medstep-ai-source-trigger strong{font-size:.7rem;color:var(--text-muted);font-weight:700}
+.medstep-ai-source-panel{position:relative;grid-column:1/-1;z-index:5;max-height:250px;overflow:auto;padding:10px;border:1px solid var(--panel-border);border-radius:10px;background:var(--panel-bg);box-shadow:0 8px 24px #00000012}
+.medstep-ai-source-panel[hidden]{display:none}
+.medstep-ai-source-panel-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:.78rem}
+.medstep-ai-source-panel-head strong{margin-inline-end:auto}
+.medstep-ai-source-panel-head button{border:0;background:transparent;color:var(--accent);font:inherit;font-size:.72rem;cursor:pointer}
+.medstep-ai-source-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:5px}
+.medstep-ai-source-option{display:flex;align-items:center;gap:8px;padding:7px;border-radius:7px;background:var(--bg-soft);cursor:pointer}
+.medstep-ai-source-option input{accent-color:var(--accent);width:16px;height:16px;flex:0 0 auto}
+.medstep-ai-source-option span{display:grid;min-width:0;gap:2px}
+.medstep-ai-source-option strong{font-size:.72rem;overflow-wrap:anywhere}
+.medstep-ai-source-option small,.medstep-ai-source-panel>p{font-size:.65rem;color:var(--text-muted)}
