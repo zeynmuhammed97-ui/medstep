@@ -4489,7 +4489,7 @@ async function medStepAIExtractForReview(lectureId) {
   if (meta) meta.textContent = "يجري استخراج النص وترتيبه حسب الصفحات محلياً.";
   try {
     const result = await window.MedStepAIEngine.extractPdfPages(source);
-    if (!isCurrentRequest()) return;
+    if (id !== medStepAICurrentLectureId) return;
     medStepAIReviewPages = result.pages;
     medStepAIReviewSourceSize = result.sourceSize || 0;
     const panel = document.getElementById("medstepAIReviewPanel");
@@ -4542,7 +4542,7 @@ async function medStepAIApproveReview() {
     const result = await window.MedStepAIEngine.indexReviewedPages(id, pages, {
       name: lecture.name || "", subject: lecture.subject || "", sourceName: lecture.name || ""
     });
-    if (!isCurrentRequest()) return;
+    if (id !== medStepAICurrentLectureId) return;
     medStepAIReviewPages = pages;
     medStepAIHideReview();
     if (status) status.textContent = "مفهرسة";
@@ -4585,7 +4585,7 @@ async function medStepAIRefreshLectureStatus(lectureId) {
   if (!window.MedStepAIEngine || !id) return;
   try {
     const record = await window.MedStepAIEngine.getLectureStatus(id);
-    if (!isCurrentRequest()) return;
+    if (id !== medStepAICurrentLectureId) return;
     const status = document.getElementById("medstepAIStatus");
     const meta = document.getElementById("medstepAIIndexMeta");
     const indexButton = document.getElementById("medstepAIIndexButton");
@@ -6994,7 +6994,7 @@ async function medStepAIRunExtractionDiagnostic() {
   output.value = "يجري استخراج بيانات الصفحة محلياً…";
   try {
     const result = await window.MedStepAIEngine.diagnosePdfPage(source, pageNumber);
-    if (!isCurrentRequest()) return;
+    if (id !== medStepAICurrentLectureId) return;
 
     // Send only the bounded PDF.js glyph metadata, never lecture text or PDF bytes.
     const diagnosticBaseUrl = new URL(QUIZ_WORKER_URL).origin;
