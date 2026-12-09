@@ -10593,3 +10593,27 @@ body.medstep-ai-page-info-open{overflow:hidden}
   color:var(--accent-purple)!important;
   -webkit-text-fill-color:var(--accent-purple)!important;
 }
+
+
+/* Nuwa final surface normalization: keep lecture answer blocks on MedStep theme */
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt :is(.is-bullet,li,blockquote,.medstep-ai-excerpt-line,[class*="paragraph"],[class*="bullet"]) {
+  background: color-mix(in srgb, var(--accent-purple) 12%, transparent) !important;
+  background-color: color-mix(in srgb, var(--accent-purple) 12%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--accent-purple) 24%, transparent) !important;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+}
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt :is(.is-bullet,li,blockquote,.medstep-ai-excerpt-line,[class*="paragraph"],[class*="bullet"]) :is(span,strong,b,em) {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+}
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt h5 {
+  background: color-mix(in srgb, var(--accent-purple) 14%, transparent) !important;
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: var(--text-main) !important;
+  border-color: color-mix(in srgb, var(--accent-purple) 30%, transparent) !important;
+}
