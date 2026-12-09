@@ -10406,3 +10406,82 @@ body.medstep-ai-page-info-open{overflow:hidden}
   border-color:var(--panel-border)!important;
   -webkit-text-fill-color:var(--text-main)!important;
 }
+
+
+/* Conversation layout: user messages stay in a bubble; Nuwa replies read as open text */
+.medstep-ai-chat-row.is-user .medstep-ai-chat-bubble,
+.medstep-ai-chat-row.is-user .medstep-ai-user-bubble{
+  display:block!important;
+  width:fit-content!important;
+  max-width:100%!important;
+  padding:11px 16px!important;
+  border:1px solid color-mix(in srgb,var(--accent-purple) 28%,var(--panel-border))!important;
+  border-radius:17px 17px 5px 17px!important;
+  background:color-mix(in srgb,var(--accent-purple) 12%,var(--panel-bg))!important;
+  color:var(--text-main)!important;
+  box-shadow:none!important;
+  font-size:.94rem!important;
+  line-height:1.9!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble{
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+  padding:2px 0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  color:var(--text-main)!important;
+  box-shadow:none!important;
+  font-size:1.06rem!important;
+  line-height:2.05!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt{
+  background:transparent!important;
+  color:var(--text-main)!important;
+  font-size:inherit!important;
+  line-height:inherit!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt :is(p,li,.is-bullet,blockquote){
+  font-size:inherit!important;
+  line-height:2.05!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt .is-bullet{
+  padding:2px 0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-content{
+  max-width:min(900px,calc(100% - 44px))!important;
+}
+.medstep-ai-chat-panel .medstep-ai-search-controls .medstep-ai-send-button{
+  position:relative!important;
+  display:grid!important;
+  place-items:center!important;
+  overflow:visible!important;
+  font-size:initial!important;
+  color:#fff!important;
+}
+.medstep-ai-chat-panel .medstep-ai-search-controls .medstep-ai-send-button svg{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+  width:20px!important;
+  height:20px!important;
+  fill:none!important;
+  stroke:currentColor!important;
+  stroke-width:2!important;
+  stroke-linecap:round!important;
+  stroke-linejoin:round!important;
+  pointer-events:none!important;
+}
+.medstep-ai-chat-panel .medstep-ai-search-controls .medstep-ai-send-button span{
+  display:none!important;
+}
+@media(max-width:520px){
+  .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble{
+    font-size:1rem!important;
+    padding:2px 0!important;
+  }
+}
