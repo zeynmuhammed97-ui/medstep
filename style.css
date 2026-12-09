@@ -10309,3 +10309,41 @@ body.medstep-ai-page-info-open{overflow:hidden}
   color:var(--text-main)!important;
   border-color:var(--panel-border)!important;
 }
+
+
+/* Final contrast fix: Nuwa lecture-source popup and explanation paragraphs */
+#medstepAILectureSourcePanel{
+  background:var(--panel-bg)!important;
+  color:var(--text-main)!important;
+  border-color:var(--panel-border)!important;
+}
+#medstepAILectureSourcePanel :is(strong,p,small,span,label,button){
+  color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+}
+#medstepAILectureSourcePanel .medstep-ai-source-option{
+  background:var(--bg-soft)!important;
+  border:1px solid var(--panel-border)!important;
+  color:var(--text-main)!important;
+}
+#medstepAILectureSourcePanel .medstep-ai-source-option :is(strong,small,span){
+  color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+}
+#medstepAILectureSourcePanel .medstep-ai-source-panel-head button{
+  color:var(--accent-purple)!important;
+  -webkit-text-fill-color:var(--accent-purple)!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt .is-bullet,
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt blockquote,
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt [class*="paragraph"],
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt [class*="bullet"]{
+  background:var(--bg-soft)!important;
+  color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+  border-color:var(--panel-border)!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt :is(p,li,span,strong,em,b){
+  color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+}
