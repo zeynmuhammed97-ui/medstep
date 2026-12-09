@@ -4128,7 +4128,7 @@ function setMedStepAIMode(mode) {
   medStepAIMode = "study";
   const modal = document.getElementById("medstepAIModal");
   const lectureBar = modal?.querySelector(".medstep-ai-lecturebar");
-  const tools = modal?.querySelector(".medstep-ai-tools-menu");
+  const tools = modal?.querySelector(".medstep-ai-suggestions");
   const diagnostic = modal?.querySelector(".medstep-ai-diagnostic");
   const leader = null;
   const leaderTitle = null;
@@ -4209,12 +4209,12 @@ function openMedStepAI(preferredLectureId) {
     const name = document.getElementById("medstepAILectureName");
     const subject = document.getElementById("medstepAILectureSubject");
     if (name) name.textContent = chosen.length ? chosen.length + " محاضرات محددة" : "كل المحاضرات";
-    if (subject) subject.textContent = chosen.length ? "نُوى سيبحث ضمن المحاضرات المحددة فقط." : "سيبحث نُوى في كل المحاضرات المفهرسة.";
+    if (subject) subject.textContent = "";
   }
   const input = document.getElementById("medstepAIQuestion");
   if (input) {
     input.value = "";
-    input.placeholder = "اسألني عن أي شيء، أو عن محاضراتك وأدوات MedStep...";
+    input.placeholder = "";
   }
 }
 
@@ -4295,7 +4295,7 @@ function medStepAIChangeAllLectureSources(checked) {
   const name = document.getElementById("medstepAILectureName");
   if (name) name.textContent = checked ? lectures.length + " محاضرات محددة" : "كل المحاضرات";
   const subject = document.getElementById("medstepAILectureSubject");
-  if (subject) subject.textContent = checked ? "نُوى سيبحث ضمن المحاضرات المحددة فقط." : "سيبحث نُوى في كل المحاضرات المفهرسة.";
+  if (subject) subject.textContent = "";
   const status = document.getElementById("medstepAIStatus");
   if (status) status.textContent = checked ? "تم تحديد كل المحاضرات كمصادر." : "تم مسح التحديد؛ البحث مفتوح في كل المحاضرات المفهرسة.";
   medStepAICurrentLectureId = "";
@@ -4620,7 +4620,7 @@ function medStepAIRenderConversation() {
   const box = document.getElementById("medstepAIResults");
   if (!box) return;
   if (!medStepAIConversation.length) {
-    box.innerHTML = '<p class="lecture-details-placeholder">اكتب سؤالك أو اطلب تنظيم فقرة أو المحاضرة كاملة.</p>';
+    box.innerHTML = "";
     return;
   }
   box.innerHTML = medStepAIConversation.map(message => {
@@ -4690,7 +4690,7 @@ async function medStepAISearchLecture(lectureId) {
   const resultsBox = document.getElementById("medstepAIResults");
   const button = document.getElementById("medstepAISearchButton");
   if (!question || !resultsBox) {
-    if (resultsBox && !question) resultsBox.innerHTML = '<p class="lecture-details-placeholder">اكتب سؤالك أولاً.</p>';
+    
     return;
   }
 
