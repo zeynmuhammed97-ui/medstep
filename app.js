@@ -4735,7 +4735,8 @@ function medStepAIClassifyRequest(question) {
     .replace(/^ب(?=ال)/, "")
     .replace(/[؟?!،,:؛.]+$/g, "")
     .trim();
-  return { tasks: tasks.length ? Array.from(new Set(tasks)) : ["answer"], organize: organize, wholeLecture: wholeLecture, topic: cleanedTopic };
+  const scope = wholeLecture ? "whole_lecture" : /(?:الفقرة|المقطع|الجزء|هذا النص|النص التالي|الموضوع المحدد)/.test(normalized) ? "selected_text" : "request";
+  return { tasks: tasks.length ? Array.from(new Set(tasks)) : ["answer"], organize: organize, wholeLecture: wholeLecture, scope: scope, topic: cleanedTopic };
 }
 
 async function medStepAIAddAssistantMessage(message) {
@@ -4768,7 +4769,7 @@ async function medStepAISearchLecture(lectureId) {
   }
 
   const request = medStepAIClassifyRequest(question);
-  const localOrganize = Boolean(id && id === medStepAICurrentLectureId && request.organize && window.MedStepAIEngine);
+  const localOrganize = Boolean(id && id === medStepAICurrentLectureId && request.organize && request.tasks.length === 1 && window.MedStepAIEngine);
   if (button) { button.disabled = true; button.classList.add("is-loading"); }
   medStepAISetThinkingState(localOrganize ? "يرتّب محتوى المحاضرة" : "يراجع سؤالك");
   const previousHistory = medStepAIConversation
@@ -4844,7 +4845,7 @@ async function medStepAISearchLecture(lectureId) {
             .replace(/[إأآٱ]/g, "ا")
             .replace(/[ًٌٍَُِّْـ]/g, "")
             .replace(/ة/g, "ه");
-          const wantsFullSummary = request.tasks.includes("summarize") && request.wholeLecture;
+          const wantsFullSummary = request.tasks.includes("summarize") && request.scope !== "selected_text";
           if (selectedIds.length && eligibleLectures.length) {
             const selectedLecture = eligibleLectures.find(item => selectedIds.includes(String(item.id))) || eligibleLectures[0];
             subject = resolveLectureSubject(selectedLecture.subject || "عام");
