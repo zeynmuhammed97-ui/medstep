@@ -52,6 +52,22 @@ This audit branch is isolated from `main`. No Cloudflare deployment is performed
 - Confirmed the DB version, store creation, exported APIs, and both cache tokens by source checks.
 - Browser interaction tests (refresh restoration, lecture A/B isolation, and multi-tab upgrade behavior) have not yet been run. Do not treat these as visually or operationally verified until tested in a browser.
 
+## Task routing and full-summary implementation — committed on audit branch
+
+- Added a shared task-intent classifier in the assistant Worker for summary, explanation, comparison, extraction, organization, question generation, rewriting, and translation.
+- The normalized request now carries an ordered task list and a scope (whole lecture, selected text, or ordinary request); the Worker prompt explicitly tells the model to perform every requested task.
+- The browser classifier uses the same task categories. Local deterministic organization only intercepts a single-task organization request, so mixed requests continue to the assistant instead of silently dropping the other tasks.
+- Whole-lecture summaries now read every indexed page and split the source into ordered chunks (about 8,500 characters each). Each chunk is processed, then intermediate notes are hierarchically merged before the final answer is generated.
+- Removed the former 10,500-character whole-summary truncation path. No full-summary source is sliced to fit one request.
+- If a chunk fails or a page has no extracted text, the answer explicitly reports the affected pages and is marked partial rather than presented as complete.
+- Targeted paragraph/section summaries continue through retrieval instead of triggering a whole-lecture summary.
+
+### Validation performed
+- Worker regression workflow completed successfully (run #49).
+- JavaScript syntax checks passed for the modified browser app, local AI engine, and Worker router.
+- Executed the actual page-chunking helper against a multi-page sample containing a long page: all pages were represented, chunk order was retained, and chunks stayed within the configured limit.
+- Live browser/Workers AI end-to-end timing has not yet been tested. The chunked route makes multiple model requests for long lectures; request timing and controlled concurrency are the next optimization step.
+
 ## Phase 1 safety actions
 - Created isolated branch `audit/nuwa-stability-20261210`; `main` remains untouched.
 - Added local IndexedDB conversation persistence and assistant thread switching on this branch.
@@ -59,10 +75,10 @@ This audit branch is isolated from `main`. No Cloudflare deployment is performed
 - No Cloudflare Worker configuration, secrets, deployment settings, or live deployment were changed.
 
 ## Implementation order
-1. Persist conversations locally with schema versioning, per-lecture keys, bounded history, safe write handling, migration from in-memory state, and explicit new/delete conversation actions.
-2. Replace regex-only task routing with a normalized task-intent object and deterministic handlers; add explicit multi-task tracking.
-3. Implement full-lecture summarization in chunks with ordered synthesis, source coverage checks, and honest partial-result reporting. Never silently truncate.
-4. Instrument retrieval/indexing/Worker/render durations; add request IDs, timeout/retry behavior, and stale-request protection.
+1. Conversation persistence is implemented on the audit branch; continue regression checks for restore and lecture isolation.
+2. Task-intent routing and multi-task prompt guidance are implemented on the audit branch.
+3. Chunked full-lecture summarization and explicit coverage reporting are implemented on the audit branch.
+4. Instrument retrieval/indexing/Worker/render durations; add request IDs, timeout/retry behavior, controlled summary concurrency, and stale-request protection.
 5. Consolidate Nuwa CSS, remove duplicate/conflicting declarations, and use theme variables consistently. Keep assistant bubble, content surfaces, inline emphasis, headings, and bullet styles separately defined.
 6. Run regression tests and only then consider merging to `main`; Cloudflare deployment remains a separate explicit action.
 
