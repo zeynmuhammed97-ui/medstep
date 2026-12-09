@@ -265,3 +265,65 @@ test("evidence coverage rejects weak keyword coincidence and accepts strong cros
   assert.equal(semantic.isComplete, true);
   assert.deepEqual(Array.from(semantic.parts[0].pages), [8]);
 });
+
+
+test("compound evidence is evaluated with per-part metrics instead of merged maximum scores", () => {
+  const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage(
+    "اشرح أسباب فقر الدم وكيف يتم تشخيص فقر الدم وما طرق الوقاية من فقر الدم",
+    [{
+      pageNumber: 4,
+      text: "مقطع تجميعي",
+      // Legacy aggregate fields are deliberately strong; the second part's
+      // own search metrics must take precedence over these merged values.
+      originalMatchCount: 4,
+      queryCoverage: 0.9,
+      relevanceScore: 0.95,
+      matchedQueryParts: [
+        { index: 1, text: "الأسباب", originalMatchCount: 3, queryCoverage: 0.75, relevanceScore: 0.8 },
+        { index: 2, text: "التشخيص", originalMatchCount: 1, queryCoverage: 0.2, relevanceScore: 0.2 }
+      ]
+    }]
+  );
+  assert.equal(coverage.parts[0].covered, true);
+  assert.equal(coverage.parts[1].covered, false);
+  assert.equal(coverage.parts[1].weakEvidenceCount, 1);
+  assert.equal(coverage.parts[1].confidence, "weak");
+  assert.equal(coverage.weakParts.length, 1);
+  assert.equal(coverage.weakParts[0].index, 2);
+  assert.equal(coverage.parts[2].confidence, "none");
+  assert.equal(coverage.isComplete, false);
+});
+
+test("per-part semantic evidence requires a known concept and multiple semantic matches", () => {
+  const weak = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح احتشاء عضلة القلب", [{
+    pageNumber: 3,
+    text: "heart-related terms",
+    matchedQueryParts: [{ index: 1, text: "احتشاء عضلة القلب", semanticMatchCount: 3 }]
+  }]);
+  const strong = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح احتشاء عضلة القلب", [{
+    pageNumber: 8,
+    text: "Myocardial infarction reduces blood flow to the heart muscle.",
+    matchedQueryParts: [{
+      index: 1, text: "احتشاء عضلة القلب", originalMatchCount: 0,
+      queryCoverage: 0, relevanceScore: 0, semanticMatchCount: 3,
+      matchedConcepts: ["myocardial-infarction"]
+    }]
+  }]);
+  assert.equal(weak.isComplete, false);
+  assert.equal(strong.isComplete, true);
+  assert.deepEqual(Array.from(strong.parts[0].pages), [8]);
+});
+
+test("evidence report distinguishes weak retrieved passages from missing passages", () => {
+  const coverage = browserWindow.MedStepAIEngine.evaluateEvidenceCoverage("اشرح أسباب فقر الدم", [{
+    pageNumber: 11,
+    text: "ذكر فقر الدم ضمن قائمة أمراض فقط",
+    originalMatchCount: 1,
+    queryCoverage: 0.2,
+    relevanceScore: 0.2
+  }]);
+  assert.equal(coverage.isComplete, false);
+  assert.equal(coverage.missingParts.length, 1);
+  assert.equal(coverage.weakParts.length, 1);
+  assert.deepEqual(Array.from(coverage.parts[0].weakPages), [11]);
+});
