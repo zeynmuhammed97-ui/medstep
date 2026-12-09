@@ -19,7 +19,7 @@
         <section class="medstep-ai-lecturebar" aria-label="مصادر المحاضرات">
           <div class="medstep-ai-lecture-select-wrap">
             <label for="medstepAILectureSelect">تصفية البحث حسب محاضرة (اختياري)</label>
-            <select id="medstepAILectureSelect" onchange="medStepAISelectLecture(this.value)"><option value="">كل المحاضرات المفهرسة</option></select>
+            <select id="medstepAILectureSelect" onchange="medStepAISelectLecture(this.value)" hidden><option value="">كل المحاضرات المفهرسة</option></select><button type="button" id="medstepAILectureSourceButton" class="medstep-ai-source-trigger" onclick="medStepAIToggleLectureSourcePicker()" aria-expanded="false" aria-controls="medstepAILectureSourcePanel"><span>محاضراتي</span><strong id="medstepAILectureSourceCount">كل المحاضرات</strong><span aria-hidden="true">⌄</span></button><div id="medstepAILectureSourcePanel" class="medstep-ai-source-panel" hidden><div class="medstep-ai-source-panel-head"><strong>حدد مصادر نُوى</strong><button type="button" onclick="medStepAIChangeAllLectureSources(true)">تحديد الكل</button><button type="button" onclick="medStepAIChangeAllLectureSources(false)">مسح</button></div><div id="medstepAILectureSourceList" class="medstep-ai-source-list"></div><p>المحاضرات غير المفهرسة لن تظهر كمصدر حتى يكتمل تجهيزها.</p></div>
           </div>
           <div class="medstep-ai-lecture-identity" aria-live="polite">
             <strong id="medstepAILectureName">كل المحاضرات</strong>
