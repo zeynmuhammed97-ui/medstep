@@ -9967,3 +9967,122 @@ body.medstep-ai-page-info-open{overflow:hidden}
 .medstep-ai-chat-panel .medstep-ai-suggestions button:hover{background:#e2f0ec!important;border-color:#9fc8be!important}
 .medstep-ai-search-controls input::placeholder{color:#87979a!important;-webkit-text-fill-color:#87979a!important;opacity:1!important}
 @media(max-width:520px){.medstep-ai-chat-panel .medstep-ai-suggestions{gap:5px}.medstep-ai-chat-panel .medstep-ai-suggestions button{font-size:11px!important;padding:6px 9px!important}}
+
+ 
+/* Nuwa conversation visual identity — warm ivory, navy and botanical green */
+.medstep-ai-modal{
+  background:rgba(20,35,48,.52)!important;
+  backdrop-filter:blur(9px)!important;
+}
+.medstep-ai-dialog{
+  --nuwa-ivory:#fbf9f5;
+  --nuwa-navy:#1a2b4c;
+  --nuwa-green:#2a7561;
+  --nuwa-teal:#0f766e;
+  --nuwa-amber:#d97706;
+  --nuwa-border:#e7e5df;
+  color:var(--nuwa-navy)!important;
+  background:var(--nuwa-ivory)!important;
+  border-color:var(--nuwa-border)!important;
+}
+.medstep-ai-modal-header{
+  background:#fff!important;
+  border-bottom:1px solid var(--nuwa-border)!important;
+  color:var(--nuwa-navy)!important;
+}
+.medstep-ai-modal-header :is(h1,h2,h3,strong){color:var(--nuwa-navy)!important}
+.medstep-ai-lecturebar{
+  background:#fff!important;
+  border-bottom:1px solid var(--nuwa-border)!important;
+}
+.medstep-ai-lecture-select-wrap select,
+.medstep-ai-source-trigger{
+  border:1px solid #d9e6df!important;
+  border-radius:999px!important;
+  background:#fff!important;
+  color:var(--nuwa-navy)!important;
+}
+.medstep-ai-chat-panel{
+  background:var(--nuwa-ivory)!important;
+}
+.medstep-ai-results{
+  background:var(--nuwa-ivory)!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble{
+  background:#fff!important;
+  border:1px solid #e8e9e3!important;
+  border-radius:17px 6px 17px 17px!important;
+  box-shadow:0 4px 16px rgba(26,43,76,.045)!important;
+  color:var(--nuwa-navy)!important;
+}
+.medstep-ai-chat-label{color:var(--nuwa-navy)!important}
+.medstep-ai-chat-label span{color:#718078!important}
+.medstep-ai-chat-avatar{border-color:#c9ded4!important}
+.medstep-ai-chat-source{
+  background:#eaf3ee!important;
+  color:#286451!important;
+}
+.medstep-ai-excerpt h5{
+  border-inline-start-color:var(--nuwa-green)!important;
+  background:#edf5f0!important;
+  color:var(--nuwa-navy)!important;
+}
+.medstep-ai-excerpt strong{
+  background:#fff2d9!important;
+  color:#62451d!important;
+}
+.medstep-ai-excerpt .is-bullet{
+  background:#f8faf7!important;
+  border:1px solid #edf0e9!important;
+}
+.medstep-ai-excerpt-bullet{color:var(--nuwa-green)!important}
+.medstep-ai-user-bubble{
+  background:#eaf3ee!important;
+  border-color:#d4e5dc!important;
+  color:var(--nuwa-navy)!important;
+}
+.medstep-ai-next{
+  background:#eaf3ee!important;
+  color:#245e50!important;
+}
+.medstep-ai-search-form{
+  background:#fff!important;
+  border-top:1px solid var(--nuwa-border)!important;
+}
+.medstep-ai-search-controls input{
+  background:#fbfaf7!important;
+  border:1px solid #dfe5df!important;
+  color:var(--nuwa-navy)!important;
+}
+.medstep-ai-search-controls input:focus{
+  border-color:#78a995!important;
+  box-shadow:0 0 0 3px rgba(42,117,97,.10)!important;
+}
+.medstep-ai-search-controls .btn{
+  background:#2a7561!important;
+  border-color:#2a7561!important;
+  color:#fff!important;
+}
+.medstep-ai-search-controls .btn:hover{background:#205e4e!important}
+.medstep-ai-chat-panel .medstep-ai-suggestions button{
+  background:#f4f8f5!important;
+  border-color:#d5e4dc!important;
+  color:#285d50!important;
+  -webkit-text-fill-color:#285d50!important;
+}
+.medstep-ai-chat-panel .medstep-ai-suggestions button:hover{
+  background:#e8f2ec!important;
+  border-color:#a9cbbb!important;
+}
+.medstep-ai-tools-menu>summary:hover{background:#edf5f0!important;color:#285d50!important}
+.medstep-ai-quick-tools{border-color:#dfe7e1!important;background:#fff!important}
+.medstep-ai-quick-tools button{background:#f5f8f5!important;border-color:#e0e8e1!important;color:var(--nuwa-navy)!important}
+.medstep-ai-help-btn:hover{color:#2a7561!important;border-color:#a9cbbb!important;background:#edf5f0!important}
+.medstep-ai-source-panel{background:#fff!important;border-color:#dfe7e1!important}
+.medstep-ai-source-option{background:#f7f9f6!important}
+.medstep-ai-empty-prompt{background:#fff!important;border-color:#dce8df!important;color:#718078!important}
+@media(max-width:600px){
+  .medstep-ai-dialog{border-radius:18px!important}
+  .medstep-ai-results{background:#fbf9f5!important}
+  .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble{box-shadow:0 2px 10px rgba(26,43,76,.04)!important}
+}
