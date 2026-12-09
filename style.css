@@ -10247,3 +10247,28 @@ body.medstep-ai-page-info-open{overflow:hidden}
   border-color:#df8d76!important;
   color:#a83d26!important;
 }
+
+
+/* Nuwa answer content: remove nested white card/box styling */
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt .is-bullet,
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt li,
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt blockquote{
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  border-radius:0!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt .is-bullet{
+  padding:2px 0!important;
+  margin:0 0 7px!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt h5{
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-next,
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-chat-matches,
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-organization-meta,
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-quality-note{
+  box-shadow:none!important;
+}
