@@ -4712,8 +4712,20 @@ function medStepAIShowNextResult() {
 
 function medStepAIClassifyRequest(question) {
   const value = String(question || "").trim();
-  const normalized = value.toLocaleLowerCase("ar").replace(/[إأآ]/g, "ا").replace(/ة/g, "ه").replace(/[ًٌٍَُِّْـ]/g, "");
-  const organize = /(?:رتب|نظم|نسق|اعادة تنظيم|اعاده تنظيم|تنظيم|اجعل.*مرتب|بشكل مفهوم|بشكل منظم)/.test(normalized);
+  const normalized = value.normalize("NFKC").toLocaleLowerCase("ar")
+    .replace(/[إأآٱ]/g, "ا").replace(/ة/g, "ه")
+    .replace(/[ًٌٍَُِّْـ]/g, "");
+  const tasks = [];
+  const add = (name, pattern) => { if (pattern.test(normalized)) tasks.push(name); };
+  add("summarize", /(?:لخص|تلخيص|ملخص|خلاصه|اختصر|موجز)/);
+  add("explain", /(?:اشرح|شرح|فسر|وضح|بسط|تبسيط|ما معنى|ماذا يعني)/);
+  add("compare", /(?:قارن|مقارنه|الفرق بين|ما الفرق)/);
+  add("extract", /(?:استخرج|حدد|اذكر|عدد|اعطني النقاط|النقاط المهمه|اهم النقاط)/);
+  add("organize", /(?:رتب|نظم|نسق|اعادة تنظيم|اعاده تنظيم|تنظيم|اجعل.*مرتب|بشكل مفهوم|بشكل منظم)/);
+  add("questions", /(?:اسئله|اختبار|اختيار من متعدد|mcq|صح وخطا|صواب وخطا)/);
+  add("rewrite", /(?:اعد صياغه|اعاده صياغه|حسن الصياغه)/);
+  add("translate", /(?:ترجم|ترجمه)/);
+  const organize = tasks.includes("organize");
   const wholeLecture = /(?:المحاضره كلها|المحاضره كامله|كامل المحاضره|كل المحاضره|المحاضره بالكامل|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized);
   const cleanedTopic = value
     .replace(/^(?:من فضلك\s*)?(?:رتب|نظم|نسق|اعادة تنظيم|إعادة تنظيم|نظم لي|رتب لي|رتبلي|نظملي)\s*/i, "")
@@ -4723,7 +4735,7 @@ function medStepAIClassifyRequest(question) {
     .replace(/^ب(?=ال)/, "")
     .replace(/[؟?!،,:؛.]+$/g, "")
     .trim();
-  return { organize: organize, wholeLecture: wholeLecture, topic: cleanedTopic };
+  return { tasks: tasks.length ? Array.from(new Set(tasks)) : ["answer"], organize: organize, wholeLecture: wholeLecture, topic: cleanedTopic };
 }
 
 async function medStepAIAddAssistantMessage(message) {
@@ -4832,7 +4844,7 @@ async function medStepAISearchLecture(lectureId) {
             .replace(/[إأآٱ]/g, "ا")
             .replace(/[ًٌٍَُِّْـ]/g, "")
             .replace(/ة/g, "ه");
-          const wantsFullSummary = /لخص|تلخيص|ملخص|الخلاصه|المحاضره كامله|المحاضره كلها|تبسيط(?: المحاضره)?|شرح المحاضره(?: كامله)?|اشرح المحاضره/.test(normalizedQuestion);
+          const wantsFullSummary = request.tasks.includes("summarize") && request.wholeLecture;
           if (selectedIds.length && eligibleLectures.length) {
             const selectedLecture = eligibleLectures.find(item => selectedIds.includes(String(item.id))) || eligibleLectures[0];
             subject = resolveLectureSubject(selectedLecture.subject || "عام");
