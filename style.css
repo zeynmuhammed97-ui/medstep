@@ -10086,3 +10086,88 @@ body.medstep-ai-page-info-open{overflow:hidden}
   .medstep-ai-results{background:#fbf9f5!important}
   .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble{box-shadow:0 2px 10px rgba(26,43,76,.04)!important}
 }
+
+
+/* Return Nuwa to the active MedStep theme and use a WhatsApp-like composer */
+.medstep-ai-dialog{
+  background:var(--panel-bg)!important;
+  color:var(--text-main)!important;
+  border-color:var(--panel-border)!important;
+}
+.medstep-ai-modal-header,.medstep-ai-lecturebar,.medstep-ai-search-form{
+  background:var(--panel-bg)!important;
+  color:var(--text-main)!important;
+  border-color:var(--panel-border)!important;
+}
+.medstep-ai-modal-header :is(h1,h2,h3,strong),
+.medstep-ai-chat-label{color:var(--text-main)!important}
+.medstep-ai-chat-panel,.medstep-ai-results{background:var(--bg-soft)!important}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble{
+  background:var(--panel-bg)!important;
+  border-color:var(--panel-border)!important;
+  color:var(--text-main)!important;
+}
+.medstep-ai-user-bubble,.medstep-ai-chat-row.is-user .medstep-ai-chat-bubble{
+  background:color-mix(in srgb,var(--accent-purple) 13%,var(--panel-bg))!important;
+  border-color:color-mix(in srgb,var(--accent-purple) 30%,var(--panel-border))!important;
+  color:var(--text-main)!important;
+}
+.medstep-ai-excerpt h5{
+  background:color-mix(in srgb,var(--accent-purple) 9%,var(--panel-bg))!important;
+  border-inline-start-color:var(--accent-purple)!important;
+  color:var(--text-main)!important;
+}
+.medstep-ai-excerpt strong{background:color-mix(in srgb,var(--accent-purple) 13%,var(--panel-bg))!important;color:var(--text-main)!important}
+.medstep-ai-search-form{gap:7px!important}
+.medstep-ai-chat-panel .medstep-ai-search-controls{
+  display:flex!important;flex-direction:row!important;align-items:center!important;gap:9px!important;
+  padding:5px!important;border:1px solid var(--panel-border)!important;border-radius:999px!important;
+  background:var(--input-bg,var(--bg-soft))!important;
+}
+.medstep-ai-search-controls input{
+  flex:1 1 auto!important;min-width:0!important;width:100%!important;
+  min-height:43px!important;padding:10px 15px!important;border:0!important;outline:0!important;
+  border-radius:999px!important;background:transparent!important;color:var(--text-main)!important;
+  box-shadow:none!important;font-size:14px!important;
+}
+.medstep-ai-search-controls input:focus{outline:0!important;box-shadow:none!important}
+.medstep-ai-search-controls input::placeholder{color:var(--text-muted)!important;-webkit-text-fill-color:var(--text-muted)!important}
+.medstep-ai-chat-panel .medstep-ai-search-controls .medstep-ai-send-button{
+  display:grid!important;place-items:center!important;flex:0 0 42px!important;
+  width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;
+  padding:0!important;border:0!important;border-radius:50%!important;
+  background:var(--accent-purple)!important;color:#fff!important;
+  box-shadow:none!important;font-size:0!important;
+}
+.medstep-ai-send-button span{font-size:19px!important;line-height:1!important;transform:translateX(-1px) rotate(0deg)}
+.medstep-ai-send-button:disabled{opacity:.45!important;cursor:not-allowed!important}
+.medstep-ai-chat-panel .medstep-ai-suggestions{
+  display:none;position:relative;align-items:center;flex-wrap:nowrap!important;
+  overflow-x:auto;overflow-y:hidden;gap:7px!important;padding:3px 36px 5px 2px!important;
+  scrollbar-width:none;
+}
+.medstep-ai-chat-panel .medstep-ai-suggestions::-webkit-scrollbar{display:none}
+.medstep-ai-chat-panel.has-input-focus .medstep-ai-suggestions{display:flex!important}
+.medstep-ai-chat-panel .medstep-ai-suggestions button:not(.medstep-ai-suggestions-close){
+  flex:0 0 auto!important;min-height:32px!important;padding:6px 12px!important;
+  border:1px solid var(--panel-border)!important;border-radius:999px!important;
+  background:var(--bg-soft)!important;color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;font-size:12px!important;font-weight:650!important;
+}
+.medstep-ai-chat-panel .medstep-ai-suggestions button:not(.medstep-ai-suggestions-close):hover{
+  background:color-mix(in srgb,var(--accent-purple) 10%,var(--panel-bg))!important;
+  border-color:var(--accent-purple)!important;
+}
+.medstep-ai-chat-panel .medstep-ai-suggestions .medstep-ai-suggestions-close{
+  position:absolute!important;inset-inline-start:0!important;top:1px!important;z-index:2;
+  display:grid!important;place-items:center!important;flex:0 0 27px!important;
+  width:27px!important;height:27px!important;min-height:27px!important;padding:0!important;
+  border:1px solid var(--panel-border)!important;border-radius:50%!important;
+  background:var(--panel-bg)!important;color:var(--text-muted)!important;
+  -webkit-text-fill-color:var(--text-muted)!important;font-size:18px!important;line-height:1!important;
+}
+@media(max-width:520px){
+  .medstep-ai-chat-panel .medstep-ai-search-controls{flex-direction:row!important}
+  .medstep-ai-chat-panel .medstep-ai-search-controls .medstep-ai-send-button{width:42px!important}
+  .medstep-ai-chat-panel .medstep-ai-suggestions{gap:6px!important}
+}
