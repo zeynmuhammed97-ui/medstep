@@ -4,10 +4,12 @@
   "use strict";
 
   const DB_NAME = "medstep_ai_local";
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
   const SOURCE_STORE = "lecture_sources";
+  const CHAT_STORE = "chat_conversations";
+  const MAX_CHAT_MESSAGES = 30;
   const MAX_CHUNK_CHARS = 1100;
   const CHUNK_OVERLAP = 140;
 
@@ -123,6 +125,9 @@
         }
         if (!database.objectStoreNames.contains(SOURCE_STORE)) {
           database.createObjectStore(SOURCE_STORE, { keyPath: "lectureId" });
+        }
+        if (!database.objectStoreNames.contains(CHAT_STORE)) {
+          database.createObjectStore(CHAT_STORE, { keyPath: "conversationId" });
         }
       };
       request.onsuccess = function () {
@@ -452,6 +457,68 @@
       request.onsuccess = function() { resolve(request.result || null); };
       request.onerror = function() { reject(request.error || new Error("تعذّر استرجاع ملف المحاضرة المحفوظ.")); };
     });
+  }
+
+  async function saveChatConversation(conversationId, messages) {
+    const id = String(conversationId || "__general__");
+    const safeMessages = (Array.isArray(messages) ? messages : [])
+      .filter(function(message) {
+        return message && (message.role === "user" || message.role === "assistant") &&
+          typeof message.text === "string";
+      })
+      .slice(-MAX_CHAT_MESSAGES)
+      .map(function(message) {
+        return {
+          role: message.role,
+          text: message.text,
+          aiGenerated: Boolean(message.aiGenerated),
+          pageNumber: Number(message.pageNumber) || 0,
+          pageCount: Number(message.pageCount) || 0,
+          sourcePages: Array.isArray(message.sourcePages) ? message.sourcePages.map(Number).filter(Number.isFinite).slice(0, 100) : [],
+          matchedTerms: Array.isArray(message.matchedTerms) ? message.matchedTerms.map(String).slice(0, 30) : [],
+          hasReplacementChars: Boolean(message.hasReplacementChars),
+          organized: Boolean(message.organized),
+          headingCount: Number(message.headingCount) || 0,
+          paragraphCount: Number(message.paragraphCount) || 0,
+          bulletCount: Number(message.bulletCount) || 0,
+          hasMore: Boolean(message.hasMore),
+          sourceNote: String(message.sourceNote || "").slice(0, 200),
+          savedAt: String(message.savedAt || new Date().toISOString())
+        };
+      });
+    const database = await openDatabase();
+    const transaction = database.transaction(CHAT_STORE, "readwrite");
+    transaction.objectStore(CHAT_STORE).put({
+      conversationId: id,
+      messages: safeMessages,
+      updatedAt: new Date().toISOString()
+    });
+    await transactionDone(transaction);
+    return { conversationId: id, messageCount: safeMessages.length };
+  }
+
+  async function getChatConversation(conversationId) {
+    const id = String(conversationId || "__general__");
+    const database = await openDatabase();
+    return new Promise(function(resolve, reject) {
+      const request = database.transaction(CHAT_STORE, "readonly").objectStore(CHAT_STORE).get(id);
+      request.onsuccess = function() {
+        const record = request.result;
+        resolve(record && Array.isArray(record.messages) ? record.messages.slice(-MAX_CHAT_MESSAGES) : []);
+      };
+      request.onerror = function() {
+        reject(request.error || new Error("تعذّر استعادة المحادثة المحفوظة."));
+      };
+    });
+  }
+
+  async function deleteChatConversation(conversationId) {
+    const id = String(conversationId || "__general__");
+    const database = await openDatabase();
+    const transaction = database.transaction(CHAT_STORE, "readwrite");
+    transaction.objectStore(CHAT_STORE).delete(id);
+    await transactionDone(transaction);
+    return true;
   }
 
   async function indexExtractedPages(lectureId, pages, metadata, sourceSize) {
@@ -1261,6 +1328,9 @@
     extractPdfPages: extractPdfPages,
     saveLectureSource: saveLectureSource,
     getLectureSource: getLectureSource,
+    saveChatConversation: saveChatConversation,
+    getChatConversation: getChatConversation,
+    deleteChatConversation: deleteChatConversation,
     indexReviewedPages: indexReviewedPages,
     indexPdf: indexPdf,
     getLectureStatus: getLectureStatus,
