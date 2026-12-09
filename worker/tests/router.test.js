@@ -15,7 +15,7 @@ test("normalizes assistant input with existing size limits and defaults", () => 
   assert.equal(input.context, "سياق");
   assert.equal(input.subject, "مادة");
   assert.equal(input.page, "صفحة");
-  assert.equal(input.mode, "guide");
+  assert.equal(input.mode, "study");
   assert.equal(input.history.length, 8);
   assert.equal(input.history[0].content, "م2");
   assert.equal(input.history.at(-1).role, "assistant");
@@ -55,7 +55,7 @@ test("assembles study messages with history, subject, context, and question", ()
   assert.match(messages[2].content, /سؤال الطالب:\nاشرح/);
 });
 
-test("assembles guide messages with active page and no lecture context fallback", () => {
+test("legacy guide requests are normalized to the general assistant", () => {
   const messages = buildAssistantMessages({
     question: "كيف أستخدمها؟",
     context: "",
@@ -65,7 +65,9 @@ test("assembles guide messages with active page and no lecture context fallback"
     page: "البطاقات"
   });
   assert.equal(messages.length, 2);
-  assert.match(messages[2 - 1].content, /وضع دليل الموقع. الصفحة الحالية: البطاقات/);
+  assert.match(messages[0].content, /المساعد الدراسي/);
+  assert.match(messages[1].content, /يمكنك مساعدة الطالب في جميع أنواع الأسئلة/);
+  assert.doesNotMatch(messages[1].content, /وضع دليل الموقع/);
   assert.match(messages[1].content, /لا يوجد نص محاضرة مرفق/);
 });
 
