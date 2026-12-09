@@ -1,5 +1,32 @@
 import { buildAssistantPrompts } from "./prompts.js";
 
+const TASK_LABELS = Object.freeze({
+  summarize: "تلخيص", explain: "شرح وتبسيط", compare: "مقارنة",
+  extract: "استخراج نقاط ومعلومات", organize: "تنظيم وترتيب",
+  questions: "إنشاء أسئلة", rewrite: "إعادة صياغة", translate: "ترجمة"
+});
+
+export function classifyAssistantTasks(question) {
+  const normalized = String(question || "").normalize("NFKC")
+    .toLocaleLowerCase("ar").replace(/[إأآٱ]/g, "ا")
+    .replace(/ة/g, "ه").replace(/[ًٌٍَُِّْـ]/g, "");
+  const tasks = [];
+  const add = (name, pattern) => { if (pattern.test(normalized)) tasks.push(name); };
+  add("summarize", /(?:لخص|تلخيص|ملخص|خلاصه|اختصر|موجز)/);
+  add("explain", /(?:اشرح|شرح|فسر|وضح|بسط|تبسيط|ما معنى|ماذا يعني)/);
+  add("compare", /(?:قارن|مقارنه|الفرق بين|ما الفرق)/);
+  add("extract", /(?:استخرج|حدد|اذكر|عدد|اعطني النقاط|النقاط المهمه|اهم النقاط)/);
+  add("organize", /(?:رتب|نظم|نسق|اعاده تنظيم|اجعل.*مرتب)/);
+  add("questions", /(?:اسئله|اختبار|اختيار من متعدد|mcq|صح وخطا|صواب وخطا)/);
+  add("rewrite", /(?:اعد صياغه|اعاده صياغه|صغ.*باسلوب|حسن الصياغه)/);
+  add("translate", /(?:ترجم|ترجمه)/);
+  const uniqueTasks = tasks.length ? Array.from(new Set(tasks)) : ["answer"];
+  const scope = /(?:المحاضره كلها|المحاضره كامله|كامل المحاضره|كل المحاضره|المحاضره بالكامل|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized)
+    ? "whole_lecture" : "request";
+  return { tasks: uniqueTasks, labels: uniqueTasks.map(task => TASK_LABELS[task] || "إجابة مباشرة"), scope };
+}
+
+
 // Normalize untrusted client input while preserving the existing API limits.
 export function normalizeAssistantRequest(body = {}) {
   body = body && typeof body === "object" ? body : {};
@@ -31,9 +58,7 @@ export function normalizeAssistantRequest(body = {}) {
     }))
     .filter(item => item.content);
 
-  return {
-    question,
-    context,
+  return {\n    question,\n    taskIntent: classifyAssistantTasks(question),\n    context,
     subject,
     evidenceCoverage,
     history,
@@ -51,6 +76,7 @@ export function buildAssistantMessages(input) {
   const userContent = [
     "يمكنك مساعدة الطالب في جميع أنواع الأسئلة، بما فيها الدراسة ومحتوى MedStep. إذا سأل عن طريقة استخدام الموقع، اشرحها مباشرة دون تحويل المحادثة إلى وضع مقيّد.",
     subject ? "المادة الدراسية: " + subject : "",
+    input.taskIntent?.labels?.length ? "المهام المطلوبة: " + input.taskIntent.labels.join(" + ") + (input.taskIntent.scope === "whole_lecture" ? " — النطاق: المحاضرة كاملة" : "") + ". نفّذ كل المهام المذكورة بالترتيب، ولا تتجاهل أي جزء منها." : "",
     context ? "مقتطفات من محاضرة الطالب (قد تتضمن أرقام الصفحات):\n" + context : "لا يوجد نص محاضرة مرفق لهذا السؤال.",
     evidenceCoverage ? "تقرير تغطية الأدلة (بيانات استرجاع آلية وليست حقائق علمية):\n" + evidenceCoverage.parts.map(part =>
       "الجزء " + part.index + ": " + part.text + " — " +
