@@ -4788,12 +4788,16 @@ function medStepAIClassifyRequest(question) {
   return { tasks: tasks.length ? Array.from(new Set(tasks)) : ["answer"], organize: organize, wholeLecture: wholeLecture, scope: scope, topic: cleanedTopic };
 }
 
-async function medStepAIAddAssistantMessage(message) {
+async function medStepAIAddAssistantMessage(message, timing = null) {
   medStepAIConversation.push(Object.assign({ role: "assistant", savedAt: new Date().toISOString() }, message));
   if (medStepAIConversation.length > 30) medStepAIConversation = medStepAIConversation.slice(-30);
   medStepAIConversationsByLecture[medStepAICurrentLectureId] = medStepAIConversation.slice();
+  const renderStartedAt = timing ? medStepAINow() : 0;
   medStepAIRenderConversation();
+  if (timing) timing.renderMs += medStepAINow() - renderStartedAt;
+  const persistStartedAt = timing ? medStepAINow() : 0;
   await medStepAISaveConversation();
+  if (timing) timing.persistMs += medStepAINow() - persistStartedAt;
 }
 
 function medStepAISetThinkingState(label) {
@@ -5257,20 +5261,15 @@ async function medStepAISearchLecture(lectureId) {
           console.warn("MedStep AI local context retrieval failed:", contextError);
         }
       }
-      timing.retrievalMs = medStepAINow() - retrievalStartedAt;
+      timing.retrievalMs = Math.max(0, medStepAINow() - retrievalStartedAt - timing.indexingMs);
 
       if (wantsFullSummary) {
         if (!fullSummarySources.length) {
           if (!isCurrentRequest()) return;
-          const renderStartedAt = medStepAINow();
-          const saveMessage = medStepAIAddAssistantMessage({
+          await medStepAIAddAssistantMessage({
             text: "لم أجد نصاً مفهرساً كافياً لتلخيص المحاضرة كاملة. افتح المحاضرة واضغط «استخراج النص للمراجعة» ثم اعتمد النص وفهرسه، وبعدها أعد الطلب.",
             aiGenerated: true
-          });
-          timing.renderMs += medStepAINow() - renderStartedAt;
-          const persistStartedAt = medStepAINow();
-          await saveMessage;
-          timing.persistMs += medStepAINow() - persistStartedAt;
+          }, timing);
           if (!isCurrentRequest()) return;
           const status = document.getElementById("medstepAIStatus");
           if (status) status.textContent = "لا توجد صفحات مفهرسة قابلة للتلخيص.";
@@ -5279,17 +5278,12 @@ async function medStepAISearchLecture(lectureId) {
         }
         const summary = await medStepAIGenerateFullLectureAnswer(question, fullSummarySources, subject, timing, isCurrentRequest, requestController.signal);
         if (!isCurrentRequest()) return;
-        const renderStartedAt = medStepAINow();
-        const saveMessage = medStepAIAddAssistantMessage({
+        await medStepAIAddAssistantMessage({
           text: summary.answer,
           pageCount: summary.pageCount,
           aiGenerated: true,
           sourceNote: "تلخيص مجزأ يغطي " + summary.completedChunks + " من " + summary.chunkCount + " أجزاء"
-        });
-        timing.renderMs += medStepAINow() - renderStartedAt;
-        const persistStartedAt = medStepAINow();
-        await saveMessage;
-        timing.persistMs += medStepAINow() - persistStartedAt;
+        }, timing);
         if (!isCurrentRequest()) return;
         const status = document.getElementById("medstepAIStatus");
         if (status) status.textContent = summary.failedChunks
@@ -5301,15 +5295,10 @@ async function medStepAISearchLecture(lectureId) {
 
       if (!wantsFullSummary && selectedIds.length && !context.trim()) {
         if (!isCurrentRequest()) return;
-        const renderStartedAt = medStepAINow();
-        const saveMessage = medStepAIAddAssistantMessage({
+        await medStepAIAddAssistantMessage({
           text: "المحاضرة محددة، لكن تعذّر الوصول إلى نصها المفهرس حالياً. لم أقدّم شرحاً عاماً حتى لا أخلطه بمحتوى محاضرتك. أعد فهرسة المحاضرة من صفحة المحاضرات ثم أعد المحاولة.",
           aiGenerated: true
-        });
-        timing.renderMs += medStepAINow() - renderStartedAt;
-        const persistStartedAt = medStepAINow();
-        await saveMessage;
-        timing.persistMs += medStepAINow() - persistStartedAt;
+        }, timing);
         if (!isCurrentRequest()) return;
         const status = document.getElementById("medstepAIStatus");
         if (status) status.textContent = "تعذّر الوصول إلى نص المحاضرة المحددة.";
@@ -5326,15 +5315,10 @@ async function medStepAISearchLecture(lectureId) {
         timing
       });
       if (!isCurrentRequest()) return;
-      const renderStartedAt = medStepAINow();
-      const saveMessage = medStepAIAddAssistantMessage({
+      await medStepAIAddAssistantMessage({
         text: answer, sourcePages, aiGenerated: true,
         sourceNote: context ? "من المحاضرات المحددة" : ""
-      });
-      timing.renderMs += medStepAINow() - renderStartedAt;
-      const persistStartedAt = medStepAINow();
-      await saveMessage;
-      timing.persistMs += medStepAINow() - persistStartedAt;
+      }, timing);
       if (!isCurrentRequest()) return;
       const status = document.getElementById("medstepAIStatus");
       if (status) status.textContent = medStepAIMode === "guide" ? "الصفحة الحالية: " + getMedStepAIPageContext().pageName : (context ? "إجابة مدعومة بمصادر من " + (selectedIds.length ? "المحاضرات المحددة." : "مكتبتك.") : "لم أجد نصاً مفهرساً مناسباً ضمن المصادر المختارة؛ تحقق من فهرسة المحاضرات أو اسأل سؤالاً عاماً.");
@@ -5343,12 +5327,7 @@ async function medStepAISearchLecture(lectureId) {
   } catch (error) {
     if (isCurrentRequest()) {
       console.error("MedStep AI request error:", error);
-      const renderStartedAt = medStepAINow();
-      const saveMessage = medStepAIAddAssistantMessage({ text: error?.message || "حدث خطأ أثناء معالجة الطلب.", aiGenerated: true });
-      timing.renderMs += medStepAINow() - renderStartedAt;
-      const persistStartedAt = medStepAINow();
-      await saveMessage;
-      timing.persistMs += medStepAINow() - persistStartedAt;
+      await medStepAIAddAssistantMessage({ text: error?.message || "حدث خطأ أثناء معالجة الطلب.", aiGenerated: true }, timing);
     }
   } finally {
     if (isCurrentRequest()) {
