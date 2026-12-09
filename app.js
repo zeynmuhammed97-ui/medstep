@@ -4604,46 +4604,66 @@ async function medStepAISearchLecture(lectureId) {
       let sourcePages = [];
       let subject = "";
       let evidenceCoverage = null;
-      const lecture = lectures.find(item => String(item.id) === id);
-      if (lecture && window.MedStepAIEngine) {
-        subject = resolveLectureSubject(lecture.subject || "عام");
+      if (window.MedStepAIEngine) {
         try {
-          const record = await window.MedStepAIEngine.getLectureStatus(id);
-          const indexed = Boolean(record && Number(record.engineVersion || 1) >= 32);
-          if (indexed) {
+          // A selected lecture narrows retrieval. With no selection, search every indexed lecture in this browser.
+          let searchLectures = id ? lectures.filter(item => String(item.id) === id) : lectures.slice();
+          if (!id && typeof window.MedStepAIEngine.getIndexedLectureIds === "function") {
+            const indexedIds = new Set((await window.MedStepAIEngine.getIndexedLectureIds()).map(String));
+            searchLectures = searchLectures.filter(item => indexedIds.has(String(item.id)));
+          }
+          const eligibleLectures = [];
+          for (const item of searchLectures) {
+            const record = await window.MedStepAIEngine.getLectureStatus(item.id);
+            if (record && Number(record.engineVersion || 1) >= 32) eligibleLectures.push(item);
+          }
+          if (id && eligibleLectures[0]) {
+            subject = resolveLectureSubject(eligibleLectures[0].subject || "عام");
             const wantsFullSummary = /لخص|تلخيص|ملخص|الخلاصة|المحاضرة كاملة|المحاضرة كلها/.test(question);
             if (wantsFullSummary) {
               const full = await window.MedStepAIEngine.getLectureContent(id);
               if (full?.text && full.text.length <= 10500) {
-                context = full.text;
+                context = "المحاضرة: " + (eligibleLectures[0].name || "محاضرة بلا عنوان") + "\n" + full.text;
                 const pages = Array.from(full.text.matchAll(/[—–-]\s*الصفحة\s+(\d+)/g)).map(match => Number(match[1])).filter(Boolean);
                 sourcePages = Array.from(new Set(pages)).slice(0, 30);
               }
             }
-            if (!context) {
-              const matches = await (window.MedStepAIEngine.searchLectureByParts || window.MedStepAIEngine.searchLecture)(id, question, { limit: 12 });
-              const relevantMatches = window.MedStepAIEngine.filterRelevantResults
-                ? window.MedStepAIEngine.filterRelevantResults(matches, { limit: 5 })
-                : (matches || []).filter(item => Number(item.queryCoverage) >= 0.2).slice(0, 5);
-              if (window.MedStepAIEngine.assembleLectureContext) {
-                const assembled = window.MedStepAIEngine.assembleLectureContext(relevantMatches, {
-                  maxChunks: 6, maxChars: 10500
-                });
-                context = assembled.context;
-                sourcePages = assembled.sourcePages;
-                if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
-                  evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, assembled.selected);
-                }
-              } else {
-                const selected = relevantMatches.slice().sort((a, b) => a.pageNumber - b.pageNumber);
-                context = selected.map(item => "— الصفحة " + Number(item.pageNumber || 1) + " —\\n" + String(item.text || "")).join("\\n\\n").slice(0, 10500);
-                sourcePages = Array.from(new Set(selected.map(item => Number(item.pageNumber)).filter(Boolean)));
-                if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
-                  evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, selected);
-                }
+          }
+          if (!context && eligibleLectures.length) {
+            const searchFn = window.MedStepAIEngine.searchLectureByParts || window.MedStepAIEngine.searchLecture;
+            const perLectureResults = await Promise.all(eligibleLectures.map(async item => {
+              const matches = await searchFn(String(item.id), question, { limit: 10 });
+              const relevant = window.MedStepAIEngine.filterRelevantResults
+                ? window.MedStepAIEngine.filterRelevantResults(matches, { limit: id ? 6 : 4 })
+                : (matches || []).filter(match => Number(match.queryCoverage) >= 0.2).slice(0, id ? 6 : 4);
+              return relevant.map(match => Object.assign({}, match, {
+                lectureId: String(item.id),
+                lectureName: item.name || "محاضرة بلا عنوان",
+                text: "المحاضرة: " + (item.name || "محاضرة بلا عنوان") + "\n" + String(match.text || "")
+              }));
+            }));
+            const relevantMatches = perLectureResults.flat()
+              .sort((a, b) => Number(b.relevance || b.queryCoverage || 0) - Number(a.relevance || a.queryCoverage || 0))
+              .slice(0, id ? 6 : 8);
+            if (window.MedStepAIEngine.assembleLectureContext) {
+              const assembled = window.MedStepAIEngine.assembleLectureContext(relevantMatches, {
+                maxChunks: id ? 6 : 8, maxChars: 10500
+              });
+              context = assembled.context;
+              sourcePages = assembled.sourcePages;
+              if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
+                evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, assembled.selected);
+              }
+            } else {
+              const selected = relevantMatches.slice().sort((a, b) => a.pageNumber - b.pageNumber);
+              context = selected.map(item => "— الصفحة " + Number(item.pageNumber || 1) + " —\n" + String(item.text || "")).join("\n\n").slice(0, 10500);
+              sourcePages = Array.from(new Set(selected.map(item => Number(item.pageNumber)).filter(Boolean)));
+              if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
+                evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, selected);
               }
             }
           }
+          if (!id && eligibleLectures.length) subject = "جميع المواد ذات المحاضرات المفهرسة";
         } catch (contextError) {
           console.warn("MedStep AI local context retrieval failed:", contextError);
         }
