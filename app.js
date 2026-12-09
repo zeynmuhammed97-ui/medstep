@@ -4779,7 +4779,7 @@ async function medStepAISearchLecture(lectureId) {
             .replace(/[إأآٱ]/g, "ا")
             .replace(/[ًٌٍَُِّْـ]/g, "")
             .replace(/ة/g, "ه");
-          const wantsFullSummary = /لخص|تلخيص|ملخص|الخلاصه|المحاضره كامله|المحاضره كلها|تبسيط المحاضره كامله|شرح المحاضره كامله/.test(normalizedQuestion);
+          const wantsFullSummary = /لخص|تلخيص|ملخص|الخلاصه|المحاضره كامله|المحاضره كلها|تبسيط(?: المحاضره)?|شرح المحاضره(?: كامله)?|اشرح المحاضره/.test(normalizedQuestion);
           if (selectedIds.length && eligibleLectures.length) {
             const selectedLecture = eligibleLectures.find(item => selectedIds.includes(String(item.id))) || eligibleLectures[0];
             subject = resolveLectureSubject(selectedLecture.subject || "عام");
