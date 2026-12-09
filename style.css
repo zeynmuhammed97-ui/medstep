@@ -10171,3 +10171,79 @@ body.medstep-ai-page-info-open{overflow:hidden}
   .medstep-ai-chat-panel .medstep-ai-search-controls .medstep-ai-send-button{width:42px!important}
   .medstep-ai-chat-panel .medstep-ai-suggestions{gap:6px!important}
 }
+
+
+/* Nuwa UI polish: unboxed composer, transparent suggestion rail and clear controls */
+.medstep-ai-chat-panel .medstep-ai-suggestions,
+.medstep-ai-chat-panel .medstep-ai-quick-tools.medstep-ai-suggestions{
+  background:transparent!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  padding-block:3px 5px!important;
+  border-radius:0!important;
+}
+.medstep-ai-chat-panel .medstep-ai-suggestions button:not(.medstep-ai-suggestions-close){
+  box-shadow:none!important;
+}
+.medstep-ai-chat-panel .medstep-ai-search-form{
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  padding:0!important;
+}
+.medstep-ai-chat-panel .medstep-ai-search-controls{
+  background:transparent!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  padding:0!important;
+  border-radius:0!important;
+}
+.medstep-ai-chat-panel .medstep-ai-search-controls input{
+  background:var(--input-bg,var(--panel-bg))!important;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  border-radius:999px!important;
+}
+.medstep-ai-chat-panel .medstep-ai-search-controls input:focus{
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+}
+.medstep-ai-window-btn{
+  display:grid!important;
+  place-items:center!important;
+  color:#2583df!important;
+}
+.medstep-ai-window-btn svg{
+  display:block!important;
+  width:19px!important;
+  height:19px!important;
+  fill:none!important;
+  stroke:currentColor!important;
+  stroke-width:1.9!important;
+  stroke-linecap:round!important;
+  stroke-linejoin:round!important;
+}
+.medstep-ai-modal-actions .icon-btn[aria-label="إغلاق المساعد نُوى"]{
+  width:29px!important;
+  height:29px!important;
+  min-width:29px!important;
+  padding:0!important;
+  display:grid!important;
+  place-items:center!important;
+  border:1px solid #f1b8a8!important;
+  border-radius:50%!important;
+  background:#fff0eb!important;
+  color:#c65337!important;
+  font-size:14px!important;
+  line-height:1!important;
+  box-shadow:none!important;
+}
+.medstep-ai-modal-actions .icon-btn[aria-label="إغلاق المساعد نُوى"]:hover{
+  background:#ffe1d8!important;
+  border-color:#df8d76!important;
+  color:#a83d26!important;
+}
