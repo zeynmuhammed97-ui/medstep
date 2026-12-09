@@ -168,7 +168,7 @@ test("classifies multiple requested study tasks without dropping any", async () 
   assert.match(result.labels.join(" "), /مقارنة/);
 });
 
-test("recognizes organization wording used by the browser task classifier", async () => {\n  const { classifyAssistantTasks } = await import("../src/assistant/router.js");\n  const result = classifyAssistantTasks("اشرح الفكرة ونظم النص بشكل مفهوم");\n  assert.deepEqual(result.tasks, ["explain", "organize"]);\n});\n\ntest("defaults ordinary questions to a direct answer task", async () => {
+test("recognizes organization wording used by the browser task classifier", async () => {\n  const { classifyAssistantTasks } = await import("../src/assistant/router.js");\n  const result = classifyAssistantTasks("اشرح الفكرة ونظم النص بشكل مفهوم");\n  assert.deepEqual(result.tasks, ["explain", "organize"]);\n});\n\ntest("recognizes organization requests without an explicit verb", async () => {\n  const { classifyAssistantTasks } = await import("../src/assistant/router.js");\n  assert.deepEqual(classifyAssistantTasks("اجعل النص بشكل منظم"), ["organize"]);\n});\n\ntest("defaults ordinary questions to a direct answer task", async () => {
   const { classifyAssistantTasks } = await import("../src/assistant/router.js");
   assert.deepEqual(classifyAssistantTasks("ما هو فقر الدم؟").tasks, ["answer"]);
 });
