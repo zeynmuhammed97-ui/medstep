@@ -10347,3 +10347,62 @@ body.medstep-ai-page-info-open{overflow:hidden}
   color:var(--text-main)!important;
   -webkit-text-fill-color:var(--text-main)!important;
 }
+
+
+/* Final theme-color pass: remove remaining hard-coded white surfaces in Nuwa */
+.medstep-ai-dialog,
+.medstep-ai-modal-header,
+.medstep-ai-lecturebar,
+.medstep-ai-search-form,
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble,
+#medstepAILectureSourcePanel,
+.medstep-ai-source-panel,
+.medstep-ai-quick-tools,
+.medstep-ai-empty-prompt{
+  background:var(--panel-bg)!important;
+  color:var(--text-main)!important;
+  border-color:var(--panel-border)!important;
+}
+.medstep-ai-chat-panel,
+.medstep-ai-results{
+  background:var(--bg-soft)!important;
+}
+.medstep-ai-lecture-select-wrap select,
+.medstep-ai-source-trigger,
+.medstep-ai-source-option,
+.medstep-ai-quick-tools button,
+#medstepAILectureSourcePanel .medstep-ai-source-option{
+  background:var(--bg-soft)!important;
+  color:var(--text-main)!important;
+  border-color:var(--panel-border)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt :is(.is-bullet,blockquote,[class*="paragraph"],[class*="bullet"]),
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble :is(.medstep-ai-next,.medstep-ai-chat-matches,.medstep-ai-organization-meta,.medstep-ai-quality-note){
+  background:var(--bg-soft)!important;
+  color:var(--text-main)!important;
+  border-color:var(--panel-border)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+  box-shadow:none!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt :is(.is-bullet,blockquote,[class*="paragraph"],[class*="bullet"]){
+  border-radius:9px!important;
+}
+.medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt :is(p,div,span,li,strong,em,b,h1,h2,h3,h4,h5,h6){
+  -webkit-text-fill-color:var(--text-main)!important;
+}
+.medstep-ai-excerpt h5{
+  background:color-mix(in srgb,var(--accent-purple) 9%,var(--panel-bg))!important;
+  color:var(--text-main)!important;
+  border-color:var(--panel-border)!important;
+}
+.medstep-ai-excerpt strong{
+  background:color-mix(in srgb,var(--accent-purple) 13%,var(--panel-bg))!important;
+  color:var(--text-main)!important;
+}
+.medstep-ai-chat-panel .medstep-ai-suggestions button:not(.medstep-ai-suggestions-close){
+  background:var(--bg-soft)!important;
+  color:var(--text-main)!important;
+  border-color:var(--panel-border)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+}
