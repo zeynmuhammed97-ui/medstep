@@ -4085,7 +4085,7 @@ function getMedStepAIPageContext() {
   return { pageName, pageId };
 }
 function setMedStepAIMode(mode) {
-  medStepAIMode = mode === "study" ? "study" : "guide";
+  medStepAIMode = "study";
   const modal = document.getElementById("medstepAIModal");
   const lectureBar = modal?.querySelector(".medstep-ai-lecturebar");
   const tools = modal?.querySelector(".medstep-ai-tools-menu");
@@ -4103,7 +4103,7 @@ function setMedStepAIMode(mode) {
   if (leaderTitle) leaderTitle.textContent = medStepAIMode === "study" ? "مساعد الدراسة" : "مساعد الموقع";
   if (leader) leader.textContent = medStepAIMode === "study" ? "ألخّص وأشرح وأجهّز لك أسئلة." : "أشرح لك الصفحات والأدوات ببساطة.";
   
-  if (title) title.textContent = medStepAIMode === "study" ? "اسألني عن محاضرتك." : "اسألني عن هذه الصفحة.";
+  if (title) title.textContent = "اسألني عن أي شيء.";
   if (disclaimer) disclaimer.hidden = medStepAIMode !== "study";
 }
 function openMedStepAIHowItWorks() {
@@ -4145,7 +4145,7 @@ function openMedStepAI(preferredLectureId) {
   if (!modal || !select) return;
   const detailPanel = document.getElementById("lectureDetailsPanel");
   const inLectureStudy = Boolean(preferredLectureId || (activeLectureDetailsId && detailPanel && !detailPanel.hidden));
-  const mode = inLectureStudy ? "study" : "guide";
+  const mode = "study";
   const previous = select.value;
   select.innerHTML = '<option value="">اختر محاضرة</option>' + lectures.map(item => '<option value="' + escapeAttr(item.id) + '">' + escapeHTML(item.name || "محاضرة بلا عنوان") + ' · ' + escapeHTML(resolveLectureSubject(item.subject || "غير مصنف")) + '</option>').join("");
   const requested = String(preferredLectureId || (inLectureStudy ? activeLectureDetailsId : "") || (inLectureStudy ? previous : ""));
@@ -4159,7 +4159,7 @@ function openMedStepAI(preferredLectureId) {
   const input = document.getElementById("medstepAIQuestion");
   if (input) {
     input.value = "";
-    input.placeholder = mode === "study" ? "اطلب تلخيصاً أو أسئلة أو إعادة صياغة فقرة..." : "اكتب سؤالك هنا عندما تحتاج...";
+    input.placeholder = "اسألني عن أي شيء، أو عن محاضراتك وأدوات MedStep...";
   }
 }
 
