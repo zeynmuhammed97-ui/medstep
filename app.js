@@ -4682,6 +4682,15 @@ async function medStepAIAddAssistantMessage(message) {
   medStepAIRenderConversation();
 }
 
+function medStepAISetThinkingState(label) {
+  const status = document.getElementById("medstepAIThinkingStatus");
+  if (!status) return;
+  const text = status.querySelector(".medstep-ai-thinking-label");
+  if (text) text.textContent = label || "";
+  status.hidden = !label;
+  status.classList.toggle("is-active", Boolean(label));
+}
+
 async function medStepAISearchLecture(lectureId) {
   const selectedIds = medStepAISelectedLectureIds.filter(id => lectures.some(item => String(item.id) === String(id)));
   const id = selectedIds.length === 1 ? String(selectedIds[0]) : "";
@@ -4696,7 +4705,8 @@ async function medStepAISearchLecture(lectureId) {
 
   const request = medStepAIClassifyRequest(question);
   const localOrganize = Boolean(id && id === medStepAICurrentLectureId && request.organize && window.MedStepAIEngine);
-  if (button) { button.disabled = true; button.textContent = localOrganize ? "جارٍ التنظيم…" : "يفكر…"; }
+  if (button) { button.disabled = true; button.classList.add("is-loading"); }
+  medStepAISetThinkingState(localOrganize ? "يرتّب محتوى المحاضرة" : "يراجع سؤالك");
   const previousHistory = medStepAIConversation
     .filter(message => message.role === "user" || (message.role === "assistant" && message.aiGenerated))
     .slice(-8)
@@ -4746,8 +4756,13 @@ async function medStepAISearchLecture(lectureId) {
             searchLectures = searchLectures.filter(item => indexedIds.has(String(item.id)));
           }
           const eligibleLectures = [];
-          for (const item of searchLectures) {
-            let record = await window.MedStepAIEngine.getLectureStatus(item.id);
+          const lectureStatusRows = await Promise.all(searchLectures.map(async item => ({
+            item,
+            record: await window.MedStepAIEngine.getLectureStatus(item.id)
+          })));
+          for (const row of lectureStatusRows) {
+            const item = row.item;
+            let record = row.record;
             // Repair missing/empty local indexes automatically when the PDF is still available.
             if ((!record || Number(record.chunkCount || 0) < 1) && typeof medStepAIAutoIndexLecture === "function") {
               const source = item.sessionUrl || sessionLectureUrls.get(String(item.id)) || item.dataUrl;
@@ -4849,6 +4864,7 @@ async function medStepAISearchLecture(lectureId) {
         }
       }
 
+      medStepAISetThinkingState("يحضّر الإجابة");
       const response = await fetch(MEDSTEP_AI_ASSISTANT_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -4875,8 +4891,9 @@ async function medStepAISearchLecture(lectureId) {
     const currentButton = document.getElementById("medstepAISearchButton");
     if (currentButton) {
       currentButton.disabled = false;
-      currentButton.textContent = "إرسال";
+      currentButton.classList.remove("is-loading");
     }
+    medStepAISetThinkingState("");
   }
 }
 
