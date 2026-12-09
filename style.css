@@ -9957,3 +9957,13 @@ body.medstep-ai-page-info-open{overflow:hidden}
 .medstep-ai-results:empty{display:none}
 .medstep-ai-chat-panel{gap:8px!important}
 @media(max-width:520px){.medstep-ai-suggestions{gap:5px}.medstep-ai-suggestions button{font-size:11px;padding:5px 9px}}
+
+
+/* Composer suggestion chips: ensure visible labels on every theme */
+.medstep-ai-chat-panel .medstep-ai-search-form{display:flex;flex-direction:column;gap:8px}
+.medstep-ai-chat-panel .medstep-ai-suggestions{display:none;align-items:center;flex-wrap:wrap;gap:6px;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.medstep-ai-chat-panel.has-input-focus .medstep-ai-suggestions{display:flex}
+.medstep-ai-chat-panel .medstep-ai-suggestions button{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;min-height:32px!important;width:auto!important;padding:6px 11px!important;border:1px solid #cbdedb!important;border-radius:999px!important;background:#f1f7f5!important;color:#285d57!important;-webkit-text-fill-color:#285d57!important;font-family:inherit!important;font-size:12px!important;font-weight:700!important;line-height:1.35!important;letter-spacing:normal!important;text-indent:0!important;opacity:1!important;visibility:visible!important;white-space:nowrap!important}
+.medstep-ai-chat-panel .medstep-ai-suggestions button:hover{background:#e2f0ec!important;border-color:#9fc8be!important}
+.medstep-ai-search-controls input::placeholder{color:#87979a!important;-webkit-text-fill-color:#87979a!important;opacity:1!important}
+@media(max-width:520px){.medstep-ai-chat-panel .medstep-ai-suggestions{gap:5px}.medstep-ai-chat-panel .medstep-ai-suggestions button{font-size:11px!important;padding:6px 9px!important}}
