@@ -183,3 +183,18 @@ test("adds explicit task intent to the model prompt", () => {
   assert.match(userMessage, /المهام المطلوبة: تلخيص \+ مقارنة/);
   assert.match(userMessage, /النطاق: المحاضرة كاملة/);
 });
+
+test("distinguishes a whole-lecture request from a selected paragraph", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  assert.equal(classifyAssistantTasks("لخص المحاضرة كاملة").scope, "whole_lecture");
+  assert.equal(classifyAssistantTasks("لخص هذه الفقرة").scope, "selected_text");
+});
+
+test("preserves an ordered list of requested tasks in the normalized payload", () => {
+  const input = normalizeAssistantRequest({
+    question: "لخص المحاضرة كاملة ثم قارن بين الأسباب واستخرج أهم النقاط وأنشئ أسئلة",
+    history: []
+  });
+  assert.deepEqual(input.taskIntent.tasks, ["summarize", "compare", "extract", "questions"]);
+  assert.equal(input.taskIntent.scope, "whole_lecture");
+});
