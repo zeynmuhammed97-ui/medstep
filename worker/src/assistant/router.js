@@ -22,7 +22,9 @@ export function classifyAssistantTasks(question) {
   add("translate", /(?:ترجم|ترجمه)/);
   const uniqueTasks = tasks.length ? Array.from(new Set(tasks)) : ["answer"];
   const scope = /(?:المحاضره كلها|المحاضره كامله|كامل المحاضره|كل المحاضره|المحاضره بالكامل|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized)
-    ? "whole_lecture" : "request";
+    ? "whole_lecture"
+    : /(?:الفقرة|الفقرة|المقطع|الجزء|هذا النص|النص التالي|الموضوع المحدد)/.test(normalized)
+      ? "selected_text" : "request";
   return { tasks: uniqueTasks, labels: uniqueTasks.map(task => TASK_LABELS[task] || "إجابة مباشرة"), scope };
 }
 
