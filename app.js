@@ -4747,8 +4747,17 @@ async function medStepAISearchLecture(lectureId) {
           }
           const eligibleLectures = [];
           for (const item of searchLectures) {
-            const record = await window.MedStepAIEngine.getLectureStatus(item.id);
-            if (record && Number(record.engineVersion || 1) >= 32) eligibleLectures.push(item);
+            let record = await window.MedStepAIEngine.getLectureStatus(item.id);
+            // Repair missing/empty local indexes automatically when the PDF is still available.
+            if ((!record || Number(record.chunkCount || 0) < 1) && typeof medStepAIAutoIndexLecture === "function") {
+              const source = item.sessionUrl || sessionLectureUrls.get(String(item.id)) || item.dataUrl;
+              if (source) {
+                const indexed = await medStepAIAutoIndexLecture(item);
+                if (!indexed?.error && !indexed?.skipped) record = await window.MedStepAIEngine.getLectureStatus(item.id);
+              }
+            }
+            // Older indexes remain searchable; engineVersion alone must not hide valid stored chunks.
+            if (record && Number(record.chunkCount || 0) > 0) eligibleLectures.push(item);
           }
           if (id && eligibleLectures[0]) {
             subject = resolveLectureSubject(eligibleLectures[0].subject || "عام");
@@ -4794,6 +4803,31 @@ async function medStepAISearchLecture(lectureId) {
               if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
                 evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, selected);
               }
+            }
+          }
+          // If semantic retrieval finds no matching phrase, still provide real lecture text
+          // so broad learning prompts can be answered from the selected source.
+          if (!context && eligibleLectures.length) {
+            const sourceLectures = selectedIds.length
+              ? eligibleLectures.filter(item => selectedIds.includes(String(item.id)))
+              : eligibleLectures;
+            const perLectureBudget = Math.max(900, Math.floor(10500 / Math.max(1, sourceLectures.length)));
+            const fallbackParts = [];
+            for (const item of sourceLectures) {
+              const full = await window.MedStepAIEngine.getLectureContent(item.id);
+              const pages = Array.isArray(full?.pages) ? full.pages.filter(page => String(page.text || "").trim()) : [];
+              if (!pages.length) continue;
+              const pageText = pages.map(page => "— الصفحة " + page.pageNumber + " —\\n" + page.text).join("\\n\\n");
+              const excerpt = pageText.slice(0, perLectureBudget);
+              if (excerpt.trim()) {
+                fallbackParts.push("المحاضرة: " + (item.name || "محاضرة بلا عنوان") + "\\n" + excerpt);
+                const pageNumbers = pages.filter(page => excerpt.includes("— الصفحة " + page.pageNumber + " —")).map(page => Number(page.pageNumber)).filter(Boolean);
+                sourcePages = sourcePages.concat(pageNumbers);
+              }
+            }
+            if (fallbackParts.length) {
+              context = fallbackParts.join("\\n\\n").slice(0, 10500);
+              sourcePages = Array.from(new Set(sourcePages)).slice(0, 30);
             }
           }
           if (!selectedIds.length && eligibleLectures.length) subject = "جميع المواد ذات المحاضرات المفهرسة";
