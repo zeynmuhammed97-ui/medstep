@@ -10485,3 +10485,31 @@ body.medstep-ai-page-info-open{overflow:hidden}
     padding:2px 0!important;
   }
 }
+
+
+/* Nuwa compact animated response status */
+.medstep-ai-chat-panel .medstep-ai-thinking-status{
+  display:flex;align-items:center;justify-content:flex-start;gap:8px;
+  min-height:24px;padding:1px 5px 3px;color:var(--text-muted);
+  font-size:12px;line-height:1.4;direction:rtl;
+}
+.medstep-ai-chat-panel .medstep-ai-thinking-status[hidden]{display:none!important}
+.medstep-ai-thinking-mark{
+  display:grid;place-items:center;flex:0 0 19px;width:19px;height:19px;
+  color:var(--accent-purple);animation:medstepNuwaThinkPulse 1.35s ease-in-out infinite;
+}
+.medstep-ai-thinking-mark svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.medstep-ai-thinking-label{font-weight:650;letter-spacing:.01em}
+.medstep-ai-thinking-dots{display:inline-flex;align-items:center;gap:3px;margin-inline-start:1px}
+.medstep-ai-thinking-dots i{display:block;width:4px;height:4px;border-radius:50%;background:var(--accent-purple);opacity:.35;animation:medstepNuwaThinkDots 1.05s ease-in-out infinite}
+.medstep-ai-thinking-dots i:nth-child(2){animation-delay:.15s}
+.medstep-ai-thinking-dots i:nth-child(3){animation-delay:.3s}
+.medstep-ai-chat-panel .medstep-ai-send-button.is-loading,
+.medstep-ai-chat-panel .medstep-ai-send-button:disabled.is-loading{opacity:.9!important;cursor:wait!important}
+.medstep-ai-send-button.is-loading svg{animation:medstepNuwaSendPulse 1.2s ease-in-out infinite}
+@keyframes medstepNuwaThinkPulse{0%,100%{transform:scale(.92) rotate(-5deg);opacity:.72}50%{transform:scale(1.08) rotate(5deg);opacity:1}}
+@keyframes medstepNuwaThinkDots{0%,60%,100%{transform:translateY(0);opacity:.3}30%{transform:translateY(-3px);opacity:1}}
+@keyframes medstepNuwaSendPulse{0%,100%{transform:scale(.92);opacity:.7}50%{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  .medstep-ai-thinking-mark,.medstep-ai-thinking-dots i,.medstep-ai-send-button.is-loading svg{animation:none!important}
+}
