@@ -10538,3 +10538,29 @@ body.medstep-ai-page-info-open{overflow:hidden}
   color:var(--text-main)!important;
   -webkit-text-fill-color:var(--text-main)!important;
 }
+
+
+/* Nuwa answer highlights: use MedStep theme colors instead of white strips */
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt .is-bullet{
+  background:color-mix(in srgb,var(--accent-purple) 11%,var(--panel-bg))!important;
+  border:1px solid color-mix(in srgb,var(--accent-purple) 22%,var(--panel-border))!important;
+  border-radius:10px!important;
+  padding:8px 12px!important;
+  margin:2px 0 8px!important;
+  color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+}
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt h5{
+  background:color-mix(in srgb,var(--accent-purple) 13%,var(--panel-bg))!important;
+  border-inline-start:3px solid var(--accent-purple)!important;
+  border-radius:8px!important;
+  padding:7px 11px!important;
+  color:var(--text-main)!important;
+}
+#medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt strong{
+  background:color-mix(in srgb,var(--accent-purple) 18%,var(--panel-bg))!important;
+  border-radius:4px!important;
+  padding:1px 4px!important;
+  color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+}
