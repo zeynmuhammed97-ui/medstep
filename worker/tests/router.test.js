@@ -136,3 +136,22 @@ test("bounds untrusted evidence coverage metadata before prompt assembly", () =>
   assert.equal(input.evidenceCoverage.parts[0].text.length, 240);
   assert.equal(input.evidenceCoverage.parts[0].pages.length, 8);
 });
+
+
+test("normalizes evidence strength and distinguishes weak pages", () => {
+  const input = normalizeAssistantRequest({
+    question: "سؤال",
+    evidenceCoverage: {
+      totalParts: 1, coveredParts: 0, isComplete: false,
+      parts: [{
+        index: 1, text: "الأسباب", covered: false, confidence: "weak",
+        evidenceQuality: "weak", evidenceCount: 0, weakEvidenceCount: 2,
+        pages: [], weakPages: [3, 5]
+      }]
+    }
+  });
+  const userMessage = buildAssistantMessages(input).at(-1).content;
+  assert.match(userMessage, /توجد نتائج ضعيفة لا تكفي للاستناد/);
+  assert.match(userMessage, /صفحات النتائج الضعيفة: 3, 5/);
+  assert.doesNotMatch(userMessage, /صفحات الدليل القوي/);
+});
