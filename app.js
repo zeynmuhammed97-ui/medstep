@@ -4756,6 +4756,185 @@ function medStepAISetThinkingState(label) {
   status.classList.toggle("is-active", Boolean(label));
 }
 
+function medStepAISplitLongText(value, maxChars) {
+  const source = String(value || "");
+  const parts = [];
+  let start = 0;
+  while (start < source.length) {
+    let end = Math.min(source.length, start + maxChars);
+    if (end < source.length) {
+      const newline = source.lastIndexOf("\\n", end);
+      const space = source.lastIndexOf(" ", end);
+      const boundary = Math.max(newline, space);
+      if (boundary > start + Math.floor(maxChars * 0.55)) end = boundary + 1;
+    }
+    parts.push(source.slice(start, end));
+    start = end;
+  }
+  return parts;
+}
+
+function medStepAIBuildLectureSummaryChunks(lecture, pages, maxChars = 8500) {
+  const units = [];
+  (Array.isArray(pages) ? pages : []).forEach(page => {
+    const pageNumber = Math.max(1, Number(page.pageNumber) || 1);
+    const pageText = String(page.text || "").trim();
+    if (!pageText) return;
+    medStepAISplitLongText(pageText, Math.max(1000, maxChars - 80)).forEach((part, partIndex) => {
+      units.push({
+        pageNumber,
+        partIndex: partIndex + 1,
+        text: "— الصفحة " + pageNumber + " —\\n" + part.trim()
+      });
+    });
+  });
+  const chunks = [];
+  let current = [];
+  let currentLength = 0;
+  function flush() {
+    if (!current.length) return;
+    const pageNumbers = Array.from(new Set(current.map(item => item.pageNumber)));
+    chunks.push({
+      index: chunks.length + 1,
+      pages: pageNumbers,
+      text: "المحاضرة: " + String(lecture?.name || "محاضرة بلا عنوان") + "\\n" +
+        current.map(item => item.text).join("\\n\\n")
+    });
+    current = [];
+    currentLength = 0;
+  }
+  units.forEach(unit => {
+    const addition = unit.text.length + (current.length ? 2 : 0);
+    if (current.length && currentLength + addition > maxChars) flush();
+    current.push(unit);
+    currentLength += unit.text.length + (current.length > 1 ? 2 : 0);
+  });
+  flush();
+  return chunks;
+}
+
+async function medStepAICallAssistant(question, context, subject = "") {
+  const response = await fetch(MEDSTEP_AI_ASSISTANT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      question: String(question || "").slice(0, 5500),
+      history: [],
+      context: String(context || "").slice(0, 11500),
+      subject: String(subject || "").slice(0, 100),
+      mode: "study"
+    })
+  });
+  let data;
+  try { data = await response.json(); }
+  catch { throw new Error("وصل رد غير مفهوم من خدمة المساعد."); }
+  if (!response.ok || data.success === false || !data.answer) {
+    throw new Error(data.error || "تعذّر الحصول على إجابة من المساعد.");
+  }
+  return String(data.answer).trim();
+}
+
+function medStepAIBuildNoteBatches(notes, maxChars = 8500) {
+  const batches = [];
+  let current = [];
+  let length = 0;
+  (Array.isArray(notes) ? notes : []).forEach((note, index) => {
+    const pieces = medStepAISplitLongText(String(note || ""), maxChars - 100);
+    pieces.forEach((piece, partIndex) => {
+      const labeled = pieces.length > 1
+        ? "ملاحظات ممتدة " + (index + 1) + "، جزء " + (partIndex + 1) + ":\\n" + piece
+        : piece;
+      if (current.length && length + labeled.length + 2 > maxChars) {
+        batches.push(current.join("\\n\\n"));
+        current = [];
+        length = 0;
+      }
+      current.push(labeled);
+      length += labeled.length + 2;
+    });
+  });
+  if (current.length) batches.push(current.join("\\n\\n"));
+  return batches;
+}
+
+async function medStepAIGenerateFullLectureAnswer(question, sources, subject) {
+  const chunks = [];
+  const totalPages = sources.reduce((sum, source) => sum + (Number(source.pageCount) || 0), 0);
+  sources.forEach(source => {
+    medStepAIBuildLectureSummaryChunks(source, source.pages, 8500).forEach(chunk => {
+      chunks.push({
+        ...chunk,
+        lectureName: source.name || "محاضرة بلا عنوان",
+        subject: source.subject || subject || ""
+      });
+    });
+  });
+  if (!chunks.length) throw new Error("لم أعثر على صفحات مفهرسة تحتوي نصاً قابلاً للتلخيص.");
+
+  const notes = [];
+  const failures = [];
+  for (let index = 0; index < chunks.length; index++) {
+    const chunk = chunks[index];
+    medStepAISetThinkingState("يعالج الجزء " + (index + 1) + " من " + chunks.length);
+    try {
+      const partQuestion = [
+        "هذه معالجة مرحلية لجزء محدد من محاضرة، وليست المحاضرة كاملة.",
+        "نفّذ جميع المهام التي طلبها الطالب على هذا الجزء فقط. احتفظ بالتعاريف والآليات والأسباب والنتائج والاستثناءات والأرقام والمصطلحات المهمة، ولا تضف معلومة من خارج النص.",
+        "أخرج ملاحظات منظمة ومكثفة مع الإبقاء على أرقام الصفحات. لا تدّع أن هذا الجزء يمثل المحاضرة كلها.",
+        "طلب الطالب الأصلي: " + question
+      ].join("\\n\\n");
+      const answer = await medStepAICallAssistant(partQuestion, chunk.text, chunk.subject || subject);
+      notes.push("المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\\n" + answer);
+    } catch (error) {
+      failures.push({ lectureName: chunk.lectureName, pages: chunk.pages, error: error?.message || "تعذّر معالجة الجزء" });
+    }
+  }
+  if (!notes.length) {
+    throw new Error("تعذّر تلخيص أي جزء من المحاضرة. لم أعرض ملخصاً ناقصاً على أنه كامل.");
+  }
+
+  let currentNotes = notes;
+  let reductionPass = 0;
+  while (currentNotes.length > 1 || currentNotes.some(note => note.length > 8500)) {
+    if (reductionPass >= 6) throw new Error("المحاضرة طويلة جداً لتعذر دمج كل الأجزاء ضمن حدود الخدمة. لم يتم حذف الأجزاء بصمت؛ جرّب تلخيص كل محاضرة على حدة.");
+    const batches = medStepAIBuildNoteBatches(currentNotes, 8500);
+    const reduced = [];
+    for (let index = 0; index < batches.length; index++) {
+      medStepAISetThinkingState("يدمج الملاحظات " + (index + 1) + " من " + batches.length);
+      const reduceQuestion = [
+        "ادمج الملاحظات المرحلية التالية في ملاحظات دراسية موحدة للمرحلة التالية.",
+        "لا تُسقط معلومة فريدة أو تعريفاً أو استثناءً أو رقماً أو علاقة سببية. احذف التكرار فقط، واحتفظ بأسماء المحاضرات وأرقام الصفحات.",
+        "هذه ليست الإجابة النهائية بعد؛ أعد ملاحظات منظمة شاملة ومكثفة."
+      ].join("\\n");
+      reduced.push(await medStepAICallAssistant(reduceQuestion, batches[index], subject));
+    }
+    if (reduced.length === currentNotes.length && reduced.every((note, index) => note.length >= currentNotes[index].length)) {
+      throw new Error("تعذّر ضغط ملاحظات المحاضرة دون فقدان محتواها. لم يتم اقتطاع النص.");
+    }
+    currentNotes = reduced;
+    reductionPass++;
+  }
+
+  medStepAISetThinkingState("يصوغ الإجابة النهائية");
+  const coverageNote = failures.length
+    ? "\\n\\nأجزاء تعذّرت معالجتها: " + failures.map(item => item.lectureName + " (الصفحات " + item.pages.join("، ") + ")").join("؛ ") + ". اذكر بوضوح أن التغطية جزئية ولا تستنتج محتوى هذه الصفحات."
+    : "";
+  const finalQuestion = [
+    "أجب عن طلب الطالب الأصلي اعتماداً على الملاحظات المرحلية التالية التي تغطي أجزاء المحاضرة بترتيبها.",
+    "نفّذ كل المهام التي طلبها الطالب، لا مهمة واحدة فقط. اجعل الإجابة النهائية منظمة وواضحة، واحتفظ بالتفاصيل العلمية المهمة وأرقام الصفحات.",
+    failures.length ? "تنبيه: لم تنجح معالجة بعض الأجزاء. اذكر الصفحات المفقودة بوضوح ولا تملأ فجواتها بالتخمين." : "تمت معالجة جميع أجزاء النص المفهرس؛ لا تختصر الإجابة إلى فقرة عامة.",
+    "طلب الطالب الأصلي: " + question
+  ].join("\\n\\n");
+  const answer = await medStepAICallAssistant(finalQuestion, currentNotes[0] + coverageNote, subject);
+  return {
+    answer: answer + (failures.length ? "\\n\\n**ملاحظة التغطية:** تعذّرت معالجة " + failures.length + " من أصل " + chunks.length + " أجزاء؛ لذلك فهذا ناتج جزئي وليس تلخيصاً كاملاً." : ""),
+    pageCount: totalPages,
+    chunkCount: chunks.length,
+    completedChunks: chunks.length - failures.length,
+    failedChunks: failures.length
+  };
+}
+
 async function medStepAISearchLecture(lectureId) {
   const selectedIds = medStepAISelectedLectureIds.filter(id => lectures.some(item => String(item.id) === String(id)));
   const id = selectedIds.length === 1 ? String(selectedIds[0]) : "";
