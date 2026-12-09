@@ -781,7 +781,16 @@
       matches.forEach(function (item) {
         const key = item.chunkId || (item.pageNumber + ":" + normalizeText(item.text));
         const current = merged.get(key);
-        const partEvidence = { index: index + 1, text: parts[index] };
+        const partEvidence = {
+          index: index + 1,
+          text: parts[index],
+          score: item.score,
+          queryCoverage: item.queryCoverage,
+          originalMatchCount: item.originalMatchCount,
+          semanticMatchCount: item.semanticMatchCount,
+          relevanceScore: item.relevanceScore,
+          matchedConcepts: Array.isArray(item.matchedConcepts) ? item.matchedConcepts.slice() : []
+        };
         if (current) {
           current.score = Number((current.score + item.score).toFixed(4));
           current.matchedQueryParts.push(partEvidence);
@@ -969,19 +978,24 @@
 
 
   // Evidence must have meaningful query support, not merely appear in a ranked result.
-  function hasStrongEvidence(item) {
+  function hasStrongEvidence(item, evidence) {
     if (!item || !String(item.text || "").trim()) return false;
-    const originalCount = Math.max(0, Number(item.originalMatchCount) || 0);
-    const coverage = Math.max(0, Number(item.queryCoverage) || 0);
-    const relevance = Math.max(0, Number(item.relevanceScore) || 0);
-    const semanticCount = Math.max(0, Number(item.semanticMatchCount) || 0);
-    const hasKnownConcept = Array.isArray(item.matchedConcepts) && item.matchedConcepts.length > 0;
+    const support = evidence && typeof evidence === "object" ? evidence : item;
+    const originalCount = Math.max(0, Number(support.originalMatchCount) || 0);
+    const coverage = Math.max(0, Number(support.queryCoverage) || 0);
+    const relevance = Math.max(0, Number(support.relevanceScore) || 0);
+    const semanticCount = Math.max(0, Number(support.semanticMatchCount) || 0);
+    const concepts = Array.isArray(support.matchedConcepts) ? support.matchedConcepts :
+      (Array.isArray(item.matchedConcepts) ? item.matchedConcepts : []);
+    const hasKnownConcept = concepts.length > 0;
 
-    // Multi-term evidence needs at least two original terms plus meaningful
-    // coverage. A single-term query is accepted only with near-exact support.
+    // Multi-term questions require at least two independently matched original
+    // terms. Single-term questions need near-exact support and a high relevance.
     const strongOriginalEvidence =
-      (originalCount >= 2 && coverage >= 0.35) ||
+      (originalCount >= 2 && coverage >= 0.35 && relevance >= 0.25) ||
       (originalCount === 1 && coverage >= 0.75 && relevance >= 0.75);
+    // Cross-language support is accepted only for a known mapped concept with
+    // multiple semantic matches; a semantic count alone is never sufficient.
     const strongSemanticEvidence = hasKnownConcept && semanticCount >= 2;
     return strongOriginalEvidence || strongSemanticEvidence;
   }
@@ -991,34 +1005,50 @@
     const parts = splitCompoundQuery(query);
     const safeResults = Array.isArray(results) ? results : [];
     const coverageParts = parts.map(function (part, index) {
-      const candidates = safeResults.filter(function (item) {
+      const inspected = safeResults.map(function (item) {
+        if (!item) return null;
         if (parts.length > 1) {
-          const tagged = Array.isArray(item && item.matchedQueryParts) && item.matchedQueryParts.some(function (matched) {
+          const tag = Array.isArray(item.matchedQueryParts) && item.matchedQueryParts.find(function (matched) {
             return Number(matched.index) === index + 1;
           });
-          if (!tagged) return false;
+          return tag ? { item: item, support: tag } : null;
         }
-        return hasStrongEvidence(item);
+        return { item: item, support: item };
+      }).filter(Boolean);
+      const strong = inspected.filter(function (entry) {
+        return hasStrongEvidence(entry.item, entry.support);
       });
-      const pages = Array.from(new Set(candidates.map(function (item) {
-        return Math.max(1, Number(item.pageNumber) || 1);
-      }))).sort(function (a, b) { return a - b; });
-      const evidenceCount = candidates.length;
+      const weak = inspected.filter(function (entry) {
+        return !hasStrongEvidence(entry.item, entry.support) && String(entry.item.text || "").trim();
+      });
+      const pages = function (entries) {
+        return Array.from(new Set(entries.map(function (entry) {
+          return Math.max(1, Number(entry.item.pageNumber) || 1);
+        }))).sort(function (a, b) { return a - b; });
+      };
       return {
         index: index + 1,
         text: part,
-        covered: evidenceCount > 0,
-        evidenceCount: evidenceCount,
-        pages: pages,
-        confidence: evidenceCount ? "supported" : "insufficient",
-        evidenceQuality: evidenceCount ? "strong" : "weak_or_missing"
+        covered: strong.length > 0,
+        evidenceCount: strong.length,
+        strongEvidenceCount: strong.length,
+        weakEvidenceCount: weak.length,
+        pages: pages(strong),
+        weakPages: pages(weak),
+        confidence: strong.length ? "strong" : (weak.length ? "weak" : "none"),
+        evidenceQuality: strong.length ? "strong" : (weak.length ? "weak" : "missing")
       };
     });
     const coveredParts = coverageParts.filter(function (part) { return part.covered; }).length;
+    const weakParts = coverageParts.filter(function (part) { return !part.covered && part.weakEvidenceCount > 0; })
+      .map(function (part) { return { index: part.index, text: part.text, evidenceCount: part.weakEvidenceCount, pages: part.weakPages }; });
+    const missingParts = coverageParts.filter(function (part) { return !part.covered; })
+      .map(function (part) { return { index: part.index, text: part.text, weakEvidenceCount: part.weakEvidenceCount }; });
     return {
       totalParts: coverageParts.length,
       coveredParts: coveredParts,
-      missingParts: coverageParts.filter(function (part) { return !part.covered; }).map(function (part) { return { index: part.index, text: part.text }; }),
+      missingParts: missingParts,
+      weakParts: weakParts,
       parts: coverageParts,
       isComplete: coverageParts.length > 0 && coveredParts === coverageParts.length
     };
