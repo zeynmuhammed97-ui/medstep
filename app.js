@@ -4110,9 +4110,60 @@ let medStepAISelectedLectureIds = [];
 let medStepAIReviewPages = null;
 let medStepAIReviewSourceSize = 0;
 const medStepAIConversationsByLecture = {};
+let medStepAIConversationLoadToken = 0;
+const medStepAIConversationSaveQueues = new Map();
 const MEDSTEP_AI_ASSISTANT_URL = "https://medstep-quiz.zeynmuhammed97.workers.dev/assistant";
 
 let medStepAIMode = "guide";
+function medStepAIConversationKey(lectureId) {
+  return String(lectureId || "__general__");
+}
+
+function medStepAISaveConversation(lectureId = medStepAICurrentLectureId) {
+  const key = medStepAIConversationKey(lectureId);
+  const snapshot = (lectureId === medStepAICurrentLectureId
+    ? medStepAIConversation
+    : (medStepAIConversationsByLecture[lectureId] || [])).slice(-30);
+  medStepAIConversationsByLecture[lectureId] = snapshot;
+  if (!window.MedStepAIEngine?.saveChatConversation) return Promise.resolve(false);
+  const previous = medStepAIConversationSaveQueues.get(key) || Promise.resolve();
+  const next = previous.catch(() => {}).then(() =>
+    window.MedStepAIEngine.saveChatConversation(key, snapshot)
+  ).catch(error => {
+    console.warn("Nuwa conversation could not be saved:", error);
+    return false;
+  });
+  medStepAIConversationSaveQueues.set(key, next);
+  return next;
+}
+
+function medStepAISwitchConversation(lectureId) {
+  const id = String(lectureId || "");
+  const previousId = medStepAICurrentLectureId;
+  if (previousId === id) {
+    medStepAIConversation = (medStepAIConversationsByLecture[id] || medStepAIConversation || []).slice(-30);
+    medStepAIRenderConversation();
+    return;
+  }
+  if (previousId || medStepAIConversation.length) {
+    medStepAIConversationsByLecture[previousId] = medStepAIConversation.slice(-30);
+    medStepAISaveConversation(previousId);
+  }
+  medStepAICurrentLectureId = id;
+  medStepAIConversation = (medStepAIConversationsByLecture[id] || []).slice(-30);
+  const token = ++medStepAIConversationLoadToken;
+  medStepAIRenderConversation();
+  if (!window.MedStepAIEngine?.getChatConversation) return;
+  window.MedStepAIEngine.getChatConversation(medStepAIConversationKey(id)).then(messages => {
+    if (token !== medStepAIConversationLoadToken || id !== medStepAICurrentLectureId) return;
+    medStepAIConversation = Array.isArray(messages) ? messages.slice(-30) : [];
+    medStepAIConversationsByLecture[id] = medStepAIConversation.slice();
+    medStepAIRenderConversation();
+  }).catch(error => {
+    console.warn("Nuwa conversation restore failed:", error);
+  });
+}
+
 function getMedStepAIPageContext() {
   const activeView = document.querySelector(".app-view.active");
   const pageNames = {
@@ -4221,6 +4272,7 @@ function openMedStepAI(preferredLectureId) {
 function closeMedStepAI() {
   const modal = document.getElementById("medstepAIModal");
   if (!modal) return;
+  medStepAISaveConversation();
   if (document.fullscreenElement === document.getElementById("medstepAIDialog")) document.exitFullscreen?.().catch(() => {});
   modal.classList.remove("open", "is-fullscreen-fallback");
   modal.setAttribute("aria-hidden", "true");
@@ -4298,7 +4350,7 @@ function medStepAIChangeAllLectureSources(checked) {
   if (subject) subject.textContent = "";
   const status = document.getElementById("medstepAIStatus");
   if (status) status.textContent = checked ? "تم تحديد كل المحاضرات كمصادر." : "تم مسح التحديد؛ البحث مفتوح في كل المحاضرات المفهرسة.";
-  medStepAICurrentLectureId = "";
+  medStepAISwitchConversation("");
   const select = document.getElementById("medstepAILectureSelect");
   if (select) select.value = "";
   const indexButton = document.getElementById("medstepAIIndexButton");
@@ -4314,7 +4366,7 @@ function medStepAIChangeLectureSource(input) {
   const primary = medStepAISelectedLectureIds.length === 1 ? medStepAISelectedLectureIds[0] : "";
   const select = document.getElementById("medstepAILectureSelect");
   if (select) select.value = primary;
-  medStepAICurrentLectureId = primary;
+  medStepAISwitchConversation(primary);
   medStepAIReviewPages = null;
   medStepAIHideReview();
   const chosen = lectures.filter(item => medStepAISelectedLectureIds.includes(String(item.id)));
@@ -4335,15 +4387,13 @@ function medStepAIChangeLectureSource(input) {
 
 function medStepAISelectLecture(lectureId) {
   const id = String(lectureId || "");
-  if (medStepAICurrentLectureId) medStepAIConversationsByLecture[medStepAICurrentLectureId] = medStepAIConversation.slice();
-  medStepAICurrentLectureId = id;
+  medStepAISwitchConversation(id);
   medStepAISelectedLectureIds = id ? [id] : [];
   try { localStorage.setItem("medstep_ai_selected_lectures", JSON.stringify(medStepAISelectedLectureIds)); } catch (error) {}
   medStepAIUpdateLectureSourcePicker();
   medStepAIReviewPages = null;
   medStepAIReviewSourceSize = 0;
   medStepAIHideReview();
-  medStepAIConversation = (medStepAIConversationsByLecture[id] || []).slice();
   medStepAICurrentResults = []; medStepAICurrentIndex = 0;
   const lecture = lectures.find(item => String(item.id) === id);
   const name = document.getElementById("medstepAILectureName");
@@ -4657,6 +4707,7 @@ function medStepAIShowNextResult() {
   if (medStepAIConversation.length > 30) medStepAIConversation = medStepAIConversation.slice(-30);
   medStepAIConversationsByLecture[medStepAICurrentLectureId] = medStepAIConversation.slice();
   medStepAIRenderConversation();
+  medStepAISaveConversation();
 }
 
 function medStepAIClassifyRequest(question) {
@@ -4680,6 +4731,7 @@ async function medStepAIAddAssistantMessage(message) {
   if (medStepAIConversation.length > 30) medStepAIConversation = medStepAIConversation.slice(-30);
   medStepAIConversationsByLecture[medStepAICurrentLectureId] = medStepAIConversation.slice();
   medStepAIRenderConversation();
+  await medStepAISaveConversation();
 }
 
 function medStepAISetThinkingState(label) {
@@ -4711,8 +4763,9 @@ async function medStepAISearchLecture(lectureId) {
     .filter(message => message.role === "user" || (message.role === "assistant" && message.aiGenerated))
     .slice(-8)
     .map(message => ({ role: message.role, content: String(message.text || "").slice(0, 1200) }));
-  medStepAIConversation.push({ role: "user", text: question });
+  medStepAIConversation.push({ role: "user", text: question, savedAt: new Date().toISOString() });
   medStepAIRenderConversation();
+  await medStepAISaveConversation();
 
   try {
     if (localOrganize) {
