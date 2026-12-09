@@ -5049,7 +5049,7 @@ async function medStepAISearchLecture(lectureId) {
   const isCurrentRequest = () => requestId === medStepAIActiveRequestId &&
     requestConversationId === medStepAICurrentLectureId &&
     requestConversationToken === medStepAIConversationLoadToken;
-  const timing = { requestId, startedAt: medStepAINow(), retrievalMs: 0, indexingMs: 0, workerMs: 0, modelCalls: 0, renderMs: 0 };
+  const timing = { requestId, startedAt: medStepAINow(), retrievalMs: 0, indexingMs: 0, workerMs: 0, persistMs: 0, modelCalls: 0, renderMs: 0 };
   const request = medStepAIClassifyRequest(question);
   const localOrganize = Boolean(id && id === medStepAICurrentLectureId && request.organize && request.tasks.length === 1 && window.MedStepAIEngine);
   if (button) { button.disabled = true; button.classList.add("is-loading"); }
@@ -5060,7 +5060,9 @@ async function medStepAISearchLecture(lectureId) {
     .map(message => ({ role: message.role, content: String(message.text || "").slice(0, 1200) }));
   medStepAIConversation.push({ role: "user", text: question, savedAt: new Date().toISOString() });
   medStepAIRenderConversation();
+  const userSaveStartedAt = medStepAINow();
   await medStepAISaveConversation();
+  timing.persistMs += medStepAINow() - userSaveStartedAt;
   if (!isCurrentRequest()) return;
 
   try {
@@ -5237,11 +5239,14 @@ async function medStepAISearchLecture(lectureId) {
         if (!fullSummarySources.length) {
           if (!isCurrentRequest()) return;
           const renderStartedAt = medStepAINow();
-          await medStepAIAddAssistantMessage({
+          const saveMessage = medStepAIAddAssistantMessage({
             text: "لم أجد نصاً مفهرساً كافياً لتلخيص المحاضرة كاملة. افتح المحاضرة واضغط «استخراج النص للمراجعة» ثم اعتمد النص وفهرسه، وبعدها أعد الطلب.",
             aiGenerated: true
           });
           timing.renderMs += medStepAINow() - renderStartedAt;
+          const persistStartedAt = medStepAINow();
+          await saveMessage;
+          timing.persistMs += medStepAINow() - persistStartedAt;
           if (!isCurrentRequest()) return;
           const status = document.getElementById("medstepAIStatus");
           if (status) status.textContent = "لا توجد صفحات مفهرسة قابلة للتلخيص.";
@@ -5251,13 +5256,16 @@ async function medStepAISearchLecture(lectureId) {
         const summary = await medStepAIGenerateFullLectureAnswer(question, fullSummarySources, subject, timing, isCurrentRequest, requestController.signal);
         if (!isCurrentRequest()) return;
         const renderStartedAt = medStepAINow();
-        await medStepAIAddAssistantMessage({
+        const saveMessage = medStepAIAddAssistantMessage({
           text: summary.answer,
           pageCount: summary.pageCount,
           aiGenerated: true,
           sourceNote: "تلخيص مجزأ يغطي " + summary.completedChunks + " من " + summary.chunkCount + " أجزاء"
         });
         timing.renderMs += medStepAINow() - renderStartedAt;
+        const persistStartedAt = medStepAINow();
+        await saveMessage;
+        timing.persistMs += medStepAINow() - persistStartedAt;
         if (!isCurrentRequest()) return;
         const status = document.getElementById("medstepAIStatus");
         if (status) status.textContent = summary.failedChunks
@@ -5270,11 +5278,14 @@ async function medStepAISearchLecture(lectureId) {
       if (!wantsFullSummary && selectedIds.length && !context.trim()) {
         if (!isCurrentRequest()) return;
         const renderStartedAt = medStepAINow();
-        await medStepAIAddAssistantMessage({
+        const saveMessage = medStepAIAddAssistantMessage({
           text: "المحاضرة محددة، لكن تعذّر الوصول إلى نصها المفهرس حالياً. لم أقدّم شرحاً عاماً حتى لا أخلطه بمحتوى محاضرتك. أعد فهرسة المحاضرة من صفحة المحاضرات ثم أعد المحاولة.",
           aiGenerated: true
         });
         timing.renderMs += medStepAINow() - renderStartedAt;
+        const persistStartedAt = medStepAINow();
+        await saveMessage;
+        timing.persistMs += medStepAINow() - persistStartedAt;
         if (!isCurrentRequest()) return;
         const status = document.getElementById("medstepAIStatus");
         if (status) status.textContent = "تعذّر الوصول إلى نص المحاضرة المحددة.";
@@ -5292,11 +5303,14 @@ async function medStepAISearchLecture(lectureId) {
       });
       if (!isCurrentRequest()) return;
       const renderStartedAt = medStepAINow();
-      await medStepAIAddAssistantMessage({
+      const saveMessage = medStepAIAddAssistantMessage({
         text: answer, sourcePages, aiGenerated: true,
         sourceNote: context ? "من المحاضرات المحددة" : ""
       });
       timing.renderMs += medStepAINow() - renderStartedAt;
+      const persistStartedAt = medStepAINow();
+      await saveMessage;
+      timing.persistMs += medStepAINow() - persistStartedAt;
       if (!isCurrentRequest()) return;
       const status = document.getElementById("medstepAIStatus");
       if (status) status.textContent = medStepAIMode === "guide" ? "الصفحة الحالية: " + getMedStepAIPageContext().pageName : (context ? "إجابة مدعومة بمصادر من " + (selectedIds.length ? "المحاضرات المحددة." : "مكتبتك.") : "لم أجد نصاً مفهرساً مناسباً ضمن المصادر المختارة؛ تحقق من فهرسة المحاضرات أو اسأل سؤالاً عاماً.");
@@ -5306,8 +5320,11 @@ async function medStepAISearchLecture(lectureId) {
     if (isCurrentRequest()) {
       console.error("MedStep AI request error:", error);
       const renderStartedAt = medStepAINow();
-      await medStepAIAddAssistantMessage({ text: error?.message || "حدث خطأ أثناء معالجة الطلب.", aiGenerated: true });
+      const saveMessage = medStepAIAddAssistantMessage({ text: error?.message || "حدث خطأ أثناء معالجة الطلب.", aiGenerated: true });
       timing.renderMs += medStepAINow() - renderStartedAt;
+      const persistStartedAt = medStepAINow();
+      await saveMessage;
+      timing.persistMs += medStepAINow() - persistStartedAt;
     }
   } finally {
     if (isCurrentRequest()) {
@@ -5324,6 +5341,7 @@ async function medStepAISearchLecture(lectureId) {
         retrievalMs: Math.round(timing.retrievalMs),
         indexingMs: Math.round(timing.indexingMs),
         workerMs: Math.round(timing.workerMs),
+        persistMs: Math.round(timing.persistMs),
         modelCalls: timing.modelCalls,
         renderMs: Math.round(timing.renderMs),
         totalMs: Math.round(timing.totalMs)
