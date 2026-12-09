@@ -4942,24 +4942,38 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       pageNumber
     }))
   );
-  for (let index = 0; index < chunks.length; index++) {
+  for (let batchStart = 0; batchStart < chunks.length; batchStart += 2) {
     if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
-    const chunk = chunks[index];
-    medStepAISetThinkingState("يعالج الجزء " + (index + 1) + " من " + chunks.length);
-    try {
-      const partQuestion = [
-        "هذه معالجة مرحلية لجزء محدد من محاضرة، وليست المحاضرة كاملة.",
-        "نفّذ جميع المهام التي طلبها الطالب على هذا الجزء فقط. احتفظ بالتعاريف والآليات والأسباب والنتائج والاستثناءات والأرقام والمصطلحات المهمة، ولا تضف معلومة من خارج النص.",
-        "أخرج ملاحظات منظمة ومكثفة مع الإبقاء على أرقام الصفحات. لا تدّع أن هذا الجزء يمثل المحاضرة كلها.",
-        "طلب الطالب الأصلي: " + question
-      ].join("\n\n");
-      const answer = await medStepAICallAssistant(partQuestion, chunk.text, chunk.subject || subject, { timing, signal });
-      if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
-      notes.push("المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\n" + answer);
-    } catch (error) {
-      if (!stillCurrent() || signal?.aborted) throw error;
-      failures.push({ lectureName: chunk.lectureName, pages: chunk.pages, error: error?.message || "تعذّر معالجة الجزء" });
-    }
+    const batch = chunks.slice(batchStart, batchStart + 2);
+    const first = batchStart + 1;
+    const last = batchStart + batch.length;
+    medStepAISetThinkingState(batch.length > 1
+      ? "يعالج الأجزاء " + first + "–" + last + " من " + chunks.length
+      : "يعالج الجزء " + first + " من " + chunks.length);
+    const results = await Promise.all(batch.map(async chunk => {
+      try {
+        const partQuestion = [
+          "هذه معالجة مرحلية لجزء محدد من محاضرة، وليست المحاضرة كاملة.",
+          "نفّذ جميع المهام التي طلبها الطالب على هذا الجزء فقط. احتفظ بالتعاريف والآليات والأسباب والنتائج والاستثناءات والأرقام والمصطلحات المهمة، ولا تضف معلومة من خارج النص.",
+          "أخرج ملاحظات منظمة ومكثفة مع الإبقاء على أرقام الصفحات. لا تدّع أن هذا الجزء يمثل المحاضرة كلها.",
+          "طلب الطالب الأصلي: " + question
+        ].join("\n\n");
+        const answer = await medStepAICallAssistant(partQuestion, chunk.text, chunk.subject || subject, { timing, signal });
+        if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
+        return {
+          note: "المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\n" + answer
+        };
+      } catch (error) {
+        if (!stillCurrent() || signal?.aborted) throw error;
+        return {
+          failure: { lectureName: chunk.lectureName, pages: chunk.pages, error: error?.message || "تعذّر معالجة الجزء" }
+        };
+      }
+    }));
+    results.forEach(result => {
+      if (result.note) notes.push(result.note);
+      if (result.failure) failures.push(result.failure);
+    });
   }
   if (!notes.length) {
     throw new Error("تعذّر تلخيص أي جزء من المحاضرة. لم أعرض ملخصاً ناقصاً على أنه كامل.");
