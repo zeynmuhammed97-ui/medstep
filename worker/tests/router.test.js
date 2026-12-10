@@ -240,5 +240,5 @@ test("study prompts discourage unsupported absolute medical claims and duplicate
   const messages = buildAssistantMessages(input);
   assert.match(messages[0].content, /لا تصغ أحكاماً طبية مطلقة/);
   assert.match(messages[0].content, /السافرانين أو الفوكسين/);
-  assert.match(messages[1].content, /العدد نفسه من المصطلحات/);
+  assert.match(messages[0].content, /هذا العدد نفسه من المصطلحات/);
 });
