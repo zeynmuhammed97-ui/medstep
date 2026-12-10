@@ -5027,12 +5027,12 @@ function medStepAISplitTextByUtf8Bytes(value, maxBytes = 11000) {
       currentBytes = encoder.encode(current).length;
       lastPreferredBreak = -1;
       for (let i = 0; i < current.length; i++) {
-        if (/[\\n\\s]/u.test(current[i])) lastPreferredBreak = i;
+        if (/[\n\s]/u.test(current[i])) lastPreferredBreak = i;
       }
     }
     current += character;
     currentBytes += characterBytes;
-    if (character === "\\n" || /\\s/u.test(character)) lastPreferredBreak = current.length - 1;
+    if (character === "\n" || /\s/u.test(character)) lastPreferredBreak = current.length - 1;
   }
   if (current) chunks.push(current);
   return chunks;
@@ -5054,10 +5054,10 @@ async function medStepAICombineCompoundStageParts(parts, stage, subject, options
         "حافظ على كل معلومة فريدة مدعومة بالمقاطع، واحذف التكرار فقط. لا تضف معلومات من خارج النص.",
         "المهمة: " + stage.instruction,
         "لا تنفذ مهاماً أخرى ولا تدّع تغطية ما لم يرد في النتائج."
-      ].join("\\n\\n");
+      ].join("\n\n");
       const merged = await medStepAICallAssistant(mergeQuestion, pair.map((part, partIndex) =>
-        "— نتيجة جزئية " + (index + partIndex + 1) + " —\\n" + part
-      ).join("\\n\\n"), subject, {
+        "— نتيجة جزئية " + (index + partIndex + 1) + " —\n" + part
+      ).join("\n\n"), subject, {
         history: [], signal: options.signal, timing: options.timing, maxAttempts: 2,
         mode: options.mode || "study", page: options.page || ""
       });
@@ -5144,7 +5144,7 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
             stageQuestion,
             "هذا مقطع " + (partIndex + 1) + " من " + contextParts.length + " من سياق المحاضرة.",
             "استخرج ما يخص هذه المهمة من هذا المقطع فقط، ولا تفترض أنه يمثل المحاضرة كاملة. لا تلتزم بعدد العناصر النهائي في هذا الاستخراج الجزئي."
-          ].join("\\n\\n");
+          ].join("\n\n");
           partialResults.push(await medStepAICallAssistant(partialQuestion, contextParts[partIndex], subject, {
             history: [], mode: options.mode || "study", page: options.page || "",
             signal: options.signal, timing: options.timing, maxAttempts: 2
@@ -5154,7 +5154,7 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
         const finalStageQuestion = [
           stageQuestion,
           "هذه نتائج مرحلية مستخرجة من جميع مقاطع السياق. أخرج الآن النتيجة النهائية الموحدة للمهمة، مع إزالة التكرار والتحقق من العدد المطلوب إن وُجد."
-        ].join("\\n\\n");
+        ].join("\n\n");
         result = await medStepAICallAssistant(finalStageQuestion, mergedParts, subject, {
           history: [], evidenceCoverage: options.evidenceCoverage || null,
           mode: options.mode || "study", page: options.page || "",
