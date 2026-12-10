@@ -168,6 +168,12 @@ test("classifies multiple requested study tasks without dropping any", async () 
   assert.match(result.labels.join(" "), /مقارنة/);
 });
 
+test("recognizes the exact compound request used in the Nuwa timeout regression", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  const result = classifyAssistantTasks("اشرح الفكرة الرئيسية في المحاضرة، ثم استخرج 5 مصطلحات طبية مع تعريفاتها، وبعدها ضع 3 أسئلة مراجعة مع إجاباتها النموذجية. رتّب الإجابة بعناوين واضحة ونفّذ جميع المطلوب.");
+  assert.deepEqual(result.tasks, ["explain", "extract", "questions"]);
+});
+
 test("recognizes organization wording used by the browser task classifier", async () => {
   const { classifyAssistantTasks } = await import("../src/assistant/router.js");
   const result = classifyAssistantTasks("اشرح الفكرة ونظم النص بشكل مفهوم");
