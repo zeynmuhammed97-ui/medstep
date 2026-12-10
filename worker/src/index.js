@@ -14,21 +14,88 @@ function json(data, status = 200) {
   });
 }
 
+async function readJsonBody(request, maxBytes) {
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > maxBytes) return { error: "حجم الطلب أكبر من الحد المسموح.", status: 413 };
+  if (!request.body) return { error: "بيانات الطلب غير صالحة.", status: 400 };
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { await reader.cancel(); return { error: "حجم الطلب أكبر من الحد المسموح.", status: 413 }; }
+      chunks.push(value);
+    }
+  } catch { return { error: "تعذّرت قراءة بيانات الطلب.", status: 400 }; }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return { value: JSON.parse(new TextDecoder().decode(bytes)) }; }
+  catch { return { error: "صيغة بيانات الطلب غير صالحة.", status: 400 }; }
+}
+
+function extractModelText(result) {
+  const candidates = [result?.choices?.[0]?.message?.content, result?.response, result?.output_text, result?.generated_text];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+    if (Array.isArray(candidate)) {
+      const text = candidate.map(part => typeof part === "string" ? part : (typeof part?.text === "string" ? part.text : (typeof part?.content === "string" ? part.content : ""))).join("").trim();
+      if (text) return text;
+    }
+    if (candidate && typeof candidate === "object") {
+      const nested = candidate.text || candidate.content || candidate.response;
+      if (typeof nested === "string" && nested.trim()) return nested.trim();
+    }
+  }
+  return "";
+}
+
+function parseModelJson(output) {
+  const cleaned = String(output || "").split(String.fromCharCode(96)).join("").trim();
+  const start = cleaned.indexOf("{");
+  if (start < 0) throw new Error("لم يبدأ رد النموذج بكائن JSON.");
+  let depth = 0, inString = false, escaped = false;
+  for (let i = start; i < cleaned.length; i++) {
+    const char = cleaned[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === "\"") inString = false;
+      continue;
+    }
+    if (char === "\"") inString = true;
+    else if (char === "{") depth++;
+    else if (char === "}") {
+      depth--;
+      if (depth === 0) return JSON.parse(cleaned.slice(start, i + 1));
+    }
+  }
+  throw new Error("رد النموذج يحتوي على JSON غير مكتمل.");
+}
+
+function validateQuestions(parsed, count) {
+  const source = Array.isArray(parsed?.questions) ? parsed.questions : (Array.isArray(parsed?.response?.questions) ? parsed.response.questions : null);
+  if (!source || !source.length) throw new Error("لم يتم العثور على أسئلة في النتيجة.");
+  return source.slice(0, count).map((item, index) => {
+    if (!item || typeof item !== "object") throw new Error("السؤال " + (index + 1) + " غير صالح.");
+    const question = typeof item.question === "string" ? item.question.trim() : "";
+    const options = Array.isArray(item.options) ? item.options.map(option => typeof option === "string" ? option.trim() : "") : [];
+    const correctAnswer = item.correctAnswer;
+    if (!question || options.length !== 4 || options.some(option => !option)) throw new Error("السؤال " + (index + 1) + " لا يحتوي على سؤال وأربعة خيارات مكتملة.");
+    if (!Number.isInteger(correctAnswer) || correctAnswer < 0 || correctAnswer > 3) throw new Error("إجابة السؤال " + (index + 1) + " الصحيحة غير محددة بشكل سليم.");
+    return { question, options, correctAnswer, explanation: typeof item.explanation === "string" ? item.explanation.trim() : "" };
+  });
+}
 async function handleDiagnosticUpload(request, env) {
   if (!env.DIAGNOSTICS) {
     return json({ success: false, error: "تخزين التشخيص غير مربوط بعد." }, 503);
   }
-  const declaredLength = Number(request.headers.get("Content-Length") || 0);
-  if (declaredLength > 50000) {
-    return json({ success: false, error: "حجم تقرير التشخيص أكبر من الحد المسموح." }, 413);
-  }
-
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ success: false, error: "بيانات التقرير غير صالحة." }, 400);
-  }
+  const parsedBody = await readJsonBody(request, 50000);
+  if (parsedBody.error) return json({ success: false, error: parsedBody.error }, parsedBody.status);
+  const body = parsedBody.value || {};
 
   const details = Array.isArray(body.itemDetails) ? body.itemDetails.slice(0, 250) : [];
   if (!details.length) {
@@ -152,17 +219,9 @@ async function handleDiagnosticRead(token, env) {
 
 
 async function handleAssistantRequest(request, env) {
-  const declaredLength = Number(request.headers.get("Content-Length") || 0);
-  if (declaredLength > 24000) {
-    return json({ success: false, error: "الطلب أكبر من الحد المسموح. اختصر السؤال أو السياق." }, 413);
-  }
-
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ success: false, error: "صيغة الطلب غير صالحة." }, 400);
-  }
+  const parsedBody = await readJsonBody(request, 24000);
+  if (parsedBody.error) return json({ success: false, error: parsedBody.error }, parsedBody.status);
+  const body = parsedBody.value || {};
 
   const assistantInput = normalizeAssistantRequest(body);
   if (!assistantInput.question) {
@@ -180,7 +239,7 @@ async function handleAssistantRequest(request, env) {
       temperature: 0.25,
       chat_template_kwargs: { enable_thinking: true }
     });
-    const answer = String(result?.choices?.[0]?.message?.content || result?.response || "").trim();
+    const answer = extractModelText(result);
     if (!answer) {
       return json({ success: false, error: "لم تصل إجابة واضحة من المساعد. حاول بصياغة أخرى." }, 502);
     }
@@ -259,16 +318,16 @@ export default {
     }
 
     try {
-      const body = await request.json();
+      const parsedBody = await readJsonBody(request, 36000);
+      if (parsedBody.error) return json({ success: false, error: parsedBody.error }, parsedBody.status);
+      const body = parsedBody.value || {};
 
       const lectureText = String(
         body.lectureText || body.text || body.content || ""
       ).trim();
 
-      const count = Math.min(
-        15,
-        Math.max(1, Number(body.count || body.numQuestions || 5))
-      );
+      const requestedCount = Number(body.count || body.numQuestions || 5);
+      const count = Number.isFinite(requestedCount) ? Math.min(15, Math.max(1, Math.floor(requestedCount))) : 5;
 
       const subject = String(body.subject || "عام").slice(0, 100);
       const difficulty = String(body.difficulty || "متوسط").slice(0, 50);
@@ -350,25 +409,14 @@ ${lectureText}
         }
       );
 
-      let output = result?.choices?.[0]?.message?.content || result?.response || "";
-      output = output.replace(/```json|```/g, "").trim();
-
-      const start = output.indexOf("{");
-      const end = output.lastIndexOf("}");
-
-      if (start === -1 || end === -1) {
-        throw new Error("لم يتمكن النموذج من إنشاء JSON صالح");
-      }
-
-      const parsed = JSON.parse(output.slice(start, end + 1));
-
-      if (!Array.isArray(parsed.questions) || !parsed.questions.length) {
-        throw new Error("لم يتم العثور على أسئلة في النتيجة");
-      }
+      const output = extractModelText(result);
+      if (!output) throw new Error("رد النموذج فارغ.");
+      const parsed = parseModelJson(output);
+      const questions = validateQuestions(parsed, count);
 
       return json({
         success: true,
-        questions: parsed.questions.slice(0, count)
+        questions
       });
 
     } catch (error) {
