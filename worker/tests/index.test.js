@@ -86,6 +86,7 @@ test("assistant sends bounded history and the current study context to AI", asyn
   assert.match(capturedInput.messages.at(-1).content, /مقتطف من المحاضرة - الصفحة 4/);
   assert.match(capturedInput.messages.at(-1).content, /علم الأنسجة/);
   assert.equal(capturedInput.max_completion_tokens, 2600);
+  assert.deepEqual(capturedInput.chat_template_kwargs, { enable_thinking: false });
 });
 
 test("assistant returns 502 when the model produces no answer", async () => {
