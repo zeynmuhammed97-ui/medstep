@@ -222,3 +222,23 @@ test("preserves an ordered list of requested tasks in the normalized payload", (
   assert.deepEqual(input.taskIntent.tasks, ["summarize", "compare", "extract", "questions"]);
   assert.equal(input.taskIntent.scope, "whole_lecture");
 });
+
+
+test("keeps the compound Gram-stain request to its three requested content tasks", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  const result = classifyAssistantTasks("اشرح الفكرة الرئيسية في المحاضرة، ثم استخرج 5 مصطلحات طبية مع تعريفاتها، وبعدها ضع 3 أسئلة مراجعة مع إجاباتها النموذجية. رتّب الإجابة بعناوين واضحة ونفّذ جميع المطلوب.");
+  assert.deepEqual(result.tasks, ["explain", "extract", "questions"]);
+  assert.equal(result.labels.length, 3);
+});
+
+test("study prompts discourage unsupported absolute medical claims and duplicate sections", () => {
+  const input = normalizeAssistantRequest({
+    question: "استخرج 5 مصطلحات طبية مع تعريفاتها",
+    context: "صبغة غرام",
+    history: []
+  });
+  const messages = buildAssistantMessages(input);
+  assert.match(messages[0].content, /لا تصغ أحكاماً طبية مطلقة/);
+  assert.match(messages[0].content, /السافرانين أو الفوكسين/);
+  assert.match(messages[1].content, /العدد نفسه من المصطلحات/);
+});
