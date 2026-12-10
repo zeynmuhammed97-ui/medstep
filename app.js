@@ -5065,7 +5065,7 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
         page: options.page || "",
         signal: options.signal,
         timing: options.timing,
-        maxAttempts: 1
+        maxAttempts: 2
       });
       if (!medStepAIHasExpectedItemCount(result, stage.task, stage.requestedCount)) {
         throw new Error("لم يُنتج العدد المطلوب كاملاً في مرحلة «" + stage.label + "».");
@@ -5076,13 +5076,18 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
     } catch (error) {
       if (options.signal?.aborted) throw error;
       const partial = sections.join("\n\n");
+      const detail = String(error?.message || "").trim().slice(0, 220);
       return {
         answer: (partial ? partial + "\n\n" : "") +
           "**لم يكتمل الطلب بالكامل:** تعذّر تنفيذ مرحلة «" + stage.label +
-          "». احتفظت نُوى بنتائج المراحل المكتملة؛ يمكنك إعادة الجزء المتبقي فقط.",
+          "» بعد محاولتين. احتفظت نُوى بنتائج المراحل المكتملة.\n\n" +
+          (detail ? "_سبب التعذّر: " + detail.replace(/[<>]/g, "") + "_\n\n" : "") +
+          "يمكنك إعادة هذه المرحلة وحدها.",
         completed: sections.length,
         total: stages.length,
-        complete: false
+        complete: false,
+        failedTask: stage.task,
+        error: detail
       };
     }
   }
