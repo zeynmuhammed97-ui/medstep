@@ -10325,3 +10325,73 @@ body.medstep-ai-page-info-open{overflow:hidden}
   color:var(--accent-purple)!important;
   -webkit-text-fill-color:var(--accent-purple)!important;
 }
+
+
+/* Nuwa: compact thinking indicator; never let the decorative SVG expand */
+#medstepAIThinkingStatus{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:8px!important;
+  width:fit-content!important;
+  max-width:100%!important;
+  min-height:30px!important;
+  margin:0 2px 7px!important;
+  padding:5px 11px!important;
+  border:1px solid var(--panel-border)!important;
+  border-radius:999px!important;
+  background:var(--bg-soft)!important;
+  color:var(--text-muted)!important;
+  font-size:.74rem!important;
+  line-height:1.5!important;
+  overflow:hidden!important;
+}
+#medstepAIThinkingStatus[hidden]{display:none!important}
+#medstepAIThinkingStatus .medstep-ai-thinking-mark{display:none!important}
+#medstepAIThinkingStatus .medstep-ai-thinking-label{
+  display:inline-block!important;
+  min-width:0!important;
+  color:var(--text-muted)!important;
+  -webkit-text-fill-color:var(--text-muted)!important;
+}
+#medstepAIThinkingStatus .medstep-ai-thinking-dots{
+  display:inline-flex!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  gap:3px!important;
+  width:auto!important;
+  height:12px!important;
+}
+#medstepAIThinkingStatus .medstep-ai-thinking-dots i{
+  display:block!important;
+  width:4px!important;
+  height:4px!important;
+  border-radius:50%!important;
+  background:var(--accent-purple)!important;
+  animation:nuwa-thinking-dot 1s ease-in-out infinite!important;
+}
+#medstepAIThinkingStatus .medstep-ai-thinking-dots i:nth-child(2){animation-delay:.15s!important}
+#medstepAIThinkingStatus .medstep-ai-thinking-dots i:nth-child(3){animation-delay:.3s!important}
+@keyframes nuwa-thinking-dot{
+  0%,60%,100%{opacity:.35;transform:translateY(0)}
+  30%{opacity:1;transform:translateY(-3px)}
+}
+
+/* Nuwa answer cards: keep definition and bullet surfaces readable in dark mode */
+body:not(.light-mode) #medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-excerpt :is(.is-bullet,.is-heading,h5){
+  background:var(--panel-bg)!important;
+  background-color:var(--panel-bg)!important;
+  color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+  border-color:var(--panel-border)!important;
+}
+body:not(.light-mode) #medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-excerpt :is(p,li,div,span,em,b,strong){
+  color:var(--text-main)!important;
+  -webkit-text-fill-color:var(--text-main)!important;
+}
+body:not(.light-mode) #medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-excerpt strong{
+  background:transparent!important;
+  background-color:transparent!important;
+  color:var(--accent-purple)!important;
+  -webkit-text-fill-color:var(--accent-purple)!important;
+}
