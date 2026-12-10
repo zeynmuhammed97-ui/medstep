@@ -4924,6 +4924,87 @@ async function medStepAICallAssistant(question, context, subject = "", options =
   throw lastError || new Error("تعذّر الحصول على إجابة من المساعد.");
 }
 
+// Execute compound study requests as small, ordered model calls. Completed stages
+// are retained in the returned answer if a later stage fails.
+async function medStepAIExecuteCompoundTasks(question, request, context, subject, options = {}) {
+  const stageConfig = {
+    summarize: { label: "ملخص الفكرة", instruction: "لخّص الجزء المطلوب من محتوى المحاضرة، مع إبراز الأفكار الأساسية دون إضافة معلومات من خارج النص." },
+    explain: { label: "شرح الفكرة الرئيسية", instruction: "اشرح الفكرة الرئيسية بوضوح وبأسلوب تعليمي مبسط، واربط النقاط ببعضها." },
+    compare: { label: "المقارنة", instruction: "أنجز المقارنة المطلوبة في طلب الطالب، وبيّن أوجه التشابه والاختلاف بوضوح." },
+    extract: { label: "المصطلحات والمعلومات المستخرجة", instruction: "استخرج المصطلحات أو المعلومات المطلوبة، واكتب تعريفاً واضحاً لكل مصطلح إذا طلب الطالب ذلك." },
+    organize: { label: "تنظيم المحتوى", instruction: "نظّم المحتوى المطلوب بعناوين ونقاط مرتبة مع الحفاظ على المعنى." },
+    questions: { label: "أسئلة المراجعة وإجاباتها", instruction: "أنشئ أسئلة المراجعة المطلوبة مع الإجابات النموذجية، والتزم بالعدد الذي حدده الطالب." },
+    rewrite: { label: "إعادة الصياغة", instruction: "أعد صياغة الجزء المطلوب مع الحفاظ على المعنى العلمي." },
+    translate: { label: "الترجمة", instruction: "ترجم الجزء المطلوب بدقة مع الحفاظ على المصطلحات العلمية." }
+  };
+  const positionPatterns = {
+    summarize: /(?:لخص|تلخيص|ملخص|خلاصه|اختصر|موجز)/,
+    explain: /(?:اشرح|شرح|فسر|وضح|بسط|تبسيط|ما معنى|ماذا يعني)/,
+    compare: /(?:قارن|مقارنه|الفرق بين|ما الفرق)/,
+    extract: /(?:استخرج|حدد|اذكر|عدد|اعطني النقاط|النقاط المهمه|اهم النقاط)/,
+    organize: /(?:رتب|نظم|نسق|اعاده تنظيم|تنظيم|اجعل.*مرتب|بشكل مفهوم|بشكل منظم)/,
+    questions: /(?:اسئله|اختبار|اختيار من متعدد|mcq|صح وخطا|صواب وخطا)/,
+    rewrite: /(?:اعد صياغه|اعاده صياغه|حسن الصياغه)/,
+    translate: /(?:ترجم|ترجمه)/
+  };
+  const normalizedQuestion = String(question || "").normalize("NFKC")
+    .toLocaleLowerCase("ar").replace(/[إأآٱ]/g, "ا").replace(/ة/g, "ه")
+    .replace(/[ًٌٍَُِّْـ]/g, "");
+  const stages = (Array.isArray(request.tasks) ? request.tasks : [])
+    .filter(task => stageConfig[task])
+    .map(task => ({
+      task,
+      ...stageConfig[task],
+      position: normalizedQuestion.search(positionPatterns[task] || /$^/)
+    }))
+    .sort((a, b) => a.position - b.position);
+  const sections = [];
+
+  for (let index = 0; index < stages.length; index++) {
+    if (options.signal?.aborted) throw new DOMException("تم إلغاء الطلب بعد تغيير المحادثة.", "AbortError");
+    const stage = stages[index];
+    medStepAISetThinkingState("ينفّذ " + stage.label + " (" + (index + 1) + "/" + stages.length + ")");
+    const stageQuestion = [
+      "هذا جزء واحد من طلب دراسي متعدد الأجزاء. نفّذ الجزء الحالي فقط ولا تنفّذ الأجزاء الأخرى.",
+      stage.instruction,
+      "التزم بالأعداد والتفاصيل التي حددها الطالب في طلبه الأصلي.",
+      "طلب الطالب الأصلي:\n" + question,
+      "أعد نتيجة هذا الجزء فقط، دون مقدمة عامة أو تكرار بقية أجزاء الطلب."
+    ].join("\n\n");
+
+    try {
+      const result = await medStepAICallAssistant(stageQuestion, context, subject, {
+        history: options.history || [],
+        evidenceCoverage: options.evidenceCoverage || null,
+        mode: options.mode || "study",
+        page: options.page || "",
+        signal: options.signal,
+        timing: options.timing,
+        maxAttempts: 1
+      });
+      sections.push("## " + stage.label + "\n\n" + result);
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      const partial = sections.join("\n\n");
+      return {
+        answer: (partial ? partial + "\n\n" : "") +
+          "**لم يكتمل الطلب بالكامل:** تعذّر تنفيذ مرحلة «" + stage.label +
+          "» بسبب بطء الاستجابة. احتفظت نُوى بنتائج المراحل المكتملة أعلاه؛ أعد طلب الجزء المتبقي فقط.",
+        completed: sections.length,
+        total: stages.length,
+        complete: false
+      };
+    }
+  }
+
+  return {
+    answer: sections.join("\n\n"),
+    completed: sections.length,
+    total: stages.length,
+    complete: true
+  };
+}
+
 function medStepAIBuildNoteBatches(notes, maxChars = 8500) {
   const batches = [];
   let current = [];
@@ -5306,14 +5387,28 @@ async function medStepAISearchLecture(lectureId) {
       }
 
       medStepAISetThinkingState("يحضّر الإجابة");
-      const answer = await medStepAICallAssistant(question, context, subject, {
-        history: previousHistory,
-        evidenceCoverage,
-        mode: medStepAIMode,
-        page: medStepAIMode === "guide" ? getMedStepAIPageContext().pageName : "",
-        signal: requestController.signal,
-        timing
-      });
+      let answer;
+      let compoundResult = null;
+      if (request.tasks.length > 1) {
+        compoundResult = await medStepAIExecuteCompoundTasks(question, request, context, subject, {
+          history: previousHistory,
+          evidenceCoverage,
+          mode: medStepAIMode,
+          page: medStepAIMode === "guide" ? getMedStepAIPageContext().pageName : "",
+          signal: requestController.signal,
+          timing
+        });
+        answer = compoundResult.answer;
+      } else {
+        answer = await medStepAICallAssistant(question, context, subject, {
+          history: previousHistory,
+          evidenceCoverage,
+          mode: medStepAIMode,
+          page: medStepAIMode === "guide" ? getMedStepAIPageContext().pageName : "",
+          signal: requestController.signal,
+          timing
+        });
+      }
       if (!isCurrentRequest()) return;
       await medStepAIAddAssistantMessage({
         text: answer, sourcePages, aiGenerated: true,
@@ -5321,7 +5416,9 @@ async function medStepAISearchLecture(lectureId) {
       }, timing);
       if (!isCurrentRequest()) return;
       const status = document.getElementById("medstepAIStatus");
-      if (status) status.textContent = medStepAIMode === "guide" ? "الصفحة الحالية: " + getMedStepAIPageContext().pageName : (context ? "إجابة مدعومة بمصادر من " + (selectedIds.length ? "المحاضرات المحددة." : "مكتبتك.") : "لم أجد نصاً مفهرساً مناسباً ضمن المصادر المختارة؛ تحقق من فهرسة المحاضرات أو اسأل سؤالاً عاماً.");
+      if (status) status.textContent = compoundResult && !compoundResult.complete
+        ? "اكتمل " + compoundResult.completed + " من " + compoundResult.total + " مراحل؛ حُفظت النتائج المكتملة."
+        : (compoundResult ? "اكتملت جميع مراحل الطلب المركّب." : (medStepAIMode === "guide" ? "الصفحة الحالية: " + getMedStepAIPageContext().pageName : (context ? "إجابة مدعومة بمصادر من " + (selectedIds.length ? "المحاضرات المحددة." : "مكتبتك.") : "لم أجد نصاً مفهرساً مناسباً ضمن المصادر المختارة؛ تحقق من فهرسة المحاضرات أو اسأل سؤالاً عاماً.")));
     }
     if (input) input.value = "";
   } catch (error) {
