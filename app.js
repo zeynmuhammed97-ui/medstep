@@ -4884,7 +4884,8 @@ async function medStepAICallAssistant(question, context, subject = "", options =
     let timedOut = false;
     const abortFromOwner = () => controller.abort();
     controllerSignal?.addEventListener("abort", abortFromOwner, { once: true });
-    const timeoutId = setTimeout(() => { timedOut = true; controller.abort(); }, 45000);
+    const timeoutMs = Math.max(15000, Math.min(90000, Number(options.timeoutMs) || 45000));
+    const timeoutId = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
     const startedAt = medStepAINow();
     if (timing) timing.modelCalls += 1;
 
@@ -5062,7 +5063,7 @@ async function medStepAICombineCompoundStageParts(parts, stage, subject, options
       const merged = await medStepAICallAssistant(mergeQuestion, pair.map((part, partIndex) =>
         "— نتيجة جزئية " + (index + partIndex + 1) + " —\n" + part
       ).join("\n\n"), subject, {
-        history: [], signal: options.signal, timing: options.timing, maxAttempts: 2,
+        history: [], signal: options.signal, timing: options.timing, timeoutMs: 90000, maxAttempts: 2,
         mode: options.mode || "study", page: options.page || ""
       });
       next.push(merged);
@@ -5137,6 +5138,7 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
           page: options.page || "",
           signal: options.signal,
           timing: options.timing,
+          timeoutMs: 90000,
           maxAttempts: 2
         });
       } else {
@@ -5151,7 +5153,7 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
           ].join("\n\n");
           partialResults.push(await medStepAICallAssistant(partialQuestion, contextParts[partIndex], subject, {
             history: [], mode: options.mode || "study", page: options.page || "",
-            signal: options.signal, timing: options.timing, maxAttempts: 2
+            signal: options.signal, timing: options.timing, timeoutMs: 90000, maxAttempts: 2
           }));
         }
         const mergedParts = await medStepAICombineCompoundStageParts(partialResults, stage, subject, options);
@@ -5162,7 +5164,7 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
         result = await medStepAICallAssistant(finalStageQuestion, mergedParts, subject, {
           history: [], evidenceCoverage: options.evidenceCoverage || null,
           mode: options.mode || "study", page: options.page || "",
-          signal: options.signal, timing: options.timing, maxAttempts: 2
+          signal: options.signal, timing: options.timing, timeoutMs: 90000, maxAttempts: 2
         });
       }
       if (!medStepAIHasExpectedItemCount(result, stage.task, stage.requestedCount)) {
