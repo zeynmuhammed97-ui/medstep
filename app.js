@@ -4772,6 +4772,11 @@ function medStepAIClassifyRequest(question) {
   add("questions", /(?:اسئله|اختبار|اختيار من متعدد|mcq|صح وخطا|صواب وخطا)/);
   add("rewrite", /(?:اعد صياغه|اعاده صياغه|حسن الصياغه)/);
   add("translate", /(?:ترجم|ترجمه)/);
+  // Formatting-only instructions should not become a separate content task.
+  if (/(?:رتب|نظم|نسق)\\s+(?:الاجابه|النتيجه)\\s+بعناوين(?:\\s+واضحه)?/.test(normalized)) {
+    const formattingIndex = tasks.indexOf("organize");
+    if (formattingIndex >= 0) tasks.splice(formattingIndex, 1);
+  }
   const organize = tasks.includes("organize");
   const targetedScope = /(?:الفقره|المقطع|الجزء|هذا النص|النص التالي|الموضوع|موضوع|المصطلح|مصطلح|التعريف|تعريف|الفصل|الباب|الصفحه|صفحات|المحاضره\s+(?:عن|حول))/.test(normalized);
   const wholeLecture = /(?:المحاضره كلها|المحاضره كامله|كامل المحاضره|كل المحاضره|المحاضره بالكامل|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized) ||
