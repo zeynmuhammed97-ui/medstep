@@ -5022,6 +5022,10 @@ function medStepAISplitTextByUtf8Bytes(value, maxBytes = 11000) {
         : current.length;
       let piece = current.slice(0, cutAt);
       let remainder = current.slice(cutAt);
+      if (encoder.encode(remainder).length + characterBytes > maxBytes) {
+        piece = current;
+        remainder = "";
+      }
       if (piece) chunks.push(piece);
       current = remainder;
       currentBytes = encoder.encode(current).length;
