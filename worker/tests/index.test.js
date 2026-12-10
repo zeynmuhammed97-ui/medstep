@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
+import { classifyAssistantTasks, buildAssistantMessages, normalizeAssistantRequest } from "../src/assistant/router.js";
 
 function makeRequest(path, { method = "POST", body, headers = {} } = {}) {
   return new Request("https://medstep-worker.test" + path, {
@@ -9,6 +10,26 @@ function makeRequest(path, { method = "POST", body, headers = {} } = {}) {
     body: body === undefined ? undefined : JSON.stringify(body)
   });
 }
+
+
+test("medical term extraction is classified as extraction, not question generation", () => {
+  const question = "استخرج أهم 5 مصطلحات طبية من المحاضرة، واكتب تعريفاً مختصراً لكل مصطلح.";
+  const intent = classifyAssistantTasks(question);
+  assert.deepEqual(intent.tasks, ["extract"]);
+  assert.equal(intent.tasks.includes("questions"), false);
+});
+
+test("term extraction instructions preserve the requested output type", () => {
+  const input = normalizeAssistantRequest({
+    question: "استخرج أهم 5 مصطلحات طبية من المحاضرة، واكتب تعريفاً مختصراً لكل مصطلح.",
+    context: "خثرة: كتلة من الدم المتخثر داخل وعاء دموي."
+  });
+  const messages = buildAssistantMessages(input);
+  const userMessage = messages.at(-1).content;
+  const systemMessage = messages[0].content;
+  assert.match(userMessage, /استخراج نقاط ومعلومات/);
+  assert.match(systemMessage, /لا تحوّل طلب استخراج المصطلحات إلى أسئلة/);
+});
 
 async function readJson(response) {
   return response.json();
