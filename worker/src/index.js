@@ -54,7 +54,8 @@ function extractModelText(result) {
 }
 
 function parseModelJson(output) {
-  const cleaned = String(output || "").split(String.fromCharCode(96)).join("").trim();
+  const fence = String.fromCharCode(96).repeat(3);
+  const cleaned = String(output || "").split(fence + "json").join("").split(fence).join("").trim();
   const start = cleaned.indexOf("{");
   if (start < 0) throw new Error("لم يبدأ رد النموذج بكائن JSON.");
   let depth = 0, inString = false, escaped = false;
