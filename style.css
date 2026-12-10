@@ -10395,3 +10395,39 @@ body:not(.light-mode) #medstepAIResults .medstep-ai-chat-row.is-assistant .medst
   color:var(--accent-purple)!important;
   -webkit-text-fill-color:var(--accent-purple)!important;
 }
+
+
+/* Nuwa composer send control: normalize the inline SVG icon and button geometry. */
+.medstep-ai-chat-panel .medstep-ai-search-controls .medstep-ai-send-button {
+  display: inline-grid !important;
+  place-items: center !important;
+  flex: 0 0 42px !important;
+  width: 42px !important;
+  min-width: 42px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  line-height: 0 !important;
+}
+.medstep-ai-chat-panel .medstep-ai-search-controls .medstep-ai-send-button > svg {
+  display: block !important;
+  width: 19px !important;
+  height: 19px !important;
+  flex: 0 0 19px !important;
+  margin: 0 !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.8 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+  pointer-events: none !important;
+}
+.medstep-ai-chat-panel .medstep-ai-search-controls .medstep-ai-send-button:not(:disabled):hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.medstep-ai-chat-panel .medstep-ai-search-controls .medstep-ai-send-button:focus-visible {
+  outline: 2px solid var(--accent-purple) !important;
+  outline-offset: 3px !important;
+}
