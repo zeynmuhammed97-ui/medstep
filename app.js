@@ -5003,6 +5003,71 @@ function medStepAIDedupeStageText(value, seenBlocks, stageLabel) {
 // Execute each requested task in isolation. A stage receives only its own
 // directive and lecture evidence, never the full compound request or prior
 // generated answers; this prevents the model from redoing completed sections.
+function medStepAISplitTextByUtf8Bytes(value, maxBytes = 11000) {
+  const source = String(value || "");
+  if (!source) return [];
+  const encoder = new TextEncoder();
+  if (encoder.encode(source).length <= maxBytes) return [source];
+
+  const chunks = [];
+  let current = "";
+  let currentBytes = 0;
+  let lastPreferredBreak = -1;
+
+  for (const character of source) {
+    const characterBytes = encoder.encode(character).length;
+    if (current && currentBytes + characterBytes > maxBytes) {
+      let cutAt = lastPreferredBreak > Math.floor(current.length * 0.55)
+        ? lastPreferredBreak + 1
+        : current.length;
+      let piece = current.slice(0, cutAt);
+      let remainder = current.slice(cutAt);
+      if (piece) chunks.push(piece);
+      current = remainder;
+      currentBytes = encoder.encode(current).length;
+      lastPreferredBreak = -1;
+      for (let i = 0; i < current.length; i++) {
+        if (/[\\n\\s]/u.test(current[i])) lastPreferredBreak = i;
+      }
+    }
+    current += character;
+    currentBytes += characterBytes;
+    if (character === "\\n" || /\\s/u.test(character)) lastPreferredBreak = current.length - 1;
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+async function medStepAICombineCompoundStageParts(parts, stage, subject, options = {}) {
+  let current = parts.slice();
+  while (current.length > 1) {
+    const next = [];
+    for (let index = 0; index < current.length; index += 2) {
+      if (options.signal?.aborted) throw new DOMException("تم إلغاء الطلب بعد تغيير المحادثة.", "AbortError");
+      const pair = current.slice(index, index + 2);
+      if (pair.length === 1) {
+        next.push(pair[0]);
+        continue;
+      }
+      const mergeQuestion = [
+        "ادمج النتائج الجزئية للمهمة نفسها في نتيجة واحدة متماسكة.",
+        "حافظ على كل معلومة فريدة مدعومة بالمقاطع، واحذف التكرار فقط. لا تضف معلومات من خارج النص.",
+        "المهمة: " + stage.instruction,
+        "لا تنفذ مهاماً أخرى ولا تدّع تغطية ما لم يرد في النتائج."
+      ].join("\\n\\n");
+      const merged = await medStepAICallAssistant(mergeQuestion, pair.map((part, partIndex) =>
+        "— نتيجة جزئية " + (index + partIndex + 1) + " —\\n" + part
+      ).join("\\n\\n"), subject, {
+        history: [], signal: options.signal, timing: options.timing, maxAttempts: 2,
+        mode: options.mode || "study", page: options.page || ""
+      });
+      next.push(merged);
+    }
+    current = next;
+  }
+  return current[0] || "";
+}
+
 async function medStepAIExecuteCompoundTasks(question, request, context, subject, options = {}) {
   const stageConfig = {
     summarize: { label: "ملخص الفكرة", instruction: "لخّص الفكرة أو الجزء المحدد فقط من محتوى المحاضرة، دون شرح المهام الأخرى." },
@@ -5056,17 +5121,46 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
     ].filter(Boolean).join("\n\n");
 
     try {
-      const result = await medStepAICallAssistant(stageQuestion, context, subject, {
-        // Deliberately omit chat history: it may contain earlier generated
-        // sections and cause the model to repeat them in this isolated stage.
-        history: [],
-        evidenceCoverage: options.evidenceCoverage || null,
-        mode: options.mode || "study",
-        page: options.page || "",
-        signal: options.signal,
-        timing: options.timing,
-        maxAttempts: 2
-      });
+      // Keep each UTF-8 request comfortably below the Worker body limit.
+      // Long Arabic contexts are split by bytes, not JavaScript character count.
+      const contextParts = medStepAISplitTextByUtf8Bytes(context, 11000);
+      let result;
+      if (contextParts.length <= 1) {
+        result = await medStepAICallAssistant(stageQuestion, contextParts[0] || "", subject, {
+          history: [],
+          evidenceCoverage: options.evidenceCoverage || null,
+          mode: options.mode || "study",
+          page: options.page || "",
+          signal: options.signal,
+          timing: options.timing,
+          maxAttempts: 2
+        });
+      } else {
+        const partialResults = [];
+        for (let partIndex = 0; partIndex < contextParts.length; partIndex++) {
+          if (options.signal?.aborted) throw new DOMException("تم إلغاء الطلب بعد تغيير المحادثة.", "AbortError");
+          medStepAISetThinkingState("يعالج " + stage.label + " · المقطع " + (partIndex + 1) + " من " + contextParts.length);
+          const partialQuestion = [
+            stageQuestion,
+            "هذا مقطع " + (partIndex + 1) + " من " + contextParts.length + " من سياق المحاضرة.",
+            "استخرج ما يخص هذه المهمة من هذا المقطع فقط، ولا تفترض أنه يمثل المحاضرة كاملة. لا تلتزم بعدد العناصر النهائي في هذا الاستخراج الجزئي."
+          ].join("\\n\\n");
+          partialResults.push(await medStepAICallAssistant(partialQuestion, contextParts[partIndex], subject, {
+            history: [], mode: options.mode || "study", page: options.page || "",
+            signal: options.signal, timing: options.timing, maxAttempts: 2
+          }));
+        }
+        const mergedParts = await medStepAICombineCompoundStageParts(partialResults, stage, subject, options);
+        const finalStageQuestion = [
+          stageQuestion,
+          "هذه نتائج مرحلية مستخرجة من جميع مقاطع السياق. أخرج الآن النتيجة النهائية الموحدة للمهمة، مع إزالة التكرار والتحقق من العدد المطلوب إن وُجد."
+        ].join("\\n\\n");
+        result = await medStepAICallAssistant(finalStageQuestion, mergedParts, subject, {
+          history: [], evidenceCoverage: options.evidenceCoverage || null,
+          mode: options.mode || "study", page: options.page || "",
+          signal: options.signal, timing: options.timing, maxAttempts: 2
+        });
+      }
       if (!medStepAIHasExpectedItemCount(result, stage.task, stage.requestedCount)) {
         throw new Error("لم يُنتج العدد المطلوب كاملاً في مرحلة «" + stage.label + "».");
       }
