@@ -158,3 +158,87 @@ test("normalizes evidence strength and distinguishes weak pages", () => {
   assert.match(userMessage, /صفحات النتائج الضعيفة: 3, 5/);
   assert.doesNotMatch(userMessage, /صفحات الدليل القوي/);
 });
+
+test("classifies multiple requested study tasks without dropping any", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  const result = classifyAssistantTasks("لخص المحاضرة كاملة ثم قارن بين الأسباب واستخرج أهم النقاط وأنشئ أسئلة");
+  assert.deepEqual(result.tasks, ["summarize", "compare", "extract", "questions"]);
+  assert.equal(result.scope, "whole_lecture");
+  assert.match(result.labels.join(" "), /تلخيص/);
+  assert.match(result.labels.join(" "), /مقارنة/);
+});
+
+test("recognizes the exact compound request used in the Nuwa timeout regression", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  const result = classifyAssistantTasks("اشرح الفكرة الرئيسية في المحاضرة، ثم استخرج 5 مصطلحات طبية مع تعريفاتها، وبعدها ضع 3 أسئلة مراجعة مع إجاباتها النموذجية. رتّب الإجابة بعناوين واضحة ونفّذ جميع المطلوب.");
+  assert.deepEqual(result.tasks, ["explain", "extract", "questions"]);
+});
+
+test("recognizes organization wording used by the browser task classifier", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  const result = classifyAssistantTasks("اشرح الفكرة ونظم النص بشكل مفهوم");
+  assert.deepEqual(result.tasks, ["explain", "organize"]);
+});
+
+test("recognizes organization requests without an explicit verb", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  assert.deepEqual(classifyAssistantTasks("اجعل النص بشكل منظم").tasks, ["organize"]);
+});
+
+test("defaults ordinary questions to a direct answer task", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  assert.deepEqual(classifyAssistantTasks("ما هو فقر الدم؟").tasks, ["answer"]);
+});
+
+test("adds explicit task intent to the model prompt", () => {
+  const input = normalizeAssistantRequest({
+    question: "لخص المحاضرة كاملة ثم قارن بين الأسباب",
+    context: "محتوى المحاضرة",
+    history: []
+  });
+  const userMessage = buildAssistantMessages(input).at(-1).content;
+  assert.match(userMessage, /المهام المطلوبة: تلخيص \+ مقارنة/);
+  assert.match(userMessage, /النطاق: المحاضرة كاملة/);
+});
+
+test("distinguishes a whole-lecture request from a selected paragraph", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  assert.equal(classifyAssistantTasks("لخص المحاضرة كاملة").scope, "whole_lecture");
+  assert.equal(classifyAssistantTasks("لخص هذه الفقرة").scope, "selected_text");
+});
+
+test("treats a bare lecture summary as whole-lecture and a named topic as targeted", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  assert.equal(classifyAssistantTasks("لخص المحاضرة").scope, "whole_lecture");
+  assert.equal(classifyAssistantTasks("لخص موضوع النزف").scope, "selected_text");
+  assert.equal(classifyAssistantTasks("لخص أسباب النزف").scope, "request");
+});
+
+test("preserves an ordered list of requested tasks in the normalized payload", () => {
+  const input = normalizeAssistantRequest({
+    question: "لخص المحاضرة كاملة ثم قارن بين الأسباب واستخرج أهم النقاط وأنشئ أسئلة",
+    history: []
+  });
+  assert.deepEqual(input.taskIntent.tasks, ["summarize", "compare", "extract", "questions"]);
+  assert.equal(input.taskIntent.scope, "whole_lecture");
+});
+
+
+test("keeps the compound Gram-stain request to its three requested content tasks", async () => {
+  const { classifyAssistantTasks } = await import("../src/assistant/router.js");
+  const result = classifyAssistantTasks("اشرح الفكرة الرئيسية في المحاضرة، ثم استخرج 5 مصطلحات طبية مع تعريفاتها، وبعدها ضع 3 أسئلة مراجعة مع إجاباتها النموذجية. رتّب الإجابة بعناوين واضحة ونفّذ جميع المطلوب.");
+  assert.deepEqual(result.tasks, ["explain", "extract", "questions"]);
+  assert.equal(result.labels.length, 3);
+});
+
+test("study prompts discourage unsupported absolute medical claims and duplicate sections", () => {
+  const input = normalizeAssistantRequest({
+    question: "استخرج 5 مصطلحات طبية مع تعريفاتها",
+    context: "صبغة غرام",
+    history: []
+  });
+  const messages = buildAssistantMessages(input);
+  assert.match(messages[0].content, /لا تصغ أحكاماً طبية مطلقة/);
+  assert.match(messages[0].content, /السافرانين أو الفوكسين/);
+  assert.match(messages[0].content, /هذا العدد نفسه من المصطلحات/);
+});

@@ -178,7 +178,7 @@ async function handleAssistantRequest(request, env) {
       messages,
       max_completion_tokens: 2600,
       temperature: 0.25,
-      chat_template_kwargs: { enable_thinking: true }
+      chat_template_kwargs: { enable_thinking: false }
     });
     const answer = String(result?.choices?.[0]?.message?.content || result?.response || "").trim();
     if (!answer) {
