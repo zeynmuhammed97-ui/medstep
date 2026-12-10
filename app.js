@@ -4650,9 +4650,9 @@ function medStepAIFormatInlineTextPlain(value) {
   // Keep each contiguous Latin phrase inside one LTR isolation context.
   // Wrapping individual English words can let the surrounding RTL paragraph
   // reorder spaces and punctuation between adjacent medical terms.
-  const parts = String(value || "").split(/([A-Za-z0-9][A-Za-z0-9_.+/%-]*(?:\\s+[A-Za-z0-9][A-Za-z0-9_.+/%-]*)*|[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+)/g);
+  const parts = String(value || "").split(/([A-Za-z0-9][A-Za-z0-9_.+/%-]*(?:\s+[A-Za-z0-9][A-Za-z0-9_.+/%-]*)*|[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+)/g);
   return parts.map(part => {
-    if (/^[A-Za-z0-9][A-Za-z0-9_.+/%-]*(?:\\s+[A-Za-z0-9][A-Za-z0-9_.+/%-]*)*$/.test(part) || /^[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+$/.test(part)) {
+    if (/^[A-Za-z0-9][A-Za-z0-9_.+/%-]*(?:\s+[A-Za-z0-9][A-Za-z0-9_.+/%-]*)*$/.test(part) || /^[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+$/.test(part)) {
       return '<bdi dir="ltr" class="medstep-ai-inline-ltr">' + escapeHTML(part) + '</bdi>';
     }
     return escapeHTML(part);
@@ -4773,7 +4773,7 @@ function medStepAIClassifyRequest(question) {
   add("rewrite", /(?:اعد صياغه|اعاده صياغه|حسن الصياغه)/);
   add("translate", /(?:ترجم|ترجمه)/);
   // Formatting-only instructions should not become a separate content task.
-  if (/(?:رتب|نظم|نسق)\\s+(?:الاجابه|النتيجه)\\s+بعناوين(?:\\s+واضحه)?/.test(normalized)) {
+  if (/(?:رتب|نظم|نسق)\s+(?:الاجابه|النتيجه)\s+بعناوين(?:\s+واضحه)?/.test(normalized)) {
     const formattingIndex = tasks.indexOf("organize");
     if (formattingIndex >= 0) tasks.splice(formattingIndex, 1);
   }
