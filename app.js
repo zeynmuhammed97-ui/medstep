@@ -4931,55 +4931,134 @@ async function medStepAICallAssistant(question, context, subject = "", options =
 
 // Execute compound study requests as small, ordered model calls. Completed stages
 // are retained in the returned answer if a later stage fails.
+function medStepAINormalizeTaskText(value) {
+  return String(value || "").normalize("NFKC").toLocaleLowerCase("ar")
+    .replace(/[إأآٱ]/g, "ا").replace(/ة/g, "ه")
+    .replace(/[ًٌٍَُِّْـ]/g, "").replace(/[٠-٩]/g, digit => "٠١٢٣٤٥٦٧٨٩".indexOf(digit));
+}
+
+function medStepAIGetTaskDirective(question, task, patterns) {
+  const source = String(question || "");
+  const normalized = medStepAINormalizeTaskText(source);
+  const match = patterns[task]?.exec(normalized);
+  if (!match) return "";
+  const index = match.index;
+  const separators = /[،,؛;.\n]|(?:ثم|وبعدها|بعدها|بعد ذلك)/g;
+  let start = 0;
+  let separator;
+  while ((separator = separators.exec(normalized)) && separator.index < index) {
+    start = separator.index + separator[0].length;
+  }
+  let end = normalized.length;
+  separators.lastIndex = index + match[0].length;
+  separator = separators.exec(normalized);
+  if (separator) end = separator.index;
+  return source.slice(start, end).trim().replace(/^(?:ثم|وبعدها|بعدها|بعد ذلك)\s*/u, "").trim();
+}
+
+function medStepAIRequestedTaskCount(question, task) {
+  const normalized = medStepAINormalizeTaskText(question);
+  const pattern = task === "extract"
+    ? /(\d{1,2})\s*(?:مصطلح|مصطلحات|نقطه|نقاط|معلومه|معلومات)/u
+    : task === "questions"
+      ? /(\d{1,2})\s*(?:سؤال|اسئله)/u
+      : null;
+  const match = pattern?.exec(normalized);
+  return match ? Math.max(1, Math.min(20, Number(match[1]))) : null;
+}
+
+function medStepAIHasExpectedItemCount(value, task, expected) {
+  if (!expected) return true;
+  const source = String(value || "");
+  let matches = [];
+  if (task === "extract") {
+    matches = source.match(/^\s*(?:[-*•❖✓]|\d{1,2}[.)、])\s+\S/gmu) || [];
+  } else if (task === "questions") {
+    matches = source.match(/^\s*(?:(?:السؤال|س)\s*(?:الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|\d+)|\d+[.)、])\s*[:：.-]?\s*\S/gmu) || [];
+  } else {
+    return true;
+  }
+  return matches.length >= expected;
+}
+
+function medStepAIDedupeStageText(value, seenBlocks, stageLabel) {
+  let text = String(value || "").trim();
+  text = text.replace(/^#{1,3}\s+[^\n]+\n+/u, heading => {
+    const cleanHeading = heading.replace(/^#+\s*/, "").trim().replace(/[*_]/g, "");
+    return cleanHeading.toLocaleLowerCase("ar") === stageLabel.toLocaleLowerCase("ar") ? "" : heading;
+  });
+  const blocks = text.split(/\n\s*\n/u).map(block => block.trim()).filter(Boolean);
+  const unique = [];
+  for (const block of blocks) {
+    const key = block.normalize("NFKC").toLocaleLowerCase("ar")
+      .replace(/[إأآٱ]/g, "ا").replace(/ة/g, "ه")
+      .replace(/[\s\p{P}\p{S}]+/gu, "");
+    if (!key || seenBlocks.has(key)) continue;
+    seenBlocks.add(key);
+    unique.push(block);
+  }
+  return unique.join("\n\n").trim();
+}
+
+// Execute each requested task in isolation. A stage receives only its own
+// directive and lecture evidence, never the full compound request or prior
+// generated answers; this prevents the model from redoing completed sections.
 async function medStepAIExecuteCompoundTasks(question, request, context, subject, options = {}) {
   const stageConfig = {
-    summarize: { label: "ملخص الفكرة", instruction: "لخّص الجزء المطلوب من محتوى المحاضرة، مع إبراز الأفكار الأساسية دون إضافة معلومات من خارج النص." },
-    explain: { label: "شرح الفكرة الرئيسية", instruction: "اشرح الفكرة الرئيسية بوضوح وبأسلوب تعليمي مبسط، واربط النقاط ببعضها." },
-    compare: { label: "المقارنة", instruction: "أنجز المقارنة المطلوبة في طلب الطالب، وبيّن أوجه التشابه والاختلاف بوضوح." },
-    extract: { label: "المصطلحات والمعلومات المستخرجة", instruction: "استخرج المصطلحات أو المعلومات المطلوبة، واكتب تعريفاً واضحاً لكل مصطلح إذا طلب الطالب ذلك." },
-    organize: { label: "تنظيم المحتوى", instruction: "نظّم المحتوى المطلوب بعناوين ونقاط مرتبة مع الحفاظ على المعنى." },
-    questions: { label: "أسئلة المراجعة وإجاباتها", instruction: "أنشئ أسئلة المراجعة المطلوبة مع الإجابات النموذجية، والتزم بالعدد الذي حدده الطالب." },
-    rewrite: { label: "إعادة الصياغة", instruction: "أعد صياغة الجزء المطلوب مع الحفاظ على المعنى العلمي." },
-    translate: { label: "الترجمة", instruction: "ترجم الجزء المطلوب بدقة مع الحفاظ على المصطلحات العلمية." }
+    summarize: { label: "ملخص الفكرة", instruction: "لخّص الفكرة أو الجزء المحدد فقط من محتوى المحاضرة، دون شرح المهام الأخرى." },
+    explain: { label: "شرح الفكرة الرئيسية", instruction: "اشرح الفكرة المحددة فقط بوضوح وبأسلوب تعليمي مبسط." },
+    compare: { label: "المقارنة", instruction: "قارن بين العناصر المذكورة في توجيه هذه المرحلة فقط، وبيّن أوجه التشابه والاختلاف." },
+    extract: { label: "المصطلحات والمعلومات المستخرجة", instruction: "استخرج المصطلحات أو المعلومات المطلوبة في هذه المرحلة فقط. عرّف كل مصطلح بدقة، ولا تضف أسئلة أو شرحاً عاماً." },
+    organize: { label: "تنظيم المحتوى", instruction: "نظّم المحتوى المحدد فقط بعناوين ونقاط مرتبة، دون إعادة توليد محتوى المراحل الأخرى." },
+    questions: { label: "أسئلة المراجعة وإجاباتها", instruction: "أنشئ أسئلة المراجعة المطلوبة في هذه المرحلة فقط، مع إجابة نموذجية لكل سؤال." },
+    rewrite: { label: "إعادة الصياغة", instruction: "أعد صياغة الجزء المحدد فقط مع الحفاظ على المعنى العلمي." },
+    translate: { label: "الترجمة", instruction: "ترجم الجزء المحدد فقط بدقة مع الحفاظ على المصطلحات العلمية." }
   };
   const positionPatterns = {
-    summarize: /(?:لخص|تلخيص|ملخص|خلاصه|اختصر|موجز)/,
-    explain: /(?:اشرح|شرح|فسر|وضح|بسط|تبسيط|ما معنى|ماذا يعني)/,
-    compare: /(?:قارن|مقارنه|الفرق بين|ما الفرق)/,
-    extract: /(?:استخرج|حدد|اذكر|عدد|اعطني النقاط|النقاط المهمه|اهم النقاط)/,
-    organize: /(?:رتب|نظم|نسق|اعاده تنظيم|تنظيم|اجعل.*مرتب|بشكل مفهوم|بشكل منظم)/,
-    questions: /(?:اسئله|اختبار|اختيار من متعدد|mcq|صح وخطا|صواب وخطا)/,
-    rewrite: /(?:اعد صياغه|اعاده صياغه|حسن الصياغه)/,
-    translate: /(?:ترجم|ترجمه)/
+    summarize: /(?:لخص|تلخيص|ملخص|خلاصه|اختصر|موجز)/u,
+    explain: /(?:اشرح|شرح|فسر|وضح|بسط|تبسيط|ما معنى|ماذا يعني)/u,
+    compare: /(?:قارن|مقارنه|الفرق بين|ما الفرق)/u,
+    extract: /(?:استخرج|حدد|اذكر|عدد|اعطني النقاط|النقاط المهمه|اهم النقاط)/u,
+    organize: /(?:رتب|نظم|نسق|اعاده تنظيم|تنظيم|اجعل.*مرتب|بشكل مفهوم|بشكل منظم)/u,
+    questions: /(?:اسئله|سؤال|اختبار|اختيار من متعدد|mcq|صح وخطا|صواب وخطا)/u,
+    rewrite: /(?:اعد صياغه|اعاده صياغه|حسن الصياغه)/u,
+    translate: /(?:ترجم|ترجمه)/u
   };
-  const normalizedQuestion = String(question || "").normalize("NFKC")
-    .toLocaleLowerCase("ar").replace(/[إأآٱ]/g, "ا").replace(/ة/g, "ه")
-    .replace(/[ًٌٍَُِّْـ]/g, "");
+  const normalizedQuestion = medStepAINormalizeTaskText(question);
   const stages = (Array.isArray(request.tasks) ? request.tasks : [])
     .filter(task => stageConfig[task])
     .map(task => ({
       task,
       ...stageConfig[task],
-      position: normalizedQuestion.search(positionPatterns[task] || /$^/)
+      position: normalizedQuestion.search(positionPatterns[task] || /$^/u),
+      directive: medStepAIGetTaskDirective(question, task, positionPatterns),
+      requestedCount: medStepAIRequestedTaskCount(question, task)
     }))
     .sort((a, b) => a.position - b.position);
   const sections = [];
+  const seenBlocks = new Set();
 
   for (let index = 0; index < stages.length; index++) {
     if (options.signal?.aborted) throw new DOMException("تم إلغاء الطلب بعد تغيير المحادثة.", "AbortError");
     const stage = stages[index];
     medStepAISetThinkingState("ينفّذ " + stage.label + " (" + (index + 1) + "/" + stages.length + ")");
+    const countInstruction = stage.requestedCount
+      ? "العدد المطلوب بدقة: " + stage.requestedCount + ". أخرج هذا العدد فقط، ورتّب العناصر ترقيمياً من 1 إلى " + stage.requestedCount + "."
+      : "";
     const stageQuestion = [
-      "هذا جزء واحد من طلب دراسي متعدد الأجزاء. نفّذ الجزء الحالي فقط ولا تنفّذ الأجزاء الأخرى.",
-      stage.instruction,
-      "التزم بالأعداد والتفاصيل التي حددها الطالب في طلبه الأصلي.",
-      "طلب الطالب الأصلي:\n" + question,
-      "أعد نتيجة هذا الجزء فقط، دون مقدمة عامة أو تكرار بقية أجزاء الطلب."
-    ].join("\n\n");
+      "أنت تنفّذ الآن مهمة واحدة مستقلة من طلب متعدد المراحل.",
+      "المهمة الوحيدة المسموح بتنفيذها: " + stage.instruction,
+      stage.directive ? "توجيه الطالب الخاص بهذه المهمة: " + stage.directive : "",
+      countInstruction,
+      "استخدم نص المحاضرة المرفق دليلاً. لا تعِد شرح الفكرة الرئيسية أو أي قسم آخر إلا إذا كان ذلك هو المطلوب في هذه المرحلة.",
+      "أعد محتوى هذه المهمة فقط، دون مقدمة أو خاتمة أو عناوين لأقسام أخرى. لا تذكر أنك تنفذ مراحل."
+    ].filter(Boolean).join("\n\n");
 
     try {
       const result = await medStepAICallAssistant(stageQuestion, context, subject, {
-        history: options.history || [],
+        // Deliberately omit chat history: it may contain earlier generated
+        // sections and cause the model to repeat them in this isolated stage.
+        history: [],
         evidenceCoverage: options.evidenceCoverage || null,
         mode: options.mode || "study",
         page: options.page || "",
@@ -4987,14 +5066,19 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
         timing: options.timing,
         maxAttempts: 1
       });
-      sections.push("## " + stage.label + "\n\n" + result);
+      if (!medStepAIHasExpectedItemCount(result, stage.task, stage.requestedCount)) {
+        throw new Error("لم يُنتج العدد المطلوب كاملاً في مرحلة «" + stage.label + "».");
+      }
+      const uniqueText = medStepAIDedupeStageText(result, seenBlocks, stage.label);
+      if (!uniqueText) throw new Error("لم تنتج هذه المرحلة محتوى جديداً قابلاً للعرض.");
+      sections.push("## " + stage.label + "\n\n" + uniqueText);
     } catch (error) {
       if (options.signal?.aborted) throw error;
       const partial = sections.join("\n\n");
       return {
         answer: (partial ? partial + "\n\n" : "") +
           "**لم يكتمل الطلب بالكامل:** تعذّر تنفيذ مرحلة «" + stage.label +
-          "» بسبب بطء الاستجابة. احتفظت نُوى بنتائج المراحل المكتملة أعلاه؛ أعد طلب الجزء المتبقي فقط.",
+          "». احتفظت نُوى بنتائج المراحل المكتملة؛ يمكنك إعادة الجزء المتبقي فقط.",
         completed: sections.length,
         total: stages.length,
         complete: false
@@ -5006,10 +5090,9 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
     answer: sections.join("\n\n"),
     completed: sections.length,
     total: stages.length,
-    complete: true
+    complete: sections.length === stages.length
   };
 }
-
 function medStepAIBuildNoteBatches(notes, maxChars = 8500) {
   const batches = [];
   let current = [];
