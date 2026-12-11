@@ -31,3 +31,10 @@ test("plain multi-page lecture summary uses whole-lecture scope and one summary 
   assert.match(appSource, /if \(wantsFullSummary\)/);
   assert.match(appSource, /إجابة نهائية واحدة فقط وفق طلب الطالب الأصلي/);
 });
+
+test("single-chunk full lecture summaries use original source text without a lossy intermediate summary", () => {
+  assert.match(appSource, /if \(chunks\.length === 1\)/);
+  assert.match(appSource, /أنشئ الإجابة النهائية مباشرة من النص الأصلي/);
+  assert.match(appSource, /لا تحذف أي عنصر من تعداد أو قائمة/);
+  assert.match(appSource, /sourceNote: "نص مستخرج في " \+ summary\.textPageCount/);
+});

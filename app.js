@@ -5387,6 +5387,46 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   });
   if (!chunks.length) throw new Error("لم أعثر على صفحات مفهرسة تحتوي نصاً قابلاً للتلخيص.");
 
+  const textPageCount = sources.reduce((sum, source) =>
+    sum + (Array.isArray(source.pages) ? source.pages.filter(page => String(page.text || "").trim()).length : 0), 0);
+  const allEmptyPages = sources.flatMap(source =>
+    (Array.isArray(source.emptyPages) ? source.emptyPages : []).map(pageNumber => ({
+      lectureName: source.name || "محاضرة بلا عنوان",
+      pageNumber
+    }))
+  );
+
+  // A single chunk already fits the request budget. Summarize the original
+  // lecture text directly instead of summarizing notes and then summarizing
+  // those notes again, which can silently drop small but important facts.
+  if (chunks.length === 1) {
+    if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
+    medStepAISetThinkingState("يلخص المحاضرة مباشرة من النص الأصلي");
+    const directQuestion = [
+      "هذا هو النص الأصلي الكامل المتاح للمحاضرة ضمن مقطع واحد. أنشئ الإجابة النهائية مباشرة من النص الأصلي، ولا تنشئ ملخصاً مرحلياً ثم تعيد تلخيصه.",
+      "اقرأ جميع الصفحات الواردة في السياق من أولها إلى آخرها قبل الصياغة. حافظ على كل معلومة علمية فريدة ومهمة، ولا تجعل الاختصار سبباً في إسقاط التفاصيل.",
+      "قواعد اكتمال إلزامية: احتفظ بجميع عناصر القوائم والتعدادات والأمثلة وأسماء المواد والمركبات والصيغ والأرقام والنسب والاستثناءات والعبارات التي تحدد شرطاً أو قيداً مثل (فقط/وحيد/باستثناء). لا تدمج عدة عناصر متميزة في عبارة عامة، ولا تحذف وظيفة أو استخداماً مذكوراً في المصدر.",
+      "رتّب المحتوى في ملخص واحد واضح، واحذف التكرار الحقيقي فقط. أرفق رقم الصفحة بكل عنوان أو مجموعة معلومات بحسب موضعها في النص. لا تخترع صفحات أو معلومات، ولا تضف تصحيحاً علمياً بصمت؛ إذا وجدت عبارة علمية مشكوكاً فيها فانقلها بوصفها ما ورد في المحاضرة ثم ضع تنبيهاً منفصلاً وموجزاً.",
+      "إذا كانت هناك صفحات بلا نص مستخرج، صرّح بذلك بوضوح ولا توحِ بأن التغطية كاملة.",
+      "طلب الطالب الأصلي: " + question
+    ].join("\n\n");
+    const missingPageNote = allEmptyPages.length
+      ? "\n\nتنبيه تغطية: لم يتوفر نص مستخرج من " + allEmptyPages.map(item => item.lectureName + "، صفحة " + item.pageNumber).join("؛ ") + "."
+      : "";
+    const answer = await medStepAICallAssistant(directQuestion, chunks[0].text + missingPageNote, chunks[0].subject || subject, { timing, signal });
+    if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
+    return {
+      answer: answer + (allEmptyPages.length
+        ? "\n\n**ملاحظة التغطية:** لم يتوفر نص مستخرج من " + allEmptyPages.map(item => "الصفحة " + item.pageNumber).join("، ") + "؛ لذلك لا يغطي الملخص هذه الصفحات."
+        : ""),
+      pageCount: totalPages,
+      textPageCount,
+      chunkCount: chunks.length + allEmptyPages.length,
+      completedChunks: 1,
+      failedChunks: allEmptyPages.length
+    };
+  }
+
   const notes = [];
   const failures = [];
   const pagesWithoutText = sources.flatMap(source =>
@@ -5409,6 +5449,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
           "هذه معالجة مرحلية لجزء محدد من محاضرة، وليست المحاضرة كاملة.",
           "نفّذ المهمة المطلوبة على هذا الجزء فقط. إذا كان الطلب تلخيصاً، فاكتب ملاحظات تلخيصية مركزة لهذا الجزء دون إنشاء أقسام مستقلة للاستخراج أو التنظيم.",
           "احتفظ بالتعاريف والآليات والأسباب والنتائج والاستثناءات والأرقام والمصطلحات المهمة، ولا تضف معلومة من خارج النص. أخرج نتيجة واحدة منظمة ومكثفة مع أرقام الصفحات، ولا تدّع أن هذا الجزء يمثل المحاضرة كلها.",
+          "مراجعة اكتمال إلزامية قبل الإخراج: لا تحذف أي عنصر من تعداد أو قائمة، ولا تدمج أمثلة متعددة في مثال واحد، واحتفظ بكل اسم مادة أو مركب أو صيغة أو رقم أو نسبة أو شرط أو استثناء أو وظيفة أو استخدام. لا تختصر عبارة دقيقة مثل (المصدر الوحيد للكربون) إلى عبارة أعم مثل (مصدر للكربون). إذا كان النص قصيراً ففضّل التغطية الكاملة على الاختصار الشديد.",
           "طلب الطالب الأصلي: " + question
         ].join("\n\n");
         const answer = await medStepAICallAssistant(partQuestion, chunk.text, chunk.subject || subject, { timing, signal });
@@ -5475,6 +5516,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   return {
     answer: answer + (failures.length || pagesWithoutText.length ? "\n\n**ملاحظة التغطية:** تعذّرت معالجة " + failures.length + " أجزاء، كما لا يتوفر نص مستخرج لـ " + pagesWithoutText.length + " صفحات؛ لذلك فهذا ناتج جزئي وليس تلخيصاً كاملاً." : ""),
     pageCount: totalPages,
+    textPageCount,
     chunkCount: chunks.length + pagesWithoutText.length,
     completedChunks: chunks.length - failures.length,
     failedChunks: failures.length + pagesWithoutText.length
@@ -5803,7 +5845,8 @@ async function medStepAISearchLecture(lectureId) {
           text: summary.answer,
           pageCount: summary.pageCount,
           aiGenerated: true,
-          sourceNote: "تلخيص مجزأ يغطي " + summary.completedChunks + " من " + summary.chunkCount + " أجزاء"
+          sourceNote: "نص مستخرج في " + summary.textPageCount + " من " + summary.pageCount + " صفحات" +
+            (summary.failedChunks ? " · التغطية جزئية" : " · المحاضرة كاملة")
         }, timing);
         if (!isCurrentRequest()) return;
         const status = document.getElementById("medstepAIStatus");
