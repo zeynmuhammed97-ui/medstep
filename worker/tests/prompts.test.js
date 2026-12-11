@@ -23,3 +23,11 @@ test("shared response guidance keeps the professional formatting rules", () => {
   assert.match(responseGuidance, /\*\*الخط العريض\*\*/);
   assert.match(responseGuidance, /لا تعرض خطوات التفكير الداخلية/);
 });
+
+
+test("lecture summaries are single, unified outputs without duplicate summary sections", () => {
+  const { system } = buildAssistantPrompts("study", "المحاضرات");
+  assert.match(system, /ملخصاً نهائياً واحداً فقط/);
+  assert.match(system, /ممنوع إنشاء نسخ متعددة من الملخص/);
+  assert.match(system, /لا تحوّل طلب التلخيص وحده إلى مهام استخراج أو تنظيم مستقلة/);
+});
