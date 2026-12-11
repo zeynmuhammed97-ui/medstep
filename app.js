@@ -4855,7 +4855,7 @@ function medStepAIBuildLectureSummaryChunks(lecture, pages, maxBytes = 7800) {
     const pageNumber = Math.max(1, Number(page.pageNumber) || 1);
     const pageText = String(page.text || "").trim();
     if (!pageText) return;
-    medStepAISplitTextByUtf8Bytes(pageText, Math.max(1000, maxBytes - 220)).forEach((part, partIndex) => {
+    medStepAISplitTextByUtf8Bytes(pageText, Math.max(1000, maxBytes - 400)).forEach((part, partIndex) => {
       units.push({
         pageNumber,
         partIndex: partIndex + 1,
