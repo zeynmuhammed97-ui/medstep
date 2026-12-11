@@ -48,8 +48,9 @@ test("page-aware context splitting repeats page labels and preserves every sourc
   assert.ok(chunks.some(chunk => chunk.includes("متابعة الصفحة 9")));
   assert.ok(chunks.some(chunk => chunk.includes("— الصفحة 10 —")));
   assert.ok(chunks.some(chunk => chunk.includes("متابعة الصفحة 10")));
-  assert.equal(chunks.join("").match(/أ/g)?.length || 0, 4500);
-  assert.equal(chunks.join("").match(/ب/g)?.length || 0, 4500);
+  const joinedContent = chunks.join("").replace(/متابعة الصفحة \\d+ —\\n/g, "");
+  assert.equal(joinedContent.match(/أ/g)?.length || 0, 4500);
+  assert.equal(joinedContent.match(/ب/g)?.length || 0, 4500);
   assert.ok(chunks.every(chunk => new TextEncoder().encode(chunk).length <= 3000));
 });
 
