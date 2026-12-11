@@ -10436,5 +10436,5 @@ body:not(.light-mode) #medstepAIResults .medstep-ai-chat-row.is-assistant .medst
 /* Mathematical notation in Nuwa assistant responses */
 #medstepAIResults .medstep-ai-math-source{display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:normal;vertical-align:middle;max-width:100%;}
 #medstepAIResults .medstep-ai-math-source .katex{font-size:1.04em;direction:ltr;}
-#medstepAIResults .medstep-ai-math-source .katex-display{margin:.55em 0;overflow-x:auto;overflow-y:hidden;}
+#medstepAIResults .medstep-ai-math-source .katex-display{margin:.55em 0;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;}\n#medstepAIResults .medstep-ai-math-source .katex-display::-webkit-scrollbar{display:none;width:0;height:0;}
 #medstepAIResults .medstep-ai-math-source.is-math-fallback{font-family:ui-monospace,monospace;direction:ltr;unicode-bidi:isolate;}
