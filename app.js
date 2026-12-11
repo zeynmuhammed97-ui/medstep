@@ -5586,7 +5586,7 @@ async function medStepAISearchLecture(lectureId) {
             const storedPages = Array.isArray(storedContent?.pages) ? storedContent.pages : [];
             const hasAnyText = storedPages.some(page => String(page.text || "").trim());
             const hasEmptyPages = Array.isArray(storedContent?.emptyPages) && storedContent.emptyPages.length > 0;
-            const pageCountMismatch = storedPages.length !== Number(record.pageCount || 0);
+            const pageCountMismatch = storedPages.length !== Number(currentIndex.pageCount || 0);
             needsIndex = !hasAnyText || hasEmptyPages || pageCountMismatch;
           }
         } catch (indexReadError) {
