@@ -5216,18 +5216,25 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
         });
       } else {
         const partialResults = [];
-        for (let partIndex = 0; partIndex < contextParts.length; partIndex++) {
+        // Process at most two independent context parts concurrently. Promise.all
+        // preserves source order, while bounded concurrency avoids long serial waits.
+        for (let batchStart = 0; batchStart < contextParts.length; batchStart += 2) {
           if (options.signal?.aborted) throw new DOMException("تم إلغاء الطلب بعد تغيير المحادثة.", "AbortError");
-          medStepAISetThinkingState("يعالج " + stage.label + " · المقطع " + (partIndex + 1) + " من " + contextParts.length);
-          const partialQuestion = [
-            stageQuestion,
-            "هذا مقطع " + (partIndex + 1) + " من " + contextParts.length + " من سياق المحاضرة.",
-            "استخرج ما يخص هذه المهمة من هذا المقطع فقط، ولا تفترض أنه يمثل المحاضرة كاملة. لا تلتزم بعدد العناصر النهائي في هذا الاستخراج الجزئي."
-          ].join("\n\n");
-          partialResults.push(await medStepAICallAssistant(partialQuestion, contextParts[partIndex], subject, {
-            history: [], mode: options.mode || "study", page: options.page || "",
-            signal: options.signal, timing: options.timing, timeoutMs: 90000, maxAttempts: 2
+          const batchIndices = [batchStart, batchStart + 1].filter(index => index < contextParts.length);
+          medStepAISetThinkingState("يعالج " + stage.label + " · المقاطع " +
+            (batchStart + 1) + "–" + (batchStart + batchIndices.length) + " من " + contextParts.length);
+          const batchResults = await Promise.all(batchIndices.map(async partIndex => {
+            const partialQuestion = [
+              stageQuestion,
+              "هذا مقطع " + (partIndex + 1) + " من " + contextParts.length + " من سياق المحاضرة.",
+              "استخرج ما يخص هذه المهمة من هذا المقطع فقط، ولا تفترض أنه يمثل المحاضرة كاملة. لا تلتزم بعدد العناصر النهائي في هذا الاستخراج الجزئي."
+            ].join("\n\n");
+            return medStepAICallAssistant(partialQuestion, contextParts[partIndex], subject, {
+              history: [], mode: options.mode || "study", page: options.page || "",
+              signal: options.signal, timing: options.timing, timeoutMs: 90000, maxAttempts: 2
+            });
           }));
+          partialResults.push(...batchResults);
         }
         const mergedParts = await medStepAICombineCompoundStageParts(partialResults, stage, subject, options);
         const finalStageQuestion = [
