@@ -5011,28 +5011,71 @@ function medStepAITruncateUtf8Bytes(value, maxBytes) {
 }
 
 function medStepAIBuildBoundedAssistantPayload(question, context, subject, history, options = {}) {
-  const payload = {
-    question: medStepAITruncateUtf8Bytes(question, 4500),
-    history,
-    context: medStepAITruncateUtf8Bytes(context, 8500),
-    subject: medStepAITruncateUtf8Bytes(subject, 300),
-    evidenceCoverage: options.evidenceCoverage || null,
-    mode: options.mode || "study",
-    page: options.page || ""
-  };
+  // Bound every field in UTF-8 bytes. The previous implementation only reduced
+  // context, allowing history/coverage metadata to push the serialized body over
+  // the Worker limit even when the lecture excerpt itself was small.
+  const maxPayloadBytes = 20000;
   const encoder = new TextEncoder();
-  let size = encoder.encode(JSON.stringify(payload)).length;
-  // Leave a safety margin below the Worker-side 24,000-byte rejection limit.
-  while (size > 22000 && payload.context) {
-    payload.context = medStepAITruncateUtf8Bytes(payload.context, Math.max(0, encoder.encode(payload.context).length - 1000));
-    size = encoder.encode(JSON.stringify(payload)).length;
-  }
-  if (size > 22000) {
-    throw new Error("تعذّر تجهيز الطلب ضمن حد الحجم الآمن. قلّل تفاصيل التوجيه أو أعد المحاولة.");
+  const truncate = (value, bytes) => medStepAITruncateUtf8Bytes(value, bytes);
+  const rawCoverage = options.evidenceCoverage && typeof options.evidenceCoverage === "object"
+    ? options.evidenceCoverage : null;
+  const evidenceCoverage = rawCoverage ? {
+    totalParts: Math.max(0, Math.min(4, Math.floor(Number(rawCoverage.totalParts) || 0))),
+    coveredParts: Math.max(0, Math.min(4, Math.floor(Number(rawCoverage.coveredParts) || 0))),
+    isComplete: rawCoverage.isComplete === true,
+    parts: (Array.isArray(rawCoverage.parts) ? rawCoverage.parts : []).slice(0, 4).map((part, index) => ({
+      index: Math.max(1, Math.floor(Number(part?.index) || index + 1)),
+      text: truncate(part?.text || "", 120),
+      covered: part?.covered === true,
+      confidence: ["strong", "weak", "none"].includes(part?.confidence) ? part.confidence : "none",
+      evidenceQuality: ["strong", "weak", "missing"].includes(part?.evidenceQuality) ? part.evidenceQuality : "missing",
+      evidenceCount: Math.max(0, Math.min(20, Math.floor(Number(part?.evidenceCount) || 0))),
+      weakEvidenceCount: Math.max(0, Math.min(20, Math.floor(Number(part?.weakEvidenceCount) || 0))),
+      pages: (Array.isArray(part?.pages) ? part.pages : []).slice(0, 4).map(page => Math.max(1, Math.floor(Number(page) || 1))),
+      weakPages: (Array.isArray(part?.weakPages) ? part.weakPages : []).slice(0, 4).map(page => Math.max(1, Math.floor(Number(page) || 1)))
+    }))
+  } : null;
+
+  const payload = {
+    question: truncate(question, 5000),
+    history: (Array.isArray(history) ? history : []).slice(-4).map(item => ({
+      role: item?.role === "assistant" ? "assistant" : "user",
+      content: truncate(item?.content || "", 500)
+    })).filter(item => item.content),
+    context: truncate(context, 9000),
+    subject: truncate(subject, 200),
+    evidenceCoverage,
+    mode: truncate(options.mode || "study", 40),
+    page: truncate(options.page || "", 60)
+  };
+
+  const sizeOf = () => encoder.encode(JSON.stringify(payload)).length;
+  // Keep a 4 KB margin below the Worker-side 24 KB rejection threshold.
+  while (sizeOf() > maxPayloadBytes) {
+    const contextBytes = encoder.encode(payload.context).length;
+    if (contextBytes > 0) {
+      payload.context = truncate(payload.context, Math.max(0, contextBytes - 750));
+      continue;
+    }
+    if (payload.history.length) {
+      payload.history.shift();
+      continue;
+    }
+    if (payload.evidenceCoverage?.parts?.length) {
+      payload.evidenceCoverage.parts.pop();
+      continue;
+    }
+    const questionBytes = encoder.encode(payload.question).length;
+    if (questionBytes > 1000) {
+      payload.question = truncate(payload.question, Math.max(1000, questionBytes - 500));
+      continue;
+    }
+    if (payload.page) { payload.page = ""; continue; }
+    if (payload.subject) { payload.subject = ""; continue; }
+    throw new Error("تعذّر تجهيز الطلب ضمن حد الحجم الآمن. اختصر التوجيه وأعد المحاولة.");
   }
   return payload;
 }
-
 function medStepAISplitTextByUtf8Bytes(value, maxBytes = 8500) {
   const source = String(value || "");
   if (!source) return [];
