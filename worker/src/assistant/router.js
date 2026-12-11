@@ -27,7 +27,7 @@ export function classifyAssistantTasks(question) {
   }
   const uniqueTasks = tasks.length ? Array.from(new Set(tasks)) : ["answer"];
   const targetedScope = /(?:الفقره|المقطع|الجزء|هذا النص|النص التالي|الموضوع|موضوع|المصطلح|مصطلح|التعريف|تعريف|الفصل|الباب|الصفحه|صفحات|المحاضره\s+(?:عن|حول))/.test(normalized);
-  const wholeLecture = /(?:المحاضره(?:\\s+(?:المحدده|المعينه))?\\s*(?:كلها|كامله|بالكامل)|كامل المحاضره|كل المحاضره|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized) ||
+  const wholeLecture = /(?:المحاضره(?:\s+(?:المحدده|المعينه))?\s*(?:كلها|كامله|بالكامل)|كامل المحاضره|كل المحاضره|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized) ||
     (/(?:المحاضره|محاضره)/.test(normalized) && !targetedScope);
   const scope = wholeLecture ? "whole_lecture" : targetedScope ? "selected_text" : "request";
   return { tasks: uniqueTasks, labels: uniqueTasks.map(task => TASK_LABELS[task] || "إجابة مباشرة"), scope };
