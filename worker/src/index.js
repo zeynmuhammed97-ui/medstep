@@ -158,7 +158,7 @@ function extractAssistantText(result) {
     return messageContent
       .filter(part => part && (part.type === "text" || typeof part.text === "string"))
       .map(part => String(part.text || ""))
-      .join("\\n")
+      .join("\n")
       .trim();
   }
   if (typeof result?.response === "string") return result.response.trim();
