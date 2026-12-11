@@ -1,6 +1,9 @@
 name: Deploy MedStep Gemma diagnostic test Worker
 
 on:
+  push:
+    branches:
+      - audit/gemma-empty-response-20261211
   workflow_dispatch:
 
 permissions:
