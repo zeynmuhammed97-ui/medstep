@@ -22,3 +22,12 @@ test("page-range retrieval path bypasses semantic top-k retrieval and uses chunk
   assert.match(appSource, /const sourceNote = message\.sourceNote/);
   assert.match(appSource, /pageCount: fullLectureTaskResult/);
 });
+
+
+test("plain multi-page lecture summary uses whole-lecture scope and one summary task", () => {
+  assert.match(appSource, /const explicitPageSelection = \/\(\?:الصفحه\|صفحه\|الصفحات\|صفحات\)/);
+  assert.match(appSource, /const targetedScope = \/\(\?:الفقره\|المقطع\|الجزء/);
+  assert.match(appSource, /tasks\.splice\(0, tasks\.length, "summarize"\)/);
+  assert.match(appSource, /if \(wantsFullSummary\)/);
+  assert.match(appSource, /إجابة نهائية واحدة فقط وفق طلب الطالب الأصلي/);
+});
