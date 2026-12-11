@@ -4894,15 +4894,7 @@ async function medStepAICallAssistant(question, context, subject = "", options =
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-        body: JSON.stringify({
-          question: String(question || "").slice(0, 5500),
-          history,
-          context: String(context || "").slice(0, 11500),
-          subject: String(subject || "").slice(0, 100),
-          evidenceCoverage: options.evidenceCoverage || null,
-          mode: options.mode || "study",
-          page: options.page || ""
-        })
+        body: JSON.stringify(medStepAIBuildBoundedAssistantPayload(question, context, subject, history, options))
       });
       let data;
       try { data = await response.json(); }
@@ -5004,7 +4996,44 @@ function medStepAIDedupeStageText(value, seenBlocks, stageLabel) {
 // Execute each requested task in isolation. A stage receives only its own
 // directive and lecture evidence, never the full compound request or prior
 // generated answers; this prevents the model from redoing completed sections.
-function medStepAISplitTextByUtf8Bytes(value, maxBytes = 11000) {
+function medStepAITruncateUtf8Bytes(value, maxBytes) {
+  const source = String(value || "");
+  const encoder = new TextEncoder();
+  let output = "";
+  let usedBytes = 0;
+  for (const character of source) {
+    const size = encoder.encode(character).length;
+    if (usedBytes + size > maxBytes) break;
+    output += character;
+    usedBytes += size;
+  }
+  return output;
+}
+
+function medStepAIBuildBoundedAssistantPayload(question, context, subject, history, options = {}) {
+  const payload = {
+    question: medStepAITruncateUtf8Bytes(question, 4500),
+    history,
+    context: medStepAITruncateUtf8Bytes(context, 8500),
+    subject: medStepAITruncateUtf8Bytes(subject, 300),
+    evidenceCoverage: options.evidenceCoverage || null,
+    mode: options.mode || "study",
+    page: options.page || ""
+  };
+  const encoder = new TextEncoder();
+  let size = encoder.encode(JSON.stringify(payload)).length;
+  // Leave a safety margin below the Worker-side 24,000-byte rejection limit.
+  while (size > 22000 && payload.context) {
+    payload.context = medStepAITruncateUtf8Bytes(payload.context, Math.max(0, encoder.encode(payload.context).length - 1000));
+    size = encoder.encode(JSON.stringify(payload)).length;
+  }
+  if (size > 22000) {
+    throw new Error("تعذّر تجهيز الطلب ضمن حد الحجم الآمن. قلّل تفاصيل التوجيه أو أعد المحاولة.");
+  }
+  return payload;
+}
+
+function medStepAISplitTextByUtf8Bytes(value, maxBytes = 8500) {
   const source = String(value || "");
   if (!source) return [];
   const encoder = new TextEncoder();
@@ -5128,7 +5157,7 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
     try {
       // Keep each UTF-8 request comfortably below the Worker body limit.
       // Long Arabic contexts are split by bytes, not JavaScript character count.
-      const contextParts = medStepAISplitTextByUtf8Bytes(context, 11000);
+      const contextParts = medStepAISplitTextByUtf8Bytes(context, 8500);
       let result;
       if (contextParts.length <= 1) {
         result = await medStepAICallAssistant(stageQuestion, contextParts[0] || "", subject, {
