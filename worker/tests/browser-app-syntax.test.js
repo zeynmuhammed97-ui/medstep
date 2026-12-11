@@ -12,7 +12,7 @@ test("browser application JavaScript parses without syntax errors", () => {
 test("page-range retrieval path bypasses semantic top-k retrieval and uses chunked task processing", () => {
   assert.match(appSource, /parsePageRange\?\.\(value\)/);
   assert.match(appSource, /if \(request\.pageRange\)/);
-  assert.match(appSource, /!request\.pageRange && !context/);
+  assert.match(appSource, /!request\.pageRange && !wantsFullLectureTasks && !context/);
   assert.match(appSource, /request\.tasks\.length > 1 \|\| Boolean\(pageRangeResult\)/);
   assert.match(appSource, /sourceNote: pageRangeResult/);
   assert.match(appSource, /wantsFullLectureTasks/);
