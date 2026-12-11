@@ -5182,7 +5182,7 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
   const sections = [];
   const seenBlocks = new Set();
   const pageNumbersIn = value => Array.from(new Set(
-    Array.from(String(value || "").matchAll(/— الصفحة\\s+(\\d+)\\s+—/gu), match => Number(match[1]))
+    Array.from(String(value || "").matchAll(/— الصفحة\s+(\d+)\s+—/gu), match => Number(match[1]))
       .filter(number => Number.isInteger(number) && number > 0)
   )).sort((a, b) => a - b);
   const processedPageSet = new Set();
