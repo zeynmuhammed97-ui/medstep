@@ -4879,9 +4879,13 @@ function medStepAIBuildLectureSummaryChunks(lecture, pages, maxBytes = 7800) {
     currentBytes = encoder.encode(header).length;
   }
   units.forEach(unit => {
-    const separatorBytes = current.length ? encoder.encode("\n\n").length : 0;
-    const additionBytes = encoder.encode(unit.text).length + separatorBytes;
-    if (current.length && currentBytes + additionBytes > maxBytes) flush();
+    let separatorBytes = current.length ? encoder.encode("\n\n").length : 0;
+    let additionBytes = encoder.encode(unit.text).length + separatorBytes;
+    if (current.length && currentBytes + additionBytes > maxBytes) {
+      flush();
+      separatorBytes = 0;
+      additionBytes = encoder.encode(unit.text).length;
+    }
     current.push(unit);
     currentBytes += additionBytes;
   });
@@ -5618,10 +5622,16 @@ async function medStepAISearchLecture(lectureId) {
             const storedSourceSize = Number(record?.sourceSize) || 0;
             const currentSourceSize = Number(item.sizeBytes) ||
               (Number(item.sizeKB) > 0 ? Number(item.sizeKB) * 1024 : 0);
-            const sourceChanged = Boolean(source && currentSourceSize > 0 &&
-              (!storedSourceSize || Math.abs(storedSourceSize - currentSourceSize) > 1024));
+            const sourceChanged = Boolean(source && currentSourceSize > 0 && (
+              !storedSourceSize ||
+              (Number(item.sizeBytes) > 0
+                ? storedSourceSize !== Number(item.sizeBytes)
+                : Math.abs(storedSourceSize - currentSourceSize) > 1024)
+            ));
+            // One-time refresh for older indexes that predate verified page-count metadata.
+            const legacyPageCount = Boolean(source && !Number(record?.sourcePageCount));
             const needsReindex = !record || Number(record.chunkCount || 0) < 1 ||
-              (sourceChanged && Number(record?.chunkCount || 0) > 0);
+              ((sourceChanged || legacyPageCount) && Number(record?.chunkCount || 0) > 0);
             if (needsReindex && typeof medStepAIAutoIndexLecture === "function" && source) {
               const indexingStartedAt = medStepAINow();
               const indexed = await medStepAIAutoIndexLecture(item);
