@@ -1023,7 +1023,7 @@ function renderLectureProgressStats() {
 function saveLecturesToStorage() {
   try {
     const savedLectures = lectures.map(lecture => {
-      const { sessionUrl, ...savedLecture } = lecture;
+      const { sessionUrl, _sourceFile, ...savedLecture } = lecture;
       return savedLecture;
     });
 
@@ -2633,7 +2633,15 @@ async function extractPdfText(event) {
 
 async function medStepAIAutoIndexLecture(lecture) {
   const id = String(lecture?.id || "");
-  const source = lecture && (lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl);
+  let savedSource = null;
+  try {
+    if (id && window.MedStepAIEngine?.getLectureSource) {
+      savedSource = await window.MedStepAIEngine.getLectureSource(id);
+    }
+  } catch (sourceReadError) {
+    console.warn("MedStep saved lecture source lookup failed:", sourceReadError);
+  }
+  const source = lecture && (lecture._sourceFile || savedSource?.blob || lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl);
   const isPdf = /pdf/i.test(String(lecture?.type || "")) || String(lecture?.name || "").toLowerCase().endsWith(".pdf");
   const status = document.getElementById("medstepAIAutoIndexStatus");
   if (!lecture || !id || !isPdf) {
@@ -2646,6 +2654,9 @@ async function medStepAIAutoIndexLecture(lecture) {
   }
   if (status) status.textContent = "جارٍ تجهيز «" + (lecture.name || "المحاضرة") + "» لنُوى تلقائياً…";
   try {
+    if (lecture?._sourceFile && window.MedStepAIEngine.saveLectureSource) {
+      await window.MedStepAIEngine.saveLectureSource(id, lecture._sourceFile);
+    }
     const result = await window.MedStepAIEngine.indexPdf(id, source, {
       name: lecture.name || "",
       subject: lecture.subject || "عام",
@@ -2706,6 +2717,7 @@ function handleLectureUpload(event) {
       sizeKB: Math.max(1, Math.round(file.size / 1024)),
       dataUrl: "",
       sessionUrl: objectUrl,
+      _sourceFile: file,
       openError: objectUrlError
     };
 
@@ -4787,6 +4799,8 @@ function medStepAIClassifyRequest(question) {
     if (formattingIndex >= 0) tasks.splice(formattingIndex, 1);
   }
   const pageRange = window.MedStepAIEngine?.parsePageRange?.(value) || null;
+  const reindex = /(?:اعد|اعاده|قم\s*ب)?\s*(?:فهرس|فهرسه|فهرسة)\s*(?:المحاضره|المحاضره\s*المحدده|المحاضرات)?/.test(normalized) &&
+    /(?:اعد|اعاده|فهرس|فهرسه)/.test(normalized);
   const organize = tasks.includes("organize");
   const explicitPageSelection = /(?:الصفحه|صفحه|الصفحات|صفحات)\s*(?:رقم\s*)?(?:\d+|الاولى|الاول|الثانيه|الثاني|الثالثه|الثالث|الرابعه|الرابع|الاخيره|المحدده|المعينه)/.test(normalized);
   const targetedScope = /(?:الفقره|المقطع|الجزء|هذا النص|النص التالي|الموضوع|موضوع|المصطلح|مصطلح|التعريف|تعريف|الفصل|الباب|المحاضره\s+(?:عن|حول))/.test(normalized) || explicitPageSelection;
@@ -4801,7 +4815,7 @@ function medStepAIClassifyRequest(question) {
     .replace(/[؟?!،,:؛.]+$/g, "")
     .trim();
   const scope = pageRange ? "page_range" : wholeLecture ? "whole_lecture" : targetedScope ? "selected_text" : "request";
-  return { tasks: tasks.length ? Array.from(new Set(tasks)) : (pageRange ? ["extract"] : ["answer"]), organize: organize, wholeLecture: wholeLecture, scope: scope, topic: cleanedTopic, pageRange: pageRange };
+  return { tasks: tasks.length ? Array.from(new Set(tasks)) : (pageRange ? ["extract"] : ["answer"]), organize: organize, wholeLecture: wholeLecture, scope: scope, topic: cleanedTopic, pageRange: pageRange, reindex: reindex };
 }
 
 async function medStepAIAddAssistantMessage(message, timing = null) {
@@ -5561,7 +5575,7 @@ async function medStepAISearchLecture(lectureId) {
   try {
     // Shared preflight: every command targeting one lecture must have a usable local index.
     // Run this before the local organizer and the general AI/retrieval paths alike.
-    if (id && window.MedStepAIEngine && typeof medStepAIAutoIndexLecture === "function") {
+    if (id && !request.reindex && window.MedStepAIEngine && typeof medStepAIAutoIndexLecture === "function") {
       const targetLecture = lectures.find(item => String(item.id) === String(id));
       if (targetLecture) {
         let needsIndex = false;
@@ -5599,6 +5613,47 @@ async function medStepAISearchLecture(lectureId) {
           }
         }
       }
+    }
+    if (request.reindex) {
+      if (selectedIds.length !== 1) {
+        await medStepAIAddAssistantMessage({
+          text: "لإعادة فهرسة المحاضرة، حدّد محاضرة واحدة فقط من قائمة المحاضرات ثم أعد الأمر."
+        });
+        return;
+      }
+      const lectureToReindex = lectures.find(item => String(item.id) === String(selectedIds[0]));
+      if (!lectureToReindex) {
+        await medStepAIAddAssistantMessage({ text: "لم أتمكن من تحديد المحاضرة المطلوبة لإعادة فهرستها." });
+        return;
+      }
+      medStepAISetThinkingState("يعيد استخراج وفهرسة صفحات ملف PDF الأصلي");
+      const reindexStartedAt = medStepAINow();
+      const reindexResult = await medStepAIAutoIndexLecture(lectureToReindex);
+      timing.indexingMs += medStepAINow() - reindexStartedAt;
+      if (!isCurrentRequest()) return;
+      if (reindexResult?.error || reindexResult?.skipped) {
+        await medStepAIAddAssistantMessage({
+          text: "لم تكتمل إعادة الفهرسة، ولم أعتمد الفهرس القديم على أنه محدث. " +
+            (reindexResult?.message || "ملف PDF الأصلي غير متاح أو تعذّر استخراجه.")
+        });
+        return;
+      }
+      const verifiedContent = await window.MedStepAIEngine.getLectureContent(lectureToReindex.id);
+      if (!isCurrentRequest()) return;
+      const requestedRange = request.pageRange;
+      const requestedPages = requestedRange
+        ? verifiedContent.pages.filter(page => page.pageNumber >= requestedRange.from && page.pageNumber <= requestedRange.to)
+        : verifiedContent.pages;
+      const emptyRequestedPages = requestedPages.filter(page => !String(page.text || "").trim()).map(page => page.pageNumber);
+      await medStepAIAddAssistantMessage({
+        text: "اكتملت إعادة فهرسة «" + (lectureToReindex.name || "المحاضرة") + "» من ملف PDF الأصلي، وتم التحقق من الفهرس المحفوظ.\n\n" +
+          "• صفحات الملف: " + verifiedContent.pageCount + "\n" +
+          "• الصفحات المطلوبة: " + (requestedRange ? requestedRange.from + "–" + requestedRange.to : "كامل المحاضرة") + "\n" +
+          "• الصفحات التي تحتوي نصاً: " + verifiedContent.pages.filter(page => String(page.text || "").trim()).length + "\n" +
+          "• المقاطع المحفوظة: " + verifiedContent.chunkCount +
+          (emptyRequestedPages.length ? "\n\n**تنبيه:** لم يُستخرج نص من الصفحات: " + emptyRequestedPages.join("، ") + "." : "\n\nتم التحقق من وجود نص في كل الصفحات المطلوبة.")
+      }, timing);
+      return;
     }
     if (localOrganize) {
       if (request.wholeLecture || !request.topic) {
