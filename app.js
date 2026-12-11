@@ -4135,7 +4135,7 @@ function medStepAICancelActiveRequest() {
   }
   medStepAISetThinkingState("");
 }
-const MEDSTEP_AI_ASSISTANT_URL = "https://medstep-quiz-test.zeynmuhammed97.workers.dev/assistant";
+const MEDSTEP_AI_ASSISTANT_URL = "https://medstep-quiz.zeynmuhammed97.workers.dev/assistant";
 
 let medStepAIMode = "guide";
 function medStepAIConversationKey(lectureId) {
