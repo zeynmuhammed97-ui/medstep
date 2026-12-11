@@ -151,6 +151,41 @@ async function handleDiagnosticRead(token, env) {
 }
 
 
+function extractAssistantText(result) {
+  const messageContent = result?.choices?.[0]?.message?.content;
+  if (typeof messageContent === "string") return messageContent.trim();
+  if (Array.isArray(messageContent)) {
+    return messageContent
+      .filter(part => part && (part.type === "text" || typeof part.text === "string"))
+      .map(part => String(part.text || ""))
+      .join("\\n")
+      .trim();
+  }
+  if (typeof result?.response === "string") return result.response.trim();
+  return "";
+}
+
+function getAssistantResponseDiagnostics(result) {
+  const choice = result?.choices?.[0];
+  const message = choice?.message;
+  const content = message?.content;
+  return {
+    topLevelKeys: result && typeof result === "object" ? Object.keys(result).slice(0, 20) : [],
+    choicesCount: Array.isArray(result?.choices) ? result.choices.length : null,
+    messageKeys: message && typeof message === "object" ? Object.keys(message).slice(0, 20) : [],
+    contentType: Array.isArray(content) ? "array" : typeof content,
+    contentLength: typeof content === "string" ? content.length :
+      Array.isArray(content) ? content.reduce((sum, part) => sum + String(part?.text || "").length, 0) : 0,
+    finishReason: choice?.finish_reason || null,
+    stopReason: choice?.stop_reason || result?.stop_reason || null,
+    usage: result?.usage ? {
+      promptTokens: result.usage.prompt_tokens ?? null,
+      completionTokens: result.usage.completion_tokens ?? null,
+      totalTokens: result.usage.total_tokens ?? null
+    } : null
+  };
+}
+
 async function handleAssistantRequest(request, env) {
   const declaredLength = Number(request.headers.get("Content-Length") || 0);
   if (declaredLength > 24000) {
@@ -180,8 +215,10 @@ async function handleAssistantRequest(request, env) {
       temperature: 0.25,
       chat_template_kwargs: { enable_thinking: false }
     });
-    const answer = String(result?.choices?.[0]?.message?.content || result?.response || "").trim();
+    const answer = extractAssistantText(result);
     if (!answer) {
+      // Log response metadata only. Never log the lecture text, prompt, or generated content.
+      console.warn("MedStep assistant returned empty content:", JSON.stringify(getAssistantResponseDiagnostics(result)));
       return json({ success: false, error: "لم تصل إجابة واضحة من المساعد. حاول بصياغة أخرى." }, 502);
     }
     return json({ success: true, answer: answer.slice(0, 12000) });
