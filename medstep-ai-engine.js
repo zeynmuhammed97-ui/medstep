@@ -419,7 +419,7 @@
               )
             : null;
           let text = String(layout && layout.text ? layout.text : extractPageText(content.items)).trim();
-          const needsOcr = text.replace(/\\s/g, "").length < 40;
+          const needsOcr = text.replace(/\s/g, "").length < 40;
 
           if (needsOcr) {
             if (!window.Tesseract || typeof window.Tesseract.createWorker !== "function") {
@@ -440,7 +440,7 @@
             const ocrText = String(recognized && recognized.data && recognized.data.text || "").trim();
             canvas.width = 0;
             canvas.height = 0;
-            if (ocrText.replace(/\\s/g, "").length > text.replace(/\\s/g, "").length) {
+            if (ocrText.replace(/\s/g, "").length > text.replace(/\s/g, "").length) {
               text = ocrText;
               ocrPages++;
             }
@@ -1305,8 +1305,8 @@
     });
     selected.sort(function (a, b) {
       if (a.pageNumber !== b.pageNumber) return a.pageNumber - b.pageNumber;
-      const ai = Number((a.chunkId.match(/:(\\d+)$/) || [])[1]);
-      const bi = Number((b.chunkId.match(/:(\\d+)$/) || [])[1]);
+      const ai = Number((a.chunkId.match(/:(\d+)$/) || [])[1]);
+      const bi = Number((b.chunkId.match(/:(\d+)$/) || [])[1]);
       return (Number.isFinite(ai) ? ai : 0) - (Number.isFinite(bi) ? bi : 0);
     });
     return {
