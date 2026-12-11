@@ -19,4 +19,6 @@ test("page-range retrieval path bypasses semantic top-k retrieval and uses chunk
   assert.match(appSource, /Boolean\(fullLectureTaskResult\)/);
   assert.match(appSource, /splitLectureContextByPages/);
   assert.match(appSource, /اربط كل معلومة برقم صفحتها/);
+  assert.match(appSource, /const sourceNote = message\.sourceNote/);
+  assert.match(appSource, /pageCount: fullLectureTaskResult/);
 });
