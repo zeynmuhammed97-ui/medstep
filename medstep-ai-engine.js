@@ -54,6 +54,31 @@
       .trim();
   }
 
+  function parsePageRange(value) {
+    const source = String(value || "").normalize("NFKC")
+      .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660))
+      .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x06f0))
+      .toLocaleLowerCase("ar")
+      .replace(/[إأآٱ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/[ًٌٍَُِّْـ]/g, "");
+    const pageWord = "(?:الصفحات|الصفحه|صفحات|صفحه)";
+    const patterns = [
+      new RegExp("من\\s*" + pageWord + "\\s*(\\d{1,4})\\s*(?:الى|حتى|لغاية|[-–—])\\s*(?:" + pageWord + "\\s*)?(\\d{1,4})", "u"),
+      new RegExp(pageWord + "\\s*(\\d{1,4})\\s*(?:الى|حتى|لغاية|[-–—])\\s*(\\d{1,4})", "u"),
+      new RegExp("من\\s*(\\d{1,4})\\s*(?:الى|حتى|لغاية|[-–—])\\s*(?:" + pageWord + "\\s*)?(\\d{1,4})", "u")
+    ];
+    for (const pattern of patterns) {
+      const match = source.match(pattern);
+      if (!match) continue;
+      const from = Number(match[1]);
+      const to = Number(match[2]);
+      if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from) return null;
+      return { from, to, count: to - from + 1 };
+    }
+    return null;
+  }
+
   function tokenize(value) {
     return normalizeText(value)
       .split(" ")
@@ -736,6 +761,15 @@
           chunkCount: (chunks || []).length,
           characterCount: fullText.length,
           pages: pages,
+          indexedPageNumbers: Array.from(byPage.entries())
+            .filter(function (entry) { return entry[1].length > 0; })
+            .map(function (entry) { return Number(entry[0]); })
+            .sort(function (a, b) { return a - b; }),
+          emptyPages: pages.filter(function (page) { return !String(page.text || "").trim(); })
+            .map(function (page) { return page.pageNumber; }),
+          pageChunkCounts: pages.map(function (page) {
+            return { pageNumber: page.pageNumber, chunkCount: page.chunkCount };
+          }),
           text: fullText
         });
       }
@@ -825,7 +859,7 @@
           return;
         }
 
-        const bulletMatch = line.match(/^(?:[-*+]\s+|[•●▪◦✓✔➢➤❖◆►]\s*|\\d+[.)]\s+|[أ-ي][.)]\s+)(.+)$/u);
+        const bulletMatch = line.match(/^(?:[-*+]\s+|[•●▪◦✓✔➢➤❖◆►]\s*|\d+[.)]\s+|[أ-ي][.)]\s+)(.+)$/u);
         if (pendingBullet || bulletMatch) {
           flushParagraph();
           const value = (bulletMatch ? bulletMatch[1] : line)
@@ -1367,6 +1401,7 @@
   window.MedStepAIEngine = Object.freeze({
     version: 1,
     normalizeText: normalizeText,
+    parsePageRange: parsePageRange,
     tokenize: tokenize,
     expandSemanticQuery: expandSemanticQuery,
     extractPdfPages: extractPdfPages,
