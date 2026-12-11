@@ -186,18 +186,51 @@ function getAssistantResponseDiagnostics(result) {
   };
 }
 
+async function readJsonBodyLimited(request, maxBytes) {
+  const reader = request.body?.getReader();
+  if (!reader) return { invalid: true };
+  const chunks = [];
+  let totalBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    totalBytes += value.byteLength;
+    if (totalBytes > maxBytes) {
+      try { await reader.cancel(); } catch {}
+      return { tooLarge: true };
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { body: JSON.parse(new TextDecoder().decode(bytes)) };
+  } catch {
+    return { invalid: true };
+  }
+}
+
 async function handleAssistantRequest(request, env) {
+  const maxBodyBytes = 24000;
   const declaredLength = Number(request.headers.get("Content-Length") || 0);
-  if (declaredLength > 24000) {
-    return json({ success: false, error: "الطلب أكبر من الحد المسموح. اختصر السؤال أو السياق." }, 413);
+  if (declaredLength > maxBodyBytes) {
+    return json({ success: false, error: "حجم الطلب أكبر من الحد الآمن. قُسّم المحتوى تلقائياً؛ أعد المحاولة." }, 413);
   }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch {
+  // Enforce the same limit while streaming, including requests without
+  // Content-Length. This prevents oversized bodies from bypassing the header check.
+  const parsed = await readJsonBodyLimited(request, maxBodyBytes);
+  if (parsed.tooLarge) {
+    return json({ success: false, error: "حجم الطلب أكبر من الحد الآمن. قُسّم المحتوى تلقائياً؛ أعد المحاولة." }, 413);
+  }
+  if (parsed.invalid) {
     return json({ success: false, error: "صيغة الطلب غير صالحة." }, 400);
   }
+  const body = parsed.body;
 
   const assistantInput = normalizeAssistantRequest(body);
   if (!assistantInput.question) {
