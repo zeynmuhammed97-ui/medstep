@@ -39,6 +39,19 @@ runInNewContext(engineSource, {
   indexedDB: fakeIndexedDB, IDBKeyRange: { only: value => value }, queueMicrotask
 });
 
+test("page-aware context splitting repeats page labels and preserves every source character", () => {
+  const source = "— الصفحة 9 —\n" + "أ".repeat(4500) +
+    "\n\n— الصفحة 10 —\n" + "ب".repeat(4500);
+  const chunks = browserWindow.MedStepAIEngine.splitLectureContextByPages(source, 3000);
+  assert.ok(chunks.length >= 4);
+  assert.ok(chunks.some(chunk => chunk.includes("— الصفحة 9 —")));
+  assert.ok(chunks.some(chunk => chunk.includes("متابعة الصفحة 9")));
+  assert.ok(chunks.some(chunk => chunk.includes("— الصفحة 10 —")));
+  assert.equal(chunks.join("").match(/أ/g)?.length || 0, 4500);
+  assert.equal(chunks.join("").match(/ب/g)?.length || 0, 4500);
+  assert.ok(chunks.every(chunk => new TextEncoder().encode(chunk).length <= 3000));
+});
+
 test("page range parser recognizes Arabic phrasing and Arabic-Indic digits", () => {
   const parse = browserWindow.MedStepAIEngine.parsePageRange;
   const first = parse("استخرج المصطلحات من الصفحات 9 إلى 36");
