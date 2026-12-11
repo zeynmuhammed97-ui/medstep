@@ -79,6 +79,79 @@
     return null;
   }
 
+  function splitLectureContextByPages(value, maxBytes) {
+    const source = String(value || "");
+    const limit = Math.max(1200, Math.floor(Number(maxBytes) || 8500));
+    const encoder = new TextEncoder();
+    const headerPattern = /(?:^|\\n\\n)— الصفحة (\\d+) —\\n/gu;
+    const matches = Array.from(source.matchAll(headerPattern));
+    if (!matches.length) {
+      const pieces = [];
+      let current = "";
+      let bytes = 0;
+      for (const character of source) {
+        const size = encoder.encode(character).length;
+        if (current && bytes + size > limit) {
+          pieces.push(current);
+          current = "";
+          bytes = 0;
+        }
+        current += character;
+        bytes += size;
+      }
+      if (current) pieces.push(current);
+      return pieces;
+    }
+
+    const pages = matches.map(function (match, index) {
+      const next = matches[index + 1];
+      return {
+        pageNumber: Number(match[1]),
+        text: source.slice(match.index + match[0].length, next ? next.index : source.length).trim()
+      };
+    });
+    const output = [];
+    let current = "";
+    let currentBytes = 0;
+    function flush() {
+      if (current) output.push(current);
+      current = "";
+      currentBytes = 0;
+    }
+
+    pages.forEach(function (page) {
+      const header = "— الصفحة " + page.pageNumber + " —\\n";
+      const continuation = "متابعة الصفحة " + page.pageNumber + " —\\n";
+      const content = page.text || "[لم يُستخرج نص من هذه الصفحة]";
+      const headerBytes = encoder.encode(header).length;
+      const continuationBytes = encoder.encode(continuation).length;
+      const contentLimit = Math.max(500, limit - Math.max(headerBytes, continuationBytes) - 8);
+      const parts = [];
+      let part = "";
+      let partBytes = 0;
+      for (const character of content) {
+        const size = encoder.encode(character).length;
+        if (part && partBytes + size > contentLimit) {
+          parts.push(part);
+          part = "";
+          partBytes = 0;
+        }
+        part += character;
+        partBytes += size;
+      }
+      if (part) parts.push(part);
+      parts.forEach(function (piece, index) {
+        const labelled = (index ? continuation : header) + piece;
+        const labelledBytes = encoder.encode(labelled).length;
+        if (current && currentBytes + labelledBytes + 2 > limit) flush();
+        current += (current ? "\\n\\n" : "") + labelled;
+        currentBytes += labelledBytes + (currentBytes ? 2 : 0);
+      });
+    });
+    flush();
+    return output;
+  }
+
   function tokenize(value) {
     return normalizeText(value)
       .split(" ")
@@ -1402,6 +1475,7 @@
     version: 1,
     normalizeText: normalizeText,
     parsePageRange: parsePageRange,
+    splitLectureContextByPages: splitLectureContextByPages,
     tokenize: tokenize,
     expandSemanticQuery: expandSemanticQuery,
     extractPdfPages: extractPdfPages,
