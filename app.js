@@ -5647,15 +5647,25 @@ async function medStepAISearchLecture(lectureId) {
         ? verifiedContent.pages.filter(page => page.pageNumber >= requestedRange.from && page.pageNumber <= requestedRange.to)
         : verifiedContent.pages;
       const emptyRequestedPages = requestedPages.filter(page => !String(page.text || "").trim()).map(page => page.pageNumber);
+      const missingRequestedPages = requestedRange
+        ? Array.from({ length: requestedRange.to - requestedRange.from + 1 }, (_, index) => requestedRange.from + index)
+            .filter(pageNumber => !requestedPages.some(page => Number(page.pageNumber) === pageNumber))
+        : [];
+      const rangeExceedsPdf = Boolean(requestedRange && requestedRange.to > Number(verifiedContent.pageCount || 0));
+      const coverageComplete = !rangeExceedsPdf && !missingRequestedPages.length &&
+        !emptyRequestedPages.length &&
+        (!requestedRange || requestedPages.length === requestedRange.to - requestedRange.from + 1);
       await medStepAIAddAssistantMessage({
-        text: "اكتملت إعادة فهرسة «" + (lectureToReindex.name || "المحاضرة") + "» من ملف PDF الأصلي، وتم التحقق من الفهرس المحفوظ.\n\n" +
-          "• صفحات الملف: " + verifiedContent.pageCount + "\n" +
+        text: "نتيجة إعادة فهرسة «" + (lectureToReindex.name || "المحاضرة") + "» من ملف PDF الأصلي:\n\n" +
+          "• صفحات الملف المسجلة: " + verifiedContent.pageCount + "\n" +
           "• الصفحات المطلوبة: " + (requestedRange ? requestedRange.from + "–" + requestedRange.to : "كامل المحاضرة") + "\n" +
-          "• الصفحات التي تحتوي نصاً: " + verifiedContent.pages.filter(page => String(page.text || "").trim()).length + "\n" +
+          "• الصفحات التي تحتوي نصاً: " + requestedPages.filter(page => String(page.text || "").trim()).length + " من " + requestedPages.length + "\n" +
           "• المقاطع المحفوظة: " + verifiedContent.chunkCount +
-          (emptyRequestedPages.length ? "\n\n**تنبيه:** لم يُستخرج نص من الصفحات: " + emptyRequestedPages.join("، ") + "." : "\n\nتم التحقق من وجود نص في كل الصفحات المطلوبة.")
-      }, timing);
-      return;
+          (rangeExceedsPdf ? "\n• النطاق يتجاوز آخر صفحة في الملف." : "") +
+          (missingRequestedPages.length ? "\n• صفحات غير موجودة في الفهرس: " + missingRequestedPages.join("، ") + "." : "") +
+          (emptyRequestedPages.length ? "\n• صفحات بلا نص مستخرج: " + emptyRequestedPages.join("، ") + "." : "") +
+          "\n\n" + (coverageComplete ? "اكتملت إعادة الفهرسة والتحقق من الصفحات المطلوبة." : "أُعيدت الفهرسة، لكن لا يمكن اعتماد النطاق على أنه مكتمل.")
+      }, timing);      return;
     }
     if (localOrganize) {
       if (request.wholeLecture || !request.topic) {
@@ -5765,16 +5775,20 @@ async function medStepAISearchLecture(lectureId) {
                   const rangePages = full.pages.filter(page => page.pageNumber >= from && page.pageNumber <= to);
                   const textPages = rangePages.filter(page => String(page.text || "").trim());
                   const emptyPages = rangePages.filter(page => !String(page.text || "").trim()).map(page => page.pageNumber);
-                  if (!textPages.length) {
+                  if (rangePages.length !== to - from + 1) {
+                    pageRangeError = "الفهرس لا يحتوي سجلاً لكل صفحات النطاق " + from + "–" + to + ". أعد فهرسة الملف قبل المتابعة.";
+                  } else if (emptyPages.length) {
+                    pageRangeError = "لم يكتمل استخراج النص من الصفحات " + emptyPages.join("، ") +
+                      " ضمن النطاق " + from + "–" + to + ". لم أرسل نطاقاً ناقصاً للتلخيص أو الشرح؛ أعد فهرسة الملف أو افحص الصفحات المذكورة.";
+                  } else if (!textPages.length) {
                     pageRangeError = "لم يُستخرج نص من أي صفحة ضمن النطاق " + from + "–" + to + ". أعد فحص استخراج PDF لهذه الصفحات.";
                   } else {
                     context = rangePages.map(page =>
-                      "— الصفحة " + page.pageNumber + " —\n" +
-                      (String(page.text || "").trim() || "[لم يُستخرج نص من هذه الصفحة]")
+                      "— الصفحة " + page.pageNumber + " —\n" + String(page.text || "").trim()
                     ).join("\n\n");
                     sourcePages = textPages.map(page => Number(page.pageNumber));
                     pageRangeResult = {
-                      from, to, requestedCount: rangePages.length,
+                      from, to, requestedCount: to - from + 1,
                       textPageCount: textPages.length, emptyPages
                     };
                     subject = rangeLecture.name || "المحاضرة المحددة";
@@ -5796,16 +5810,20 @@ async function medStepAISearchLecture(lectureId) {
                 const pages = Array.isArray(full.pages) ? full.pages : [];
                 const textPages = pages.filter(page => String(page.text || "").trim());
                 const emptyPages = pages.filter(page => !String(page.text || "").trim()).map(page => page.pageNumber);
+                const expectedPageCount = Number(full.pageCount) || pages.length;
                 if (!textPages.length) {
                   fullLectureTaskError = "لم يُستخرج نص قابل للمعالجة من المحاضرة المحددة. أعد فحص استخراج PDF وفهرسته.";
+                } else if (pages.length !== expectedPageCount || emptyPages.length) {
+                  fullLectureTaskError = "لا يمكن تنفيذ الطلب على المحاضرة كاملة لأن استخراج النص غير مكتمل. " +
+                    (emptyPages.length ? "الصفحات التي لم يُستخرج منها نص: " + emptyPages.join("، ") + ". " : "") +
+                    "المتاح نصياً " + textPages.length + " من " + expectedPageCount + " صفحة. أعد فهرسة الملف قبل المتابعة.";
                 } else {
                   context = pages.map(page =>
-                    "— الصفحة " + page.pageNumber + " —\n" +
-                    (String(page.text || "").trim() || "[لم يُستخرج نص من هذه الصفحة]")
+                    "— الصفحة " + page.pageNumber + " —\n" + String(page.text || "").trim()
                   ).join("\n\n");
                   sourcePages = textPages.map(page => Number(page.pageNumber));
                   fullLectureTaskResult = {
-                    pageCount: Number(full.pageCount) || pages.length,
+                    pageCount: expectedPageCount,
                     textPageCount: textPages.length,
                     emptyPages
                   };
