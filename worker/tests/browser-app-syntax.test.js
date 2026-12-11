@@ -1,0 +1,18 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Script } from "node:vm";
+
+const appSource = readFileSync(new URL("../../app.js", import.meta.url), "utf8");
+
+test("browser application JavaScript parses without syntax errors", () => {
+  assert.doesNotThrow(() => new Script(appSource, { filename: "app.js" }));
+});
+
+test("page-range retrieval path bypasses semantic top-k retrieval and uses chunked task processing", () => {
+  assert.match(appSource, /parsePageRange\?\.\(value\)/);
+  assert.match(appSource, /if \(request\.pageRange\)/);
+  assert.match(appSource, /!request\.pageRange && !context/);
+  assert.match(appSource, /request\.tasks\.length > 1 \|\| Boolean\(pageRangeResult\)/);
+  assert.match(appSource, /sourceNote: pageRangeResult/);
+});
