@@ -83,7 +83,7 @@
     const source = String(value || "");
     const limit = Math.max(1200, Math.floor(Number(maxBytes) || 8500));
     const encoder = new TextEncoder();
-    const headerPattern = /(?:^|\n\n)— الصفحة (\\d+) —\n/gu;
+    const headerPattern = /(?:^|\n\n)— الصفحة (\d+) —\n/gu;
     const matches = Array.from(source.matchAll(headerPattern));
     if (!matches.length) {
       const pieces = [];
