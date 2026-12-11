@@ -5025,7 +5025,7 @@ function medStepAIBuildBoundedAssistantPayload(question, context, subject, histo
   // Bound every field in UTF-8 bytes. The previous implementation only reduced
   // context, allowing history/coverage metadata to push the serialized body over
   // the Worker limit even when the lecture excerpt itself was small.
-  const maxPayloadBytes = 20000;
+  const maxPayloadBytes = 22000;
   const encoder = new TextEncoder();
   const truncate = (value, bytes) => medStepAITruncateUtf8Bytes(value, bytes);
   const rawCoverage = options.evidenceCoverage && typeof options.evidenceCoverage === "object"
@@ -5053,7 +5053,7 @@ function medStepAIBuildBoundedAssistantPayload(question, context, subject, histo
       role: item?.role === "assistant" ? "assistant" : "user",
       content: truncate(item?.content || "", 500)
     })).filter(item => item.content),
-    context: truncate(context, 9000),
+    // Keep the complete lecture chunk when possible; the Worker rejects bodies above 24 KB.\n    context: truncate(context, 17000),
     subject: truncate(subject, 200),
     evidenceCoverage,
     mode: truncate(options.mode || "study", 40),
@@ -5061,7 +5061,7 @@ function medStepAIBuildBoundedAssistantPayload(question, context, subject, histo
   };
 
   const sizeOf = () => encoder.encode(JSON.stringify(payload)).length;
-  // Keep a 4 KB margin below the Worker-side 24 KB rejection threshold.
+  // Keep a 2 KB margin below the Worker-side 24 KB rejection threshold.
   while (sizeOf() > maxPayloadBytes) {
     const contextBytes = encoder.encode(payload.context).length;
     if (contextBytes > 0) {
