@@ -4727,13 +4727,14 @@ function medStepAIRenderConversation() {
     else if (message.sourcePages?.length) sourceLabel = '<span>الصفحات ' + escapeHTML(message.sourcePages.join("، ")) + '</span>';
     else if (Number.isFinite(page) && page > 0) sourceLabel = '<span>من المحاضرة · الصفحة ' + page.toLocaleString("ar") + '</span>';
     const qualityNote = message.hasReplacementChars ? '<div class="medstep-ai-quality-note">بعض الأحرف غير واضحة في النص المستخرج من ملف PDF.</div>' : "";
+    const sourceNote = message.sourceNote ? '<small class="medstep-ai-chat-source-note">' + escapeHTML(message.sourceNote) + '</small>' : "";
     const organizationMeta = message.organized
       ? '<div class="medstep-ai-organization-meta">تنظيم بنيوي محلي · ' +
         Number(message.headingCount || 0).toLocaleString("ar") + ' عناوين · ' +
         Number(message.paragraphCount || 0).toLocaleString("ar") + ' فقرات · ' +
         Number(message.bulletCount || 0).toLocaleString("ar") + ' نقاط</div>'
       : "";
-    return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true"><img src="assets/medstep-ai-avatar.webp?v=20261208-avatar-real1" alt=""></div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">نُوى <span>المساعد الذكي</span></div>' + (sourceLabel ? '<div class="medstep-ai-chat-source">' + sourceLabel + '</div>' : '') + '<div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + medStepAIFormatExcerpt(message.text) + '</div>' + organizationMeta + qualityNote + (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "") + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
+    return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true"><img src="assets/medstep-ai-avatar.webp?v=20261208-avatar-real1" alt=""></div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">نُوى <span>المساعد الذكي</span></div>' + (sourceLabel || sourceNote ? '<div class="medstep-ai-chat-source">' + sourceLabel + sourceNote + '</div>' : '') + '<div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + medStepAIFormatExcerpt(message.text) + '</div>' + organizationMeta + qualityNote + (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "") + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
   }).join("");
   box.scrollTop = box.scrollHeight;
 }
@@ -5785,7 +5786,7 @@ async function medStepAISearchLecture(lectureId) {
       if (!isCurrentRequest()) return;
       await medStepAIAddAssistantMessage({
         text: answer, sourcePages, aiGenerated: true,
-        pageCount: pageRangeResult ? pageRangeResult.requestedCount : (fullLectureTaskResult ? fullLectureTaskResult.pageCount : 0),
+        pageCount: fullLectureTaskResult ? fullLectureTaskResult.pageCount : 0,
         sourceNote: pageRangeResult
           ? ("الصفحات " + pageRangeResult.from + "–" + pageRangeResult.to +
             " · نص مستخرج في " + pageRangeResult.textPageCount + " من " + pageRangeResult.requestedCount + " صفحات" +
