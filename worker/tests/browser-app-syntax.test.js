@@ -42,3 +42,10 @@ test("single-chunk full lecture summaries use original source text without a los
   assert.match(appSource, /لا تحذف أي عنصر من تعداد أو قائمة/);
   assert.match(appSource, /sourceNote: "نص مستخرج في " \+ summary\.textPageCount/);
 });
+
+test("Nuwa assistant preserves LaTeX expressions for safe KaTeX rendering", () => {
+  assert.match(appSource, /medstep-ai-math-source/);
+  assert.match(appSource, /window\.renderMathInElement/);
+  assert.match(appSource, /throwOnError: false/);
+  assert.match(appSource, /mathParts = String/);
+});
