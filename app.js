@@ -5053,7 +5053,8 @@ function medStepAIBuildBoundedAssistantPayload(question, context, subject, histo
       role: item?.role === "assistant" ? "assistant" : "user",
       content: truncate(item?.content || "", 500)
     })).filter(item => item.content),
-    // Keep the complete lecture chunk when possible; the Worker rejects bodies above 24 KB.\n    context: truncate(context, 17000),
+    // Allow larger Arabic chunks while staying below the Worker request limit.
+    context: truncate(context, 17000),
     subject: truncate(subject, 200),
     evidenceCoverage,
     mode: truncate(options.mode || "study", 40),
