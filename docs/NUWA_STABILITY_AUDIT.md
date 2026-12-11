@@ -120,3 +120,30 @@ This audit branch is isolated from `main`. No Cloudflare deployment is performed
 - A delayed response for a previously selected lecture cannot overwrite the active lecture's conversation.
 - Arabic/English mixed answers, headings, bullets, and emphasis render without white patches in light and dark themes.
 - No unrelated site feature regresses.
+
+## Page-range retrieval and complete extraction audit — 2026-12-11
+
+### Confirmed failure path
+- The browser classified page references as a targeted request, but the retrieval path still used semantic top-k search. This could return a handful of highly ranked chunks from unrelated/early pages instead of the requested page interval.
+- Whole-lecture extraction requests were not routed through the full-lecture chunk pipeline unless the task was a summary. A terminology-only extraction could therefore fall back to semantic retrieval.
+- Single-task extraction did not use the compound-task chunk orchestration, so a long context could be reduced by the bounded request builder instead of being processed end-to-end.
+- The browser and Worker task classifiers did not recognize some noun-form requests such as "المصطلحات والمعلومات المستخرجة" consistently.
+
+### Implemented on the isolated audit branch
+- Added Arabic page-range parsing for Western and Arabic-Indic digits, including phrases such as "من الصفحة 9 حتى الصفحة 36".
+- Explicit page ranges now read the indexed lecture pages directly, bypass semantic top-k retrieval, validate the selected lecture and page bounds, and record pages with no extracted text.
+- Whole-lecture extraction and other whole-lecture content tasks now load the full indexed page sequence and use chunked task execution. A single selected lecture is required to avoid silently combining unrelated sources.
+- Long extraction requests run at most two independent model calls concurrently; merge order remains deterministic.
+- Added page-aware UTF-8 chunking that repeats the page label when one page spans multiple chunks, so page provenance is not lost at chunk boundaries.
+- The assistant prompt now asks the model to retain page references, and the chat UI displays the actual page coverage note. A requested range is no longer mislabeled as the entire lecture.
+- Added indexed-page, empty-page, and per-page chunk-count metadata to the local lecture-content result.
+- Corrected malformed regular expressions affecting scanned-page detection, numbered-list recognition, and numeric chunk ordering.
+- Aligned browser and Worker extraction-intent recognition.
+- Updated cache-busting tokens for the browser app and local AI engine.
+
+### Regression coverage
+- Page-range parsing covers Arabic wording, Arabic-Indic digits, shorthand ranges, and reversed intervals.
+- Page-aware splitting verifies repeated page labels, source-character preservation, and the configured UTF-8 byte limit.
+- Context assembly verifies numeric chunk ordering within a page.
+- Browser application syntax and page-range/full-lecture routing checks are included in the Worker test suite.
+- The test Worker deployment workflow targets only `medstep-quiz-test`. No production Worker configuration or production deployment was intentionally changed by this audit.
