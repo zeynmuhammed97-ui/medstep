@@ -4803,7 +4803,7 @@ function medStepAIClassifyRequest(question) {
   const organize = tasks.includes("organize");
   const explicitPageSelection = /(?:الصفحه|صفحه|الصفحات|صفحات)\s*(?:رقم\s*)?(?:\d+|الاولى|الاول|الثانيه|الثاني|الثالثه|الثالث|الرابعه|الرابع|الاخيره|المحدده|المعينه)/.test(normalized);
   const targetedScope = /(?:الفقره|المقطع|الجزء|هذا النص|النص التالي|الموضوع|موضوع|المصطلح|مصطلح|التعريف|تعريف|الفصل|الباب|المحاضره\s+(?:عن|حول))/.test(normalized) || explicitPageSelection;
-  const wholeLecture = /(?:المحاضره كلها|المحاضره كامله|كامل المحاضره|كل المحاضره|المحاضره بالكامل|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized) ||
+  const wholeLecture = /(?:المحاضره(?:\\s+(?:المحدده|المعينه))?\\s*(?:كلها|كامله|بالكامل)|كامل المحاضره|كل المحاضره|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized) ||
     (/(?:المحاضره|محاضره)/.test(normalized) && !targetedScope);
   const cleanedTopic = value
     .replace(/^(?:من فضلك\s*)?(?:رتب|نظم|نسق|اعادة تنظيم|إعادة تنظيم|نظم لي|رتب لي|رتبلي|نظملي)\s*/i, "")
@@ -4813,7 +4813,7 @@ function medStepAIClassifyRequest(question) {
     .replace(/^ب(?=ال)/, "")
     .replace(/[؟?!،,:؛.]+$/g, "")
     .trim();
-  const scope = pageRange ? "page_range" : wholeLecture ? "whole_lecture" : targetedScope ? "selected_text" : "request";
+  const scope = wholeLecture ? "whole_lecture" : pageRange ? "page_range" : targetedScope ? "selected_text" : "request";
   return { tasks: tasks.length ? Array.from(new Set(tasks)) : (pageRange ? ["extract"] : ["answer"]), organize: organize, wholeLecture: wholeLecture, scope: scope, topic: cleanedTopic, pageRange: pageRange, reindex: reindex };
 }
 
