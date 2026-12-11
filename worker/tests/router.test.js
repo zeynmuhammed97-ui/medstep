@@ -210,6 +210,7 @@ test("adds explicit task intent to the model prompt", () => {
 test("distinguishes a whole-lecture request from a selected paragraph", async () => {
   const { classifyAssistantTasks } = await import("../src/assistant/router.js");
   assert.equal(classifyAssistantTasks("لخص المحاضرة كاملة").scope, "whole_lecture");
+  assert.equal(classifyAssistantTasks("لخص المحاضرة المحددة كاملة والصفحات 1، 2، 3، 4، 5، 6، 7، 8 من المحاضرات المحددة").scope, "whole_lecture");
   assert.equal(classifyAssistantTasks("لخص هذه الفقرة").scope, "selected_text");
 });
 
