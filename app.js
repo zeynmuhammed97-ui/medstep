@@ -2704,6 +2704,7 @@ function handleLectureUpload(event) {
       type: file.type || "application/pdf",
       subject: document.getElementById("lectureSubjectInput")?.value || "عام",
       sizeKB: Math.max(1, Math.round(file.size / 1024)),
+      sizeBytes: Number(file.size) || 0,
       dataUrl: "",
       sessionUrl: objectUrl,
       openError: objectUrlError
@@ -4843,13 +4844,18 @@ function medStepAISplitLongText(value, maxChars) {
   return parts;
 }
 
-function medStepAIBuildLectureSummaryChunks(lecture, pages, maxChars = 8500) {
+function medStepAIBuildLectureSummaryChunks(lecture, pages, maxBytes = 7800) {
+  const encoder = new TextEncoder();
+  const lectureName = medStepAITruncateUtf8Bytes(
+    String(lecture?.name || "محاضرة بلا عنوان"), 300
+  );
+  const header = "المحاضرة: " + lectureName + "\n";
   const units = [];
   (Array.isArray(pages) ? pages : []).forEach(page => {
     const pageNumber = Math.max(1, Number(page.pageNumber) || 1);
     const pageText = String(page.text || "").trim();
     if (!pageText) return;
-    medStepAISplitLongText(pageText, Math.max(1000, maxChars - 80)).forEach((part, partIndex) => {
+    medStepAISplitTextByUtf8Bytes(pageText, Math.max(1000, maxBytes - 400)).forEach((part, partIndex) => {
       units.push({
         pageNumber,
         partIndex: partIndex + 1,
@@ -4857,26 +4863,31 @@ function medStepAIBuildLectureSummaryChunks(lecture, pages, maxChars = 8500) {
       });
     });
   });
+
   const chunks = [];
   let current = [];
-  let currentLength = 0;
+  let currentBytes = encoder.encode(header).length;
   function flush() {
     if (!current.length) return;
     const pageNumbers = Array.from(new Set(current.map(item => item.pageNumber)));
     chunks.push({
       index: chunks.length + 1,
       pages: pageNumbers,
-      text: "المحاضرة: " + String(lecture?.name || "محاضرة بلا عنوان") + "\n" +
-        current.map(item => item.text).join("\n\n")
+      text: header + current.map(item => item.text).join("\n\n")
     });
     current = [];
-    currentLength = 0;
+    currentBytes = encoder.encode(header).length;
   }
   units.forEach(unit => {
-    const addition = unit.text.length + (current.length ? 2 : 0);
-    if (current.length && currentLength + addition > maxChars) flush();
+    let separatorBytes = current.length ? encoder.encode("\n\n").length : 0;
+    let additionBytes = encoder.encode(unit.text).length + separatorBytes;
+    if (current.length && currentBytes + additionBytes > maxBytes) {
+      flush();
+      separatorBytes = 0;
+      additionBytes = encoder.encode(unit.text).length;
+    }
     current.push(unit);
-    currentLength += unit.text.length + (current.length > 1 ? 2 : 0);
+    currentBytes += additionBytes;
   });
   flush();
   return chunks;
@@ -5377,7 +5388,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   const chunks = [];
   const totalPages = sources.reduce((sum, source) => sum + (Number(source.pageCount) || 0), 0);
   sources.forEach(source => {
-    medStepAIBuildLectureSummaryChunks(source, source.pages, 8500).forEach(chunk => {
+    medStepAIBuildLectureSummaryChunks(source, source.pages, 7800).forEach(chunk => {
       chunks.push({
         ...chunk,
         lectureName: source.name || "محاضرة بلا عنوان",
@@ -5606,16 +5617,27 @@ async function medStepAISearchLecture(lectureId) {
           for (const row of lectureStatusRows) {
             const item = row.item;
             let record = row.record;
-            // Repair missing/empty local indexes automatically when the PDF is still available.
-            if ((!record || Number(record.chunkCount || 0) < 1) && typeof medStepAIAutoIndexLecture === "function") {
-              const source = item.sessionUrl || sessionLectureUrls.get(String(item.id)) || item.dataUrl;
-              if (source) {
-                const indexingStartedAt = medStepAINow();
-                const indexed = await medStepAIAutoIndexLecture(item);
-                timing.indexingMs += medStepAINow() - indexingStartedAt;
-                if (!isCurrentRequest()) return;
-                if (!indexed?.error && !indexed?.skipped) record = await window.MedStepAIEngine.getLectureStatus(item.id);
-              }
+            // Repair missing, empty, or stale local indexes automatically when the PDF is available.
+            const source = item.sessionUrl || sessionLectureUrls.get(String(item.id)) || item.dataUrl;
+            const storedSourceSize = Number(record?.sourceSize) || 0;
+            const currentSourceSize = Number(item.sizeBytes) ||
+              (Number(item.sizeKB) > 0 ? Number(item.sizeKB) * 1024 : 0);
+            const sourceChanged = Boolean(source && currentSourceSize > 0 && (
+              !storedSourceSize ||
+              (Number(item.sizeBytes) > 0
+                ? storedSourceSize !== Number(item.sizeBytes)
+                : Math.abs(storedSourceSize - currentSourceSize) > 1024)
+            ));
+            // One-time refresh for older indexes that predate verified page-count metadata.
+            const legacyPageCount = Boolean(source && !Number(record?.sourcePageCount));
+            const needsReindex = !record || Number(record.chunkCount || 0) < 1 ||
+              ((sourceChanged || legacyPageCount) && Number(record?.chunkCount || 0) > 0);
+            if (needsReindex && typeof medStepAIAutoIndexLecture === "function" && source) {
+              const indexingStartedAt = medStepAINow();
+              const indexed = await medStepAIAutoIndexLecture(item);
+              timing.indexingMs += medStepAINow() - indexingStartedAt;
+              if (!isCurrentRequest()) return;
+              if (!indexed?.error && !indexed?.skipped) record = await window.MedStepAIEngine.getLectureStatus(item.id);
             }
             // Older indexes remain searchable; engineVersion alone must not hide valid stored chunks.
             if (record && Number(record.chunkCount || 0) > 0) eligibleLectures.push(item);

@@ -635,7 +635,7 @@
     return true;
   }
 
-  async function indexExtractedPages(lectureId, pages, metadata, sourceSize) {
+  async function indexExtractedPages(lectureId, pages, metadata, sourceSize, sourcePageCount) {
     const id = String(lectureId || "").trim();
     if (!id) throw new Error("معرّف المحاضرة غير صالح.");
     const safePages = (Array.isArray(pages) ? pages : []).map(function (page, index) {
@@ -645,7 +645,17 @@
       };
     });
     const characterCount = safePages.reduce(function (sum, page) { return sum + page.text.length; }, 0);
+    const indexedPageCount = Math.max(safePages.length, Math.floor(Number(sourcePageCount) || 0));
     if (!safePages.length || !characterCount) throw new Error("لا يوجد نص صالح للفهرسة بعد المراجعة.");
+    if (sourcePageCount && safePages.length !== Number(sourcePageCount)) {
+      throw new Error("عدد الصفحات المستخرجة لا يطابق عدد صفحات ملف PDF؛ أُوقفت الفهرسة لتجنب اعتماد فهرس ناقص.");
+    }
+    const pageNumbers = new Set(safePages.map(function (page) { return page.pageNumber; }));
+    for (let pageNumber = 1; pageNumber <= indexedPageCount; pageNumber++) {
+      if (!pageNumbers.has(pageNumber)) {
+        throw new Error("تعذّر التحقق من الصفحة " + pageNumber + " ضمن النص المستخرج؛ أُوقفت الفهرسة لتجنب فقدانها.");
+      }
+    }
 
     const allChunks = [];
     safePages.forEach(function (page) {
@@ -670,7 +680,8 @@
           lectureId: id,
           name: String((metadata && metadata.name) || ""),
           subject: String((metadata && metadata.subject) || ""),
-          pageCount: safePages.length,
+          pageCount: indexedPageCount,
+          sourcePageCount: indexedPageCount,
           chunkCount: allChunks.length,
           characterCount: characterCount,
           sourceName: String((metadata && metadata.sourceName) || ""),
@@ -684,7 +695,8 @@
     await transactionDone(transaction);
     return {
       lectureId: id,
-      pageCount: safePages.length,
+      pageCount: indexedPageCount,
+      sourcePageCount: indexedPageCount,
       chunkCount: allChunks.length,
       characterCount: characterCount,
       indexedAt: new Date().toISOString()
@@ -699,8 +711,15 @@
     const id = String(lectureId || "").trim();
     if (!id) throw new Error("معرّف المحاضرة غير صالح.");
     const extraction = await extractPdfPages(source, options);
-    const result = await indexExtractedPages(id, extraction.pages, metadata, extraction.sourceSize);
+    if (!Number.isInteger(extraction.pageCount) || extraction.pageCount < 1 ||
+        !Array.isArray(extraction.pages) || extraction.pages.length !== extraction.pageCount) {
+      throw new Error("عدد صفحات PDF لا يطابق الصفحات المستخرجة؛ لم يتم اعتماد فهرس غير مكتمل.");
+    }
+    const result = await indexExtractedPages(
+      id, extraction.pages, metadata, extraction.sourceSize, extraction.pageCount
+    );
     result.ocrPages = extraction.ocrPages;
+    result.sourcePageCount = extraction.pageCount;
     return result;
   }
 
