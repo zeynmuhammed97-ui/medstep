@@ -36,7 +36,7 @@ const fakeIndexedDB = {
 browserWindow.indexedDB = fakeIndexedDB;
 runInNewContext(engineSource, {
   window: browserWindow, console, Map, Set, Math, String, Number, Array, Object, RegExp,
-  indexedDB: fakeIndexedDB, IDBKeyRange: { only: value => value }, queueMicrotask
+  indexedDB: fakeIndexedDB, IDBKeyRange: { only: value => value }, queueMicrotask, TextEncoder
 });
 
 test("page-aware context splitting repeats page labels and preserves every source character", () => {
