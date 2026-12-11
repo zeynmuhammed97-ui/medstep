@@ -5194,6 +5194,7 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
       stage.directive ? "توجيه الطالب الخاص بهذه المهمة: " + stage.directive : "",
       countInstruction,
       "استخدم نص المحاضرة المرفق دليلاً. لا تعِد شرح الفكرة الرئيسية أو أي قسم آخر إلا إذا كان ذلك هو المطلوب في هذه المرحلة.",
+      "عند توفر أرقام صفحات في السياق، اربط كل معلومة برقم صفحتها. قد يحتوي المقطع على متابعة لصفحة سابقة؛ لا تفصلها عن رقم الصفحة المرفق بها.",
       "في المعلومات الطبية، تجنب الأحكام المطلقة والتعميمات غير المدعومة، وميّز بين الحقائق العلمية وتفاصيل البروتوكول أو اختلاف المراجع.",
       "أعد محتوى هذه المهمة فقط، دون مقدمة أو خاتمة أو عناوين لأقسام أخرى. لا تذكر أنك تنفذ مراحل."
     ].filter(Boolean).join("\n\n");
@@ -5201,7 +5202,9 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
     try {
       // Keep each UTF-8 request comfortably below the Worker body limit.
       // Long Arabic contexts are split by bytes, not JavaScript character count.
-      const contextParts = medStepAISplitTextByUtf8Bytes(context, 8500);
+      const contextParts = window.MedStepAIEngine?.splitLectureContextByPages
+        ? window.MedStepAIEngine.splitLectureContextByPages(context, 8500)
+        : medStepAISplitTextByUtf8Bytes(context, 8500);
       let result;
       if (contextParts.length <= 1) {
         result = await medStepAICallAssistant(stageQuestion, contextParts[0] || "", subject, {
