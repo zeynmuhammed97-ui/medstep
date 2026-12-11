@@ -5665,7 +5665,8 @@ async function medStepAISearchLecture(lectureId) {
           (missingRequestedPages.length ? "\n• صفحات غير موجودة في الفهرس: " + missingRequestedPages.join("، ") + "." : "") +
           (emptyRequestedPages.length ? "\n• صفحات بلا نص مستخرج: " + emptyRequestedPages.join("، ") + "." : "") +
           "\n\n" + (coverageComplete ? "اكتملت إعادة الفهرسة والتحقق من الصفحات المطلوبة." : "أُعيدت الفهرسة، لكن لا يمكن اعتماد النطاق على أنه مكتمل.")
-      }, timing);      return;
+      }, timing);
+      return;
     }
     if (localOrganize) {
       if (request.wholeLecture || !request.topic) {
