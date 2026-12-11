@@ -4659,15 +4659,19 @@ function medStepAIFormatInlineText(value) {
 }
 
 function medStepAIFormatInlineTextPlain(value) {
-  // Keep each contiguous Latin phrase inside one LTR isolation context.
-  // Wrapping individual English words can let the surrounding RTL paragraph
-  // reorder spaces and punctuation between adjacent medical terms.
-  const parts = String(value || "").split(/([A-Za-z0-9][A-Za-z0-9_.+/%-]*(?:\s+[A-Za-z0-9][A-Za-z0-9_.+/%-]*)*|[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+)/g);
-  return parts.map(part => {
-    if (/^[A-Za-z0-9][A-Za-z0-9_.+/%-]*(?:\s+[A-Za-z0-9][A-Za-z0-9_.+/%-]*)*$/.test(part) || /^[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+$/.test(part)) {
-      return '<bdi dir="ltr" class="medstep-ai-inline-ltr">' + escapeHTML(part) + '</bdi>';
+  // Keep LaTeX delimiters and their contents in one text node for KaTeX.
+  const mathParts = String(value || "").split(/(\$\$[\s\S]+?\$\$|\$(?!\$)[^\n$]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\))/g);
+  return mathParts.map(part => {
+    if (/^(?:\$\$[\s\S]+\$\$|\$(?!\$)[^\n$]+\$|\\\[[\s\S]+\\\]|\\\([\s\S]+\\\))$/.test(part)) {
+      return '<span dir="ltr" class="medstep-ai-math-source">' + escapeHTML(part) + '</span>';
     }
-    return escapeHTML(part);
+    const parts = part.split(/([A-Za-z0-9][A-Za-z0-9_.+/%-]*(?:\s+[A-Za-z0-9][A-Za-z0-9_.+/%-]*)*|[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+)/g);
+    return parts.map(token => {
+      if (/^[A-Za-z0-9][A-Za-z0-9_.+/%-]*(?:\s+[A-Za-z0-9][A-Za-z0-9_.+/%-]*)*$/.test(token) || /^[α-ωΑ-ΩβΒγΓδΔμΜπΠ]+$/.test(token)) {
+        return '<bdi dir="ltr" class="medstep-ai-inline-ltr">' + escapeHTML(token) + '</bdi>';
+      }
+      return escapeHTML(token);
+    }).join("");
   }).join("");
 }
 
@@ -4748,6 +4752,28 @@ function medStepAIRenderConversation() {
       : "";
     return '<article class="medstep-ai-chat-row is-assistant"><div class="medstep-ai-chat-avatar" aria-hidden="true"><img src="assets/medstep-ai-avatar.webp?v=20261208-avatar-real1" alt=""></div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">نُوى <span>المساعد الذكي</span></div>' + (sourceLabel || sourceNote ? '<div class="medstep-ai-chat-source">' + sourceLabel + sourceNote + '</div>' : '') + '<div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + medStepAIFormatExcerpt(message.text) + '</div>' + organizationMeta + qualityNote + (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "") + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
   }).join("");
+  if (window.renderMathInElement) {
+    box.querySelectorAll(".medstep-ai-math-source").forEach(node => {
+      if (node.dataset.mathRendered === "true") return;
+      try {
+        window.renderMathInElement(node, {
+          delimiters: [
+            { left: "$", right: "$", display: true },
+            { left: "$", right: "$", display: false },
+            { left: "\\[", right: "\\]", display: true },
+            { left: "\\(", right: "\\)", display: false }
+          ],
+          throwOnError: false,
+          strict: "ignore",
+          trust: false,
+          ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"]
+        });
+        node.dataset.mathRendered = "true";
+      } catch (error) {
+        node.classList.add("is-math-fallback");
+      }
+    });
+  }
   box.scrollTop = box.scrollHeight;
 }
 
