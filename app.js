@@ -5851,7 +5851,7 @@ async function medStepAISearchLecture(lectureId) {
             (compoundResult?.coverage ? " · عولجت فعلياً: " + compoundResult.coverage.processedPages.length + " صفحة (" + (compoundResult.coverage.processedPages.join("، ") || "لا شيء") + ")" +
               (compoundResult.coverage.failedPages.length ? " · فشل في صفحات: " + compoundResult.coverage.failedPages.join("، ") : "") +
               " · الأجزاء: " + compoundResult.coverage.completedParts + "/" + compoundResult.coverage.totalParts +
-              " · الدمج النهائي: " + (compoundResult.coverage.mergeCompleted ? "نجح" : "لم يكتمل") : " · لا يتوفر سجل تنفيذ تفصيلي")
+              " · الدمج النهائي: " + (compoundResult.coverage.mergeCompleted ? "نجح" : "لم يكتمل") : " · لا يتوفر سجل تنفيذ تفصيلي"))
           : fullLectureTaskResult
             ? ("المحاضرة كاملة · نص مستخرج في " + fullLectureTaskResult.textPageCount + " من " + fullLectureTaskResult.pageCount + " صفحات" +
               (fullLectureTaskResult.emptyPages.length ? " · بلا نص: " + fullLectureTaskResult.emptyPages.join("، ") : ""))
