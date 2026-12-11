@@ -5473,52 +5473,40 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     throw new Error("تعذّر تلخيص أي جزء من المحاضرة. لم أعرض ملخصاً ناقصاً على أنه كامل.");
   }
 
-  let currentNotes = notes;
-  let reductionPass = 0;
-  while (currentNotes.length > 1 || currentNotes.some(note => note.length > 8500)) {
-    if (reductionPass >= 6) throw new Error("المحاضرة طويلة جداً لتعذر دمج كل الأجزاء ضمن حدود الخدمة. لم يتم حذف الأجزاء بصمت؛ جرّب تلخيص كل محاضرة على حدة.");
-    const batches = medStepAIBuildNoteBatches(currentNotes, 8500);
-    const reduced = [];
-    for (let index = 0; index < batches.length; index++) {
-      if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
-      medStepAISetThinkingState("يدمج الملاحظات " + (index + 1) + " من " + batches.length);
-      const reduceQuestion = [
-        "ادمج الملاحظات المرحلية التالية في ملاحظات دراسية موحدة للمرحلة التالية.",
-        "لا تُسقط معلومة فريدة أو تعريفاً أو استثناءً أو رقماً أو علاقة سببية. احذف التكرار فقط، واحتفظ بأسماء المحاضرات وأرقام الصفحات.",
-        "هذه ليست الإجابة النهائية بعد؛ أعد ملاحظات منظمة شاملة ومكثفة."
-      ].join("\n");
-      reduced.push(await medStepAICallAssistant(reduceQuestion, batches[index], subject, { timing, signal }));
-      if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
-    }
-    if (reduced.length === currentNotes.length && reduced.every((note, index) => note.length >= currentNotes[index].length)) {
-      throw new Error("تعذّر ضغط ملاحظات المحاضرة دون فقدان محتواها. لم يتم اقتطاع النص.");
-    }
-    currentNotes = reduced;
-    reductionPass++;
+  // Keep each source-grounded chunk summary intact. Re-summarizing the notes
+  // through multiple reduction passes can silently discard topics and details.
+  // Assemble the completed chunk summaries in source order without another model call.
+  if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
+
+  const coverageItems = [];
+  if (failures.length) {
+    coverageItems.push(
+      "أجزاء تعذّرت معالجتها: " +
+      failures.map(item => item.lectureName + " (الصفحات " + item.pages.join("، ") + ")").join("؛ ")
+    );
+  }
+  if (pagesWithoutText.length) {
+    coverageItems.push(
+      "صفحات لا يتوفر لها نص مستخرج: " +
+      pagesWithoutText.map(item => item.lectureName + "، صفحة " + item.pageNumber).join("؛ ")
+    );
   }
 
-  if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
-  medStepAISetThinkingState("يصوغ الإجابة النهائية");
-  const coverageItems = [];
-  if (failures.length) coverageItems.push("أجزاء تعذّرت معالجتها: " + failures.map(item => item.lectureName + " (الصفحات " + item.pages.join("، ") + ")").join("؛ "));
-  if (pagesWithoutText.length) coverageItems.push("صفحات لا يتوفر لها نص مستخرج: " + pagesWithoutText.map(item => item.lectureName + "، صفحة " + item.pageNumber).join("؛ "));
-  const coverageNote = coverageItems.length
-    ? "\n\nملاحظة تغطية: " + coverageItems.join(". ") + ". اذكر بوضوح أن التغطية جزئية ولا تستنتج محتوى هذه الصفحات."
-    : "";
-  const finalQuestion = [
-    "أجب عن طلب الطالب الأصلي اعتماداً على الملاحظات المرحلية التالية التي تغطي أجزاء المحاضرة بترتيبها.",
-    "أخرج إجابة نهائية واحدة فقط وفق طلب الطالب الأصلي. إذا كان الطلب تلخيصاً، فادمج كل الملاحظات في ملخص واحد بعناوين فرعية، واحذف التكرار بين الأجزاء. لا تنشئ ملخصات أو قوائم معلومات أو أقسام تنظيم منفصلة ومتكررة. اختم بنقاط مراجعة قصيرة لا تعيد صياغة فقرات الملخص. احتفظ بالتفاصيل العلمية المهمة وأرقام الصفحات.",
-    failures.length ? "تنبيه: لم تنجح معالجة بعض الأجزاء. اذكر الصفحات المفقودة بوضوح ولا تملأ فجواتها بالتخمين." : "تمت معالجة جميع أجزاء النص المفهرس؛ لا تختصر الإجابة إلى فقرة عامة.",
-    "طلب الطالب الأصلي: " + question
-  ].join("\n\n");
-  const answer = await medStepAICallAssistant(finalQuestion, currentNotes[0] + coverageNote, subject, { timing, signal });
-  if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
+  const assembledSections = notes.map(note => note.trim()).filter(Boolean);
+  let answer = assembledSections.join("\n\n---\n\n");
+  if (coverageItems.length) {
+    answer += "\n\n**ملاحظة التغطية:** " + coverageItems.join(". ") +
+      ". التلخيص جزئي؛ لم يتم استنتاج محتوى الأجزاء أو الصفحات غير المتاحة.";
+  } else {
+    answer += "\n\n**التغطية:** تمت معالجة جميع أجزاء النص المستخرج من المحاضرة.";
+  }
+
   return {
-    answer: answer + (failures.length || pagesWithoutText.length ? "\n\n**ملاحظة التغطية:** تعذّرت معالجة " + failures.length + " أجزاء، كما لا يتوفر نص مستخرج لـ " + pagesWithoutText.length + " صفحات؛ لذلك فهذا ناتج جزئي وليس تلخيصاً كاملاً." : ""),
+    answer,
     pageCount: totalPages,
     textPageCount,
     chunkCount: chunks.length + pagesWithoutText.length,
-    completedChunks: chunks.length - failures.length,
+    completedChunks: notes.length,
     failedChunks: failures.length + pagesWithoutText.length
   };
 }
