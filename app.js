@@ -4773,7 +4773,7 @@ function medStepAIClassifyRequest(question) {
   // A plain summary is one task. Do not split it into extraction/organization
   // just because the student asks for key points or a well-organized answer.
   if (tasks.includes("summarize")) {
-    const asksForAnotherTask = /(?:و|ثم|بالاضافه الى|كذلك)\s*(?:استخرج|استخراج|حدد|اذكر|عدد|رتب|نظم|نسق|قارن|اشرح|ترجم|انشئ|اعمل|ضع)\b/.test(normalized);
+    const asksForAnotherTask = /(?:و|ثم|بالاضافه الى|كذلك)\s*(?:استخرج|استخراج|حدد|اذكر|عدد|رتب|نظم|نسق|قارن|اشرح|ترجم|انشئ|اعمل|ضع)(?:\s|$)/.test(normalized);
     if (!asksForAnotherTask) {
       tasks.splice(0, tasks.length, "summarize");
     }
