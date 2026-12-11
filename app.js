@@ -5713,7 +5713,16 @@ async function medStepAISearchLecture(lectureId) {
             let record = row.record;
             // Repair missing/empty local indexes automatically when the PDF is still available.
             if ((!record || Number(record.chunkCount || 0) < 1) && typeof medStepAIAutoIndexLecture === "function") {
-              const source = item.sessionUrl || sessionLectureUrls.get(String(item.id)) || item.dataUrl;
+              let savedSource = null;
+              try {
+                if (window.MedStepAIEngine.getLectureSource) {
+                  savedSource = await window.MedStepAIEngine.getLectureSource(item.id);
+                }
+              } catch (sourceReadError) {
+                console.warn("MedStep lecture source recovery failed:", sourceReadError);
+              }
+              const source = item._sourceFile || savedSource?.blob || item.sessionUrl ||
+                sessionLectureUrls.get(String(item.id)) || item.dataUrl;
               if (source) {
                 const indexingStartedAt = medStepAINow();
                 const indexed = await medStepAIAutoIndexLecture(item);
