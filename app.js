@@ -5716,14 +5716,22 @@ async function medStepAISearchLecture(lectureId) {
               ? eligibleLectures.filter(item => selectedIds.includes(String(item.id)))
               : eligibleLectures;
             for (const source of summarySources) {
-              let full = await window.MedStepAIEngine.getLectureContent(source.id);
+              // Reading may throw when metadata exists but its page/chunk index is incomplete.
+              // Keep that failure recoverable so the original PDF can be indexed again.
+              let full = null;
+              let readError = null;
+              try {
+                full = await window.MedStepAIEngine.getLectureContent(source.id);
+              } catch (error) {
+                readError = error;
+              }
               if (!isCurrentRequest()) return;
               let allPages = Array.isArray(full?.pages) ? full.pages : [];
               let pages = allPages.filter(page => String(page.text || "").trim());
 
-              // A metadata row or stale chunk count is not proof that usable lecture text exists.
-              // Repair an empty/corrupt local index from the original PDF before giving up.
-              if (!pages.length) {
+              // A metadata row or stale chunk count is not proof of usable lecture text.
+              // Repair an empty or unreadable local index from the original PDF before giving up.
+              if (!full || !pages.length) {
                 const lectureRecord = lectures.find(item => String(item.id) === String(source.id));
                 const pdfSource = lectureRecord &&
                   (lectureRecord.sessionUrl || sessionLectureUrls.get(String(lectureRecord.id)) || lectureRecord.dataUrl);
@@ -5733,10 +5741,18 @@ async function medStepAISearchLecture(lectureId) {
                   timing.indexingMs += medStepAINow() - indexingStartedAt;
                   if (!isCurrentRequest()) return;
                   if (!repaired?.error && !repaired?.skipped) {
-                    full = await window.MedStepAIEngine.getLectureContent(source.id);
-                    if (!isCurrentRequest()) return;
-                    allPages = Array.isArray(full?.pages) ? full.pages : [];
-                    pages = allPages.filter(page => String(page.text || "").trim());
+                    try {
+                      full = await window.MedStepAIEngine.getLectureContent(source.id);
+                      if (!isCurrentRequest()) return;
+                      allPages = Array.isArray(full?.pages) ? full.pages : [];
+                      pages = allPages.filter(page => String(page.text || "").trim());
+                      readError = null;
+                    } catch (error) {
+                      readError = error;
+                      full = null;
+                      allPages = [];
+                      pages = [];
+                    }
                   }
                 }
               }
