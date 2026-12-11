@@ -39,6 +39,36 @@ runInNewContext(engineSource, {
   indexedDB: fakeIndexedDB, IDBKeyRange: { only: value => value }, queueMicrotask
 });
 
+test("page range parser recognizes Arabic phrasing and Arabic-Indic digits", () => {
+  const parse = browserWindow.MedStepAIEngine.parsePageRange;
+  const first = parse("استخرج المصطلحات من الصفحات 9 إلى 36");
+  assert.equal(first.from, 9);
+  assert.equal(first.to, 36);
+  assert.equal(first.count, 28);
+
+  const second = parse("تابع من الصفحة ٩ حتى الصفحة ٣٦");
+  assert.equal(second.from, 9);
+  assert.equal(second.to, 36);
+
+  const third = parse("من 9-36");
+  assert.equal(third.from, 9);
+  assert.equal(third.to, 36);
+
+  assert.equal(parse("من الصفحة 12 إلى الصفحة 4"), null);
+  assert.equal(parse("اشرح مفهوم التهوية"), null);
+});
+
+test("context assembly restores numeric chunk order within the same page", () => {
+  const assembled = browserWindow.MedStepAIEngine.assembleLectureContext([
+    { chunkId: "lecture:3:10", pageNumber: 3, text: "الجزء العاشر", relevanceScore: 0.8 },
+    { chunkId: "lecture:3:2", pageNumber: 3, text: "الجزء الثاني", relevanceScore: 0.8 }
+  ]);
+  assert.deepEqual(Array.from(assembled.selected, item => item.chunkId), [
+    "lecture:3:2", "lecture:3:10"
+  ]);
+  assert.ok(assembled.context.indexOf("الجزء الثاني") < assembled.context.indexOf("الجزء العاشر"));
+});
+
 test("offline medical concept expansion links Arabic terms with English equivalents", () => {
   const result = browserWindow.MedStepAIEngine.expandSemanticQuery("أعراض احتشاء عضلة القلب");
   const terms = result.terms.map(item => item.term);
