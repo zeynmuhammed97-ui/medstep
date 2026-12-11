@@ -5181,6 +5181,19 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
     .sort((a, b) => a.position - b.position);
   const sections = [];
   const seenBlocks = new Set();
+  const pageNumbersIn = value => Array.from(new Set(
+    Array.from(String(value || "").matchAll(/— الصفحة\\s+(\\d+)\\s+—/gu), match => Number(match[1]))
+      .filter(number => Number.isInteger(number) && number > 0)
+  )).sort((a, b) => a - b);
+  const processedPageSet = new Set();
+  const failedPageSet = new Set();
+  const executionCoverage = {
+    requestedPages: pageNumbersIn(context),
+    totalParts: 0,
+    completedParts: 0,
+    failedParts: 0,
+    mergeCompleted: false
+  };
 
   for (let index = 0; index < stages.length; index++) {
     if (options.signal?.aborted) throw new DOMException("تم إلغاء الطلب بعد تغيير المحادثة.", "AbortError");
@@ -5207,7 +5220,9 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
         ? window.MedStepAIEngine.splitLectureContextByPages(context, 8500)
         : medStepAISplitTextByUtf8Bytes(context, 8500);
       let result;
+      executionCoverage.totalParts = Math.max(executionCoverage.totalParts, contextParts.length);
       if (contextParts.length <= 1) {
+        const partPages = pageNumbersIn(contextParts[0] || "");
         result = await medStepAICallAssistant(stageQuestion, contextParts[0] || "", subject, {
           history: [],
           evidenceCoverage: options.evidenceCoverage || null,
@@ -5218,10 +5233,11 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
           timeoutMs: 90000,
           maxAttempts: 2
         });
+        partPages.forEach(page => processedPageSet.add(page));
+        executionCoverage.completedParts++;
+        executionCoverage.mergeCompleted = true;
       } else {
         const partialResults = [];
-        // Process at most two independent context parts concurrently. Promise.all
-        // preserves source order, while bounded concurrency avoids long serial waits.
         for (let batchStart = 0; batchStart < contextParts.length; batchStart += 2) {
           if (options.signal?.aborted) throw new DOMException("تم إلغاء الطلب بعد تغيير المحادثة.", "AbortError");
           const batchIndices = [batchStart, batchStart + 1].filter(index => index < contextParts.length);
@@ -5233,12 +5249,28 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
               "هذا مقطع " + (partIndex + 1) + " من " + contextParts.length + " من سياق المحاضرة.",
               "استخرج ما يخص هذه المهمة من هذا المقطع فقط، ولا تفترض أنه يمثل المحاضرة كاملة. لا تلتزم بعدد العناصر النهائي في هذا الاستخراج الجزئي."
             ].join("\n\n");
-            return medStepAICallAssistant(partialQuestion, contextParts[partIndex], subject, {
-              history: [], mode: options.mode || "study", page: options.page || "",
-              signal: options.signal, timing: options.timing, timeoutMs: 90000, maxAttempts: 2
-            });
+            try {
+              const text = await medStepAICallAssistant(partialQuestion, contextParts[partIndex], subject, {
+                history: [], mode: options.mode || "study", page: options.page || "",
+                signal: options.signal, timing: options.timing, timeoutMs: 90000, maxAttempts: 2
+              });
+              return { ok: true, text, pages: pageNumbersIn(contextParts[partIndex]) };
+            } catch (error) {
+              return { ok: false, error, pages: pageNumbersIn(contextParts[partIndex]) };
+            }
           }));
-          partialResults.push(...batchResults);
+          batchResults.forEach(item => {
+            if (item.ok) {
+              partialResults.push(item.text);
+              item.pages.forEach(page => processedPageSet.add(page));
+              executionCoverage.completedParts++;
+            } else {
+              item.pages.forEach(page => failedPageSet.add(page));
+              executionCoverage.failedParts++;
+            }
+          });
+          const failed = batchResults.find(item => !item.ok);
+          if (failed) throw failed.error;
         }
         const mergedParts = await medStepAICombineCompoundStageParts(partialResults, stage, subject, options);
         const finalStageQuestion = [
@@ -5250,6 +5282,7 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
           mode: options.mode || "study", page: options.page || "",
           signal: options.signal, timing: options.timing, timeoutMs: 90000, maxAttempts: 2
         });
+        executionCoverage.mergeCompleted = true;
       }
       if (!medStepAIHasExpectedItemCount(result, stage.task, stage.requestedCount)) {
         throw new Error("لم يُنتج العدد المطلوب كاملاً في مرحلة «" + stage.label + "».");
@@ -5271,7 +5304,16 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
         total: stages.length,
         complete: false,
         failedTask: stage.task,
-        error: detail
+        error: detail,
+        coverage: {
+          requestedPages: executionCoverage.requestedPages,
+          processedPages: Array.from(processedPageSet).filter(page => !failedPageSet.has(page)).sort((a, b) => a - b),
+          failedPages: Array.from(failedPageSet).sort((a, b) => a - b),
+          totalParts: executionCoverage.totalParts,
+          completedParts: executionCoverage.completedParts,
+          failedParts: executionCoverage.failedParts,
+          mergeCompleted: executionCoverage.mergeCompleted
+        }
       };
     }
   }
@@ -5280,7 +5322,16 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
     answer: sections.join("\n\n"),
     completed: sections.length,
     total: stages.length,
-    complete: sections.length === stages.length
+    complete: sections.length === stages.length,
+    coverage: {
+      requestedPages: executionCoverage.requestedPages,
+      processedPages: Array.from(processedPageSet).filter(page => !failedPageSet.has(page)).sort((a, b) => a - b),
+      failedPages: Array.from(failedPageSet).sort((a, b) => a - b),
+      totalParts: executionCoverage.totalParts,
+      completedParts: executionCoverage.completedParts,
+      failedParts: executionCoverage.failedParts,
+      mergeCompleted: executionCoverage.mergeCompleted
+    }
   };
 }
 function medStepAIBuildNoteBatches(notes, maxChars = 8500) {
@@ -5790,7 +5841,11 @@ async function medStepAISearchLecture(lectureId) {
         sourceNote: pageRangeResult
           ? ("الصفحات " + pageRangeResult.from + "–" + pageRangeResult.to +
             " · نص مستخرج في " + pageRangeResult.textPageCount + " من " + pageRangeResult.requestedCount + " صفحات" +
-            (pageRangeResult.emptyPages.length ? " · بلا نص: " + pageRangeResult.emptyPages.join("، ") : ""))
+            (pageRangeResult.emptyPages.length ? " · بلا نص: " + pageRangeResult.emptyPages.join("، ") : "") +
+            (compoundResult?.coverage ? " · عولجت فعلياً: " + compoundResult.coverage.processedPages.length + " صفحة (" + (compoundResult.coverage.processedPages.join("، ") || "لا شيء") + ")" +
+              (compoundResult.coverage.failedPages.length ? " · فشل في صفحات: " + compoundResult.coverage.failedPages.join("، ") : "") +
+              " · الأجزاء: " + compoundResult.coverage.completedParts + "/" + compoundResult.coverage.totalParts +
+              " · الدمج النهائي: " + (compoundResult.coverage.mergeCompleted ? "نجح" : "لم يكتمل") : " · لا يتوفر سجل تنفيذ تفصيلي")
           : fullLectureTaskResult
             ? ("المحاضرة كاملة · نص مستخرج في " + fullLectureTaskResult.textPageCount + " من " + fullLectureTaskResult.pageCount + " صفحات" +
               (fullLectureTaskResult.emptyPages.length ? " · بلا نص: " + fullLectureTaskResult.emptyPages.join("، ") : ""))
