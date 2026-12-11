@@ -63,6 +63,14 @@
       .replace(/ة/g, "ه")
       .replace(/[ًٌٍَُِّْـ]/g, "");
     const pageWord = "(?:الصفحات|الصفحه|صفحات|صفحه)";
+    const listMatch = source.match(new RegExp(pageWord + "\\s*(\\d{1,4}(?:\\s*[,،]\\s*\\d{1,4})+)", "u"));
+    if (listMatch) {
+      const numbers = listMatch[1].split(/[,،]/).map(value => Number(value.trim()));
+      const contiguous = numbers.every((number, index) =>
+        Number.isInteger(number) && number > 0 && (index === 0 || number === numbers[index - 1] + 1)
+      );
+      if (contiguous) return { from: numbers[0], to: numbers[numbers.length - 1], count: numbers.length };
+    }
     const patterns = [
       new RegExp("من\\s*" + pageWord + "\\s*(\\d{1,4})\\s*(?:الى|حتى|لغاية|[-–—])\\s*(?:" + pageWord + "\\s*)?(\\d{1,4})", "u"),
       new RegExp(pageWord + "\\s*(\\d{1,4})\\s*(?:الى|حتى|لغاية|[-–—])\\s*(\\d{1,4})", "u"),
