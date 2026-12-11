@@ -83,7 +83,7 @@
     const source = String(value || "");
     const limit = Math.max(1200, Math.floor(Number(maxBytes) || 8500));
     const encoder = new TextEncoder();
-    const headerPattern = /(?:^|\\n\\n)— الصفحة (\\d+) —\\n/gu;
+    const headerPattern = /(?:^|\n\n)— الصفحة (\\d+) —\n/gu;
     const matches = Array.from(source.matchAll(headerPattern));
     if (!matches.length) {
       const pieces = [];
@@ -120,8 +120,8 @@
     }
 
     pages.forEach(function (page) {
-      const header = "— الصفحة " + page.pageNumber + " —\\n";
-      const continuation = "متابعة الصفحة " + page.pageNumber + " —\\n";
+      const header = "— الصفحة " + page.pageNumber + " —\n";
+      const continuation = "متابعة الصفحة " + page.pageNumber + " —\n";
       const content = page.text || "[لم يُستخرج نص من هذه الصفحة]";
       const headerBytes = encoder.encode(header).length;
       const continuationBytes = encoder.encode(continuation).length;
@@ -144,7 +144,7 @@
         const labelled = (index ? continuation : header) + piece;
         const labelledBytes = encoder.encode(labelled).length;
         if (current && currentBytes + labelledBytes + 2 > limit) flush();
-        current += (current ? "\\n\\n" : "") + labelled;
+        current += (current ? "\n\n" : "") + labelled;
         currentBytes += labelledBytes + (currentBytes ? 2 : 0);
       });
     });
