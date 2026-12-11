@@ -17,6 +17,9 @@ jobs:
       - name: Check out production source
         uses: actions/checkout@v4
 
+      - name: Check browser application syntax
+        run: node --check app.js
+
       - name: Deploy production Worker
         uses: cloudflare/wrangler-action@v3
         with:
