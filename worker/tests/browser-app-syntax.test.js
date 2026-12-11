@@ -26,8 +26,8 @@ test("page-range retrieval path bypasses semantic top-k retrieval and uses chunk
 
 test("plain multi-page lecture summary uses whole-lecture scope and one summary task", () => {
   assert.match(appSource, /const explicitPageSelection = \/\(\?:الصفحه\|صفحه\|الصفحات\|صفحات\)/);
-  assert.match(appSource, /const scope = wholeLecture \\? "whole_lecture" : pageRange \\? "page_range"/);
-  assert.match(appSource, /المحدده\|المعينه/);
+  assert.ok(appSource.includes('const scope = wholeLecture ? "whole_lecture" : pageRange ? "page_range"'));
+  assert.ok(appSource.includes("المحدده|المعينه"));
   assert.match(appSource, /const targetedScope = \/\(\?:الفقره\|المقطع\|الجزء/);
   assert.match(appSource, /tasks\.splice\(0, tasks\.length, "summarize"\)/);
   assert.match(appSource, /if \(wantsFullSummary\)/);
