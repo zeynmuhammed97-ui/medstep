@@ -23,9 +23,9 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: worker
           command: deploy --config wrangler.test.toml
-      - name: Deploy isolated Cloudflare Pages preview
+      - name: List Cloudflare Pages projects
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy . --project-name=medstep-bqz --branch=audit-gemma-empty-response-20261211
+          command: pages project list
