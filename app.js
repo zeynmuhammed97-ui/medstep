@@ -5223,19 +5223,25 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
       executionCoverage.totalParts = Math.max(executionCoverage.totalParts, contextParts.length);
       if (contextParts.length <= 1) {
         const partPages = pageNumbersIn(contextParts[0] || "");
-        result = await medStepAICallAssistant(stageQuestion, contextParts[0] || "", subject, {
-          history: [],
-          evidenceCoverage: options.evidenceCoverage || null,
-          mode: options.mode || "study",
-          page: options.page || "",
-          signal: options.signal,
-          timing: options.timing,
-          timeoutMs: 90000,
-          maxAttempts: 2
-        });
-        partPages.forEach(page => processedPageSet.add(page));
-        executionCoverage.completedParts++;
-        executionCoverage.mergeCompleted = true;
+        try {
+          result = await medStepAICallAssistant(stageQuestion, contextParts[0] || "", subject, {
+            history: [],
+            evidenceCoverage: options.evidenceCoverage || null,
+            mode: options.mode || "study",
+            page: options.page || "",
+            signal: options.signal,
+            timing: options.timing,
+            timeoutMs: 90000,
+            maxAttempts: 2
+          });
+          partPages.forEach(page => processedPageSet.add(page));
+          executionCoverage.completedParts++;
+          executionCoverage.mergeCompleted = true;
+        } catch (error) {
+          partPages.forEach(page => failedPageSet.add(page));
+          executionCoverage.failedParts++;
+          throw error;
+        }
       } else {
         const partialResults = [];
         for (let batchStart = 0; batchStart < contextParts.length; batchStart += 2) {
