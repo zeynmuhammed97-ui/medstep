@@ -5559,6 +5559,47 @@ async function medStepAISearchLecture(lectureId) {
   if (!isCurrentRequest()) return;
 
   try {
+    // Shared preflight: every command targeting one lecture must have a usable local index.
+    // Run this before the local organizer and the general AI/retrieval paths alike.
+    if (id && window.MedStepAIEngine && typeof medStepAIAutoIndexLecture === "function") {
+      const targetLecture = lectures.find(item => String(item.id) === String(id));
+      if (targetLecture) {
+        let needsIndex = false;
+        try {
+          const currentIndex = await window.MedStepAIEngine.getLectureStatus(id);
+          needsIndex = !currentIndex || Number(currentIndex.chunkCount || 0) < 1;
+          if (!needsIndex) {
+            const storedContent = await window.MedStepAIEngine.getLectureContent(id);
+            const storedPages = Array.isArray(storedContent?.pages) ? storedContent.pages : [];
+            needsIndex = !storedPages.some(page => String(page.text || "").trim());
+          }
+        } catch (indexReadError) {
+          needsIndex = true;
+        }
+        if (!isCurrentRequest()) return;
+        if (needsIndex) {
+          const source = targetLecture.sessionUrl || sessionLectureUrls.get(String(id)) || targetLecture.dataUrl;
+          if (!source) {
+            await medStepAIAddAssistantMessage({
+              text: "ملف المحاضرة غير متاح حالياً لإتمام الفهرسة التلقائية. افتح المحاضرة من جديد ثم أعد المحاولة."
+            });
+            return;
+          }
+          medStepAISetThinkingState("يفهرس المحاضرة تلقائياً قبل تنفيذ الأمر");
+          const indexingStartedAt = medStepAINow();
+          const indexed = await medStepAIAutoIndexLecture(targetLecture);
+          timing.indexingMs += medStepAINow() - indexingStartedAt;
+          if (!isCurrentRequest()) return;
+          if (indexed?.error || indexed?.skipped || Number(indexed?.chunkCount || 0) < 1) {
+            await medStepAIAddAssistantMessage({
+              text: "تعذّرت فهرسة المحاضرة تلقائياً، لذلك لم أنفّذ الأمر على محتوى غير مكتمل. " +
+                (indexed?.message || "تحقق من توفر ملف PDF ثم أعد المحاولة.")
+            });
+            return;
+          }
+        }
+      }
+    }
     if (localOrganize) {
       if (request.wholeLecture || !request.topic) {
         const lecture = await window.MedStepAIEngine.getLectureContent(id);
