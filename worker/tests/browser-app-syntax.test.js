@@ -29,7 +29,7 @@ test("plain multi-page lecture summary uses whole-lecture scope and one summary 
   assert.match(appSource, /const targetedScope = \/\(\?:الفقره\|المقطع\|الجزء/);
   assert.match(appSource, /tasks\.splice\(0, tasks\.length, "summarize"\)/);
   assert.match(appSource, /if \(wantsFullSummary\)/);
-  assert.match(appSource, /إجابة نهائية واحدة فقط وفق طلب الطالب الأصلي/);
+  assert.match(appSource, /const assembledSections = notes\.map\(note => note\.trim\(\)\)/);\n  assert.match(appSource, /assembledSections\.join\("\\n\\n---\\n\\n"\)/);\n  assert.doesNotMatch(appSource, /let currentNotes = notes/);
 });
 
 test("single-chunk full lecture summaries use original source text without a lossy intermediate summary", () => {
