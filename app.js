@@ -4799,8 +4799,7 @@ function medStepAIClassifyRequest(question) {
     if (formattingIndex >= 0) tasks.splice(formattingIndex, 1);
   }
   const pageRange = window.MedStepAIEngine?.parsePageRange?.(value) || null;
-  const reindex = /(?:اعد|اعاده|قم\s*ب)?\s*(?:فهرس|فهرسه|فهرسة)\s*(?:المحاضره|المحاضره\s*المحدده|المحاضرات)?/.test(normalized) &&
-    /(?:اعد|اعاده|فهرس|فهرسه)/.test(normalized);
+  const reindex = /(?:اعد\s+فهرس(?:ه|ة)?|اعاده\s+فهرس(?:ه|ة)?|قم\s+ب(?:اعاده\s+)?فهرس(?:ه|ة)?|فهرس(?:ه|ة)?\s+من\s+جديد)/.test(normalized);
   const organize = tasks.includes("organize");
   const explicitPageSelection = /(?:الصفحه|صفحه|الصفحات|صفحات)\s*(?:رقم\s*)?(?:\d+|الاولى|الاول|الثانيه|الثاني|الثالثه|الثالث|الرابعه|الرابع|الاخيره|المحدده|المعينه)/.test(normalized);
   const targetedScope = /(?:الفقره|المقطع|الجزء|هذا النص|النص التالي|الموضوع|موضوع|المصطلح|مصطلح|التعريف|تعريف|الفصل|الباب|المحاضره\s+(?:عن|حول))/.test(normalized) || explicitPageSelection;
