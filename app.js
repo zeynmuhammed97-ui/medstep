@@ -5025,7 +5025,7 @@ function medStepAIBuildBoundedAssistantPayload(question, context, subject, histo
   // Bound every field in UTF-8 bytes. The previous implementation only reduced
   // context, allowing history/coverage metadata to push the serialized body over
   // the Worker limit even when the lecture excerpt itself was small.
-  const maxPayloadBytes = 20000;
+  const maxPayloadBytes = 22000;
   const encoder = new TextEncoder();
   const truncate = (value, bytes) => medStepAITruncateUtf8Bytes(value, bytes);
   const rawCoverage = options.evidenceCoverage && typeof options.evidenceCoverage === "object"
@@ -5053,7 +5053,8 @@ function medStepAIBuildBoundedAssistantPayload(question, context, subject, histo
       role: item?.role === "assistant" ? "assistant" : "user",
       content: truncate(item?.content || "", 500)
     })).filter(item => item.content),
-    context: truncate(context, 9000),
+    // Allow larger Arabic chunks while staying below the Worker request limit.
+    context: truncate(context, 17000),
     subject: truncate(subject, 200),
     evidenceCoverage,
     mode: truncate(options.mode || "study", 40),
@@ -5061,7 +5062,7 @@ function medStepAIBuildBoundedAssistantPayload(question, context, subject, histo
   };
 
   const sizeOf = () => encoder.encode(JSON.stringify(payload)).length;
-  // Keep a 4 KB margin below the Worker-side 24 KB rejection threshold.
+  // Keep a 2 KB margin below the Worker-side 24 KB rejection threshold.
   while (sizeOf() > maxPayloadBytes) {
     const contextBytes = encoder.encode(payload.context).length;
     if (contextBytes > 0) {
@@ -5389,6 +5390,10 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
 
   const textPageCount = sources.reduce((sum, source) =>
     sum + (Array.isArray(source.pages) ? source.pages.filter(page => String(page.text || "").trim()).length : 0), 0);
+  const normalizedQuestion = medStepAINormalizeTaskText(question).replace(/[٠-٩]/g, digit => "٠١٢٣٤٥٦٧٨٩".indexOf(digit));
+  const requestedPageMatch = /(?:الى|إلى|بحدود|حوالي)?\s*(\d{1,3})\s*(?:صفحه|صفحات)/u.exec(normalizedQuestion);
+  const requestedSummaryPages = requestedPageMatch ? Math.max(1, Math.min(100, Number(requestedPageMatch[1]))) : null;
+  const totalSourceChars = chunks.reduce((sum, chunk) => sum + chunk.text.length, 0);
   const allEmptyPages = sources.flatMap(source =>
     (Array.isArray(source.emptyPages) ? source.emptyPages : []).map(pageNumber => ({
       lectureName: source.name || "محاضرة بلا عنوان",
@@ -5407,6 +5412,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       "اقرأ جميع الصفحات الواردة في السياق من أولها إلى آخرها قبل الصياغة. حافظ على كل معلومة علمية فريدة ومهمة، ولا تجعل الاختصار سبباً في إسقاط التفاصيل.",
       "قواعد اكتمال إلزامية: احتفظ بجميع عناصر القوائم والتعدادات والأمثلة وأسماء المواد والمركبات والصيغ والأرقام والنسب والاستثناءات والعبارات التي تحدد شرطاً أو قيداً مثل (فقط/وحيد/باستثناء). لا تدمج عدة عناصر متميزة في عبارة عامة، ولا تحذف وظيفة أو استخداماً مذكوراً في المصدر.",
       "رتّب المحتوى في ملخص واحد واضح، واحذف التكرار الحقيقي فقط. أرفق رقم الصفحة بكل عنوان أو مجموعة معلومات بحسب موضعها في النص. لا تخترع صفحات أو معلومات، ولا تضف تصحيحاً علمياً بصمت؛ إذا وجدت عبارة علمية مشكوكاً فيها فانقلها بوصفها ما ورد في المحاضرة ثم ضع تنبيهاً منفصلاً وموجزاً.",
+      requestedSummaryPages ? "الحجم النهائي المطلوب للمحاضرة كلها نحو " + requestedSummaryPages + " صفحة، وليس لكل جزء. اضغط المحتوى بما يتناسب مع هذا الحجم مع الحفاظ على المعلومات الأساسية." : "",
       "إذا كانت هناك صفحات بلا نص مستخرج، صرّح بذلك بوضوح ولا توحِ بأن التغطية كاملة.",
       "طلب الطالب الأصلي: " + question
     ].join("\n\n");
@@ -5429,6 +5435,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
 
   const notes = [];
   const failures = [];
+  let completedChunks = 0;
   const pagesWithoutText = sources.flatMap(source =>
     (Array.isArray(source.emptyPages) ? source.emptyPages : []).map(pageNumber => ({
       lectureName: source.name || "محاضرة بلا عنوان",
@@ -5447,7 +5454,8 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       try {
         const partQuestion = [
           "هذه معالجة مرحلية لجزء محدد من محاضرة، وليست المحاضرة كاملة.",
-          "نفّذ المهمة المطلوبة على هذا الجزء فقط. إذا كان الطلب تلخيصاً، فاكتب ملاحظات تلخيصية مركزة لهذا الجزء دون إنشاء أقسام مستقلة للاستخراج أو التنظيم.",
+          "نفّذ المهمة المطلوبة على هذا الجزء فقط. إذا كان الطلب تلخيصاً أو تبسيطاً، فاكتب ملاحظات مركزة وواضحة لهذا الجزء بلغة أسهل، دون إنشاء أقسام مستقلة للاستخراج أو التنظيم.",
+          requestedSummaryPages ? "الحجم النهائي المطلوب للمحاضرة كلها نحو " + requestedSummaryPages + " صفحة. حصة هذا الجزء من الحجم النهائي تقارب " + Math.max(0.2, requestedSummaryPages * chunk.text.length / Math.max(1, totalSourceChars)).toFixed(1) + " صفحة؛ اختصر هذا الجزء بما يتناسب مع حصته ولا تتعامل معه كأنه ملخص مستقل بالحجم الكامل." : "",
           "احتفظ بالتعاريف والآليات والأسباب والنتائج والاستثناءات والأرقام والمصطلحات المهمة، ولا تضف معلومة من خارج النص. أخرج نتيجة واحدة منظمة ومكثفة مع أرقام الصفحات، ولا تدّع أن هذا الجزء يمثل المحاضرة كلها.",
           "مراجعة اكتمال إلزامية قبل الإخراج: لا تحذف أي عنصر من تعداد أو قائمة، ولا تدمج أمثلة متعددة في مثال واحد، واحتفظ بكل اسم مادة أو مركب أو صيغة أو رقم أو نسبة أو شرط أو استثناء أو وظيفة أو استخدام. لا تختصر عبارة دقيقة مثل (المصدر الوحيد للكربون) إلى عبارة أعم مثل (مصدر للكربون). إذا كان النص قصيراً ففضّل التغطية الكاملة على الاختصار الشديد.",
           "طلب الطالب الأصلي: " + question
@@ -5468,6 +5476,8 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       if (result.note) notes.push(result.note);
       if (result.failure) failures.push(result.failure);
     });
+    completedChunks += batch.length;
+    medStepAISetThinkingState("اكتمل " + completedChunks + " من " + chunks.length + " جزءاً" + (failures.length ? " · تعذّر " + failures.length : ""));
   }
   if (!notes.length) {
     throw new Error("تعذّر تلخيص أي جزء من المحاضرة. لم أعرض ملخصاً ناقصاً على أنه كامل.");
@@ -5620,7 +5630,11 @@ async function medStepAISearchLecture(lectureId) {
             // Older indexes remain searchable; engineVersion alone must not hide valid stored chunks.
             if (record && Number(record.chunkCount || 0) > 0) eligibleLectures.push(item);
           }
-          wantsFullSummary = request.tasks.length === 1 && request.tasks.includes("summarize") && request.scope === "whole_lecture";
+          // Whole-lecture simplification uses the same source-grounded chunk pipeline as summarization.
+          // This prevents a long lecture from being truncated into one ordinary assistant request.
+          wantsFullSummary = request.tasks.length === 1 &&
+            (request.tasks.includes("summarize") || request.tasks.includes("explain")) &&
+            request.scope === "whole_lecture";
           const wantsFullLectureTasks = request.scope === "whole_lecture" &&
             request.tasks.some(task => ["extract", "explain", "compare", "organize", "questions", "rewrite", "translate"].includes(task)) &&
             !wantsFullSummary;
