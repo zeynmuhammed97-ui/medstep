@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeAssistantRequest, buildAssistantMessages } from "../src/assistant/router.js";
+import { normalizeAssistantRequest, buildAssistantMessages, classifyAssistantTasks } from "../src/assistant/router.js";
+
+test("routes requests for extracted terms and information to the extraction task", () => {
+  const result = classifyAssistantTasks("المصطلحات والمعلومات المستخرجة من المحاضرة");
+  assert.deepEqual(result.tasks, ["extract"]);
+  assert.equal(result.scope, "whole_lecture");
+});
 
 test("normalizes assistant input with existing size limits and defaults", () => {
   const input = normalizeAssistantRequest({
