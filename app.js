@@ -5716,12 +5716,35 @@ async function medStepAISearchLecture(lectureId) {
               ? eligibleLectures.filter(item => selectedIds.includes(String(item.id)))
               : eligibleLectures;
             for (const source of summarySources) {
-              const full = await window.MedStepAIEngine.getLectureContent(source.id);
+              let full = await window.MedStepAIEngine.getLectureContent(source.id);
               if (!isCurrentRequest()) return;
-              const allPages = Array.isArray(full?.pages) ? full.pages : [];
-              const pages = allPages.filter(page => String(page.text || "").trim());
-              const emptyPages = allPages.filter(page => !String(page.text || "").trim()).map(page => Number(page.pageNumber) || 0).filter(Boolean);
-              if (!pages.length && !emptyPages.length) continue;
+              let allPages = Array.isArray(full?.pages) ? full.pages : [];
+              let pages = allPages.filter(page => String(page.text || "").trim());
+
+              // A metadata row or stale chunk count is not proof that usable lecture text exists.
+              // Repair an empty/corrupt local index from the original PDF before giving up.
+              if (!pages.length) {
+                const lectureRecord = lectures.find(item => String(item.id) === String(source.id));
+                const pdfSource = lectureRecord &&
+                  (lectureRecord.sessionUrl || sessionLectureUrls.get(String(lectureRecord.id)) || lectureRecord.dataUrl);
+                if (pdfSource && typeof medStepAIAutoIndexLecture === "function") {
+                  const indexingStartedAt = medStepAINow();
+                  const repaired = await medStepAIAutoIndexLecture(lectureRecord);
+                  timing.indexingMs += medStepAINow() - indexingStartedAt;
+                  if (!isCurrentRequest()) return;
+                  if (!repaired?.error && !repaired?.skipped) {
+                    full = await window.MedStepAIEngine.getLectureContent(source.id);
+                    if (!isCurrentRequest()) return;
+                    allPages = Array.isArray(full?.pages) ? full.pages : [];
+                    pages = allPages.filter(page => String(page.text || "").trim());
+                  }
+                }
+              }
+
+              // Never pass an empty-only lecture to the summary pipeline.
+              if (!pages.length) continue;
+              const emptyPages = allPages.filter(page => !String(page.text || "").trim())
+                .map(page => Number(page.pageNumber) || 0).filter(Boolean);
               fullSummarySources.push({
                 name: source.name || full.name || "محاضرة بلا عنوان",
                 subject: resolveLectureSubject(source.subject || full.subject || "عام"),
