@@ -4,10 +4,18 @@ on:
   push:
     paths:
       - "worker/**"
+      - "app.js"
+      - "medstep-ai-engine.js"
+      - "medstep-ai-layout-engine.js"
+      - "medstep-site-guide.js"
       - ".github/workflows/worker-tests.yml"
   pull_request:
     paths:
       - "worker/**"
+      - "app.js"
+      - "medstep-ai-engine.js"
+      - "medstep-ai-layout-engine.js"
+      - "medstep-site-guide.js"
       - ".github/workflows/worker-tests.yml"
   workflow_dispatch:
 
