@@ -5584,7 +5584,10 @@ async function medStepAISearchLecture(lectureId) {
           if (!needsIndex) {
             const storedContent = await window.MedStepAIEngine.getLectureContent(id);
             const storedPages = Array.isArray(storedContent?.pages) ? storedContent.pages : [];
-            needsIndex = !storedPages.some(page => String(page.text || "").trim());
+            const hasAnyText = storedPages.some(page => String(page.text || "").trim());
+            const hasEmptyPages = Array.isArray(storedContent?.emptyPages) && storedContent.emptyPages.length > 0;
+            const pageCountMismatch = storedPages.length !== Number(record.pageCount || 0);
+            needsIndex = !hasAnyText || hasEmptyPages || pageCountMismatch;
           }
         } catch (indexReadError) {
           needsIndex = true;
