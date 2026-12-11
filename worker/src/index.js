@@ -151,18 +151,86 @@ async function handleDiagnosticRead(token, env) {
 }
 
 
+function extractAssistantText(result) {
+  const messageContent = result?.choices?.[0]?.message?.content;
+  if (typeof messageContent === "string") return messageContent.trim();
+  if (Array.isArray(messageContent)) {
+    return messageContent
+      .filter(part => part && (part.type === "text" || typeof part.text === "string"))
+      .map(part => String(part.text || ""))
+      .join("\n")
+      .trim();
+  }
+  if (typeof result?.response === "string") return result.response.trim();
+  return "";
+}
+
+function getAssistantResponseDiagnostics(result) {
+  const choice = result?.choices?.[0];
+  const message = choice?.message;
+  const content = message?.content;
+  return {
+    topLevelKeys: result && typeof result === "object" ? Object.keys(result).slice(0, 20) : [],
+    choicesCount: Array.isArray(result?.choices) ? result.choices.length : null,
+    messageKeys: message && typeof message === "object" ? Object.keys(message).slice(0, 20) : [],
+    contentType: Array.isArray(content) ? "array" : typeof content,
+    contentLength: typeof content === "string" ? content.length :
+      Array.isArray(content) ? content.reduce((sum, part) => sum + String(part?.text || "").length, 0) : 0,
+    finishReason: choice?.finish_reason || null,
+    stopReason: choice?.stop_reason || result?.stop_reason || null,
+    usage: result?.usage ? {
+      promptTokens: result.usage.prompt_tokens ?? null,
+      completionTokens: result.usage.completion_tokens ?? null,
+      totalTokens: result.usage.total_tokens ?? null
+    } : null
+  };
+}
+
+async function readJsonBodyLimited(request, maxBytes) {
+  const reader = request.body?.getReader();
+  if (!reader) return { invalid: true };
+  const chunks = [];
+  let totalBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    totalBytes += value.byteLength;
+    if (totalBytes > maxBytes) {
+      try { await reader.cancel(); } catch {}
+      return { tooLarge: true };
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { body: JSON.parse(new TextDecoder().decode(bytes)) };
+  } catch {
+    return { invalid: true };
+  }
+}
+
 async function handleAssistantRequest(request, env) {
+  const maxBodyBytes = 24000;
   const declaredLength = Number(request.headers.get("Content-Length") || 0);
-  if (declaredLength > 24000) {
-    return json({ success: false, error: "الطلب أكبر من الحد المسموح. اختصر السؤال أو السياق." }, 413);
+  if (declaredLength > maxBodyBytes) {
+    return json({ success: false, error: "حجم الطلب أكبر من الحد الآمن. قُسّم المحتوى تلقائياً؛ أعد المحاولة." }, 413);
   }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch {
+  // Enforce the same limit while streaming, including requests without
+  // Content-Length. This prevents oversized bodies from bypassing the header check.
+  const parsed = await readJsonBodyLimited(request, maxBodyBytes);
+  if (parsed.tooLarge) {
+    return json({ success: false, error: "حجم الطلب أكبر من الحد الآمن. قُسّم المحتوى تلقائياً؛ أعد المحاولة." }, 413);
+  }
+  if (parsed.invalid) {
     return json({ success: false, error: "صيغة الطلب غير صالحة." }, 400);
   }
+  const body = parsed.body;
 
   const assistantInput = normalizeAssistantRequest(body);
   if (!assistantInput.question) {
@@ -178,10 +246,12 @@ async function handleAssistantRequest(request, env) {
       messages,
       max_completion_tokens: 2600,
       temperature: 0.25,
-      chat_template_kwargs: { enable_thinking: true }
+      chat_template_kwargs: { enable_thinking: false }
     });
-    const answer = String(result?.choices?.[0]?.message?.content || result?.response || "").trim();
+    const answer = extractAssistantText(result);
     if (!answer) {
+      // Log response metadata only. Never log the lecture text, prompt, or generated content.
+      console.warn("MedStep assistant returned empty content:", JSON.stringify(getAssistantResponseDiagnostics(result)));
       return json({ success: false, error: "لم تصل إجابة واضحة من المساعد. حاول بصياغة أخرى." }, 502);
     }
     return json({ success: true, answer: answer.slice(0, 12000) });

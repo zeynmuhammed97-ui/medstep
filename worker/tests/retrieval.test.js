@@ -36,7 +36,52 @@ const fakeIndexedDB = {
 browserWindow.indexedDB = fakeIndexedDB;
 runInNewContext(engineSource, {
   window: browserWindow, console, Map, Set, Math, String, Number, Array, Object, RegExp,
-  indexedDB: fakeIndexedDB, IDBKeyRange: { only: value => value }, queueMicrotask
+  indexedDB: fakeIndexedDB, IDBKeyRange: { only: value => value }, queueMicrotask, TextEncoder
+});
+
+test("page-aware context splitting repeats page labels and preserves every source character", () => {
+  const source = "— الصفحة 9 —\n" + "أ".repeat(4500) +
+    "\n\n— الصفحة 10 —\n" + "ب".repeat(4500);
+  const chunks = browserWindow.MedStepAIEngine.splitLectureContextByPages(source, 3000);
+  assert.ok(chunks.length >= 4);
+  assert.ok(chunks.some(chunk => chunk.includes("— الصفحة 9 —")));
+  assert.ok(chunks.some(chunk => chunk.includes("متابعة الصفحة 9")));
+  assert.ok(chunks.some(chunk => chunk.includes("— الصفحة 10 —")));
+  assert.ok(chunks.some(chunk => chunk.includes("متابعة الصفحة 10")));
+  const joinedContent = chunks.join("").replaceAll("متابعة الصفحة", "");
+  assert.equal(joinedContent.match(/أ/g)?.length || 0, 4500);
+  assert.equal(joinedContent.match(/ب/g)?.length || 0, 4500);
+  assert.ok(chunks.every(chunk => new TextEncoder().encode(chunk).length <= 3000));
+});
+
+test("page range parser recognizes Arabic phrasing and Arabic-Indic digits", () => {
+  const parse = browserWindow.MedStepAIEngine.parsePageRange;
+  const first = parse("استخرج المصطلحات من الصفحات 9 إلى 36");
+  assert.equal(first.from, 9);
+  assert.equal(first.to, 36);
+  assert.equal(first.count, 28);
+
+  const second = parse("تابع من الصفحة ٩ حتى الصفحة ٣٦");
+  assert.equal(second.from, 9);
+  assert.equal(second.to, 36);
+
+  const third = parse("من 9-36");
+  assert.equal(third.from, 9);
+  assert.equal(third.to, 36);
+
+  assert.equal(parse("من الصفحة 12 إلى الصفحة 4"), null);
+  assert.equal(parse("اشرح مفهوم التهوية"), null);
+});
+
+test("context assembly restores numeric chunk order within the same page", () => {
+  const assembled = browserWindow.MedStepAIEngine.assembleLectureContext([
+    { chunkId: "lecture:3:10", pageNumber: 3, text: "الجزء العاشر", relevanceScore: 0.8 },
+    { chunkId: "lecture:3:2", pageNumber: 3, text: "الجزء الثاني", relevanceScore: 0.8 }
+  ]);
+  assert.deepEqual(Array.from(assembled.selected, item => item.chunkId), [
+    "lecture:3:2", "lecture:3:10"
+  ]);
+  assert.ok(assembled.context.indexOf("الجزء الثاني") < assembled.context.indexOf("الجزء العاشر"));
 });
 
 test("offline medical concept expansion links Arabic terms with English equivalents", () => {
