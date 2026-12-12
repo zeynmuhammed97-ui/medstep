@@ -4595,6 +4595,7 @@ body.main-nav-collapsed .main-navigation-close { display:none; }
 body[data-palette="violet"] {
   --theme-highlight: #ff2d78;
   --theme-highlight-ink: #180910;
+  --medstep-dock-fill: #f3f2f5;
   --medstep-action-fill: var(--theme-highlight);
   --medstep-action-ink: var(--theme-highlight-ink);
   --theme-halo: rgba(255,45,120,.16);
@@ -4612,6 +4613,7 @@ body[data-palette="violet"] {
   --shadow: 0 12px 30px rgba(28,28,30,.12);
 }
 body:not(.light-mode)[data-palette="violet"] {
+  --medstep-dock-fill: #e6e4e9;
   --medstep-grid-color: rgba(211,212,224,.12);
   --bg-gradient: linear-gradient(145deg,#151517,#1c1c1e);
   --panel-bg: #26262a;
@@ -4628,6 +4630,7 @@ body:not(.light-mode)[data-palette="violet"] {
 body[data-palette="vibrant"] {
   --theme-highlight: #ff6b1a;
   --theme-highlight-ink: #241508;
+  --medstep-dock-fill: #fcf4e9;
   --medstep-action-fill: var(--theme-highlight);
   --medstep-action-ink: var(--theme-highlight-ink);
   --theme-halo: rgba(255,107,26,.18);
@@ -4645,6 +4648,7 @@ body[data-palette="vibrant"] {
   --shadow: 0 12px 30px rgba(20,33,57,.10);
 }
 body:not(.light-mode)[data-palette="vibrant"] {
+  --medstep-dock-fill: #f0e5d6;
   --medstep-grid-color: rgba(133,155,191,.13);
   --bg-gradient: linear-gradient(145deg,#101a2c,#142139);
   --panel-bg: #1b2a44;
@@ -10734,6 +10738,19 @@ body:is([data-palette="violet"], [data-palette="vibrant"]) .home-minimal-stats-r
 }
 body:is([data-palette="violet"], [data-palette="vibrant"]) .home-minimal-links {
   row-gap: 8px;
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) .workspace-layout > nav.main-navigation {
+  background: var(--medstep-dock-fill) !important;
+  border-color: color-mix(in srgb, var(--theme-highlight) 18%, var(--medstep-dock-fill)) !important;
+  color: var(--medstep-action-ink) !important;
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) .workspace-layout > .main-navigation .main-nav-btn:not(.active) {
+  background: transparent !important;
+  color: var(--medstep-action-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) .workspace-layout > .main-navigation .main-nav-btn:not(.active):hover {
+  background: color-mix(in srgb, var(--theme-highlight) 12%, var(--medstep-dock-fill)) !important;
 }
 body:is([data-palette="violet"], [data-palette="vibrant"]) .workspace-layout > .main-navigation .main-nav-btn.active {
   background: var(--medstep-action-fill) !important;
