@@ -4642,27 +4642,45 @@ body:not(.light-mode)[data-palette="vibrant"] {
   --shadow: 0 12px 30px rgba(0,0,0,.28);
 }
 body[data-palette="bold"] {
-  --bg-gradient: linear-gradient(135deg,#f5f9df 0%,#f3edff 52%,#eaf7ff 100%);
-  --panel-bg: rgba(255,255,255,.97);
-  --panel-border: rgba(103,58,183,.20);
-  --bg-soft: rgba(103,58,183,.075);
-  --text-main: #302747;
-  --text-muted: #766b8e;
-  --accent-pink: #e94e9b;
-  --accent-purple: #673ab7;
-  --accent-gradient: linear-gradient(120deg,#673ab7 0%,#e94e9b 58%,#38bdf8 100%);
-  --shadow: 0 12px 30px rgba(74,51,120,.11);
+  --neon-base: #edf4f6;
+  --neon-grid: rgba(25,66,86,.08);
+  --neon-halo: rgba(25,177,118,.13);
+  --neon-surface: #e4edf0;
+  --neon-highlight: #086643;
+  --neon-action: #168553;
+  --neon-action-text: #fff;
+  --neon-glow: rgba(20,143,86,.18);
+  --bg-gradient: linear-gradient(145deg,#f5f9fb,#e4f3ed);
+  --panel-bg: #f8fcfd;
+  --panel-border: #c1d4dc;
+  --bg-soft: #e6f0f3;
+  --text-main: #172d3e;
+  --text-muted: #4b6575;
+  --accent-pink: #08764c;
+  --accent-purple: #086643;
+  --accent-teal: #08764c;
+  --accent-gradient: linear-gradient(120deg,#086643,#147a55);
+  --shadow: 0 12px 30px rgba(30,66,83,.10);
 }
 body:not(.light-mode)[data-palette="bold"] {
-  --bg-gradient: linear-gradient(135deg,#1c1830 0%,#302044 52%,#19364a 100%);
-  --panel-bg: #2b2440;
-  --panel-border: rgba(205,151,255,.22);
-  --bg-soft: rgba(205,151,255,.10);
-  --text-main: #fbf7ff;
-  --text-muted: #d0c2df;
-  --accent-pink: #ff78b9;
-  --accent-purple: #bd9af6;
-  --accent-gradient: linear-gradient(120deg,#8054d6 0%,#e94e9b 58%,#38bdf8 100%);
+  --neon-base: #0e1626;
+  --neon-grid: rgba(116,149,181,.10);
+  --neon-halo: rgba(22,225,147,.10);
+  --neon-surface: #1a2636;
+  --neon-highlight: #50efa2;
+  --neon-action: #2cf77f;
+  --neon-action-text: #08271a;
+  --neon-glow: rgba(44,247,127,.30);
+  --bg-gradient: linear-gradient(145deg,#0e1626,#121e30);
+  --panel-bg: #142030;
+  --panel-border: #344658;
+  --bg-soft: #1d2b3e;
+  --text-main: #eff6fb;
+  --text-muted: #a7bacb;
+  --accent-pink: #58eeb2;
+  --accent-purple: #47d496;
+  --accent-teal: #50efa2;
+  --accent-gradient: linear-gradient(120deg,#155a45,#147457);
   --shadow: 0 12px 30px rgba(0,0,0,.28);
 }
 body[data-palette="violet"],
@@ -10496,4 +10514,171 @@ body:not(.light-mode) #medstepAIResults .medstep-ai-chat-row.is-assistant .medst
 }
 @media(prefers-reduced-motion:reduce){
   .medstep-ai-edge-character img{filter:none}
+}
+
+/* Navy Neon. Retain the existing bold palette key for saved preferences. */
+body.light-mode[data-palette="bold"],
+body:not(.light-mode)[data-palette="bold"] {
+  background-color: var(--neon-base) !important;
+  background-image:
+    radial-gradient(ellipse at 17% 12%, var(--neon-halo), transparent 39%),
+    radial-gradient(ellipse at 92% 94%, var(--neon-halo), transparent 37%),
+    linear-gradient(to right, var(--neon-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--neon-grid) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px !important;
+  background-position: center, center, left top, left top !important;
+}
+
+body[data-palette="bold"] .top-header .medstep-name {
+  color: var(--text-main) !important;
+  letter-spacing: -.045em;
+}
+body[data-palette="bold"] .top-header .medstep-name span {
+  color: var(--neon-highlight) !important;
+  text-shadow: 0 0 16px var(--neon-glow);
+}
+body[data-palette="bold"] .top-header .header-actions > .top-header-action {
+  background: var(--neon-surface) !important;
+  border: 1px solid var(--panel-border) !important;
+  color: var(--text-main) !important;
+}
+body[data-palette="bold"] .top-header .header-actions > .medstep-ai-launch-btn {
+  border: 2px solid var(--neon-highlight) !important;
+  order: 2;
+}
+body[data-palette="bold"] .top-header .settings-header-btn { order: -1; }
+
+body[data-palette="bold"] #homeView {
+  max-width: 900px;
+  gap: clamp(16px, 2.5vw, 26px);
+}
+body[data-palette="bold"] .home-minimal-welcome {
+  padding-block: 8px 16px;
+}
+body[data-palette="bold"] .home-minimal-welcome h2 {
+  font-size: clamp(1.35rem, 4.4vw, 2rem);
+  font-weight: 800;
+}
+body[data-palette="bold"] .home-minimal-welcome p {
+  color: var(--text-muted);
+  margin: 4px 0 15px;
+}
+body[data-palette="bold"] .home-minimal-welcome .home-primary-action {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 10px;
+  background: var(--neon-action);
+  color: var(--neon-action-text);
+  box-shadow: 0 0 19px var(--neon-glow);
+  font-weight: 800;
+}
+body[data-palette="bold"] .home-minimal-welcome .home-primary-action:hover {
+  filter: brightness(1.08);
+}
+body[data-palette="bold"] .home-minimal-links {
+  gap: 8px 14px;
+}
+body[data-palette="bold"] .home-minimal-links button {
+  min-height: 42px;
+  padding: 6px 11px;
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  background: var(--neon-surface);
+}
+body[data-palette="bold"] .home-minimal-links button:hover,
+body[data-palette="bold"] .home-minimal-links button:focus-visible {
+  color: var(--neon-highlight);
+  border-color: var(--neon-highlight);
+}
+body[data-palette="bold"] .home-minimal-links .lucide-icon,
+body[data-palette="bold"] .home-minimal-stats-row strong {
+  color: var(--neon-highlight);
+}
+body[data-palette="bold"] .home-minimal-stats-row { gap: 6px 14px; }
+
+body[data-palette="bold"] .workspace-layout > nav.main-navigation {
+  background: var(--panel-bg) !important;
+  border-color: var(--panel-border) !important;
+}
+body[data-palette="bold"] .main-navigation .main-nav-btn {
+  background: var(--neon-surface) !important;
+  border-color: var(--panel-border) !important;
+  color: var(--text-muted) !important;
+}
+body[data-palette="bold"] .main-navigation .main-nav-btn.active {
+  background: color-mix(in srgb, var(--neon-highlight) 12%, var(--neon-surface)) !important;
+  border-color: color-mix(in srgb, var(--neon-highlight) 36%, var(--panel-border)) !important;
+  color: var(--neon-highlight) !important;
+}
+body[data-palette="bold"] #focusFab {
+  color: var(--text-main);
+  background: var(--panel-bg);
+  border: 2px solid var(--neon-highlight);
+  box-shadow: 0 0 18px var(--neon-glow);
+}
+body[data-palette="bold"] #focusFab small { color: var(--text-muted); }
+
+@media (max-width: 760px) {
+  body[data-palette="bold"] .home-minimal-links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body[data-palette="bold"] #mainNavigationToggle {
+    display: inline-flex !important;
+  }
+  body[data-palette="bold"] .workspace-layout > nav.main-navigation {
+    inset-inline: 6px !important;
+    padding: 5px !important;
+    gap: 3px !important;
+  }
+  body[data-palette="bold"] .main-navigation .main-nav-btn {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    min-height: 53px !important;
+    padding-inline: 2px !important;
+    font-size: clamp(.57rem, 2.5vw, .72rem) !important;
+  }
+  body[data-palette="bold"]:not(.main-nav-open) .main-navigation .main-nav-btn:is([data-view="focus"], [data-view="planner"], [data-view="translator"]) {
+    display: none !important;
+  }
+  body[data-palette="bold"].main-nav-open .workspace-layout > .main-navigation-backdrop {
+    display: block !important;
+    z-index: 1199 !important;
+  }
+  body[data-palette="bold"].main-nav-open .workspace-layout > nav.main-navigation {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 65vh;
+    max-height: 65dvh;
+    overflow-y: auto !important;
+  }
+  body[data-palette="bold"].main-nav-open .main-navigation .main-navigation-heading {
+    display: flex !important;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    color: var(--text-main);
+  }
+  body[data-palette="bold"].main-nav-open .main-navigation .main-navigation-close {
+    display: inline-grid !important;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+  }
+
+  body[data-palette="bold"] #medstepSiteGuide {
+    --nuwa-art-size: clamp(140px, 44vw, 180px);
+    width: calc(var(--nuwa-art-size) * .49) !important;
+    height: var(--nuwa-art-size) !important;
+    bottom: calc(68px + env(safe-area-inset-bottom)) !important;
+  }
+  body[data-palette="bold"] #medstepGuideToggle .medstep-mascot-art {
+    left: calc(var(--nuwa-art-size) * -.24) !important;
+    aspect-ratio: 1 !important;
+  }
+  body[data-palette="bold"] #medstepSiteGuide .medstep-nuwa-hint {
+    left: calc(var(--nuwa-art-size) * .18);
+    bottom: calc(91% + 13px);
+  }
 }

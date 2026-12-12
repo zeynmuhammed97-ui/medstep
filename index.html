@@ -7,7 +7,7 @@
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261213-nuwa-hint1" />
+  <link rel="stylesheet" href="style.css?v=20261213-neon-navy1" />
 </head>
 <body>
 <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
@@ -82,7 +82,7 @@
       </div>
 
       <div class="header-actions" aria-label="إجراءات سريعة">
-        <button type="button" id="mainNavigationToggle" class="icon-btn main-navigation-toggle top-header-action" onclick="toggleMainNavigation()" title="طي القائمة أو إظهار أسمائها" aria-label="طي القائمة أو إظهار أسمائها" aria-controls="mainNavigation" aria-expanded="true">
+        <button type="button" id="mainNavigationToggle" class="icon-btn main-navigation-toggle top-header-action" onclick="toggleMainNavigation()" title="قائمة التنقل" aria-label="قائمة التنقل" aria-controls="mainNavigation" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>القائمة</span>
         </button>
         <button type="button" class="icon-btn settings-header-btn top-header-action" onclick="toggleSettingsView()" title="الإعدادات" aria-label="الإعدادات">
@@ -607,7 +607,7 @@
             </div>
             <div class="settings-control-row">
               <div><strong>هوية MedStep</strong><small>ثلاث هويات مستقلة بألوان متناسقة.</small></div>
-              <label class="settings-select-wrap" for="paletteSelect"><span class="sr-only">اختيار الهوية اللونية</span><select id="paletteSelect" aria-label="اختيار الهوية اللونية" onchange="setMedStepPalette(this.value)"><option value="violet">البنفسجية العصرية</option><option value="vibrant">النابضة بالحيوية</option><option value="bold">الجريئة الحديثة</option></select></label>
+              <label class="settings-select-wrap" for="paletteSelect"><span class="sr-only">اختيار الهوية اللونية</span><select id="paletteSelect" aria-label="اختيار الهوية اللونية" onchange="setMedStepPalette(this.value)"><option value="violet">البنفسجية العصرية</option><option value="vibrant">النابضة بالحيوية</option><option value="bold">الكحلي النيون</option></select></label>
             </div>
             <div class="settings-control-row">
               <div><strong>الوضع الفاتح والداكن</strong><small>بدّل بين الوضعين حسب راحتك.</small></div>
