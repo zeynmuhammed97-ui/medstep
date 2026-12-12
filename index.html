@@ -7,7 +7,7 @@
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261213-soft-dock1" />
+  <link rel="stylesheet" href="style.css?v=20261213-study-session1" />
 </head>
 <body>
 <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
@@ -116,7 +116,7 @@
           <section class="home-minimal-welcome" aria-label="الترحيب">
             <h2>أهلاً بك في MedStep</h2>
             <p>ماذا تريد أن تدرس اليوم؟</p>
-            <button type="button" class="home-primary-action" onclick="startReview()">ابدأ الدراسة <span aria-hidden="true">←</span></button>
+            <button type="button" class="home-primary-action" id="startStudySessionButton" aria-haspopup="dialog">ابدأ الدراسة <span aria-hidden="true">←</span></button>
           </section>
 
           <section class="home-minimal-tools" aria-label="أدوات الدراسة">
@@ -835,7 +835,18 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
-  <script src="app.js?v=20261213-noua-audit2"></script>
+  <dialog id="studySessionDialog" class="medstep-dialog study-session-dialog" aria-labelledby="studySessionTitle">
+    <header class="study-session-header">
+      <h2 id="studySessionTitle">جلسة الدراسة اليوم</h2>
+      <form method="dialog"><button class="btn btn-ghost" aria-label="إغلاق جلسة الدراسة">×</button></form>
+    </header>
+    <ol id="studySessionTasks" class="study-session-tasks"></ol>
+    <footer class="study-session-footer">
+      <span id="studySessionEstimate"></span>
+      <button type="button" id="studySessionStart" class="btn btn-primary">ابدأ الجلسة</button>
+    </footer>
+  </dialog>
+  <script src="app.js?v=20261213-study-session1"></script>
   <script src="medstep-ai-engine.js?v=20261211-page-aware-extraction3"></script>
   <script src="medstep-ai-layout-engine.js?v=20261204-05"></script>
   <script src="smart-planner.js?v=20261205-schedule-fix1"></script>
@@ -845,6 +856,7 @@
   <script src="smart-planner-analytics.js?v=20261206-appendix1"></script>
   <script src="smart-planner-support.js?v=20261205-planner-tabs1"></script>
   <script src="smart-planner-settings.js?v=20261205-planner-compact1"></script>
+  <script src="medstep-study-session.js?v=20261213-study-session1"></script>
   <div class="medstep-guide-root" id="medstepSiteGuide">
     <div class="medstep-nuwa-hint" id="medstepNuwaHint" role="status" aria-live="polite" hidden><span>أنا نُوى! إذا احتجت شرح هالصفحة أو مساعدة باستخدامها، انقر عليّ.</span><button type="button" id="medstepNuwaHintClose" aria-label="إخفاء التلميح">×</button></div>
     <button type="button" class="medstep-guide-fab" id="medstepGuideToggle" aria-label="افتح المساعد نُوى">

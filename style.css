@@ -10922,3 +10922,52 @@ body:not(.light-mode)[data-palette] .main-navigation .main-nav-btn {
   color: var(--text-main) !important;
   -webkit-text-fill-color: currentColor !important;
 }
+
+/* Suggested study session */
+.study-session-dialog {
+  margin: auto;
+  width: min(510px, calc(100% - 28px));
+  max-height: min(86dvh, 680px);
+  padding: clamp(14px, 4vw, 22px);
+  background: var(--panel-bg);
+  color: var(--text-main);
+}
+.study-session-dialog::backdrop { background: rgba(12, 18, 30, .62); }
+.study-session-header,
+.study-session-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.study-session-header h2 { margin: 0; font-size: 1.12rem; }
+.study-session-header .btn { width: 40px; padding: 0; }
+.study-session-tasks {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  margin-block: 14px;
+}
+.study-session-task {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 11px;
+  text-align: start;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--medstep-control-radius);
+  background: var(--bg-soft);
+  color: var(--text-main);
+  font: inherit;
+  cursor: pointer;
+}
+.study-session-task:hover,
+.study-session-task:focus-visible { border-color: var(--accent-purple); }
+.study-session-task strong, .study-session-task small { display: block; overflow-wrap: anywhere; }
+.study-session-task strong { font-size: .85rem; }
+.study-session-task small, .study-session-footer span { color: var(--text-muted); font-size: .75rem; }
+.study-session-duration { flex: none; color: var(--accent-purple); font-size: .8rem; }

@@ -1985,7 +1985,7 @@ function importCardsJSON(event) {
 // جلسة المراجعة الذكية
 // =====================================
 
-async function startReview() {
+async function startReview({ allSubjects = false, limit } = {}) {
   const reviewSection = document.getElementById("reviewSection");
   const box = document.getElementById("reviewBox");
 
@@ -2009,7 +2009,7 @@ async function startReview() {
 
     const { scheduler } = await getFsrsScheduler();
 
-    const pool = currentFilter === "الكل"
+    const pool = allSubjects || currentFilter === "الكل"
       ? [...cards]
       : cards.filter(
           card => card.subject === currentFilter
@@ -2021,6 +2021,12 @@ async function startReview() {
     reviewQueue = pool.filter(
       card => isCardDue(card, now)
     );
+
+    // A short study session prioritizes the most overdue cards.
+    if (Number.isInteger(limit) && limit > 0 && reviewQueue.length > limit) {
+      reviewQueue.sort((a, b) => (Date.parse(a.fsrs?.dueAt) || 0) - (Date.parse(b.fsrs?.dueAt) || 0));
+      reviewQueue = reviewQueue.slice(0, limit);
+    }
 
     // خلط البطاقات
     for (
@@ -3198,7 +3204,11 @@ async function renderPdfReaderPage() {
   updatePdfReaderUndoButton();
   updatePdfReaderNotesList();
   updatePdfReaderNavigation();
-  updateCurrentPdfReaderRecord(record => { record.page = pageNumber; });
+  updateCurrentPdfReaderRecord(record => {
+    record.page = pageNumber;
+    record.pageCount = Math.max(pageNumber, Number(document.getElementById("pdfReaderTotal")?.textContent) || 0);
+    record.readAt = new Date().toISOString();
+  });
 }
 function setupPdfReaderAnnotationTools() {
   const canvas = document.getElementById("pdfReaderAnnotationCanvas");
@@ -3981,6 +3991,11 @@ function saveLectureQuizResult(quiz, questions, answers, score) {
   if (!quiz || !Array.isArray(questions) || !questions.length) return;
   try {
     const results = getLectureQuizResults();
+    const missedQuestions = questions
+      .filter((question, index) => answers?.[index] !== question.correctOption)
+      .map(({ prompt, options, correctOption, explanation }) => ({ prompt, options, correctOption, explanation }))
+      .filter(question => JSON.stringify(question).length <= 4000)
+      .slice(0, 5);
     results.unshift({
       id: generateUniqueId(),
       quizId: String(quiz.id || ""),
@@ -3990,12 +4005,38 @@ function saveLectureQuizResult(quiz, questions, answers, score) {
       score,
       total: questions.length,
       percentage: Math.round(score / questions.length * 100),
-      completedAt: new Date().toISOString()
+      completedAt: new Date().toISOString(),
+      missedQuestions
     });
-    localStorage.setItem("medstep_lecture_quiz_results", JSON.stringify(results.slice(0, 200)));
+    const history = results.slice(0, 200).map((result, index) => {
+      if (index < 20 || !result?.missedQuestions) return result;
+      const { missedQuestions: discarded, ...summary } = result;
+      return summary;
+    });
+    localStorage.setItem("medstep_lecture_quiz_results", JSON.stringify(history));
     window.smartPlannerOnQuizResult?.(results[0]);
   } catch (error) {
     console.warn("Could not save lecture quiz result:", error);
+  }
+}
+
+function getStudyReviewQuestionKey(question) {
+  return JSON.stringify([question.prompt, ...["a", "b", "c", "d"].map(key => question.options?.[key]), question.correctOption]);
+}
+
+function saveStudyReviewProgress(quiz, answers) {
+  try {
+    const results = getLectureQuizResults();
+    const source = results.find(result => result.id === quiz.studyReviewResultId);
+    if (!source || !Array.isArray(source.missedQuestions)) return;
+    const corrected = new Set(quiz.questions
+      .filter((question, index) => answers[index] === question.correctOption)
+      .map(getStudyReviewQuestionKey));
+    if (!corrected.size) return;
+    source.missedQuestions = source.missedQuestions.filter(question => !corrected.has(getStudyReviewQuestionKey(question)));
+    localStorage.setItem("medstep_lecture_quiz_results", JSON.stringify(results));
+  } catch (error) {
+    console.warn("Could not save study review progress:", error);
   }
 }
 
@@ -7350,6 +7391,7 @@ let focusQuizAnswers = [];
 let focusQuizConfirmed = [];
 
 function getSelectedQuizMode(source = focusQuizSource) {
+  if (source === "study-review") return "training";
   const selectorId = source === "manual" ? "manualQuizRunMode" : "quizRunMode";
   return document.getElementById(selectorId)?.value === "exam" ? "exam" : "training";
 }
@@ -7463,10 +7505,10 @@ function restartCompletedFocusQuiz() {
 }
 
 function finishFocusQuiz() {
-  const completedQuiz = focusQuiz;
-  const completedQuestions = focusQuiz.questions;
-  const completedAnswers = [...focusQuizAnswers];
   if (!focusQuiz) return;
+  const completedQuiz = focusQuiz;
+  const completedQuestions = completedQuiz.questions;
+  const completedAnswers = [...focusQuizAnswers];
   stopTimerInterval();
   restoreTimerControls();
   const overlay = document.getElementById("quizFocusOverlay");
@@ -7475,6 +7517,8 @@ function finishFocusQuiz() {
   if (focusQuizSource === "manual" || focusQuizSource === "smart") {
     saveLectureQuizResult(completedQuiz, completedQuestions, completedAnswers, score);
     renderQuizPerformanceAnalytics();
+  } else if (focusQuizSource === "study-review") {
+    saveStudyReviewProgress(completedQuiz, completedAnswers);
   }
   const details = focusQuiz.questions.map((q, i) => {
     const chosen = focusQuizAnswers[i];
