@@ -5028,7 +5028,7 @@ function medStepAIQuotaNotice(until = medStepAIQuotaUntil()) {
   const remaining = parts.join(" و") || "أقل من دقيقة";
   return [
     "انتهت الحصة المجانية اليومية لنُوى.",
-    "تم إيقاف التلخيص مؤقتاً.",
+    "توقفت الردود الآلية مؤقتاً.",
     "تتجدد الحصة خلال: " + remaining + ".",
     "يمكنك المحاولة مجدداً بعدها."
   ].join("\n");
@@ -6535,7 +6535,7 @@ async function medStepAISearchLecture(lectureId) {
         const until = medStepAIStartQuotaCooldown();
         await medStepAIAddAssistantMessage({ text: medStepAIQuotaNotice(until), aiGenerated: true }, timing);
         const status = document.getElementById("medstepAIStatus");
-        if (status) status.textContent = "توقفت ملخصات المحاضرات مؤقتاً بسبب نفاد الحصة المجانية.";
+        if (status) status.textContent = "توقفت الردود الآلية مؤقتاً بسبب نفاد الحصة المجانية.";
       } else {
         await medStepAIAddAssistantMessage({ text: error?.message || "حدث خطأ أثناء معالجة الطلب.", aiGenerated: true }, timing);
       }
