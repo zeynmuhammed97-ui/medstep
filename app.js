@@ -6533,7 +6533,9 @@ function confirmDeleteLecture() {
 
   closeLectureDeleteConfirm();
   if (activeLectureDetailsId === id) closeLectureDetails();
+  void window.MedStepAIEngine?.deleteLectureSource?.(id).catch(error => console.warn("Lecture source cleanup failed:", error));
   renderLectures();
+  void renderLectureStorageInfo();
 }
 
 async function deleteLecture(id) {
@@ -8193,4 +8195,11 @@ function closeManualQuestionModal() {
   modal.hidden = true;
   modal.setAttribute("aria-hidden","true");
   document.body.classList.remove("manual-question-modal-open");
+}
+
+// Keep the storage estimate visible after the lecture library is rendered.
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => { void renderLectureStorageInfo(); }, { once: true });
+} else {
+  void renderLectureStorageInfo();
 }
