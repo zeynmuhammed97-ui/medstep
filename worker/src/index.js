@@ -237,7 +237,7 @@ async function handleAssistantRequest(request, env) {
   if (!assistantInput.question) {
     return json({ success: false, error: "اكتب سؤالك أولاً." }, 400);
   }
-  if (!env.AI) {
+  if (!env.AI && !env.GROQ_API_KEY) {
     return json({ success: false, error: "خدمة الذكاء الاصطناعي غير متاحة حالياً." }, 503);
   }
   const messages = buildAssistantMessages(assistantInput);
