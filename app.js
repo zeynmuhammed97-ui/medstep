@@ -5625,9 +5625,8 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
         if (preferred > offset) end = preferred;
       }
 
-      parts.push(chars.slice(offset, end).join("").trim());
+      parts.push(chars.slice(offset, end).join(""));
       offset = end;
-      while (offset < chars.length && /\\s/.test(chars[offset])) offset++;
     }
     return parts.filter(Boolean);
   }
