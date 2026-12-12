@@ -5687,7 +5687,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       }
     }));
     results.forEach(result => {
-      if (result.note) notes.push(result.note);
+      if (result.note) notes.push({ chunkIndex: result.chunkIndex, note: result.note });
       if (result.failure) failures.push(result.failure);
     });
     completedChunks += results.filter(result => result.note).length;
@@ -5807,7 +5807,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   }
 
   let mergeItems = notes
-    .map(note => note.trim())
+    .map(note => String(note.note || "").trim())
     .filter(Boolean)
     .flatMap(note => splitNoteForMerge(note));
 
