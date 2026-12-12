@@ -5449,6 +5449,70 @@ function medStepAIBuildNoteBatches(notes, maxChars = 8500) {
   return batches;
 }
 
+// Keep successful lecture-summary chunks in this browser so a later attempt
+// can resume without paying the inference cost for already completed parts.
+const MEDSTEP_SUMMARY_CACHE_KEY = "medstep_summary_chunk_cache_v1";
+const MEDSTEP_SUMMARY_CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
+const MEDSTEP_SUMMARY_CACHE_MAX_ENTRIES = 80;
+const MEDSTEP_SUMMARY_CACHE_MAX_BYTES = 450000;
+
+function medStepAISummaryCacheHash(value) {
+  const source = String(value || "");
+  let hash = 2166136261;
+  for (let index = 0; index < source.length; index++) {
+    hash ^= source.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function medStepAIReadSummaryChunkCache() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(MEDSTEP_SUMMARY_CACHE_KEY) || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+function medStepAIGetCachedSummaryChunk(cacheKey) {
+  const cache = medStepAIReadSummaryChunkCache();
+  const entry = cache[cacheKey];
+  if (!entry || typeof entry.text !== "string" || !entry.text.trim()) return "";
+  if (!Number.isFinite(Number(entry.updatedAt)) || Date.now() - Number(entry.updatedAt) > MEDSTEP_SUMMARY_CACHE_TTL) {
+    delete cache[cacheKey];
+    try { localStorage.setItem(MEDSTEP_SUMMARY_CACHE_KEY, JSON.stringify(cache)); } catch (error) {}
+    return "";
+  }
+  return entry.text;
+}
+
+function medStepAISaveSummaryChunk(cacheKey, value) {
+  const text = String(value || "").trim();
+  if (!text) return false;
+  try {
+    const cache = medStepAIReadSummaryChunkCache();
+    cache[cacheKey] = { text, updatedAt: Date.now() };
+    const entries = Object.entries(cache)
+      .filter(([, entry]) => entry && typeof entry.text === "string" &&
+        Number.isFinite(Number(entry.updatedAt)) &&
+        Date.now() - Number(entry.updatedAt) <= MEDSTEP_SUMMARY_CACHE_TTL)
+      .sort((a, b) => Number(b[1].updatedAt) - Number(a[1].updatedAt))
+      .slice(0, MEDSTEP_SUMMARY_CACHE_MAX_ENTRIES);
+    let serialized = JSON.stringify(Object.fromEntries(entries));
+    while (serialized.length > MEDSTEP_SUMMARY_CACHE_MAX_BYTES && entries.length > 1) {
+      entries.pop();
+      serialized = JSON.stringify(Object.fromEntries(entries));
+    }
+    localStorage.setItem(MEDSTEP_SUMMARY_CACHE_KEY, serialized);
+    return true;
+  } catch (error) {
+    // Cache is an optimization only; summary generation must still work if
+    // browser storage is disabled or full.
+    return false;
+  }
+}
+
 async function medStepAIGenerateFullLectureAnswer(question, sources, subject, timing, isCurrent, signal) {
   const stillCurrent = typeof isCurrent === "function" ? isCurrent : () => !signal?.aborted;
   const chunks = [];
@@ -5527,6 +5591,17 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       ? "يعالج الأجزاء " + first + "–" + last + " من " + chunks.length
       : "يعالج الجزء " + first + " من " + chunks.length);
     const results = await Promise.all(batch.map(async chunk => {
+      const cacheKey = medStepAISummaryCacheHash(JSON.stringify({
+        version: 1,
+        question,
+        subject: chunk.subject || subject || "",
+        lectureName: chunk.lectureName,
+        text: chunk.text
+      }));
+      const cachedNote = medStepAIGetCachedSummaryChunk(cacheKey);
+      if (cachedNote) {
+        return { note: "المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\n" + cachedNote, cached: true };
+      }
       try {
         const partQuestion = [
           "هذه معالجة مرحلية لجزء محدد من محاضرة، وليست المحاضرة كاملة.",
@@ -5538,8 +5613,10 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
         ].join("\n\n");
         const answer = await medStepAICallAssistant(partQuestion, chunk.text, chunk.subject || subject, { timing, signal, timeoutMs: 90000, maxAttempts: 2 });
         if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
+        medStepAISaveSummaryChunk(cacheKey, answer);
         return {
-          note: "المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\n" + answer
+          note: "المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\n" + answer,
+          cached: false
         };
       } catch (error) {
         if (!stillCurrent() || signal?.aborted) throw error;
@@ -5553,7 +5630,10 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       if (result.failure) failures.push(result.failure);
     });
     completedChunks += results.filter(result => result.note).length;
-    medStepAISetThinkingState("اكتمل " + completedChunks + " من " + chunks.length + " جزءاً" + (failures.length ? " · تعذّر " + failures.length : ""));
+    const reusedChunks = results.filter(result => result.note && result.cached).length;
+    medStepAISetThinkingState("اكتمل " + completedChunks + " من " + chunks.length + " جزءاً" +
+      (reusedChunks ? " · استُعيد " + reusedChunks + " من المحاولات السابقة" : "") +
+      (failures.length ? " · تعذّر " + failures.length : ""));
   }
   if (!notes.length) {
     const firstFailure = failures[0] || null;
