@@ -5687,12 +5687,28 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   async function mergeNoteGroup(group, index, isFinal) {
     if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
     const context = group.join("\n\n");
-    return medStepAICallAssistant(
-      mergePrompt("دمج " + (index + 1), isFinal),
+    const stage = "دمج " + (index + 1);
+    const prompt = mergePrompt(stage, isFinal);
+    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({
+      version: 1,
+      mode: isFinal ? "final-merge" : "intermediate-merge",
+      question,
+      subject: subject || "",
+      prompt,
+      context
+    }));
+    const cachedMerge = medStepAIGetCachedSummaryChunk(cacheKey);
+    if (cachedMerge) return cachedMerge;
+
+    const merged = await medStepAICallAssistant(
+      prompt,
       context,
       subject,
       { timing, signal, timeoutMs: 90000, maxAttempts: 2 }
     );
+    if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
+    medStepAISaveSummaryChunk(cacheKey, merged);
+    return merged;
   }
 
   // Split long notes at safe Unicode boundaries before grouping. This prevents
