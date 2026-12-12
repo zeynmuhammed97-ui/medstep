@@ -4958,6 +4958,42 @@ function medStepAIBuildLectureSummaryChunks(lecture, pages, maxChars = 8500) {
   return chunks;
 }
 
+const MEDSTEP_AI_QUOTA_COOLDOWN_KEY = "medstepAIWorkersQuotaUntil";
+
+function medStepAIIsQuotaError(error) {
+  return /4006|daily free allocation|free allocation.*neurons|quota.*exhausted|neurons.*exhausted/i
+    .test(String(error?.message || error || ""));
+}
+
+function medStepAIQuotaUntil() {
+  try {
+    const stored = Number(localStorage.getItem(MEDSTEP_AI_QUOTA_COOLDOWN_KEY) || 0);
+    if (stored > Date.now()) return stored;
+    if (stored) localStorage.removeItem(MEDSTEP_AI_QUOTA_COOLDOWN_KEY);
+  } catch (error) {}
+  return 0;
+}
+
+function medStepAIStartQuotaCooldown() {
+  const nextUtcMidnight = new Date();
+  nextUtcMidnight.setUTCHours(24, 0, 0, 0);
+  const until = nextUtcMidnight.getTime();
+  try { localStorage.setItem(MEDSTEP_AI_QUOTA_COOLDOWN_KEY, String(until)); } catch (error) {}
+  return until;
+}
+
+function medStepAIQuotaNotice(until = medStepAIQuotaUntil()) {
+  const remainingMs = Math.max(0, until - Date.now());
+  const totalMinutes = Math.ceil(remainingMs / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  const remaining = hours
+    ? hours + " ساعة" + (minutes ? " و" + minutes + " دقيقة" : "")
+    : minutes + " دقيقة";
+  return "انتهت الحصة المجانية اليومية المتاحة حالياً لنوى. أوقفت طلبات تلخيص المحاضرات مؤقتاً حتى لا تتكرر المحاولات.\n\nالوقت المتبقي المتوقع لتجدد الحصة: " +
+    remaining + ".\n\nوفق جدول Cloudflare، يتجدد الحد اليومي عند الساعة 00:00 بالتوقيت العالمي (UTC). قد يتأخر قبول الطلبات أحياناً من جهة الخدمة.";
+}
+
 async function medStepAICallAssistant(question, context, subject = "", options = {}) {
   const history = Array.isArray(options.history) ? options.history : [];
   const controllerSignal = options.signal || null;
@@ -4996,6 +5032,7 @@ async function medStepAICallAssistant(question, context, subject = "", options =
       lastError = timedOut
         ? new Error("استغرق الطلب وقتاً أطول من المتوقع. حاول تقسيم المطلوب أو إعادة المحاولة.")
         : error;
+      if (medStepAIIsQuotaError(lastError)) throw lastError;
       const retryable = !controllerSignal?.aborted && attempt + 1 < maxAttempts &&
         (timedOut || error?.name === "TypeError" || [429, 500, 502, 503, 504].includes(Number(error?.status)));
       if (!retryable) throw lastError;
@@ -5680,7 +5717,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
           chunkIndex: chunk.index - 1
         };
       } catch (error) {
-        if (!stillCurrent() || signal?.aborted) throw error;
+        if (!stillCurrent() || signal?.aborted || medStepAIIsQuotaError(error)) throw error;
         return {
           failure: { chunkIndex: chunk.index - 1, lectureName: chunk.lectureName, pages: chunk.pages, error: String(error?.message || "تعذّر معالجة الجزء").slice(0, 180) }
         };
@@ -5918,6 +5955,16 @@ async function medStepAISearchLecture(lectureId) {
     requestConversationToken === medStepAIConversationLoadToken;
   const timing = { requestId, startedAt: medStepAINow(), retrievalMs: 0, indexingMs: 0, workerMs: 0, persistMs: 0, modelCalls: 0, renderMs: 0 };
   const request = medStepAIClassifyRequest(question);
+  const isWholeLectureSummaryRequest = request.scope === "whole_lecture" &&
+    request.tasks.length === 1 && (request.tasks.includes("summarize") || request.tasks.includes("explain"));
+  const quotaUntil = medStepAIQuotaUntil();
+  if (isWholeLectureSummaryRequest && quotaUntil) {
+    medStepAIConversation.push({ role: "user", text: question, savedAt: new Date().toISOString() });
+    medStepAIRenderConversation();
+    await medStepAIAddAssistantMessage({ text: medStepAIQuotaNotice(quotaUntil), aiGenerated: true });
+    if (input) input.value = "";
+    return;
+  }
   const localOrganize = Boolean(id && id === medStepAICurrentLectureId && request.organize && request.tasks.length === 1 && window.MedStepAIEngine);
   if (button) { button.disabled = true; button.classList.add("is-loading"); }
   medStepAISetThinkingState(localOrganize ? "يرتّب محتوى المحاضرة" : "يراجع سؤالك");
@@ -6461,7 +6508,14 @@ async function medStepAISearchLecture(lectureId) {
   } catch (error) {
     if (isCurrentRequest()) {
       console.error("MedStep AI request error:", error);
-      await medStepAIAddAssistantMessage({ text: error?.message || "حدث خطأ أثناء معالجة الطلب.", aiGenerated: true }, timing);
+      if (medStepAIIsQuotaError(error)) {
+        const until = medStepAIStartQuotaCooldown();
+        await medStepAIAddAssistantMessage({ text: medStepAIQuotaNotice(until), aiGenerated: true }, timing);
+        const status = document.getElementById("medstepAIStatus");
+        if (status) status.textContent = "توقفت ملخصات المحاضرات مؤقتاً بسبب نفاد الحصة المجانية.";
+      } else {
+        await medStepAIAddAssistantMessage({ text: error?.message || "حدث خطأ أثناء معالجة الطلب.", aiGenerated: true }, timing);
+      }
     }
   } finally {
     if (isCurrentRequest()) {
