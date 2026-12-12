@@ -5522,10 +5522,70 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     throw new Error("تعذّر تلخيص أي جزء من المحاضرة. لم أعرض ملخصاً ناقصاً على أنه كامل.");
   }
 
-  // Keep each source-grounded chunk summary intact. Re-summarizing the notes
-  // through multiple reduction passes can silently discard topics and details.
-  // Assemble the completed chunk summaries in source order without another model call.
+  // Merge the completed part summaries into one coherent lecture summary.
+  // Keep merge requests below the Worker payload limit so no notes are silently truncated.
   if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
+
+  const encoder = new TextEncoder();
+  const byteLength = value => encoder.encode(String(value || "")).length;
+  const mergePrompt = (stage, isFinal) => [
+    "أنت الآن في مرحلة دمج ملاحظات مستخرجة من أجزاء متتابعة للمحاضرة نفسها. هذه ليست مهمة تلخيص جزء جديد.",
+    "أنشئ نصاً واحداً مترابطاً، لا تعرض الملاحظات كأجزاء مستقلة ولا تكرر مقدمات أو عناوين الملخص.",
+    "ادمج المعلومات المتكررة فعلاً فقط، مع الحفاظ على كل معلومة فريدة: التعاريف، الآليات، الأسباب والنتائج، القوائم وعناصرها، الأمثلة، المصطلحات، الأرقام والنسب، الشروط والاستثناءات والوظائف والاستخدامات.",
+    "لا تستبدل التفاصيل المحددة بعبارات عامة، ولا تضف أي معلومة من خارج الملاحظات، ولا تصحح محتوى المحاضرة بصمت.",
+    "رتّب الأفكار حسب ترابطها العلمي وتسلسلها في المحاضرة، واجمع المعلومات المتعلقة بالموضوع نفسه حتى لو وردت في أجزاء مختلفة.",
+    "حافظ على أرقام الصفحات واربط كل معلومة بصفحتها الواردة في الملاحظات. لا تخترع أرقام صفحات.",
+    isFinal
+      ? "هذه هي الصيغة النهائية: اكتب ملخصاً واحداً بعناوين فرعية واضحة، واختم بقسم واحد قصير بعنوان «نقاط للمراجعة» دون إعادة الملخص."
+      : "هذا دمج وسيط: احتفظ بالتفاصيل والصفحات، ولا تضف مقدمة أو خاتمة أو نقاط مراجعة.",
+    "طلب الطالب الأصلي: " + question,
+    "مرحلة الدمج: " + stage
+  ].join("\n\n");
+
+  async function mergeNoteGroup(group, index, isFinal) {
+    if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
+    const context = group.join("\n\n");
+    return medStepAICallAssistant(
+      mergePrompt("دمج " + (index + 1), isFinal),
+      context,
+      subject,
+      { timing, signal, timeoutMs: 90000, maxAttempts: 2 }
+    );
+  }
+
+  let mergeItems = notes.map(note => note.trim()).filter(Boolean);
+  let mergeRound = 0;
+  while (mergeItems.reduce((sum, item) => sum + byteLength(item), 0) > 14500) {
+    if (++mergeRound > 3) {
+      throw new Error("تعذّر دمج الملخصات دون تجاوز حدّ السياق الآمن. لم أعرضها كملخص نهائي غير مكتمل.");
+    }
+    const groups = [];
+    let currentGroup = [];
+    let currentBytes = 0;
+    for (const item of mergeItems) {
+      const itemBytes = byteLength(item);
+      if (currentGroup.length && currentBytes + itemBytes > 11500) {
+        groups.push(currentGroup);
+        currentGroup = [];
+        currentBytes = 0;
+      }
+      currentGroup.push(item);
+      currentBytes += itemBytes;
+    }
+    if (currentGroup.length) groups.push(currentGroup);
+    if (groups.length >= mergeItems.length) {
+      throw new Error("تعذّر ضغط ملاحظات الأجزاء بأمان. أعد المحاولة بعد التحقق من طول النتائج.");
+    }
+    medStepAISetThinkingState("يدمج الملخصات المرحلية في بنية واحدة");
+    const mergedGroups = [];
+    for (let index = 0; index < groups.length; index++) {
+      mergedGroups.push(await mergeNoteGroup(groups[index], index, false));
+    }
+    mergeItems = mergedGroups;
+  }
+
+  medStepAISetThinkingState("يصوغ الملخص النهائي الموحّد");
+  let answer = await mergeNoteGroup(mergeItems, mergeRound, true);
 
   const coverageItems = [];
   if (failures.length) {
@@ -5541,8 +5601,6 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     );
   }
 
-  const assembledSections = notes.map(note => note.trim()).filter(Boolean);
-  let answer = assembledSections.join("\n\n---\n\n");
   if (coverageItems.length) {
     answer += "\n\n**ملاحظة التغطية:** " + coverageItems.join(". ") +
       ". التلخيص جزئي؛ لم يتم استنتاج محتوى الأجزاء أو الصفحات غير المتاحة.";
