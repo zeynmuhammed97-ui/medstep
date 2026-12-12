@@ -10677,16 +10677,18 @@ body[data-palette="bold"] #focusFab small { color: var(--text-muted); }
   }
 
   body[data-palette="bold"] #medstepSiteGuide {
+    bottom: calc(68px + env(safe-area-inset-bottom)) !important;
+  }
+  body[data-palette="bold"]:not(:has(#homeView.active)) #medstepSiteGuide {
     --nuwa-art-size: clamp(140px, 44vw, 180px);
     width: calc(var(--nuwa-art-size) * .49) !important;
     height: var(--nuwa-art-size) !important;
-    bottom: calc(68px + env(safe-area-inset-bottom)) !important;
   }
-  body[data-palette="bold"] #medstepGuideToggle .medstep-mascot-art {
+  body[data-palette="bold"]:not(:has(#homeView.active)) #medstepGuideToggle .medstep-mascot-art {
     left: calc(var(--nuwa-art-size) * -.24) !important;
     aspect-ratio: 1 !important;
   }
-  body[data-palette="bold"] #medstepSiteGuide .medstep-nuwa-hint {
+  body[data-palette="bold"]:not(:has(#homeView.active)) #medstepSiteGuide .medstep-nuwa-hint {
     left: calc(var(--nuwa-art-size) * .18);
     bottom: calc(91% + 13px);
   }
