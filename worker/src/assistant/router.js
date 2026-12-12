@@ -15,7 +15,8 @@ export function classifyAssistantTasks(question) {
   add("summarize", /(?:لخص|تلخيص|ملخص|خلاصه|اختصر|موجز)/);
   add("explain", /(?:اشرح|شرح|فسر|وضح|بسط|تبسيط|ما معنى|ماذا يعني)/);
   add("compare", /(?:قارن|مقارنه|الفرق بين|ما الفرق)/);
-  add("extract", /(?:استخرج|استخراج|المصطلحات|مصطلحات|المعلومات المستخرجه|حدد|اذكر|عدد|اعطني النقاط|النقاط المهمه|اهم النقاط)/);
+  // Keep broad verbs such as "اذكر" and "حدد" as direct-answer requests unless the user explicitly asks to extract or list study content.
+  add("extract", /(?:استخرج|استخراج|المصطلحات|مصطلحات|المعلومات المستخرجه|اعطني النقاط|النقاط المهمه|اهم النقاط|قائمه المصطلحات|قائمه النقاط)/);
   add("organize", /(?:رتب|نظم|نسق|اعاده تنظيم|تنظيم|اجعل.*مرتب|بشكل مفهوم|بشكل منظم)/);
   add("questions", /(?:اسئله|اختبار|اختيار من متعدد|mcq|صح وخطا|صواب وخطا)/);
   add("rewrite", /(?:اعد صياغه|اعاده صياغه|صغ.*باسلوب|حسن الصياغه)/);
@@ -80,7 +81,7 @@ export function normalizeAssistantRequest(body = {}) {
 // Build the model messages separately from HTTP handling and provider execution.
 export function buildAssistantMessages(input) {
   const { question, context, subject, evidenceCoverage, history, mode, page } = input;
-  const { system, responseGuidance } = buildAssistantPrompts(mode, page);
+  const { system, responseGuidance } = buildAssistantPrompts(mode, page, input.taskIntent?.tasks || []);
   const messages = [{ role: "system", content: system + "\n\n" + responseGuidance }];
   history.forEach(item => messages.push({ role: item.role, content: item.content }));
   const userContent = [

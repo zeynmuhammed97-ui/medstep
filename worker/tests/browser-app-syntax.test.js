@@ -31,7 +31,7 @@ test("plain multi-page lecture summary uses whole-lecture scope and one summary 
   assert.match(appSource, /const targetedScope = \/\(\?:الفقره\|المقطع\|الجزء/);
   assert.match(appSource, /tasks\.splice\(0, tasks\.length, "summarize"\)/);
   assert.match(appSource, /if \(wantsFullSummary\)/);
-  assert.match(appSource, /let mergeItems = notes\s*\n\s*\.map\(note => note\.trim\(\)\)/);
+  assert.match(appSource, /let mergeItems = notes\s*\n\s*\.map\(note => String\(note\.note \|\| ""\)\.trim\(\)\)/);
   assert.match(appSource, /mergeItems = mergedGroups\.flatMap\(item => splitNoteForMerge\(item\)\)/);
   assert.match(appSource, /let answer = await mergeNoteGroup\(mergeItems, mergeRound, true\)/);
   assert.doesNotMatch(appSource, /let currentNotes = notes/);

@@ -249,3 +249,44 @@ test("study prompts discourage unsupported absolute medical claims and duplicate
   assert.match(messages[0].content, /السافرانين أو الفوكسين/);
   assert.match(messages[0].content, /هذا العدد نفسه من المصطلحات/);
 });
+
+test("keeps broad mention and identification requests as direct answers", () => {
+  for (const question of ["اذكر أسباب فقر الدم", "حدد وظيفة الكبد", "عدد أنواع الخلايا"]) {
+    assert.deepEqual(classifyAssistantTasks(question).tasks, ["answer"]);
+  }
+});
+
+test("classifies explicit extraction and important-point requests", () => {
+  for (const question of ["استخرج أسباب فقر الدم", "أهم النقاط في المحاضرة", "قائمة المصطلحات الطبية"]) {
+    assert.deepEqual(classifyAssistantTasks(question).tasks, ["extract"]);
+  }
+});
+
+test("includes detailed guidance only for the requested task", () => {
+  const direct = buildAssistantMessages(normalizeAssistantRequest({
+    question: "ما هو فقر الدم؟", history: []
+  }));
+  assert.doesNotMatch(direct[0].content, /عند التلخيص:/);
+  assert.doesNotMatch(direct[0].content, /عند استخراج المصطلحات أو المعلومات:/);
+
+  const summary = buildAssistantMessages(normalizeAssistantRequest({
+    question: "لخص المحاضرة", context: "محتوى المحاضرة", history: []
+  }));
+  assert.match(summary[0].content, /عند التلخيص:/);
+  assert.doesNotMatch(summary[0].content, /عند استخراج المصطلحات أو المعلومات:/);
+
+  const extraction = buildAssistantMessages(normalizeAssistantRequest({
+    question: "استخرج 5 مصطلحات طبية", context: "محتوى المحاضرة", history: []
+  }));
+  assert.match(extraction[0].content, /عند استخراج المصطلحات أو المعلومات:/);
+  assert.doesNotMatch(extraction[0].content, /عند التلخيص:/);
+});
+
+test("keeps evidence limits and medical safety guidance in ordinary answers", () => {
+  const messages = buildAssistantMessages(normalizeAssistantRequest({
+    question: "ما هو فقر الدم؟", history: []
+  }));
+  assert.match(messages[0].content, /النتائج الضعيفة/);
+  assert.match(messages[0].content, /لا تشخّص حالة شخصية/);
+  assert.match(messages[0].content, /لا تعرض خطوات التفكير الداخلية/);
+});
