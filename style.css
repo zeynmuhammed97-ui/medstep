@@ -9737,18 +9737,21 @@ body.lecture-file-preview-open { overflow:hidden; }
 .medstep-ai-launch-avatar,.medstep-ai-brand-avatar,.medstep-ai-chat-avatar img{object-fit:cover!important;object-position:center!important;background:transparent!important}
 
 
-/* Nuwa contextual welcome hint */
+/* Position the welcome hint above the mascot's head at every guide size. */
 #medstepSiteGuide .medstep-nuwa-hint{
+  --nuwa-hint-border:color-mix(in srgb,var(--accent-purple) 24%,var(--panel-border));
   position:absolute;
   z-index:20;
-  left:76px;
-  bottom:clamp(92px, 10vw, 126px);
+  left:10%;
+  bottom:calc(49% + 13px);
   display:flex;
   align-items:flex-start;
-  gap:10px;
-  width:min(290px,calc(100vw - 112px));
-  padding:12px 13px;
-  border:1px solid color-mix(in srgb,var(--accent-purple) 24%,var(--panel-border));
+  gap:8px;
+  box-sizing:border-box;
+  width:max-content;
+  max-width:min(230px,calc(100vw - 24px));
+  padding:8px 10px;
+  border:1px solid var(--nuwa-hint-border);
   border-radius:15px;
   background:var(--panel-bg);
   color:var(--text-main);
@@ -9759,6 +9762,19 @@ body.lecture-file-preview-open { overflow:hidden; }
   transform:translateY(7px);
   pointer-events:none;
   transition:opacity .22s ease,transform .22s ease;
+}
+#medstepSiteGuide .medstep-nuwa-hint::after{
+  content:"";
+  position:absolute;
+  left:10px;
+  bottom:-5px;
+  width:9px;
+  height:9px;
+  background:var(--panel-bg);
+  border-right:1px solid var(--nuwa-hint-border);
+  border-bottom:1px solid var(--nuwa-hint-border);
+  transform:rotate(45deg);
+  pointer-events:none;
 }
 #medstepSiteGuide .medstep-nuwa-hint[hidden]{display:none}
 #medstepSiteGuide .medstep-nuwa-hint.is-visible{
@@ -9781,9 +9797,7 @@ body.lecture-file-preview-open { overflow:hidden; }
 }
 @media(max-width:600px){
   #medstepSiteGuide .medstep-nuwa-hint{
-    left:66px;
-    bottom:104px;
-    width:min(260px,calc(100vw - 92px));
+    max-width:min(210px,calc(100vw - 24px));
     font-size:12px;
   }
 }
