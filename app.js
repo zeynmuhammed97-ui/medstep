@@ -4990,8 +4990,7 @@ function medStepAIQuotaNotice(until = medStepAIQuotaUntil()) {
   const remaining = hours
     ? hours + " ساعة" + (minutes ? " و" + minutes + " دقيقة" : "")
     : minutes + " دقيقة";
-  return "انتهت الحصة المجانية اليومية المتاحة حالياً لنوى. أوقفت طلبات تلخيص المحاضرات مؤقتاً حتى لا تتكرر المحاولات.\n\nالوقت المتبقي المتوقع لتجدد الحصة: " +
-    remaining + ".\n\nوفق جدول Cloudflare، يتجدد الحد اليومي عند الساعة 00:00 بالتوقيت العالمي (UTC). قد يتأخر قبول الطلبات أحياناً من جهة الخدمة.";
+  return "خلصت الحصة المجانية اليومية لنوى.\\nتم إيقاف التلخيص مؤقتاً.\\nتتجدد الحصة خلال: " + remaining + ".\\nحاول مجدداً بعدها.";
 }
 
 async function medStepAICallAssistant(question, context, subject = "", options = {}) {
