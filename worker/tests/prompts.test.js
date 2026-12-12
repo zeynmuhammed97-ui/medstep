@@ -27,7 +27,16 @@ test("shared response guidance keeps the professional formatting rules", () => {
 
 test("lecture summaries are single, unified outputs without duplicate summary sections", () => {
   const { system } = buildAssistantPrompts("study", "المحاضرات");
-  assert.match(system, /ملخصاً نهائياً واحداً فقط/);
-  assert.match(system, /ممنوع إنشاء نسخ متعددة من الملخص/);
-  assert.match(system, /لا تحوّل طلب التلخيص وحده إلى مهام استخراج أو تنظيم مستقلة/);
+  assert.match(buildAssistantPrompts("study", "المحاضرات", ["summarize"]).system, /ملخصاً نهائياً واحداً/);
+  assert.match(buildAssistantPrompts("study", "المحاضرات", ["summarize"]).system, /لا تنشئ ملخصات أو أقساماً مكررة/);
+  assert.match(buildAssistantPrompts("study", "المحاضرات", ["summarize"]).system, /لا تحوّل التلخيص إلى مهام أخرى/);
+});
+
+
+test("task-specific details are omitted unless the matching task is requested", () => {
+  const ordinary = buildAssistantPrompts("study", "الرئيسية");
+  assert.doesNotMatch(ordinary.system, /عند التلخيص:/);
+  const summary = buildAssistantPrompts("study", "المحاضرات", ["summarize"]);
+  assert.match(summary.system, /عند التلخيص:/);
+  assert.match(summary.system, /الاستثناءات/);
 });
