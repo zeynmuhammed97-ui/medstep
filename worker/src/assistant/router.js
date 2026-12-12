@@ -81,7 +81,7 @@ export function normalizeAssistantRequest(body = {}) {
 // Build the model messages separately from HTTP handling and provider execution.
 export function buildAssistantMessages(input) {
   const { question, context, subject, evidenceCoverage, history, mode, page } = input;
-  const { system, responseGuidance } = buildAssistantPrompts(mode, page);
+  const { system, responseGuidance } = buildAssistantPrompts(mode, page, input.taskIntent?.tasks || []);
   const messages = [{ role: "system", content: system + "\n\n" + responseGuidance }];
   history.forEach(item => messages.push({ role: item.role, content: item.content }));
   const userContent = [
