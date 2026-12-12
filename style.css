@@ -2347,10 +2347,6 @@ body.light-mode .field-group label,
 body.light-mode .brand-subtitle {
   color: #171717;
 }
-body.light-mode .main-navigation h2,
-body.light-mode .main-navigation .main-nav-btn:not(.active) {
-  color: #FFFFFF !important;
-}
 body.light-mode input,
 body.light-mode select,
 body.light-mode textarea {
@@ -2529,7 +2525,6 @@ body.light-mode .drawer-header {
 body.light-mode .medstep-name { color: #075B4A !important; }
 body.light-mode .medstep-name span { color: #D6AC00 !important; }
 body.light-mode .brand-kicker { color: #52665F !important; }
-body.light-mode .main-navigation .main-nav-btn:not(.active),
 body.light-mode .drawer-tabs .drawer-tab-btn:not(.active) {
   color: #FFFFFF !important;
 }
@@ -8512,6 +8507,20 @@ body[data-palette] #statsSection .analytics-hero time {
   .focus-mini-panel {
     bottom: calc(158px + env(safe-area-inset-bottom)) !important;
   }
+}
+
+/* The dock uses a light panel surface in daytime mode. */
+body.light-mode .workspace-layout > nav.main-navigation,
+body.light-mode .main-navigation .main-nav-btn {
+  color: var(--text-main) !important;
+}
+body.light-mode .main-navigation .main-nav-btn {
+  -webkit-text-fill-color: currentColor !important;
+}
+body.light-mode .main-navigation .main-nav-btn.active {
+  background: color-mix(in srgb, var(--accent-purple) 12%, var(--panel-bg)) !important;
+  border-color: color-mix(in srgb, var(--accent-purple) 25%, var(--panel-border)) !important;
+  color: var(--text-main) !important;
 }
 
 /* MedStep AI — editable extraction review */
