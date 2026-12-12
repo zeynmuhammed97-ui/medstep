@@ -5513,6 +5513,44 @@ function medStepAISaveSummaryChunk(cacheKey, value) {
   }
 }
 
+function medStepAIValidateSummaryCoverage(chunks, notes, failures) {
+  const expected = Array.isArray(chunks) ? chunks.length : 0;
+  const accounted = new Map();
+  const issues = [];
+  (Array.isArray(notes) ? notes : []).forEach(note => {
+    const index = Number(note?.chunkIndex);
+    if (!Number.isInteger(index) || index < 0 || index >= expected) {
+      issues.push("نتيجة جزء تحمل رقماً غير صالح.");
+      return;
+    }
+    if (!String(note?.text || "").trim()) issues.push("نتيجة الجزء " + (index + 1) + " فارغة.");
+    if (accounted.has(index)) issues.push("الجزء " + (index + 1) + " مسجل أكثر من مرة.");
+    accounted.set(index, "completed");
+  });
+  (Array.isArray(failures) ? failures : []).forEach(failure => {
+    const index = Number(failure?.chunkIndex);
+    if (!Number.isInteger(index) || index < 0 || index >= expected) {
+      issues.push("سجل فشل جزء يحمل رقماً غير صالح.");
+      return;
+    }
+    if (accounted.has(index)) issues.push("الجزء " + (index + 1) + " مسجل كناجح وفاشل معاً أو مكرر.");
+    accounted.set(index, "failed");
+  });
+  const missing = [];
+  for (let index = 0; index < expected; index++) {
+    if (!accounted.has(index)) missing.push(index + 1);
+  }
+  if (missing.length) issues.push("أجزاء بلا نتيجة تنفيذ: " + missing.join("، ") + ".");
+  return {
+    valid: issues.length === 0 && accounted.size === expected,
+    expected,
+    completed: (Array.isArray(notes) ? notes : []).length,
+    failed: (Array.isArray(failures) ? failures : []).length,
+    missing,
+    issues
+  };
+}
+
 async function medStepAIGenerateFullLectureAnswer(question, sources, subject, timing, isCurrent, signal) {
   const stillCurrent = typeof isCurrent === "function" ? isCurrent : () => !signal?.aborted;
   const chunks = [];
@@ -5573,6 +5611,13 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
       medStepAISaveSummaryChunk(directCacheKey, answer);
     }
+    if (!String(answer || "").trim()) {
+      throw new Error("لم يُنتج التلخيص المباشر محتوى صالحاً؛ لم أعرض نتيجة فارغة.");
+    }
+    const directCoverage = medStepAIValidateSummaryCoverage(chunks, [{ chunkIndex: 0, text: answer }], []);
+    if (!directCoverage.valid) {
+      throw new Error("تعذّر التحقق من اكتمال التلخيص المباشر: " + directCoverage.issues.join(" "));
+    }
     if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
     return {
       answer: answer + (allEmptyPages.length
@@ -5614,7 +5659,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       }));
       const cachedNote = medStepAIGetCachedSummaryChunk(cacheKey);
       if (cachedNote) {
-        return { note: "المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\n" + cachedNote, cached: true };
+        return { note: "المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\n" + cachedNote, cached: true, chunkIndex: chunk.index - 1 };
       }
       try {
         const partQuestion = [
@@ -5630,12 +5675,13 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
         medStepAISaveSummaryChunk(cacheKey, answer);
         return {
           note: "المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\n" + answer,
-          cached: false
+          cached: false,
+          chunkIndex: chunk.index - 1
         };
       } catch (error) {
         if (!stillCurrent() || signal?.aborted) throw error;
         return {
-          failure: { lectureName: chunk.lectureName, pages: chunk.pages, error: String(error?.message || "تعذّر معالجة الجزء").slice(0, 180) }
+          failure: { chunkIndex: chunk.index - 1, lectureName: chunk.lectureName, pages: chunk.pages, error: String(error?.message || "تعذّر معالجة الجزء").slice(0, 180) }
         };
       }
     }));
@@ -5648,6 +5694,13 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     medStepAISetThinkingState("اكتمل " + completedChunks + " من " + chunks.length + " جزءاً" +
       (reusedChunks ? " · استُعيد " + reusedChunks + " من المحاولات السابقة" : "") +
       (failures.length ? " · تعذّر " + failures.length : ""));
+  }
+  const chunkCoverage = medStepAIValidateSummaryCoverage(chunks, notes.map(note => ({
+    chunkIndex: note.chunkIndex,
+    text: note.note
+  })), failures);
+  if (!chunkCoverage.valid) {
+    throw new Error("لم يجتز التلخيص فحص تغطية الأجزاء، لذلك لم أعرض نتيجة قد تكون ناقصة. " + chunkCoverage.issues.join(" "));
   }
   if (!notes.length) {
     const firstFailure = failures[0] || null;
@@ -5798,6 +5851,17 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
 
   medStepAISetThinkingState("يصوغ الملخص النهائي الموحّد");
   let answer = await mergeNoteGroup(mergeItems, mergeRound, true);
+
+  if (!String(answer || "").trim()) {
+    throw new Error("فشل التحقق النهائي: مرحلة الدمج لم تُنتج ملخصاً صالحاً.");
+  }
+  const finalCoverage = medStepAIValidateSummaryCoverage(chunks, notes.map(note => ({
+    chunkIndex: note.chunkIndex,
+    text: note.note
+  })), failures);
+  if (!finalCoverage.valid || finalCoverage.expected !== chunks.length) {
+    throw new Error("فشل التحقق النهائي من تغطية المحاضرة؛ لم أعرض الملخص. " + finalCoverage.issues.join(" "));
+  }
 
   const coverageItems = [];
   if (failures.length) {
