@@ -11093,6 +11093,10 @@ body[data-palette] :is(.lecture-picker-modal, .quiz-picker-modal) {
   background: rgba(12, 18, 30, .62) !important;
   backdrop-filter: blur(4px);
 }
+body[data-palette] .focus-picker-modal {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
 .focus-picker-backdrop { background: rgba(12, 18, 30, .62); backdrop-filter: blur(4px); }
 body[data-palette] :is(.lecture-picker-dialog, .quiz-picker-dialog, .focus-picker-dialog) {
   display: flex;
