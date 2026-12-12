@@ -7,7 +7,7 @@
   <title>MedStep — بطاقات ومراجعة طبية</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261210-nuwa-send-fix1" />
+  <link rel="stylesheet" href="style.css?v=20261212-nuwa-edge-character1" />
 </head>
 <body>
 <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
@@ -31,6 +31,7 @@
         <main class="medstep-ai-chat-panel">
           <p id="medstepAIStatus" class="medstep-ai-status-accessible">اسألني عن وظيفة الصفحة الحالية وكيفية استخدام أدوات MedStep.</p>
                     <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"></div>
+          <div class="medstep-ai-edge-character" aria-hidden="true"><img src="assets/Gemini_Generated_Image_lsyfgglsyfgglsyf.png" alt="" loading="eager" decoding="async"></div>
           
           <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><nav class="medstep-ai-quick-tools medstep-ai-suggestions" aria-label="اقتراحات المساعد" id="medstepAISuggestions"><button type="button" class="medstep-ai-suggestions-close" onclick="medStepAIHideSuggestions()" aria-label="إغلاق الأوامر الجاهزة" title="إغلاق">×</button>
             <button type="button" onclick="medStepAIUseQuickAction('organize-all')">تنظيم المحاضرة</button><button type="button" onclick="medStepAIUseQuickAction('organize-topic')">تنظيم فقرة</button><button type="button" onclick="medStepAIUseQuickAction('search')">بحث بالمحاضرة</button><button type="button" onclick="medStepAIUseQuickAction('explain')">شرح مبسط</button><button type="button" onclick="medStepAIUseQuickAction('summarize')">تلخيص</button><button type="button" onclick="medStepAIUseQuickAction('rewrite')">إعادة صياغة</button><button type="button" onclick="medStepAIUseQuickAction('compare')">مقارنة</button><button type="button" onclick="medStepAIUseQuickAction('quiz')">اختبرني</button><button type="button" onclick="medStepAIUseQuickAction('flashcards')">بطاقات مراجعة</button><button type="button" onclick="medStepAIUseQuickAction('plan')">خطة دراسة</button>

@@ -10438,3 +10438,47 @@ body:not(.light-mode) #medstepAIResults .medstep-ai-chat-row.is-assistant .medst
 #medstepAIResults .medstep-ai-math-source .katex{font-size:1.04em;direction:ltr;}
 #medstepAIResults .medstep-ai-math-source .katex-display{margin:.55em 0;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;}\n#medstepAIResults .medstep-ai-math-source .katex-display::-webkit-scrollbar{display:none;width:0;height:0;}
 #medstepAIResults .medstep-ai-math-source.is-math-fallback{font-family:ui-monospace,monospace;direction:ltr;unicode-bidi:isolate;}
+
+
+/* Nuwa character anchored to the conversation edge */
+.medstep-ai-chat-panel{position:relative!important;isolation:isolate}
+.medstep-ai-edge-character{
+  position:absolute;
+  z-index:1;
+  left:8px;
+  bottom:76px;
+  width:clamp(116px,15vw,184px);
+  aspect-ratio:1;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  overflow:hidden;
+  pointer-events:none;
+  user-select:none;
+}
+.medstep-ai-edge-character img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  object-position:center bottom;
+  filter:drop-shadow(0 5px 14px rgba(25,45,65,.12));
+}
+.medstep-ai-workspace-compact .medstep-ai-results{
+  position:relative;
+  z-index:2;
+  padding-left:clamp(126px,16vw,194px)!important;
+  background:transparent!important;
+}
+.medstep-ai-search-form{position:relative;z-index:3}
+@media(max-width:600px){
+  .medstep-ai-edge-character{left:3px;bottom:72px;width:104px;opacity:.96}
+  .medstep-ai-workspace-compact .medstep-ai-results{padding-left:92px!important}
+}
+@media(max-width:380px){
+  .medstep-ai-edge-character{width:82px;bottom:70px}
+  .medstep-ai-workspace-compact .medstep-ai-results{padding-left:76px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .medstep-ai-edge-character img{filter:none}
+}
