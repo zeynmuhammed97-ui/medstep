@@ -5556,7 +5556,18 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     medStepAISetThinkingState("اكتمل " + completedChunks + " من " + chunks.length + " جزءاً" + (failures.length ? " · تعذّر " + failures.length : ""));
   }
   if (!notes.length) {
-    throw new Error("تعذّر تلخيص أي جزء من المحاضرة. لم أعرض ملخصاً ناقصاً على أنه كامل.");
+    const firstFailure = failures[0] || null;
+    const failedPageLabels = failures
+      .flatMap(item => (item.pages || []).map(page => "صفحة " + page))
+      .filter(Boolean);
+    const uniqueFailedPages = Array.from(new Set(failedPageLabels));
+    const failureReason = String(firstFailure?.error || "لم يصل رد صالح من خدمة التلخيص.").trim().slice(0, 240);
+    throw new Error(
+      "تعذّر تلخيص أي جزء من المحاضرة بعد فشل " + failures.length + " جزءاً." +
+      (uniqueFailedPages.length ? " الصفحات المتأثرة: " + uniqueFailedPages.join("، ") + "." : "") +
+      " السبب الذي أعادته الخدمة: " + failureReason +
+      " لم أعرض ملخصاً ناقصاً على أنه كامل."
+    );
   }
 
   // Merge the completed part summaries into one coherent lecture summary.
