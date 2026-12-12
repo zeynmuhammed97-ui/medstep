@@ -49,3 +49,19 @@ test("Nuwa assistant preserves LaTeX expressions for safe KaTeX rendering", () =
   assert.match(appSource, /throwOnError: false/);
   assert.match(appSource, /mathParts = String/);
 });
+
+
+test("full lecture summaries process smaller chunks sequentially and expose failed chunk reasons", () => {
+  assert.match(appSource, /medStepAIBuildLectureSummaryChunks\(source, source\.pages, 5200\)/);
+  assert.match(appSource, /for \(let batchStart = 0; batchStart < chunks\.length; batchStart \+= 1\)/);
+  assert.match(appSource, /const batch = chunks\.slice\(batchStart, batchStart \+ 1\)/);
+  assert.match(appSource, /timeoutMs: 90000, maxAttempts: 2/);
+  assert.match(appSource, /item\.error \? "؛ السبب: " \+ item\.error/);
+  assert.match(appSource, /completedChunks \+= results\.filter\(result => result\.note\)\.length/);
+});
+
+test("full lecture coverage treats absent page records as missing pages", () => {
+  assert.match(appSource, /const recordedPageNumbers = new Set\(allPages/);
+  assert.match(appSource, /const missingPageNumbers = Array\.from\(/);
+  assert.match(appSource, /\[\.\.\.emptyPageNumbers, \.\.\.missingPageNumbers\]/);
+});
