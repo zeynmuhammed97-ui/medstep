@@ -1,4 +1,5 @@
 import { buildAssistantMessages, normalizeAssistantRequest } from "./assistant/router.js";
+import { runAI } from "./ai/provider.js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -242,7 +243,7 @@ async function handleAssistantRequest(request, env) {
   const messages = buildAssistantMessages(assistantInput);
 
   try {
-    const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+    const result = await runAI(env, "assistant", {
       messages,
       max_completion_tokens: 2600,
       temperature: 0.25,
@@ -409,8 +410,7 @@ correctAnswer هو رقم الخيار الصحيح ويبدأ من الصفر.
 ${lectureText}
 `;
 
-      const result = await env.AI.run(
-        "@cf/google/gemma-4-26b-a4b-it",
+      const result = await runAI(env, "quiz",
         {
           messages: [
             {
