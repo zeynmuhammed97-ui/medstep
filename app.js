@@ -2667,7 +2667,22 @@ async function extractPdfText(event) {
 // رفع ملفات المحاضرات
 // =====================================
 
+const medStepAIIndexingByLecture = new Map();
+
 async function medStepAIAutoIndexLecture(lecture) {
+  const id = String(lecture?.id || "");
+  const pending = medStepAIIndexingByLecture.get(id);
+  if (pending) return pending;
+  const indexing = medStepAIRunAutoIndexLecture(lecture);
+  medStepAIIndexingByLecture.set(id, indexing);
+  try {
+    return await indexing;
+  } finally {
+    medStepAIIndexingByLecture.delete(id);
+  }
+}
+
+async function medStepAIRunAutoIndexLecture(lecture) {
   const id = String(lecture?.id || "");
   let savedSource = null;
   try {
@@ -4177,13 +4192,19 @@ function medStepAICancelActiveRequest() {
   }
   medStepAIActiveAbortController = null;
   medStepAIActiveRequestId = ++medStepAIRequestSequence;
-  const button = document.getElementById("medstepAISearchButton");
-  if (button) {
-    button.disabled = false;
-    button.classList.remove("is-loading");
-  }
+  medStepAISyncSendButton();
   medStepAISetThinkingState("");
 }
+
+function medStepAISyncSendButton() {
+  const button = document.getElementById("medstepAISearchButton");
+  if (!button) return;
+  const question = document.getElementById("medstepAIQuestion");
+  const busy = Boolean(medStepAIActiveAbortController);
+  button.disabled = busy || !question?.value.trim();
+  button.classList.toggle("is-loading", busy);
+}
+
 const MEDSTEP_AI_ASSISTANT_URL = "https://medstep-quiz.zeynmuhammed97.workers.dev/assistant";
 
 let medStepAIMode = "guide";
@@ -4336,18 +4357,17 @@ function openMedStepAI(preferredLectureId) {
   const target = inLectureStudy && lectures.some(item => String(item.id) === requested) ? requested : "";
   let savedSources = [];
   try { savedSources = JSON.parse(localStorage.getItem("medstep_ai_selected_lectures") || "[]"); } catch (error) {}
-  medStepAISelectedLectureIds = target ? [target] : (Array.isArray(savedSources) ? savedSources.map(String).filter(id => lectures.some(item => String(item.id) === id)) : []);
+  const lectureIds = new Set(lectures.map(item => String(item.id)));
+  const sources = target ? [target] : Array.isArray(savedSources)
+    ? Array.from(new Set(savedSources.map(String))).filter(id => lectureIds.has(id)) : [];
   setMedStepAIMode(mode);
   modal.classList.add("open");
   modal.setAttribute("aria-hidden", "false");
   document.body.classList.add("medstep-ai-modal-open");
-  select.value = target;
-  medStepAISelectLecture(target);
-  medStepAISelectedLectureIds = target ? [target] : (Array.isArray(savedSources) ? savedSources.map(String).filter(id => lectures.some(item => String(item.id) === id)) : []);
-  try { localStorage.setItem("medstep_ai_selected_lectures", JSON.stringify(medStepAISelectedLectureIds)); } catch (error) {}
-  medStepAISwitchConversation(medStepAISelectedLectureIds.length === 1 ? medStepAISelectedLectureIds[0] : "");
-  select.value = medStepAICurrentLectureId;
-  medStepAIUpdateLectureSourcePicker();
+  const sourcePanel = document.getElementById("medstepAILectureSourcePanel");
+  if (sourcePanel) sourcePanel.hidden = true;
+  select.value = sources.length === 1 ? sources[0] : "";
+  medStepAISelectLecture(select.value, sources);
   if (medStepAISelectedLectureIds.length !== 1) {
     const chosen = lectures.filter(item => medStepAISelectedLectureIds.includes(String(item.id)));
     const name = document.getElementById("medstepAILectureName");
@@ -4360,16 +4380,19 @@ function openMedStepAI(preferredLectureId) {
     input.value = "";
     input.placeholder = "اكتب ما تريده هنا";
   }
+  medStepAISyncSendButton();
 }
 
 function closeMedStepAI() {
   const modal = document.getElementById("medstepAIModal");
   if (!modal) return;
+  medStepAICancelActiveRequest();
   medStepAISaveConversation();
   if (document.fullscreenElement === document.getElementById("medstepAIDialog")) document.exitFullscreen?.().catch(() => {});
   modal.classList.remove("open", "is-fullscreen-fallback");
   modal.setAttribute("aria-hidden", "true");
   document.body.classList.remove("medstep-ai-modal-open");
+  medStepAISyncFullscreenButton();
 }
 
 async function toggleMedStepAIFullscreen() {
@@ -4381,20 +4404,25 @@ async function toggleMedStepAIFullscreen() {
     else if (dialog.requestFullscreen) await dialog.requestFullscreen();
     else modal.classList.toggle("is-fullscreen-fallback");
   } catch (error) { modal.classList.toggle("is-fullscreen-fallback"); }
-  const active = document.fullscreenElement === dialog || modal.classList.contains("is-fullscreen-fallback");
-  const button = document.getElementById("medstepAIFullscreenButton");
-  if (button) { button.textContent = active ? "↙" : "⛶"; button.title = active ? "الخروج من ملء الشاشة" : "ملء الشاشة"; button.setAttribute("aria-label", button.title); }
+  medStepAISyncFullscreenButton();
 }
 
-document.addEventListener("fullscreenchange", () => {
+function medStepAISyncFullscreenButton() {
+  const modal = document.getElementById("medstepAIModal");
   const dialog = document.getElementById("medstepAIDialog");
   const button = document.getElementById("medstepAIFullscreenButton");
-  if (!button) return;
-  const active = document.fullscreenElement === dialog;
-  button.textContent = active ? "↙" : "⛶";
+  if (!modal || !dialog || !button) return;
+  const active = modal.classList.contains("open") &&
+    (document.fullscreenElement === dialog || modal.classList.contains("is-fullscreen-fallback"));
   button.title = active ? "الخروج من ملء الشاشة" : "ملء الشاشة";
   button.setAttribute("aria-label", button.title);
-});
+  button.setAttribute("aria-pressed", String(active));
+  button.querySelector("path")?.setAttribute("d", active
+    ? "M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"
+    : "M8 3H3v5M16 3h5v5M3 16v5h5m13-5v5h-5");
+}
+
+document.addEventListener("fullscreenchange", medStepAISyncFullscreenButton);
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape") return;
   if (document.getElementById("medstepAIPageInfoModal")?.classList.contains("open")) {
@@ -4412,7 +4440,8 @@ function medStepAIUpdateLectureSourcePicker() {
   if (!button || !list) return;
   const selected = new Set(medStepAISelectedLectureIds.map(String));
   if (count) count.textContent = selected.size ? selected.size + " محددة" : "كل المحاضرات";
-  button.setAttribute("aria-expanded", "false");
+  const panel = document.getElementById("medstepAILectureSourcePanel");
+  button.setAttribute("aria-expanded", String(Boolean(panel && !panel.hidden)));
   list.innerHTML = lectures.length ? lectures.map(item => {
     const id = String(item.id);
     const checked = selected.has(id);
@@ -4444,11 +4473,15 @@ function medStepAIChangeAllLectureSources(checked) {
   if (subject) subject.textContent = "";
   const status = document.getElementById("medstepAIStatus");
   if (status) status.textContent = checked ? "تم تحديد كل المحاضرات كمصادر." : "تم مسح التحديد؛ البحث مفتوح في كل المحاضرات المفهرسة.";
-  medStepAISwitchConversation("");
+  const primary = medStepAISelectedLectureIds.length === 1 ? medStepAISelectedLectureIds[0] : "";
+  medStepAISwitchConversation(primary);
   const select = document.getElementById("medstepAILectureSelect");
-  if (select) select.value = "";
-  const indexButton = document.getElementById("medstepAIIndexButton");
-  if (indexButton) indexButton.disabled = true;
+  if (select) select.value = primary;
+  if (primary) medStepAIRefreshLectureStatus(primary);
+  else {
+    const indexButton = document.getElementById("medstepAIIndexButton");
+    if (indexButton) indexButton.disabled = true;
+  }
 }
 
 function medStepAIChangeLectureSource(input) {
@@ -4480,10 +4513,10 @@ function medStepAIChangeLectureSource(input) {
   if (status) status.textContent = chosen.length ? "تم تحديد " + chosen.length + " مصدر دراسي." : "البحث مفتوح ضمن كل المحاضرات المفهرسة.";
 }
 
-function medStepAISelectLecture(lectureId) {
+function medStepAISelectLecture(lectureId, sourceIds) {
   const id = String(lectureId || "");
   medStepAISwitchConversation(id);
-  medStepAISelectedLectureIds = id ? [id] : [];
+  medStepAISelectedLectureIds = sourceIds || (id ? [id] : []);
   try { localStorage.setItem("medstep_ai_selected_lectures", JSON.stringify(medStepAISelectedLectureIds)); } catch (error) {}
   medStepAIUpdateLectureSourcePicker();
   medStepAIReviewPages = null;
@@ -4494,7 +4527,6 @@ function medStepAISelectLecture(lectureId) {
   const name = document.getElementById("medstepAILectureName");
   const subject = document.getElementById("medstepAILectureSubject");
   const indexButton = document.getElementById("medstepAIIndexButton");
-  const searchButton = document.getElementById("medstepAISearchButton");
   const question = document.getElementById("medstepAIQuestion");
   const status = document.getElementById("medstepAIStatus");
   const meta = document.getElementById("medstepAIIndexMeta");
@@ -4502,7 +4534,7 @@ function medStepAISelectLecture(lectureId) {
     if (name) name.textContent = "لم يتم اختيار محاضرة";
     if (subject) subject.textContent = "اختر محاضرة من مكتبتك للبدء";
     if (indexButton) { indexButton.disabled = true; indexButton.textContent = "استخراج النص للمراجعة"; }
-    if (searchButton) searchButton.disabled = false;
+    medStepAISyncSendButton();
     if (question) question.disabled = false;
     if (status) status.textContent = medStepAIMode === "guide" ? "الصفحة الحالية: " + getMedStepAIPageContext().pageName : "";
     if (meta) meta.textContent = "لا يلزم اختيار محاضرة يدوياً؛ البحث يشمل كل المحاضرات المفهرسة على هذا المتصفح.";
@@ -4513,7 +4545,7 @@ function medStepAISelectLecture(lectureId) {
   const source = lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl;
   if (indexButton) { indexButton.disabled = !source; indexButton.textContent = source ? "استخراج النص للمراجعة" : "الملف غير متاح"; }
   if (question) question.disabled = false;
-  if (searchButton) searchButton.disabled = false;
+  medStepAISyncSendButton();
   if (status) status.textContent = "جارٍ التحقق من فهرسة المحاضرة… ويمكنك بدء محادثة عامة الآن.";
   if (meta) meta.textContent = source ? "فهرسة المحاضرة تضيف مصادر وصفحات إلى إجابات المساعد." : "الملف غير متاح حالياً؛ يمكنك استخدام المحادثة العامة.";
   medStepAIRenderConversation();
@@ -4604,6 +4636,7 @@ async function medStepAIApproveReview() {
     if (meta) meta.textContent = "النص فارغ. أضف النص أو أعد الاستخراج قبل الفهرسة.";
     return;
   }
+  medStepAICancelActiveRequest();
   if (button) { button.disabled = true; button.textContent = "جارٍ اعتماد النص…"; }
   if (indexButton) indexButton.disabled = true;
   if (status) status.textContent = "قيد فهرسة النص المراجع";
@@ -4617,11 +4650,8 @@ async function medStepAIApproveReview() {
     medStepAIHideReview();
     if (status) status.textContent = "مفهرسة";
     if (meta) meta.textContent = result.pageCount + " صفحة · " + result.chunkCount + " مقطع · " + result.characterCount.toLocaleString("ar") + " حرف";
-    document.getElementById("medstepAISearchButton").disabled = false;
     document.getElementById("medstepAIQuestion").disabled = false;
-    medStepAIConversation = [];
-    medStepAIConversationsByLecture[id] = [];
-    medStepAIRenderConversation();
+    medStepAISyncSendButton();
     if (indexButton) indexButton.textContent = "مراجعة وإعادة فهرسة";
   } catch (error) {
     console.error("MedStep AI reviewed indexing error:", error);
@@ -4659,25 +4689,24 @@ async function medStepAIRefreshLectureStatus(lectureId) {
     const status = document.getElementById("medstepAIStatus");
     const meta = document.getElementById("medstepAIIndexMeta");
     const indexButton = document.getElementById("medstepAIIndexButton");
-    const searchButton = document.getElementById("medstepAISearchButton");
     const question = document.getElementById("medstepAIQuestion");
     if (record && Number(record.engineVersion || 1) >= 32) {
       if (indexButton) indexButton.textContent = "مراجعة النص وإعادة الفهرسة";
       if (status) status.textContent = "مفهرسة";
       if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
-      if (searchButton) searchButton.disabled = false;
+      medStepAISyncSendButton();
       if (question) question.disabled = false;
     } else if (record) {
       if (indexButton) indexButton.textContent = "إعادة استخراج النص للمراجعة";
       if (status) status.textContent = "المحاضرة تحتاج إعادة فهرسة";
       if (meta) meta.textContent = "المحادثة العامة تعمل؛ أعد فهرسة المحاضرة لإضافة مقتطفاتها إلى الإجابات.";
-      if (searchButton) searchButton.disabled = false;
+      medStepAISyncSendButton();
       if (question) question.disabled = false;
     } else {
       if (indexButton) indexButton.textContent = "استخراج النص للمراجعة";
       if (status) status.textContent = "المحاضرة غير مفهرسة";
       if (meta) meta.textContent = "المحادثة العامة تعمل؛ الفهرسة مطلوبة لإضافة محتوى هذه المحاضرة إلى الإجابات.";
-      if (searchButton) searchButton.disabled = false;
+      medStepAISyncSendButton();
       if (question) question.disabled = false;
     }
   } catch (error) {
@@ -5032,27 +5061,30 @@ async function medStepAICallAssistant(question, context, subject = "", options =
       });
       let data;
       try { data = await response.json(); }
-      catch { throw new Error("وصل رد غير مفهوم من خدمة المساعد."); }
-      if (!response.ok || data.success === false || !data.answer) {
-        const error = new Error(data.error || "تعذّر الحصول على إجابة من المساعد.");
+      catch (error) {
+        if (controller.signal.aborted) throw error;
+      }
+      const answer = typeof data?.answer === "string" ? data.answer.trim() : "";
+      if (!response.ok || data?.success === false || !answer) {
+        const error = new Error(data?.error || "وصل رد غير مكتمل من خدمة المساعد.");
         error.status = response.status;
         throw error;
       }
-      return String(data.answer).trim();
+      return answer;
     } catch (error) {
       lastError = timedOut
         ? new Error("استغرق الطلب وقتاً أطول من المتوقع. حاول تقسيم المطلوب أو إعادة المحاولة.")
         : error;
       if (medStepAIIsQuotaError(lastError)) throw lastError;
-      const retryable = !controllerSignal?.aborted && attempt + 1 < maxAttempts &&
-        (timedOut || error?.name === "TypeError" || [429, 500, 502, 503, 504].includes(Number(error?.status)));
+      const retryable = !timedOut && !controllerSignal?.aborted && attempt + 1 < maxAttempts &&
+        (error?.name === "TypeError" || [500, 502, 503, 504].includes(Number(error?.status)));
       if (!retryable) throw lastError;
-      await new Promise(resolve => setTimeout(resolve, 650));
     } finally {
       clearTimeout(timeoutId);
       controllerSignal?.removeEventListener("abort", abortFromOwner);
       if (timing) timing.workerMs += medStepAINow() - startedAt;
     }
+    await new Promise(resolve => setTimeout(resolve, 650));
   }
   throw lastError || new Error("تعذّر الحصول على إجابة من المساعد.");
 }
@@ -5949,35 +5981,23 @@ async function medStepAISearchLecture(lectureId) {
   const input = document.getElementById("medstepAIQuestion");
   const question = input?.value.trim() || "";
   const resultsBox = document.getElementById("medstepAIResults");
-  const button = document.getElementById("medstepAISearchButton");
-  if (!question || !resultsBox) {
-    
-    return;
-  }
+  if (!question || !resultsBox || medStepAIActiveAbortController) return;
 
   const requestId = ++medStepAIRequestSequence;
   medStepAIActiveRequestId = requestId;
   const requestConversationId = medStepAICurrentLectureId;
-  const requestConversationToken = medStepAIConversationLoadToken;
   const requestController = new AbortController();
   medStepAIActiveAbortController = requestController;
   const isCurrentRequest = () => requestId === medStepAIActiveRequestId &&
-    requestConversationId === medStepAICurrentLectureId &&
-    requestConversationToken === medStepAIConversationLoadToken;
+    requestConversationId === medStepAICurrentLectureId;
   const timing = { requestId, startedAt: medStepAINow(), retrievalMs: 0, indexingMs: 0, workerMs: 0, persistMs: 0, modelCalls: 0, renderMs: 0 };
   const request = medStepAIClassifyRequest(question);
   const isWholeLectureSummaryRequest = request.scope === "whole_lecture" &&
     request.tasks.length === 1 && (request.tasks.includes("summarize") || request.tasks.includes("explain"));
   const quotaUntil = medStepAIQuotaUntil();
-  if (isWholeLectureSummaryRequest && quotaUntil) {
-    medStepAIConversation.push({ role: "user", text: question, savedAt: new Date().toISOString() });
-    medStepAIRenderConversation();
-    await medStepAIAddAssistantMessage({ text: medStepAIQuotaNotice(quotaUntil), aiGenerated: true });
-    if (input) input.value = "";
-    return;
-  }
   const localOrganize = Boolean(id && id === medStepAICurrentLectureId && request.organize && request.tasks.length === 1 && window.MedStepAIEngine);
-  if (button) { button.disabled = true; button.classList.add("is-loading"); }
+  input.value = "";
+  medStepAISyncSendButton();
   medStepAISetThinkingState(localOrganize ? "يرتّب محتوى المحاضرة" : "يراجع سؤالك");
   const previousHistory = medStepAIConversation
     .filter(message => message.role === "user" || (message.role === "assistant" && message.aiGenerated))
@@ -5986,13 +6006,16 @@ async function medStepAISearchLecture(lectureId) {
   medStepAIConversation.push({ role: "user", text: question, savedAt: new Date().toISOString() });
   medStepAIRenderConversation();
   const userSaveStartedAt = medStepAINow();
-  await medStepAISaveConversation();
-  timing.persistMs += medStepAINow() - userSaveStartedAt;
-  if (!isCurrentRequest()) return;
+  medStepAISaveConversation().then(() => {
+    timing.persistMs += medStepAINow() - userSaveStartedAt;
+  });
 
   try {
-    // Shared preflight: every command targeting one lecture must have a usable local index.
-    // Run this before the local organizer and the general AI/retrieval paths alike.
+    if (isWholeLectureSummaryRequest && quotaUntil) {
+      await medStepAIAddAssistantMessage({ text: medStepAIQuotaNotice(quotaUntil), aiGenerated: true }, timing);
+      return;
+    }
+    // Inspect all stored pages only for tasks that depend on page coverage.
     if (id && !request.reindex && window.MedStepAIEngine && typeof medStepAIAutoIndexLecture === "function") {
       const targetLecture = lectures.find(item => String(item.id) === String(id));
       if (targetLecture) {
@@ -6000,7 +6023,7 @@ async function medStepAISearchLecture(lectureId) {
         try {
           const currentIndex = await window.MedStepAIEngine.getLectureStatus(id);
           needsIndex = !currentIndex || Number(currentIndex.chunkCount || 0) < 1;
-          if (!needsIndex) {
+          if (!needsIndex && (localOrganize || request.pageRange || request.wholeLecture)) {
             const storedContent = await window.MedStepAIEngine.getLectureContent(id);
             const storedPages = Array.isArray(storedContent?.pages) ? storedContent.pages : [];
             const hasAnyText = storedPages.some(page => String(page.text || "").trim());
@@ -6013,13 +6036,6 @@ async function medStepAISearchLecture(lectureId) {
         }
         if (!isCurrentRequest()) return;
         if (needsIndex) {
-          const source = targetLecture.sessionUrl || sessionLectureUrls.get(String(id)) || targetLecture.dataUrl;
-          if (!source) {
-            await medStepAIAddAssistantMessage({
-              text: "ملف المحاضرة غير متاح حالياً لإتمام الفهرسة التلقائية. افتح المحاضرة من جديد ثم أعد المحاولة."
-            });
-            return;
-          }
           medStepAISetThinkingState("يفهرس المحاضرة تلقائياً قبل تنفيذ الأمر");
           const indexingStartedAt = medStepAINow();
           const indexed = await medStepAIAutoIndexLecture(targetLecture);
@@ -6126,6 +6142,7 @@ async function medStepAISearchLecture(lectureId) {
       let fullLectureTaskResult = null;
       let fullLectureTaskError = "";
       const retrievalStartedAt = medStepAINow();
+      const indexingBeforeRetrieval = timing.indexingMs;
       if (window.MedStepAIEngine) {
         try {
           // A selected lecture narrows retrieval. With no selection, search every indexed lecture in this browser.
@@ -6404,7 +6421,7 @@ async function medStepAISearchLecture(lectureId) {
           console.warn("MedStep AI local context retrieval failed:", contextError);
         }
       }
-      timing.retrievalMs = Math.max(0, medStepAINow() - retrievalStartedAt - timing.indexingMs);
+      timing.retrievalMs = Math.max(0, medStepAINow() - retrievalStartedAt - (timing.indexingMs - indexingBeforeRetrieval));
 
       if (fullLectureTaskError) {
         if (!isCurrentRequest()) return;
@@ -6412,7 +6429,6 @@ async function medStepAISearchLecture(lectureId) {
         if (!isCurrentRequest()) return;
         const status = document.getElementById("medstepAIStatus");
         if (status) status.textContent = "تعذّر تجهيز المحاضرة كاملة.";
-        if (input) input.value = "";
         return;
       }
 
@@ -6422,7 +6438,6 @@ async function medStepAISearchLecture(lectureId) {
         if (!isCurrentRequest()) return;
         const status = document.getElementById("medstepAIStatus");
         if (status) status.textContent = "تعذّر تجهيز نطاق الصفحات المطلوب.";
-        if (input) input.value = "";
         return;
       }
 
@@ -6436,7 +6451,6 @@ async function medStepAISearchLecture(lectureId) {
           if (!isCurrentRequest()) return;
           const status = document.getElementById("medstepAIStatus");
           if (status) status.textContent = "لا توجد صفحات مفهرسة قابلة للتلخيص.";
-          if (input) input.value = "";
           return;
         }
         const summary = await medStepAIGenerateFullLectureAnswer(question, fullSummarySources, subject, timing, isCurrentRequest, requestController.signal);
@@ -6453,7 +6467,6 @@ async function medStepAISearchLecture(lectureId) {
         if (status) status.textContent = summary.failedChunks
           ? "اكتمل التلخيص جزئياً مع توضيح الأجزاء غير المعالجة."
           : "اكتمل تلخيص جميع أجزاء المحاضرة.";
-        if (input) input.value = "";
         return;
       }
 
@@ -6515,7 +6528,6 @@ async function medStepAISearchLecture(lectureId) {
         ? "اكتمل " + compoundResult.completed + " من " + compoundResult.total + " مراحل؛ حُفظت النتائج المكتملة."
         : (compoundResult ? "اكتملت جميع مراحل الطلب المركّب." : (medStepAIMode === "guide" ? "الصفحة الحالية: " + getMedStepAIPageContext().pageName : (context ? "إجابة مدعومة بمصادر من " + (selectedIds.length ? "المحاضرات المحددة." : "مكتبتك.") : "لم أجد نصاً مفهرساً مناسباً ضمن المصادر المختارة؛ تحقق من فهرسة المحاضرات أو اسأل سؤالاً عاماً.")));
     }
-    if (input) input.value = "";
   } catch (error) {
     if (isCurrentRequest()) {
       console.error("MedStep AI request error:", error);
@@ -6530,13 +6542,9 @@ async function medStepAISearchLecture(lectureId) {
     }
   } finally {
     if (isCurrentRequest()) {
-      const currentButton = document.getElementById("medstepAISearchButton");
-      if (currentButton) {
-        currentButton.disabled = false;
-        currentButton.classList.remove("is-loading");
-      }
+      medStepAIActiveAbortController = null;
+      medStepAISyncSendButton();
       medStepAISetThinkingState("");
-      if (medStepAIActiveAbortController === requestController) medStepAIActiveAbortController = null;
       timing.totalMs = medStepAINow() - timing.startedAt;
       console.info("[Nuwa timing]", {
         requestId: timing.requestId,
@@ -8322,7 +8330,7 @@ function medStepAIHideSuggestions() {
 
 function medStepAIUseQuickAction(action) {
   const input = document.getElementById("medstepAIQuestion");
-  if (!input) return;
+  if (!input || medStepAIActiveAbortController) return;
   const chatPanel = input.closest(".medstep-ai-chat-panel");
   chatPanel?.classList.remove("has-input-focus");
   const prompts = {
@@ -8334,7 +8342,7 @@ function medStepAIUseQuickAction(action) {
     flashcards: "استخرج أهم المعلومات وحوّلها إلى بطاقات مراجعة بصيغة سؤال وجواب واضحة.",
     plan: "اقترح خطة مذاكرة عملية لهذا الموضوع مع تقسيمه إلى جلسات ومراجعة."
   };
-  if (action === "rewrite") { input.value = "أعد صياغة الفقرة التالية بلغة أوضح مع الحفاظ على المعنى العلمي:\n"; input.placeholder = "الصق الفقرة بعد هذا الطلب..."; input.setSelectionRange?.(input.value.length, input.value.length); return; }
+  if (action === "rewrite") { input.value = "أعد صياغة الفقرة التالية بلغة أوضح مع الحفاظ على المعنى العلمي:\n"; input.placeholder = "الصق الفقرة بعد هذا الطلب..."; input.setSelectionRange?.(input.value.length, input.value.length); medStepAISyncSendButton(); return; }
   if (action === "organize-all") input.value = "رتب المحاضرة كاملة";
   else if (action === "organize-topic") input.value = "رتب الفقرة المتعلقة بـ ";
   else if (action === "search") {
@@ -8350,6 +8358,7 @@ function medStepAIUseQuickAction(action) {
     const end = input.value.length;
     input.setSelectionRange(end, end);
   }
+  medStepAISyncSendButton();
 }
 
 

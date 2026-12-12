@@ -10264,43 +10264,6 @@ body.medstep-ai-page-info-open{overflow:hidden}
   outline:0!important;
   box-shadow:none!important;
 }
-.medstep-ai-window-btn{
-  display:grid!important;
-  place-items:center!important;
-  color:#2583df!important;
-}
-.medstep-ai-window-btn svg{
-  display:block!important;
-  width:19px!important;
-  height:19px!important;
-  fill:none!important;
-  stroke:currentColor!important;
-  stroke-width:1.9!important;
-  stroke-linecap:round!important;
-  stroke-linejoin:round!important;
-}
-.medstep-ai-modal-actions .icon-btn[aria-label="إغلاق المساعد نُوى"]{
-  width:29px!important;
-  height:29px!important;
-  min-width:29px!important;
-  padding:0!important;
-  display:grid!important;
-  place-items:center!important;
-  border:1px solid #f1b8a8!important;
-  border-radius:50%!important;
-  background:#fff0eb!important;
-  color:#c65337!important;
-  font-size:14px!important;
-  line-height:1!important;
-  box-shadow:none!important;
-}
-.medstep-ai-modal-actions .icon-btn[aria-label="إغلاق المساعد نُوى"]:hover{
-  background:#ffe1d8!important;
-  border-color:#df8d76!important;
-  color:#a83d26!important;
-}
-
-
 /* Nuwa answer surfaces — single theme-aware source of truth */
 #medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble,
 #medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble .medstep-ai-excerpt{
@@ -10760,4 +10723,94 @@ body:is([data-palette="violet"], [data-palette="vibrant"]) #focusFab {
   color: var(--text-main);
   border: 2px solid var(--theme-highlight);
   box-shadow: 0 0 16px var(--theme-halo);
+}
+
+/* Nuwa button sizing and theme colors */
+#medstepAIDialog {
+  --nuwa-icon-size: 40px;
+  --nuwa-action-radius: 10px;
+  --nuwa-close-ink: #a33b35;
+}
+body:not(.light-mode) #medstepAIDialog { --nuwa-close-ink: #ffaaa1; }
+
+#medstepAIDialog .medstep-ai-modal-actions { gap: 6px; flex: 0 0 auto; }
+
+#medstepAIDialog .medstep-ai-modal-actions button,
+#medstepAIDialog .medstep-ai-search-controls .medstep-ai-send-button {
+  display: grid !important;
+  place-items: center !important;
+  flex: 0 0 var(--nuwa-icon-size) !important;
+  width: var(--nuwa-icon-size) !important;
+  min-width: var(--nuwa-icon-size) !important;
+  height: var(--nuwa-icon-size) !important;
+  min-height: var(--nuwa-icon-size) !important;
+  padding: 0 !important;
+  border: 1px solid var(--panel-border) !important;
+  border-radius: var(--nuwa-action-radius) !important;
+  background: var(--bg-soft) !important;
+  color: var(--text-main) !important;
+  box-shadow: none !important;
+  font-size: 1rem !important;
+  line-height: 1 !important;
+  transform: none !important;
+}
+#medstepAIDialog .medstep-ai-modal-actions button:hover:not(:disabled) {
+  border-color: var(--accent-purple) !important;
+  color: var(--accent-purple) !important;
+}
+#medstepAIDialog .medstep-ai-modal-actions .medstep-ai-close-btn {
+  color: var(--nuwa-close-ink) !important;
+}
+#medstepAIDialog .medstep-ai-modal-actions .medstep-ai-close-btn:hover {
+  background: color-mix(in srgb, var(--nuwa-close-ink) 10%, var(--panel-bg)) !important;
+  border-color: var(--nuwa-close-ink) !important;
+  color: var(--nuwa-close-ink) !important;
+}
+#medstepAIDialog .medstep-ai-modal-actions button svg,
+#medstepAIDialog .medstep-ai-search-controls .medstep-ai-send-button svg {
+  display: block !important;
+  width: 18px !important;
+  height: 18px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.8 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+#medstepAIDialog .medstep-ai-search-controls .medstep-ai-send-button {
+  border-color: transparent !important;
+  background: var(--accent-gradient) !important;
+  color: #fff !important;
+}
+#medstepAIDialog .medstep-ai-search-controls .medstep-ai-send-button:disabled {
+  opacity: .55 !important;
+}
+#medstepAIDialog .medstep-ai-source-trigger,
+#medstepAIDialog .medstep-ai-source-panel-head button,
+#medstepAIDialog .medstep-ai-suggestions button:not(.medstep-ai-suggestions-close) {
+  min-height: 36px !important;
+  border: 1px solid var(--panel-border) !important;
+  border-radius: var(--nuwa-action-radius) !important;
+  background: var(--bg-soft) !important;
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+#medstepAIDialog :is(.medstep-ai-source-trigger, .medstep-ai-source-panel-head button, .medstep-ai-suggestions button):hover {
+  border-color: var(--accent-purple) !important;
+}
+#medstepAIDialog button:focus-visible,
+#medstepAIDialog .medstep-ai-search-controls input:focus-visible {
+  outline: 2px solid var(--accent-purple) !important;
+  outline-offset: 2px !important;
+}
+.medstep-ai-modal.is-fullscreen-fallback #medstepAIDialog {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+}
+@media (max-width: 390px) {
+  #medstepAIDialog { --nuwa-icon-size: 36px; }
+  #medstepAIDialog .medstep-ai-modal-actions { gap: 4px; }
 }
