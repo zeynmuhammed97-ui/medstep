@@ -5002,7 +5002,7 @@ function medStepAIQuotaNotice(until = medStepAIQuotaUntil()) {
     "تم إيقاف التلخيص مؤقتاً.",
     "تتجدد الحصة خلال: " + remaining + ".",
     "يمكنك المحاولة مجدداً بعدها."
-  ].join("\\n");
+  ].join("\n");
 }
 
 async function medStepAICallAssistant(question, context, subject = "", options = {}) {
