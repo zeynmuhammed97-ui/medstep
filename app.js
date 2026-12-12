@@ -4987,10 +4987,22 @@ function medStepAIQuotaNotice(until = medStepAIQuotaUntil()) {
   const totalMinutes = Math.ceil(remainingMs / 60000);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  const remaining = hours
-    ? hours + " ساعة" + (minutes ? " و" + minutes + " دقيقة" : "")
-    : minutes + " دقيقة";
-  return "خلصت الحصة المجانية اليومية لنوى.\\nتم إيقاف التلخيص مؤقتاً.\\nتتجدد الحصة خلال: " + remaining + ".\\nحاول مجدداً بعدها.";
+  const formatArabicTime = (value, singular, dual, plural, many) => {
+    if (value === 1) return singular;
+    if (value === 2) return dual;
+    if (value >= 3 && value <= 10) return value + " " + plural;
+    return value + " " + many;
+  };
+  const parts = [];
+  if (hours) parts.push(formatArabicTime(hours, "ساعة واحدة", "ساعتان", "ساعات", "ساعة"));
+  if (minutes) parts.push(formatArabicTime(minutes, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة"));
+  const remaining = parts.join(" و") || "أقل من دقيقة";
+  return [
+    "انتهت الحصة المجانية اليومية لنُوى.",
+    "تم إيقاف التلخيص مؤقتاً.",
+    "تتجدد الحصة خلال: " + remaining + ".",
+    "يمكنك المحاولة مجدداً بعدها."
+  ].join("\\n");
 }
 
 async function medStepAICallAssistant(question, context, subject = "", options = {}) {
