@@ -282,6 +282,57 @@
     });
   }
 
+  const BACKUP_STORES = [SOURCE_STORE, META_STORE, CHUNK_STORE, CHAT_STORE];
+
+  async function readBackupStores() {
+    const database = await openDatabase();
+    const transaction = database.transaction(BACKUP_STORES, "readonly");
+    const done = transactionDone(transaction);
+    const reads = BACKUP_STORES.map(name => new Promise(function (resolve, reject) {
+      const request = transaction.objectStore(name).getAll();
+      request.onsuccess = function () { resolve([name, request.result]); };
+      request.onerror = function () { reject(request.error); };
+    }));
+    const [, ...entries] = await Promise.all([done, ...reads]);
+    return Object.fromEntries(entries);
+  }
+
+  async function mergeBackupStores(buildPlan, applyLocal) {
+    const database = await openDatabase();
+    const transaction = database.transaction(BACKUP_STORES, "readwrite");
+    return new Promise(function (resolve, reject) {
+      const current = Object.create(null);
+      let remaining = BACKUP_STORES.length;
+      let failure, plan, rollback;
+      transaction.oncomplete = function () { resolve(plan); };
+      transaction.onabort = function () {
+        try { if (rollback) rollback(); }
+        catch (error) { reject(error); return; }
+        reject(failure || transaction.error || new Error("أُلغي حفظ النسخة الاحتياطية."));
+      };
+
+      BACKUP_STORES.forEach(function (name) {
+        const request = transaction.objectStore(name).getAll();
+        request.onsuccess = function () {
+          current[name] = request.result;
+          if (--remaining > 0) return;
+          try {
+            plan = buildPlan(current);
+            for (const storeName of BACKUP_STORES) {
+              const store = transaction.objectStore(storeName);
+              for (const row of plan.stores[storeName]) store.add(row);
+            }
+            // localStorage writes are synchronous. A failed transaction rolls them back.
+            rollback = applyLocal(plan.local);
+          } catch (error) {
+            failure = error;
+            transaction.abort();
+          }
+        };
+      });
+    });
+  }
+
   function readDataUrl(dataUrl) {
     const comma = String(dataUrl).indexOf(",");
     if (comma < 0) throw new Error("صيغة الملف المحفوظ غير صالحة.");
@@ -1497,6 +1548,8 @@
     tokenize: tokenize,
     expandSemanticQuery: expandSemanticQuery,
     extractPdfPages: extractPdfPages,
+    readBackupStores: readBackupStores,
+    mergeBackupStores: mergeBackupStores,
     saveLectureSource: saveLectureSource,
     getLectureSource: getLectureSource,
     deleteLectureSource: deleteLectureSource,

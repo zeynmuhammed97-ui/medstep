@@ -673,11 +673,12 @@
               <div><h3 id="settingsDataTitle">البيانات والنسخ الاحتياطي</h3><p>احمِ محاضراتك وبطاقاتك وسجل تقدمك الدراسي.</p></div>
             </div>
             <div class="settings-backup-actions">
-              <button type="button" class="btn btn-primary" onclick="exportFullMedStepBackup()">تنزيل نسخة احتياطية كاملة</button>
-              <label class="btn btn-ghost medstep-restore-label">استعادة نسخة احتياطية<input type="file" accept=".json,application/json" onchange="importFullMedStepBackup(event)" hidden></label>
+              <button type="button" class="btn btn-primary" id="medstepBackupExport" onclick="exportFullMedStepBackup()">تنزيل نسخة احتياطية كاملة</button>
+              <button type="button" class="btn btn-ghost medstep-restore-label" id="medstepBackupChoose" onclick="document.getElementById('medstepBackupImport').click()">استعادة نسخة احتياطية</button>
+              <input type="file" id="medstepBackupImport" accept=".medstep,.json,application/json" onchange="importFullMedStepBackup(event)" hidden>
             </div>
             <p id="medstepBackupStatus" class="settings-help-text" aria-live="polite">ننصحك بتنزيل نسخة احتياطية بعد كل جلسة دراسة مهمة.</p>
-            <p class="settings-help-text">تتضمن النسخة بيانات MedStep المحفوظة على هذا الجهاز. احتفظ بها في مكان آمن.</p>
+            <p class="settings-help-text">تتضمن النسخة ملفات المحاضرات الأصلية والبطاقات والملاحظات ومحادثات نُوى المحفوظة على هذا الجهاز. احفظها في مكان خاص.</p>
           </section>
           <section class="settings-section-card" aria-labelledby="settingsLectureThumbnailTitle">
             <div class="settings-section-heading">
@@ -846,8 +847,9 @@
       <button type="button" id="studySessionStart" class="btn btn-primary">ابدأ الجلسة</button>
     </footer>
   </dialog>
-  <script src="app.js?v=20261213-study-session2"></script>
-  <script src="medstep-ai-engine.js?v=20261211-page-aware-extraction3"></script>
+  <script src="app.js?v=backup-v2-1"></script>
+  <script src="medstep-ai-engine.js?v=backup-v2-1"></script>
+  <script src="medstep-backup.js?v=backup-v2-1"></script>
   <script src="medstep-ai-layout-engine.js?v=20261204-05"></script>
   <script src="smart-planner.js?v=20261205-schedule-fix1"></script>
   <script src="smart-planner-workflow.js?v=20261205-focus1"></script>

@@ -1801,87 +1801,6 @@ async function deleteCard(id) {
 // النسخ الاحتياطي والاستيراد
 // =====================================
 
-// النسخ الاحتياطي الكامل لبيانات MedStep
-function exportFullMedStepBackup() {
-  const status = document.getElementById("medstepBackupStatus");
-  try {
-    const data = {};
-    for (let index = 0; index < localStorage.length; index++) {
-      const key = localStorage.key(index);
-      if (key && key.startsWith("medstep_")) data[key] = localStorage.getItem(key);
-    }
-    const payload = { app: "MedStep", backupVersion: 1, exportedAt: new Date().toISOString(), data };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "medstep-full-backup-" + new Date().toISOString().slice(0, 10) + ".json";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    if (status) status.textContent = "تم تجهيز النسخة الاحتياطية الكاملة. احتفظ بالملف في مكان آمن.";
-  } catch (error) {
-    console.error("MedStep backup export error:", error);
-    if (status) status.textContent = "تعذّر إنشاء النسخة الاحتياطية. تحقق من مساحة المتصفح ثم حاول مجدداً.";
-  }
-}
-
-function importFullMedStepBackup(event) {
-  const file = event.target?.files?.[0];
-  const status = document.getElementById("medstepBackupStatus");
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async function(loadEvent) {
-    let previous = {};
-    let changed = false;
-    try {
-      const backup = JSON.parse(loadEvent.target.result);
-      if (!backup || backup.app !== "MedStep" || backup.backupVersion !== 1 ||
-          !backup.data || typeof backup.data !== "object" || Array.isArray(backup.data)) {
-        throw new Error("invalid backup");
-      }
-      const entries = Object.entries(backup.data);
-      if (!entries.length || entries.some(([key, value]) =>
-        !key.startsWith("medstep_") || typeof value !== "string")) throw new Error("invalid data");
-      if (!(await medStepConfirm("استعادة هذه النسخة ستستبدل بيانات MedStep الحالية بالبيانات الموجودة في الملف. هل تريد المتابعة؟", "تأكيد استعادة النسخة الاحتياطية"))) {
-        if (status) status.textContent = "تم إلغاء الاستعادة. بياناتك الحالية لم تتغير.";
-        return;
-      }
-      for (let index = 0; index < localStorage.length; index++) {
-        const key = localStorage.key(index);
-        if (key && key.startsWith("medstep_")) previous[key] = localStorage.getItem(key);
-      }
-      for (const key of Object.keys(previous)) localStorage.removeItem(key);
-      changed = true;
-      for (const [key, value] of entries) localStorage.setItem(key, value);
-      if (status) status.textContent = "تمت استعادة البيانات. سيتم تحديث الصفحة لتحميل تقدمك.";
-      medStepAlert("تمت استعادة نسخة MedStep الاحتياطية بنجاح. ستُحدّث الصفحة الآن.");
-      window.location.reload();
-    } catch (error) {
-      console.error("MedStep backup import error:", error);
-      if (changed) {
-        try {
-          for (let index = localStorage.length - 1; index >= 0; index--) {
-            const key = localStorage.key(index);
-            if (key && key.startsWith("medstep_")) localStorage.removeItem(key);
-          }
-          for (const [key, value] of Object.entries(previous)) localStorage.setItem(key, value);
-        } catch (rollbackError) { console.error("MedStep backup rollback error:", rollbackError); }
-      }
-      if (status) status.textContent = "تعذّرت استعادة النسخة. تحقق من أن الملف نسخة MedStep صحيحة.";
-      medStepAlert("تعذّرت استعادة النسخة الاحتياطية. لم يتم اعتماد الملف.");
-    } finally {
-      event.target.value = "";
-    }
-  };
-  reader.onerror = function() {
-    if (status) status.textContent = "تعذّرت قراءة الملف. حاول اختيار النسخة مرة أخرى.";
-    event.target.value = "";
-  };
-  reader.readAsText(file);
-}
-
 function exportCardsJSON() {
   const payload = JSON.stringify({
     exportedAt: new Date().toISOString(),
@@ -2821,23 +2740,28 @@ async function handleLectureUpload(event) {
   }
 }
 
+async function getLectureSourceUrl(lecture) {
+  const id = String(lecture.id);
+  const source = lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl;
+  if (source) return source;
+  const saved = await window.MedStepAIEngine?.getLectureSource(id);
+  if (!saved?.blob) return "";
+  if (sessionLectureUrls.has(id)) return sessionLectureUrls.get(id);
+  const url = URL.createObjectURL(saved.blob);
+  sessionLectureUrls.set(id, url);
+  return url;
+}
+
 async function openLecture(id) {
   const lecture = lectures.find(item => String(item.id) === String(id));
   if (!lecture) return;
-
-  let targetUrl = lecture.sessionUrl || sessionLectureUrls.get(String(lecture.id)) || lecture.dataUrl || "";
-  if (!targetUrl && window.MedStepAIEngine?.getLectureSource) {
-    try {
-      const saved = await window.MedStepAIEngine.getLectureSource(lecture.id);
-      if (saved?.blob) {
-        targetUrl = URL.createObjectURL(saved.blob);
-        sessionLectureUrls.set(String(lecture.id), targetUrl);
-      }
-    } catch (error) {
-      console.error("MedStep lecture restore failed:", error);
-      await medStepAlert("تعذّر استرجاع المحاضرة من التخزين المحلي: " + (error?.message || error));
-      return;
-    }
+  let targetUrl;
+  try {
+    targetUrl = await getLectureSourceUrl(lecture);
+  } catch (error) {
+    console.error("MedStep lecture restore failed:", error);
+    await medStepAlert("تعذّر استرجاع المحاضرة من التخزين المحلي: " + (error?.message || error));
+    return;
   }
 
   if (!targetUrl) {
@@ -4172,7 +4096,7 @@ function renderLectureDetails() {
       '</h3><p>' + typeLabel + ' <span aria-hidden="true">·</span> ' + sizeLabel + '</p></div>' +
       '<button type="button" class="btn btn-primary lecture-open-file-button" onclick="openLecture(&quot;' + escapeAttr(lecture.id) +
       '&quot;)" ' + (fileAvailable ? "" : "disabled") + '>' +
-      (fileAvailable ? "فتح المحاضرة" : "الملف غير متاح") + '</button>' +
+      (fileAvailable ? "فتح المحاضرة" : "جارٍ فحص الملف…") + '</button>' +
     '</section>' +
     '<section class="lecture-summary-coming-soon" aria-label="ملخص المحاضرة">' +
       '<div><strong>ملخص المحاضرة</strong><small>ميزة قيد التطوير</small></div>' +
@@ -4201,6 +4125,15 @@ function renderLectureDetails() {
       '</div>' +
     '</details>';
 
+  if (!fileAvailable) {
+    const button = panel.querySelector('.lecture-open-file-button');
+    const updateFileButton = source => {
+      if (!button?.isConnected) return;
+      button.disabled = !source;
+      button.textContent = source ? "فتح المحاضرة" : "الملف غير متاح";
+    };
+    void getLectureSourceUrl(lecture).then(updateFileButton, () => updateFileButton(""));
+  }
   medStepAIRefreshLectureStatus(lecture.id);
 }
 
@@ -6773,7 +6706,7 @@ function renderLectures() {
     return;
   }
 
-  const groups = {};
+  const groups = Object.create(null);
   filteredLectures.forEach(lec => {
     const subject = resolveLectureSubject(lec.subject || "غير مصنف");
     if (!groups[subject]) groups[subject] = [];
@@ -6791,7 +6724,7 @@ function renderLectures() {
   };
   const subjectCoverFallback = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Crect width='120' height='90' rx='14' fill='%23eee8ff'/%3E%3Cpath d='M60 20v50M35 45h50' stroke='%23765bd6' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E";
   listEl.innerHTML = Object.entries(groups).map(([subject, items]) => {
-    const cover = subjectCoverImages[subject] || subjectCoverFallback;
+    const cover = Object.hasOwn(subjectCoverImages, subject) ? subjectCoverImages[subject] : subjectCoverFallback;
     return `
     <section class="lecture-subject-group">
       <div class="lecture-group-heading">
@@ -6810,7 +6743,7 @@ function renderLectures() {
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleLectureTileClick(event,'${escapeAttr(lec.id)}')}"
             >
             ${lec.thumbnailDataUrl
-              ? `<img class="lecture-file-thumbnail" src="${lec.thumbnailDataUrl}" alt="صورة مصغرة لمحاضرة ${escapeAttr(lec.name)}" loading="lazy">`
+              ? `<img class="lecture-file-thumbnail" src="${escapeAttr(lec.thumbnailDataUrl)}" alt="صورة مصغرة لمحاضرة ${escapeAttr(lec.name)}" loading="lazy">`
               : `<svg class="lecture-folder-icon" viewBox="0 0 112 88" aria-hidden="true">
               <defs>
                 <linearGradient id="folderBack" x1="0" y1="0" x2="0.9" y2="1">
@@ -8181,7 +8114,7 @@ async function extractLectureTextForQuiz(lecture) {
   if(!lecture) throw new Error("لم يتم العثور على المحاضرة.");
   if(!(/pdf/i.test(String(lecture.type||""))||/\.pdf$/i.test(String(lecture.name||"")))) throw new Error("توليد الاختبارات يدعم حالياً ملفات PDF فقط.");
   if(!window.pdfjsLib) throw new Error("أداة قراءة PDF غير جاهزة. أعد تحميل الصفحة.");
-  const source=lecture.sessionUrl||sessionLectureUrls.get(String(lecture.id))||lecture.dataUrl;
+  const source=await getLectureSourceUrl(lecture);
   if(!source) throw new Error("ملف المحاضرة غير متاح في هذه الجلسة. أعد رفع ملف PDF من جهازك.");
   const response=await fetch(source); if(!response.ok) throw new Error("تعذّر الوصول إلى ملف المحاضرة. أعد رفعه ثم حاول مجدداً.");
   const pdf=await window.pdfjsLib.getDocument({data:await response.arrayBuffer()}).promise;
