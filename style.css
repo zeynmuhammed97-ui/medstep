@@ -4589,51 +4589,61 @@ body.main-nav-collapsed .main-navigation-close { display:none; }
 
 /* MedStep 3-theme system: light and dark variants */
 body[data-palette="violet"] {
-  --bg-gradient: linear-gradient(135deg,#f5f0ff 0%,#eee9ff 48%,#fff1f7 100%);
-  --panel-bg: rgba(255,255,255,.96);
-  --panel-border: rgba(118,82,200,.20);
-  --bg-soft: rgba(118,82,200,.075);
-  --text-main: #30264a;
-  --text-muted: #756b91;
-  --accent-pink: #e879b9;
-  --accent-purple: #7652c8;
-  --accent-gradient: linear-gradient(120deg,#7652c8 0%,#9270df 55%,#e879b9 100%);
-  --shadow: 0 12px 30px rgba(76,53,132,.11);
+  --theme-highlight: #ff2d78;
+  --theme-highlight-ink: #180910;
+  --theme-halo: rgba(255,45,120,.16);
+  --bg-gradient: linear-gradient(145deg,#f6f6f7,#e4e5e8);
+  --panel-bg: #fdfdfe;
+  --panel-border: #d1d2d4;
+  --bg-soft: #eeeef0;
+  --text-main: #1c1c1e;
+  --text-muted: #51535c;
+  --accent-pink: #a61650;
+  --accent-purple: #a61650;
+  --accent-teal: #a61650;
+  --accent-gradient: linear-gradient(120deg,#89103e,#b31d58);
+  --shadow: 0 12px 30px rgba(28,28,30,.12);
 }
 body:not(.light-mode)[data-palette="violet"] {
-  --bg-gradient: linear-gradient(135deg,#171329 0%,#292044 52%,#382447 100%);
-  --panel-bg: #28213d;
-  --panel-border: rgba(190,160,255,.22);
-  --bg-soft: rgba(190,160,255,.10);
-  --text-main: #f7f2ff;
-  --text-muted: #c9bddf;
-  --accent-pink: #f18bc6;
-  --accent-purple: #b49af4;
-  --accent-gradient: linear-gradient(120deg,#7652c8 0%,#a16cda 55%,#e879b9 100%);
+  --bg-gradient: linear-gradient(145deg,#151517,#1c1c1e);
+  --panel-bg: #26262a;
+  --panel-border: #474750;
+  --bg-soft: #303037;
+  --text-main: #f8f7f9;
+  --text-muted: #d1d2d4;
+  --accent-pink: #ff8bb3;
+  --accent-purple: #ff8bb3;
+  --accent-teal: #ff8bb3;
+  --accent-gradient: linear-gradient(120deg,#861441,#a51c55);
   --shadow: 0 12px 30px rgba(0,0,0,.28);
 }
 body[data-palette="vibrant"] {
-  --bg-gradient: linear-gradient(135deg,#fff8e9 0%,#effaf7 52%,#edf4ff 100%);
-  --panel-bg: rgba(255,255,255,.97);
-  --panel-border: rgba(13,148,136,.20);
-  --bg-soft: rgba(13,148,136,.075);
-  --text-main: #203746;
-  --text-muted: #657d86;
-  --accent-pink: #f97316;
-  --accent-purple: #0d9488;
-  --accent-gradient: linear-gradient(120deg,#0d9488 0%,#2563eb 58%,#f97316 100%);
-  --shadow: 0 12px 30px rgba(20,92,96,.10);
+  --theme-highlight: #ff6b1a;
+  --theme-highlight-ink: #241508;
+  --theme-halo: rgba(255,107,26,.18);
+  --bg-gradient: linear-gradient(145deg,#faf7f2,#f2efe9);
+  --panel-bg: #fffcf8;
+  --panel-border: #dcd3c7;
+  --bg-soft: #f2ebe2;
+  --text-main: #142139;
+  --text-muted: #4e5a70;
+  --accent-pink: #9b3b0b;
+  --accent-purple: #9b3b0b;
+  --accent-teal: #9b3b0b;
+  --accent-gradient: linear-gradient(120deg,#8d330d,#ae440c);
+  --shadow: 0 12px 30px rgba(20,33,57,.10);
 }
 body:not(.light-mode)[data-palette="vibrant"] {
-  --bg-gradient: linear-gradient(135deg,#10272e 0%,#123b43 52%,#183a58 100%);
-  --panel-bg: #193a43;
-  --panel-border: rgba(83,218,198,.22);
-  --bg-soft: rgba(83,218,198,.10);
-  --text-main: #effcfb;
-  --text-muted: #b6d5d3;
-  --accent-pink: #ff9a55;
-  --accent-purple: #55d4c1;
-  --accent-gradient: linear-gradient(120deg,#0d9488 0%,#327de2 58%,#f97316 100%);
+  --bg-gradient: linear-gradient(145deg,#101a2c,#142139);
+  --panel-bg: #1b2a44;
+  --panel-border: #44526a;
+  --bg-soft: #24334b;
+  --text-main: #f2efe9;
+  --text-muted: #c2c9d5;
+  --accent-pink: #ffac78;
+  --accent-purple: #ffac78;
+  --accent-teal: #ffac78;
+  --accent-gradient: linear-gradient(120deg,#8f3811,#a74517);
   --shadow: 0 12px 30px rgba(0,0,0,.28);
 }
 body[data-palette="bold"] {
@@ -10692,4 +10702,62 @@ body[data-palette="bold"] #focusFab small { color: var(--text-muted); }
     left: calc(var(--nuwa-art-size) * .18);
     bottom: calc(91% + 13px);
   }
+}
+
+/* Charcoal Pink and Ivory Orange retain their saved palette IDs. */
+body.light-mode:is([data-palette="violet"], [data-palette="vibrant"]),
+body:not(.light-mode):is([data-palette="violet"], [data-palette="vibrant"]) {
+  background-image:
+    radial-gradient(ellipse at 8% 22%, var(--theme-halo), transparent 32%),
+    radial-gradient(ellipse at 88% 92%, var(--theme-halo), transparent 30%),
+    var(--bg-gradient) !important;
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) .top-header .medstep-name {
+  color: var(--text-main) !important;
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) .top-header .medstep-name span {
+  color: var(--accent-purple) !important;
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) .top-header .header-actions > .top-header-action {
+  background: var(--panel-bg) !important;
+  color: var(--text-main) !important;
+  border-color: var(--panel-border) !important;
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) .top-header .header-actions > .medstep-ai-launch-btn {
+  border-color: var(--theme-highlight) !important;
+}
+
+body:is([data-palette="violet"], [data-palette="vibrant"]) .home-minimal-welcome .home-primary-action {
+  background: var(--theme-highlight);
+  color: var(--theme-highlight-ink);
+  box-shadow: 0 4px 20px var(--theme-halo);
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) .home-minimal-links button {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  padding-inline: 10px;
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) .home-minimal-links button:hover,
+body:is([data-palette="violet"], [data-palette="vibrant"]) .home-minimal-links button:focus-visible {
+  border-color: var(--accent-purple);
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) .home-minimal-links svg,
+body:is([data-palette="violet"], [data-palette="vibrant"]) .home-minimal-stats-row strong {
+  color: var(--accent-purple);
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) .home-minimal-links {
+  row-gap: 8px;
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) .main-navigation .main-nav-btn.active {
+  background: color-mix(in srgb, var(--theme-highlight) 16%, var(--panel-bg)) !important;
+  border-color: color-mix(in srgb, var(--theme-highlight) 32%, var(--panel-border)) !important;
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+body:is([data-palette="violet"], [data-palette="vibrant"]) #focusFab {
+  background: var(--panel-bg);
+  color: var(--text-main);
+  border: 2px solid var(--theme-highlight);
+  box-shadow: 0 0 16px var(--theme-halo);
 }
