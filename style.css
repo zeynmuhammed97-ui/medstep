@@ -8920,8 +8920,7 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
 }
 
 
-/* MedStep mascot: one authoritative artwork, eyelid and idle-motion rule set.
-   The overlay percentages are relative to the original 919x1710 PNG. */
+/* The mascot and its eyelids share the same idle motion. */
 #medstepGuideToggle .medstep-mascot-art{
   position:absolute;
   left:-6px;
@@ -8942,38 +8941,41 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   object-position:left bottom;
   animation:none !important;
 }
-#medstepGuideToggle .medstep-mascot-art .medstep-mascot-eyelid{
+/* Match the square PNG contained at the bottom of the taller art box. */
+#medstepGuideToggle .medstep-mascot-eyes{
   position:absolute;
-  z-index:2;
-  display:block;
-  width:5%;
-  height:2.7%;
-  margin:0;
-  border:0;
-  border-radius:50%;
-  background:#f2b99f;
-  box-shadow:inset 0 -1px 1px rgba(128,76,58,.2);
-  opacity:0;
-  transform:scaleY(.05);
-  transform-origin:center;
+  left:0;
+  bottom:0;
+  width:100%;
+  aspect-ratio:1;
   pointer-events:none;
 }
-#medstepGuideToggle .medstep-mascot-art .medstep-mascot-eyelid-left{
-  left:54.7%;
-  top:24.6%;
+#medstepGuideToggle .medstep-mascot-eyes .medstep-mascot-eyelid{
+  position:absolute;
+  z-index:2;
+  width:7%;
+  height:8%;
+  border-radius:50%;
+  transform:translate(-50%,-50%);
+  clip-path:inset(0 0 100% 0);
+  pointer-events:none;
 }
-#medstepGuideToggle .medstep-mascot-art .medstep-mascot-eyelid-right{
-  left:69.4%;
-  top:27%;
+#medstepGuideToggle .medstep-mascot-eyes .medstep-mascot-eyelid-left{
+  left:45.4%;
+  top:26.8%;
+  background:linear-gradient(120deg,#929394,#a7a8a8);
+}
+#medstepGuideToggle .medstep-mascot-eyes .medstep-mascot-eyelid-right{
+  left:58.2%;
+  top:29.6%;
+  background:linear-gradient(120deg,#b9b9bb,#c4c4c6);
 }
 #medstepGuideToggle.medstep-mascot-blinking .medstep-mascot-eyelid{
-  opacity:1;
-  border-bottom:1.5px solid #bd806c;
   animation:medstepMascotBlink .18s ease-in-out both;
 }
 @keyframes medstepMascotBlink{
-  0%,100%{transform:scaleY(.05)}
-  45%,65%{transform:scaleY(1)}
+  0%,100%{clip-path:inset(0 0 100% 0)}
+  45%,65%{clip-path:inset(0)}
 }
 @keyframes medstepMascotIdle{
   0%,100%{transform:translate3d(0,0,0) rotate(0deg)}
@@ -8991,8 +8993,7 @@ body.medstep-ai-modal-open .medstep-guide-root{display:none}
   50%{transform:translate3d(0,-2px,0)}
 }
 
-/* MedStep mascot: hide the original post beyond the viewport edge.
-   Keep the source PNG proportions and keep eyelid overlays attached to the same art layer. */
+/* Crop the mascot and its eyelids together at the viewport edge. */
 #medstepSiteGuide {
   left: 0 !important;
   right: auto !important;
