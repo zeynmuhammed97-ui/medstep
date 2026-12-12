@@ -14,6 +14,10 @@ select {
 
 :root {
   /* MedStep palette: emerald, canary yellow, cream and warm white */
+  --medstep-action-fill: #ffd60a;
+  --medstep-action-ink: #171717;
+  --medstep-control-radius: 10px;
+  --medstep-dialog-radius: 18px;
   --bg-gradient: linear-gradient(145deg, #f7f6f1 0%, #f3eddf 100%);
   --panel-bg: rgba(255, 255, 255, 0.94);
   --panel-border: rgba(7, 91, 74, 0.16);
@@ -2010,16 +2014,16 @@ body {
 .main-nav-btn.active,
 .quiz-focus-start,
 button.primary {
-  background: #FFD60A !important;
-  color: #171717 !important;
-  border-color: #FFD60A !important;
-  box-shadow: 0 3px 10px rgba(255, 214, 10, .18);
+  background: var(--medstep-action-fill) !important;
+  color: var(--medstep-action-ink) !important;
+  border-color: var(--medstep-action-fill) !important;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--medstep-action-fill) 18%, transparent);
 }
 .btn:hover,
 .btn-primary:hover,
 .timer-start:hover {
-  background: #F2C900 !important;
-  color: #171717 !important;
+  background: var(--medstep-action-fill) !important;
+  color: var(--medstep-action-ink) !important;
 }
 .btn-ghost,
 .btn-small-ghost,
@@ -2161,13 +2165,13 @@ body.quiz-mode .timer-controls {
   justify-content: flex-start;
   opacity: 1 !important;
   visibility: visible !important;
-  -webkit-text-fill-color: #FFFFFF !important;
+  -webkit-text-fill-color: currentColor !important;
 }
 .main-navigation .main-nav-btn.active {
   color: #171717 !important;
   background: #FFD60A !important;
   border-color: #FFD60A !important;
-  -webkit-text-fill-color: #171717 !important;
+  -webkit-text-fill-color: currentColor !important;
 }
 .main-navigation .main-nav-btn:hover {
   background: rgba(255, 214, 10, .22) !important;
@@ -4591,6 +4595,8 @@ body.main-nav-collapsed .main-navigation-close { display:none; }
 body[data-palette="violet"] {
   --theme-highlight: #ff2d78;
   --theme-highlight-ink: #180910;
+  --medstep-action-fill: var(--theme-highlight);
+  --medstep-action-ink: var(--theme-highlight-ink);
   --theme-halo: rgba(255,45,120,.16);
   --bg-gradient: linear-gradient(145deg,#f6f6f7,#e4e5e8);
   --panel-bg: #fdfdfe;
@@ -4620,6 +4626,8 @@ body:not(.light-mode)[data-palette="violet"] {
 body[data-palette="vibrant"] {
   --theme-highlight: #ff6b1a;
   --theme-highlight-ink: #241508;
+  --medstep-action-fill: var(--theme-highlight);
+  --medstep-action-ink: var(--theme-highlight-ink);
   --theme-halo: rgba(255,107,26,.18);
   --bg-gradient: linear-gradient(145deg,#faf7f2,#f2efe9);
   --panel-bg: #fffcf8;
@@ -4654,6 +4662,8 @@ body[data-palette="bold"] {
   --neon-highlight: #086643;
   --neon-action: #168553;
   --neon-action-text: #fff;
+  --medstep-action-fill: var(--neon-action);
+  --medstep-action-ink: var(--neon-action-text);
   --neon-glow: rgba(20,143,86,.18);
   --bg-gradient: linear-gradient(145deg,#f5f9fb,#e4f3ed);
   --panel-bg: #f8fcfd;
@@ -10728,7 +10738,7 @@ body:is([data-palette="violet"], [data-palette="vibrant"]) #focusFab {
 /* Nuwa button sizing and theme colors */
 #medstepAIDialog {
   --nuwa-icon-size: 40px;
-  --nuwa-action-radius: 10px;
+  --nuwa-action-radius: var(--medstep-control-radius);
   --nuwa-close-ink: #a33b35;
 }
 body:not(.light-mode) #medstepAIDialog { --nuwa-close-ink: #ffaaa1; }
@@ -10779,8 +10789,9 @@ body:not(.light-mode) #medstepAIDialog { --nuwa-close-ink: #ffaaa1; }
 }
 #medstepAIDialog .medstep-ai-search-controls .medstep-ai-send-button {
   border-color: transparent !important;
-  background: var(--accent-gradient) !important;
-  color: #fff !important;
+  background: var(--medstep-action-fill) !important;
+  color: var(--medstep-action-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
 }
 #medstepAIDialog .medstep-ai-search-controls .medstep-ai-send-button:disabled {
   opacity: .55 !important;
@@ -10813,4 +10824,71 @@ body:not(.light-mode) #medstepAIDialog { --nuwa-close-ink: #ffaaa1; }
 @media (max-width: 390px) {
   #medstepAIDialog { --nuwa-icon-size: 36px; }
   #medstepAIDialog .medstep-ai-modal-actions { gap: 4px; }
+}
+
+/* Shared controls and modal surfaces for all three palettes. */
+body[data-palette] :is(
+  .btn:not(:is(.btn-ghost, .top-header-action, .medstep-ai-send-button)),
+  .home-minimal-welcome .home-primary-action,
+  .focus-primary-button, .focus-save-settings, .smart-current-open, .timer-btn.timer-start,
+  .medstep-dialog-actions > button, .pdf-reader-confirm-actions > button,
+  .btn-ghost
+) {
+  min-height: 40px;
+  border-radius: var(--medstep-control-radius) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+body[data-palette] :is(.home-minimal-welcome .home-primary-action, .focus-primary-button, .focus-save-settings, .smart-current-open, .timer-btn.timer-start) {
+  background: var(--medstep-action-fill) !important;
+  border-color: var(--medstep-action-fill) !important;
+  color: var(--medstep-action-ink) !important;
+}
+
+body[data-palette] :is(.btn-ghost, .btn-small-ghost, .pdf-reader-confirm-cancel),
+body[data-palette] :is(.btn-ghost, .btn-small-ghost, .pdf-reader-confirm-cancel):hover {
+  background: var(--bg-soft) !important;
+  border-color: var(--panel-border) !important;
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+body[data-palette] :is(
+  .medstep-dialog, .medstep-ai-page-info-dialog, .pdf-extractor-dialog,
+  .lecture-picker-dialog, .card-add-dialog, .manual-question-dialog,
+  .quiz-picker-dialog, .lecture-file-preview-dialog, .spw-timer-dialog,
+  .focus-picker-dialog, .pdf-reader-confirm-card
+) {
+  background: var(--panel-bg) !important;
+  border-color: var(--panel-border) !important;
+  border-radius: var(--medstep-dialog-radius) !important;
+  color: var(--text-main) !important;
+}
+
+body[data-palette] .medstep-ai-modal:not(.is-fullscreen-fallback) .medstep-ai-dialog:not(:fullscreen) {
+  border-color: var(--panel-border) !important;
+  border-radius: var(--medstep-dialog-radius) !important;
+}
+
+body[data-palette] :is(
+  .lecture-picker-close, .quiz-picker-close, .card-add-close, .manual-question-close,
+  .spw-timer-close, .pdf-extractor-close, .medstep-ai-page-info-header .icon-btn,
+  .lecture-file-preview-header .icon-btn
+) {
+  display: inline-grid !important;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+  padding: 0 !important;
+  border: 1px solid var(--panel-border) !important;
+  border-radius: var(--medstep-control-radius) !important;
+  background: var(--bg-soft) !important;
+  color: var(--text-main) !important;
+}
+
+body:not(.light-mode)[data-palette] .main-navigation .main-nav-btn {
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: currentColor !important;
 }
