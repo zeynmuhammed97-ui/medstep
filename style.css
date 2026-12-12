@@ -10971,3 +10971,237 @@ body:not(.light-mode)[data-palette] .main-navigation .main-nav-btn {
 .study-session-task strong { font-size: .85rem; }
 .study-session-task small, .study-session-footer span { color: var(--text-muted); font-size: .75rem; }
 .study-session-duration { flex: none; color: var(--accent-purple); font-size: .8rem; }
+
+/* Shared form fields and choice panels */
+body[data-palette] {
+  --medstep-field-height: 42px;
+  --medstep-field-surface: var(--bg-soft);
+  --medstep-field-ring: color-mix(in srgb, var(--accent-purple) 25%, transparent);
+  --medstep-choice-fill: color-mix(in srgb, var(--accent-purple) 13%, var(--panel-bg));
+  --medstep-choice-shadow: 0 20px 65px rgba(7, 13, 25, .26);
+}
+
+body[data-palette] :is(
+  input:not([type]), input[type="text"], input[type="search"], input[type="number"],
+  input[type="date"], input[type="time"], input[type="email"], input[type="url"],
+  input[type="password"], select, textarea
+) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 8px 11px !important;
+  border: 1px solid var(--panel-border) !important;
+  border-radius: var(--medstep-control-radius) !important;
+  background: var(--medstep-field-surface) !important;
+  color: var(--text-main) !important;
+  -webkit-text-fill-color: currentColor !important;
+  box-shadow: none;
+  font-size: .875rem !important;
+  line-height: 1.45;
+}
+body[data-palette] :is(
+  input:not([type]), input[type="text"], input[type="search"], input[type="number"],
+  input[type="date"], input[type="time"], input[type="email"], input[type="url"],
+  input[type="password"], select,
+  .lecture-picker-trigger, .card-picker-trigger, .quiz-picker-trigger, .focus-picker-trigger
+) {
+  min-height: var(--medstep-field-height) !important;
+}
+body[data-palette] textarea { min-height: 72px; }
+body[data-palette] :is(input, textarea)::placeholder {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+  opacity: 1;
+}
+body[data-palette] :is(
+  input:not([type]), input[type="text"], input[type="search"], input[type="number"],
+  input[type="date"], input[type="time"], input[type="email"], input[type="url"],
+  input[type="password"], select, textarea,
+  .lecture-picker-trigger, .card-picker-trigger, .quiz-picker-trigger, .focus-picker-trigger
+):focus-visible {
+  outline: 2px solid var(--accent-purple) !important;
+  outline-offset: 2px;
+}
+body[data-palette] :is(input[type="checkbox"], input[type="radio"], input[type="range"]) {
+  accent-color: var(--accent-purple);
+}
+body[data-palette] :is(input, select, textarea)[hidden] { display: none !important; }
+
+/* A composed search has one surface, shared by its icon and input. */
+body[data-palette] :is(.cards-library-search, .pdf-reader-search) {
+  min-width: 0;
+  background: var(--medstep-field-surface) !important;
+  border: 1px solid var(--panel-border) !important;
+  border-radius: var(--medstep-control-radius) !important;
+}
+body[data-palette] :is(.cards-library-search, .pdf-reader-search):focus-within {
+  border-color: var(--accent-purple) !important;
+  box-shadow: 0 0 0 2px var(--medstep-field-ring);
+}
+body[data-palette] :is(.cards-library-search, .pdf-reader-search) input {
+  min-width: 0;
+  border: 0 !important;
+  background: transparent !important;
+}
+body[data-palette] :is(.cards-library-search, .pdf-reader-search) input:focus-visible {
+  outline: none !important;
+}
+#medstepAIDialog .medstep-ai-search-controls input {
+  background: var(--medstep-field-surface) !important;
+  border: 1px solid var(--panel-border) !important;
+  border-radius: var(--medstep-control-radius) !important;
+}
+
+body[data-palette] :is(.lecture-picker-trigger, .card-picker-trigger, .quiz-picker-trigger, .focus-picker-trigger) {
+  border: 1px solid var(--panel-border) !important;
+  border-radius: var(--medstep-control-radius) !important;
+  background: var(--medstep-field-surface) !important;
+  color: var(--text-main) !important;
+  font-size: .875rem !important;
+}
+
+body[data-palette] :is(
+  .btn:not(:is(.top-header-action, .medstep-ai-send-button)),
+  .home-primary-action, .home-minimal-links button, .settings-theme-button
+) {
+  min-height: var(--medstep-field-height) !important;
+  border-radius: var(--medstep-control-radius) !important;
+  line-height: 1.35;
+}
+body[data-palette] .btn-small-ghost { min-height: 34px; }
+body[data-palette] :is(.subject-icon-action, .pdf-tool-icon) {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  padding: 4px !important;
+  border-radius: var(--medstep-control-radius) !important;
+}
+body[data-palette] :is(.subject-icon-action, .pdf-tool-icon) > svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+body[data-palette] :is(button, input, select, textarea):disabled { cursor: not-allowed; }
+
+/* Match the custom subject, lecture, quiz and focus choosers. */
+body[data-palette] :is(.lecture-picker-modal, .quiz-picker-modal, .focus-picker-modal) {
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 12px !important;
+}
+body[data-palette] :is(.lecture-picker-modal, .quiz-picker-modal) {
+  background: rgba(12, 18, 30, .62) !important;
+  backdrop-filter: blur(4px);
+}
+.focus-picker-backdrop { background: rgba(12, 18, 30, .62); backdrop-filter: blur(4px); }
+body[data-palette] :is(.lecture-picker-dialog, .quiz-picker-dialog, .focus-picker-dialog) {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 440px) !important;
+  max-height: min(78dvh, 620px) !important;
+  padding: 0 !important;
+  overflow: hidden;
+  box-shadow: var(--medstep-choice-shadow) !important;
+}
+body[data-palette] :is(.lecture-picker-heading, .quiz-picker-heading, .focus-picker-dialog > header) {
+  min-height: 54px;
+  flex: 0 0 auto;
+  gap: 10px;
+  padding: 8px 12px !important;
+  margin: 0 !important;
+  border-bottom: 1px solid var(--panel-border);
+}
+body[data-palette] :is(.focus-picker-dialog > header button, .lecture-picker-close, .quiz-picker-close) {
+  display: inline-grid !important;
+  place-items: center;
+  width: 40px !important;
+  height: 40px !important;
+  flex: 0 0 40px;
+  padding: 0 !important;
+  border: 1px solid var(--panel-border) !important;
+  border-radius: var(--medstep-control-radius) !important;
+  background: var(--bg-soft) !important;
+  color: var(--text-main) !important;
+}
+body[data-palette] :is(.lecture-picker-options, .quiz-picker-options, .focus-picker-options) {
+  display: grid;
+  min-height: 0;
+  gap: 5px !important;
+  padding: 8px !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+body[data-palette] :is(.lecture-picker-option, .quiz-picker-option, .focus-picker-option, .medstep-ai-source-option) {
+  min-height: var(--medstep-field-height) !important;
+  padding: 8px 10px !important;
+  border: 1px solid var(--panel-border) !important;
+  border-radius: var(--medstep-control-radius) !important;
+  background: var(--medstep-field-surface) !important;
+  color: var(--text-main) !important;
+  text-align: start;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+body[data-palette] :is(.lecture-picker-option, .quiz-picker-option, .focus-picker-option, .medstep-ai-source-option):not(:disabled):hover,
+body[data-palette] :is(.lecture-picker-option, .quiz-picker-option, .focus-picker-option).is-selected,
+body[data-palette] .medstep-ai-source-option:has(input:checked) {
+  border-color: var(--accent-purple) !important;
+  background: var(--medstep-choice-fill) !important;
+}
+#medstepAILectureSourcePanel {
+  border-radius: var(--medstep-dialog-radius) !important;
+  box-shadow: var(--medstep-choice-shadow) !important;
+}
+#medstepAILectureSourceList { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+
+/* Use the browser's native select behavior with a themed picker when supported. */
+@supports (appearance: base-select) and selector(::picker(select)) {
+  body[data-palette] select:not([multiple], [size]),
+  body[data-palette] select:not([multiple], [size])::picker(select) {
+    appearance: base-select;
+  }
+  body[data-palette] select:not([multiple], [size]) {
+    align-items: center;
+    gap: 8px;
+  }
+  body[data-palette] select:not([multiple], [size])::picker(select) {
+    max-width: min(440px, calc(100vw - 24px));
+    max-height: min(50dvh, 360px);
+    margin-block: 5px;
+    padding: 5px;
+    border: 1px solid var(--panel-border);
+    border-radius: var(--medstep-dialog-radius);
+    background: var(--panel-bg);
+    color: var(--text-main);
+    box-shadow: var(--medstep-choice-shadow);
+    overscroll-behavior: contain;
+  }
+  body[data-palette] select:not([multiple], [size])::picker-icon {
+    color: var(--text-muted);
+  }
+  body[data-palette] select:not([multiple], [size]):open::picker-icon {
+    rotate: 180deg;
+  }
+  body[data-palette] select:not([multiple], [size]) option {
+    min-height: 36px;
+    padding: 6px 9px;
+    border-radius: var(--medstep-control-radius);
+    background: transparent !important;
+    color: var(--text-main) !important;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  body[data-palette] select:not([multiple], [size]) option:is(:checked, :hover, :focus-visible) {
+    background: var(--medstep-choice-fill) !important;
+  }
+  body[data-palette] select:not([multiple], [size]) option::checkmark {
+    color: var(--accent-purple);
+  }
+}
+@media (max-width: 600px) {
+  body[data-palette] { --medstep-field-height: 44px; }
+  body[data-palette] :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], select, textarea) {
+    font-size: 1rem !important;
+  }
+}
