@@ -5590,11 +5590,57 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     );
   }
 
-  let mergeItems = notes.map(note => note.trim()).filter(Boolean);
+  // Split long notes at safe Unicode boundaries before grouping. This prevents
+  // a single oversized note from becoming an unmergeable one-item group.
+  function splitNoteForMerge(value, maxBytes = 4800) {
+    const source = String(value || "").trim();
+    if (!source) return [];
+    if (byteLength(source) <= maxBytes) return [source];
+
+    const chars = Array.from(source);
+    const parts = [];
+    let offset = 0;
+    while (offset < chars.length) {
+      let end = offset;
+      let usedBytes = 0;
+      while (end < chars.length) {
+        const size = byteLength(chars[end]);
+        if (usedBytes + size > maxBytes) break;
+        usedBytes += size;
+        end++;
+      }
+      if (end === offset) end++;
+
+      if (end < chars.length) {
+        const minimumEnd = offset + Math.floor((end - offset) * 0.72);
+        let preferred = -1;
+        for (let i = end - 1; i >= minimumEnd; i--) {
+          if (chars[i] === "\\n") { preferred = i + 1; break; }
+        }
+        if (preferred < 0) {
+          for (let i = end - 1; i >= minimumEnd; i--) {
+            if (/\\s/.test(chars[i])) { preferred = i + 1; break; }
+          }
+        }
+        if (preferred > offset) end = preferred;
+      }
+
+      parts.push(chars.slice(offset, end).join("").trim());
+      offset = end;
+      while (offset < chars.length && /\\s/.test(chars[offset])) offset++;
+    }
+    return parts.filter(Boolean);
+  }
+
+  let mergeItems = notes
+    .map(note => note.trim())
+    .filter(Boolean)
+    .flatMap(note => splitNoteForMerge(note));
+
   let mergeRound = 0;
   while (mergeItems.reduce((sum, item) => sum + byteLength(item), 0) > 14500) {
-    if (++mergeRound > 3) {
-      throw new Error("تعذّر دمج الملخصات دون تجاوز حدّ السياق الآمن. لم أعرضها كملخص نهائي غير مكتمل.");
+    if (++mergeRound > 5) {
+      throw new Error("تعذّر دمج الملخصات ضمن حدود السياق الآمن. لم أعرضها كملخص نهائي غير مكتمل.");
     }
     const groups = [];
     let currentGroup = [];
@@ -5610,15 +5656,24 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       currentBytes += itemBytes;
     }
     if (currentGroup.length) groups.push(currentGroup);
+
     if (groups.length >= mergeItems.length) {
-      throw new Error("تعذّر ضغط ملاحظات الأجزاء بأمان. أعد المحاولة بعد التحقق من طول النتائج.");
+      // A model-produced intermediate result may itself be long. Split it
+      // before retrying instead of failing because it occupies one group.
+      const smallerItems = mergeItems.flatMap(item => splitNoteForMerge(item, 3600));
+      if (smallerItems.length <= mergeItems.length) {
+        throw new Error("تعذّر تقسيم ملاحظات الأجزاء إلى مجموعات قابلة للدمج بأمان.");
+      }
+      mergeItems = smallerItems;
+      continue;
     }
+
     medStepAISetThinkingState("يدمج الملخصات المرحلية في بنية واحدة");
     const mergedGroups = [];
     for (let index = 0; index < groups.length; index++) {
       mergedGroups.push(await mergeNoteGroup(groups[index], index, false));
     }
-    mergeItems = mergedGroups;
+    mergeItems = mergedGroups.flatMap(item => splitNoteForMerge(item));
   }
 
   medStepAISetThinkingState("يصوغ الملخص النهائي الموحّد");
