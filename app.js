@@ -1020,6 +1020,40 @@ function renderLectureProgressStats() {
   `;
 }
 
+function formatLectureBytes(bytes) {
+  const value = Math.max(0, Number(bytes) || 0);
+  if (value < 1024) return Math.round(value) + " بايت";
+  const units = ["KB", "MB", "GB", "TB"];
+  let size = value / 1024;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++; }
+  return size.toFixed(size >= 10 ? 1 : 2) + " " + units[unit];
+}
+
+async function renderLectureStorageInfo() {
+  const info = document.getElementById("lectureStorageInfo");
+  if (!info) return;
+  if (!navigator.storage?.estimate) {
+    info.textContent = "تفاصيل سعة التخزين غير متاحة في هذا المتصفح؛ تُحفظ المحاضرات محلياً على جهازك.";
+    return;
+  }
+  try {
+    const estimate = await navigator.storage.estimate();
+    const usage = Number(estimate.usage) || 0;
+    const quota = Number(estimate.quota) || 0;
+    if (!quota) {
+      info.textContent = "تعذّر تحديد سعة التخزين المتاحة حالياً.";
+      return;
+    }
+    info.textContent = "تخزين الموقع: مستخدم تقريباً " + formatLectureBytes(usage) +
+      " من " + formatLectureBytes(quota) + " · المتاح تقريباً " +
+      formatLectureBytes(Math.max(0, quota - usage)) +
+      ". هذه أرقام تقديرية تشمل بيانات الموقع الأخرى أيضاً.";
+  } catch (error) {
+    info.textContent = "تعذّر قراءة تقدير مساحة التخزين.";
+  }
+}
+
 function saveLecturesToStorage() {
   try {
     const savedLectures = lectures.map(lecture => {
@@ -2502,6 +2536,8 @@ async function translateMedicalTerm() {
   }
 }
 
+void renderLectureStorageInfo();
+
 document.addEventListener("DOMContentLoaded", renderTranslatorHistory);
 
 // =====================================
@@ -2678,117 +2714,118 @@ async function medStepAIAutoIndexLecture(lecture) {
   }
 }
 
-function handleLectureUpload(event) {
+async function handleLectureUpload(event) {
   const files = Array.from(event.target?.files || []);
-
   if (!files.length) return;
 
-  const maxLocalBytes = 1.5 * 1024 * 1024;
+  const totalBytes = files.reduce((sum, file) => sum + (Number(file.size) || 0), 0);
+  try {
+    if (navigator.storage?.estimate) {
+      const estimate = await navigator.storage.estimate();
+      const quota = Number(estimate.quota) || 0;
+      const usage = Number(estimate.usage) || 0;
+      const available = Math.max(0, quota - usage);
+      if (quota && totalBytes > available * 0.95) {
+        await medStepAlert(
+          "المساحة المتاحة المقدّرة في تخزين الموقع لا تكفي لهذه الملفات.\n" +
+          "المطلوب تقريباً: " + formatLectureBytes(totalBytes) +
+          "\nالمتاح تقريباً: " + formatLectureBytes(available) +
+          "\nاحذف محاضرات لم تعد تحتاجها أو حرّر مساحة في المتصفح ثم أعد المحاولة."
+        );
+        return;
+      }
+    }
+  } catch (estimateError) {
+    console.warn("MedStep storage estimate unavailable:", estimateError);
+  }
 
-  let processed = 0;
+  if (!window.MedStepAIEngine?.saveLectureSource) {
+    await medStepAlert("تعذّر الوصول إلى مخزن المحاضرات المحلي. حدّث الصفحة ثم أعد المحاولة.");
+    return;
+  }
+
   const newItems = [];
+  const failures = [];
+  const subject = document.getElementById("lectureSubjectInput")?.value || "عام";
 
-  files.forEach(file => {
+  for (const file of files) {
     const id = generateUniqueId();
-    let objectUrl = "";
-    let objectUrlError = "";
-
     try {
-      if (!window.URL || typeof window.URL.createObjectURL !== "function") {
-        throw new Error("المتصفح لا يدعم إنشاء روابط الملفات المؤقتة.");
-      }
-
-      objectUrl = window.URL.createObjectURL(file);
-      if (typeof objectUrl !== "string" || !objectUrl.startsWith("blob:")) {
-        throw new Error("لم يُنشأ رابط صالح للملف.");
-      }
-
+      // Save every original file as a Blob in IndexedDB, independent of size.
+      await window.MedStepAIEngine.saveLectureSource(id, file);
+      const objectUrl = URL.createObjectURL(file);
       sessionLectureUrls.set(String(id), objectUrl);
-    } catch (error) {
-      objectUrlError = error?.message || String(error);
-      console.error("MedStep lecture URL creation failed:", error);
-    }
-
-    const baseItem = {
-      id,
-      name: file.name,
-      type: file.type || "application/pdf",
-      subject: document.getElementById("lectureSubjectInput")?.value || "عام",
-      sizeKB: Math.max(1, Math.round(file.size / 1024)),
-      dataUrl: "",
-      sessionUrl: objectUrl,
-      _sourceFile: file,
-      openError: objectUrlError
-    };
-
-    if (file.size > maxLocalBytes) {
-      newItems.push(baseItem);
-      processed++;
-      finalizeUpload();
-      return;
-    }
-
-    const reader = new FileReader();
-
-    reader.onload = function (e) {
-      baseItem.dataUrl =
-        typeof e.target?.result === "string"
-          ? e.target.result
-          : "";
-
-      newItems.push(baseItem);
-      processed++;
-      finalizeUpload();
-    };
-
-    reader.onerror = function () {
-      baseItem.openError = reader.error?.message || "تعذّرت قراءة الملف.";
-      newItems.push(baseItem);
-      processed++;
-      finalizeUpload();
-    };
-
-    reader.readAsDataURL(file);
-  });
-
-  function finalizeUpload() {
-    if (processed < files.length) return;
-
-    const previousLectures = [...lectures];
-    lectures = [...newItems, ...lectures];
-
-    if (!saveLecturesToStorage()) {
-      lectures = previousLectures;
-      newItems.forEach(item => {
-        const url = sessionLectureUrls.get(String(item.id));
-        if (url) {
-          window.URL.revokeObjectURL(url);
-          sessionLectureUrls.delete(String(item.id));
-        }
+      newItems.push({
+        id,
+        name: file.name,
+        type: file.type || "application/pdf",
+        subject,
+        sizeKB: Math.max(1, Math.round(file.size / 1024)),
+        dataUrl: "",
+        openError: ""
       });
-      return;
+    } catch (error) {
+      console.error("MedStep lecture save failed:", error);
+      failures.push((file.name || "ملف") + ": " + (error?.message || "تعذّر الحفظ"));
+      try { await window.MedStepAIEngine.deleteLectureSource?.(id); } catch (cleanupError) {}
     }
+  }
 
-    renderLectures();
+  if (!newItems.length) {
+    await medStepAlert("لم يتم حفظ أي ملف.\n" + failures.join("\n"));
+    return;
+  }
 
-    if (event.target) {
-      event.target.value = "";
+  const previousLectures = [...lectures];
+  lectures = [...newItems, ...lectures];
+  if (!saveLecturesToStorage()) {
+    lectures = previousLectures;
+    for (const item of newItems) {
+      const url = sessionLectureUrls.get(String(item.id));
+      if (url) URL.revokeObjectURL(url);
+      sessionLectureUrls.delete(String(item.id));
+      try { await window.MedStepAIEngine.deleteLectureSource?.(item.id); } catch (error) {}
     }
+    return;
+  }
 
-    // Index uploaded PDFs automatically; no manual extraction/review step is required.
-    newItems.forEach(item => { void medStepAIAutoIndexLecture(item); });
+  renderLectures();
+  void renderLectureStorageInfo();
+  if (event.target) event.target.value = "";
+  newItems.forEach(item => { void medStepAIAutoIndexLecture(item); });
+
+  if (failures.length) {
+    await medStepAlert("تمت إضافة " + newItems.length + " ملف/ملفات، وتعذّر حفظ " +
+      failures.length + ":\n" + failures.join("\n"));
   }
 }
 
-function openLecture(id) {
+async function openLecture(id) {
   const lecture = lectures.find(item => String(item.id) === String(id));
   if (!lecture) return;
-  const targetUrl = lecture.sessionUrl || sessionLectureUrls.get(String(lecture.id)) || lecture.dataUrl;
+
+  let targetUrl = lecture.sessionUrl || sessionLectureUrls.get(String(lecture.id)) || lecture.dataUrl || "";
+  if (!targetUrl && window.MedStepAIEngine?.getLectureSource) {
+    try {
+      const saved = await window.MedStepAIEngine.getLectureSource(lecture.id);
+      if (saved?.blob) {
+        targetUrl = URL.createObjectURL(saved.blob);
+        sessionLectureUrls.set(String(lecture.id), targetUrl);
+      }
+    } catch (error) {
+      console.error("MedStep lecture restore failed:", error);
+      await medStepAlert("تعذّر استرجاع المحاضرة من التخزين المحلي: " + (error?.message || error));
+      return;
+    }
+  }
+
   if (!targetUrl) {
     const reason = lecture.openError ? "\nسبب الخطأ: " + lecture.openError : "";
-    medStepAlert("تعذّر فتح الملف حالياً. لم يتوفر رابط صالح للملف." + reason + "\nأعد اختيار الملف من جهازك.");
+    await medStepAlert("تعذّر العثور على نسخة محفوظة من الملف." + reason +
+      "\nقد تكون بيانات المتصفح قد مُسحت؛ أعد اختيار الملف من جهازك.");
     return;
   }
+
   if (!String(lecture.type || "").includes("pdf") && !/\.pdf($|[?#])/i.test(lecture.name || "")) {
     openLectureFilePreview(lecture, targetUrl);
     return;
@@ -6521,8 +6558,10 @@ async function deleteLecture(id) {
     sessionLectureUrls.delete(String(id));
   }
   if (activeLectureDetailsId === String(id)) closeLectureDetails();
+  void window.MedStepAIEngine?.deleteLectureSource?.(id).catch(error => console.warn("Lecture source cleanup failed:", error));
   closeLectureDeleteMenus();
   renderLectures();
+  void renderLectureStorageInfo();
 }
 
 // =====================================
