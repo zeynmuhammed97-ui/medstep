@@ -5559,7 +5559,20 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     const missingPageNote = allEmptyPages.length
       ? "\n\nتنبيه تغطية: لم يتوفر نص مستخرج من " + allEmptyPages.map(item => item.lectureName + "، صفحة " + item.pageNumber).join("؛ ") + "."
       : "";
-    const answer = await medStepAICallAssistant(directQuestion, chunks[0].text + missingPageNote, chunks[0].subject || subject, { timing, signal });
+    const directCacheKey = medStepAISummaryCacheHash(JSON.stringify({
+      version: 1,
+      mode: "direct",
+      question,
+      subject: chunks[0].subject || subject || "",
+      lectureName: chunks[0].lectureName,
+      text: chunks[0].text + missingPageNote
+    }));
+    let answer = medStepAIGetCachedSummaryChunk(directCacheKey);
+    if (!answer) {
+      answer = await medStepAICallAssistant(directQuestion, chunks[0].text + missingPageNote, chunks[0].subject || subject, { timing, signal });
+      if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
+      medStepAISaveSummaryChunk(directCacheKey, answer);
+    }
     if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
     return {
       answer: answer + (allEmptyPages.length
@@ -5593,6 +5606,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     const results = await Promise.all(batch.map(async chunk => {
       const cacheKey = medStepAISummaryCacheHash(JSON.stringify({
         version: 1,
+        mode: "chunk",
         question,
         subject: chunk.subject || subject || "",
         lectureName: chunk.lectureName,
