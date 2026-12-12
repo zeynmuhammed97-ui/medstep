@@ -4598,6 +4598,7 @@ body[data-palette="violet"] {
   --medstep-action-fill: var(--theme-highlight);
   --medstep-action-ink: var(--theme-highlight-ink);
   --theme-halo: rgba(255,45,120,.16);
+  --medstep-grid-color: rgba(45,46,60,.12);
   --bg-gradient: linear-gradient(145deg,#f6f6f7,#e4e5e8);
   --panel-bg: #fdfdfe;
   --panel-border: #d1d2d4;
@@ -4611,6 +4612,7 @@ body[data-palette="violet"] {
   --shadow: 0 12px 30px rgba(28,28,30,.12);
 }
 body:not(.light-mode)[data-palette="violet"] {
+  --medstep-grid-color: rgba(211,212,224,.12);
   --bg-gradient: linear-gradient(145deg,#151517,#1c1c1e);
   --panel-bg: #26262a;
   --panel-border: #474750;
@@ -4629,6 +4631,7 @@ body[data-palette="vibrant"] {
   --medstep-action-fill: var(--theme-highlight);
   --medstep-action-ink: var(--theme-highlight-ink);
   --theme-halo: rgba(255,107,26,.18);
+  --medstep-grid-color: rgba(98,72,44,.12);
   --bg-gradient: linear-gradient(145deg,#faf7f2,#f2efe9);
   --panel-bg: #fffcf8;
   --panel-border: #dcd3c7;
@@ -4642,6 +4645,7 @@ body[data-palette="vibrant"] {
   --shadow: 0 12px 30px rgba(20,33,57,.10);
 }
 body:not(.light-mode)[data-palette="vibrant"] {
+  --medstep-grid-color: rgba(133,155,191,.13);
   --bg-gradient: linear-gradient(145deg,#101a2c,#142139);
   --panel-bg: #1b2a44;
   --panel-border: #44526a;
@@ -4656,7 +4660,7 @@ body:not(.light-mode)[data-palette="vibrant"] {
 }
 body[data-palette="bold"] {
   --neon-base: #edf4f6;
-  --neon-grid: rgba(25,66,86,.08);
+  --medstep-grid-color: rgba(25,66,86,.08);
   --neon-halo: rgba(25,177,118,.13);
   --neon-surface: #e4edf0;
   --neon-highlight: #086643;
@@ -4679,7 +4683,7 @@ body[data-palette="bold"] {
 }
 body:not(.light-mode)[data-palette="bold"] {
   --neon-base: #0e1626;
-  --neon-grid: rgba(116,149,181,.10);
+  --medstep-grid-color: rgba(116,149,181,.10);
   --neon-halo: rgba(22,225,147,.10);
   --neon-surface: #1a2636;
   --neon-highlight: #50efa2;
@@ -10508,6 +10512,13 @@ body:not(.light-mode) #medstepAIResults .medstep-ai-chat-row.is-assistant .medst
   .medstep-ai-edge-character img{filter:none}
 }
 
+/* The three palettes share the same 40px background grid. */
+body[data-palette] {
+  --medstep-grid-layers:
+    linear-gradient(to right, var(--medstep-grid-color) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--medstep-grid-color) 1px, transparent 1px);
+}
+
 /* Navy Neon. Retain the existing bold palette key for saved preferences. */
 body.light-mode[data-palette="bold"],
 body:not(.light-mode)[data-palette="bold"] {
@@ -10515,8 +10526,7 @@ body:not(.light-mode)[data-palette="bold"] {
   background-image:
     radial-gradient(ellipse at 17% 12%, var(--neon-halo), transparent 39%),
     radial-gradient(ellipse at 92% 94%, var(--neon-halo), transparent 37%),
-    linear-gradient(to right, var(--neon-grid) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--neon-grid) 1px, transparent 1px) !important;
+    var(--medstep-grid-layers) !important;
   background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px !important;
   background-position: center, center, left top, left top !important;
 }
@@ -10683,7 +10693,10 @@ body:not(.light-mode):is([data-palette="violet"], [data-palette="vibrant"]) {
   background-image:
     radial-gradient(ellipse at 8% 22%, var(--theme-halo), transparent 32%),
     radial-gradient(ellipse at 88% 92%, var(--theme-halo), transparent 30%),
+    var(--medstep-grid-layers),
     var(--bg-gradient) !important;
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px, 100% 100% !important;
+  background-position: center, center, left top, left top, center !important;
 }
 body:is([data-palette="violet"], [data-palette="vibrant"]) .top-header .medstep-name {
   color: var(--text-main) !important;
@@ -10722,10 +10735,10 @@ body:is([data-palette="violet"], [data-palette="vibrant"]) .home-minimal-stats-r
 body:is([data-palette="violet"], [data-palette="vibrant"]) .home-minimal-links {
   row-gap: 8px;
 }
-body:is([data-palette="violet"], [data-palette="vibrant"]) .main-navigation .main-nav-btn.active {
-  background: color-mix(in srgb, var(--theme-highlight) 16%, var(--panel-bg)) !important;
-  border-color: color-mix(in srgb, var(--theme-highlight) 32%, var(--panel-border)) !important;
-  color: var(--text-main) !important;
+body:is([data-palette="violet"], [data-palette="vibrant"]) .workspace-layout > .main-navigation .main-nav-btn.active {
+  background: var(--medstep-action-fill) !important;
+  border-color: var(--medstep-action-fill) !important;
+  color: var(--medstep-action-ink) !important;
   -webkit-text-fill-color: currentColor !important;
 }
 body:is([data-palette="violet"], [data-palette="vibrant"]) #focusFab {
