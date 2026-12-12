@@ -249,3 +249,15 @@ test("study prompts discourage unsupported absolute medical claims and duplicate
   assert.match(messages[0].content, /السافرانين أو الفوكسين/);
   assert.match(messages[0].content, /هذا العدد نفسه من المصطلحات/);
 });
+
+test("keeps broad mention and identification requests as direct answers", () => {
+  for (const question of ["اذكر أسباب فقر الدم", "حدد وظيفة الكبد", "عدد أنواع الخلايا"]) {
+    assert.deepEqual(classifyAssistantTasks(question).tasks, ["answer"]);
+  }
+});
+
+test("classifies explicit extraction and important-point requests", () => {
+  for (const question of ["استخرج أسباب فقر الدم", "أهم النقاط في المحاضرة", "قائمة المصطلحات الطبية"]) {
+    assert.deepEqual(classifyAssistantTasks(question).tasks, ["extract"]);
+  }
+});
