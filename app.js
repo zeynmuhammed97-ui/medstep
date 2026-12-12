@@ -5559,6 +5559,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     medStepAIBuildLectureSummaryChunks(source, source.pages, 5200).forEach(chunk => {
       chunks.push({
         ...chunk,
+        index: chunks.length + 1,
         lectureName: source.name || "محاضرة بلا عنوان",
         subject: source.subject || subject || ""
       });
