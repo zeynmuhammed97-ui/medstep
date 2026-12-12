@@ -256,8 +256,18 @@ async function handleAssistantRequest(request, env) {
     }
     return json({ success: true, answer: answer.slice(0, 12000) });
   } catch (error) {
-    console.error("MedStep assistant error:", error?.name, error?.message);
-    return json({ success: false, error: "تعذّر الحصول على إجابة حالياً. حاول مجدداً بعد قليل." }, 500);
+    const rawMessage = String(error?.message || error?.cause?.message || "Unknown Workers AI error");
+    // Expose a short provider diagnostic to the caller while filtering likely secrets.
+    const diagnostic = rawMessage
+      .replace(/(?:Bearer\\s+)[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+      .replace(/https?:\\/\\/[^\\s]+/gi, "[URL redacted]")
+      .replace(/[\\r\\n\\t]+/g, " ")
+      .slice(0, 320);
+    console.error("MedStep assistant error:", error?.name, diagnostic);
+    return json({
+      success: false,
+      error: "تعذّر الحصول على إجابة حالياً. السبب التقني: " + diagnostic
+    }, 500);
   }
 }
 
