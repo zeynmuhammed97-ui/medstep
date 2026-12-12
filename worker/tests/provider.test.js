@@ -86,3 +86,84 @@ test("provider adapter reports a stable unavailable-provider error", async () =>
   assert.equal(resolveAIProvider({}), null);
   await assert.rejects(() => runAI({}, "assistant", {}), error => error.code === "AI_PROVIDER_UNAVAILABLE");
 });
+
+
+test("Gemini is the first fallback after Cloudflare quota exhaustion", async () => {
+  const originalFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: "Gemini answer" }] }, finishReason: "STOP" }]
+    }), { status: 200 });
+  };
+  try {
+    const result = await runAI({
+      AI: { run: async () => { throw new Error("4006: daily free allocation exhausted"); } },
+      GEMINI_API_KEY: "gemini-test-key"
+    }, "assistant", {
+      messages: [
+        { role: "system", content: "Follow the source." },
+        { role: "user", content: "Summarize this lecture." }
+      ],
+      max_completion_tokens: 1200,
+      temperature: 0.2
+    });
+    assert.equal(request.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+    assert.equal(request.options.headers["x-goog-api-key"], "gemini-test-key");
+    assert.equal(request.body.systemInstruction.parts[0].text, "Follow the source.");
+    assert.equal(request.body.contents[0].role, "user");
+    assert.equal(request.body.generationConfig.maxOutputTokens, 1200);
+    assert.equal(result.choices[0].message.content, "Gemini answer");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("OpenRouter free router is tried when Gemini is unavailable", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, body: JSON.parse(options.body) });
+    if (url.includes("generativelanguage.googleapis.com")) {
+      return new Response(JSON.stringify({ error: { message: "quota exceeded" } }), { status: 429 });
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: "OpenRouter answer" } }] }), { status: 200 });
+  };
+  try {
+    const result = await runAI({
+      AI: { run: async () => { throw new Error("4006: daily free allocation exhausted"); } },
+      GEMINI_API_KEY: "gemini-test-key",
+      OPENROUTER_API_KEY: "openrouter-test-key"
+    }, "assistant", { messages: [{ role: "user", content: "test" }], max_completion_tokens: 400 });
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(calls[1].body.model, "openrouter/free");
+    assert.equal(calls[1].body.max_tokens, 400);
+    assert.equal(result.choices[0].message.content, "OpenRouter answer");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Gemini authentication failure advances to OpenRouter instead of stopping", async () => {
+  const originalFetch = globalThis.fetch;
+  let openRouterCalled = false;
+  globalThis.fetch = async (url) => {
+    if (url.includes("generativelanguage.googleapis.com")) {
+      return new Response(JSON.stringify({ error: { message: "invalid API key" } }), { status: 401 });
+    }
+    openRouterCalled = true;
+    return new Response(JSON.stringify({ choices: [{ message: { content: "backup" } }] }), { status: 200 });
+  };
+  try {
+    const result = await runAI({
+      GEMINI_API_KEY: "invalid-key",
+      OPENROUTER_API_KEY: "valid-test-key"
+    }, "assistant", { messages: [{ role: "user", content: "test" }] });
+    assert.equal(openRouterCalled, true);
+    assert.equal(result.choices[0].message.content, "backup");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
