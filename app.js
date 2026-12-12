@@ -5911,12 +5911,26 @@ async function medStepAISearchLecture(lectureId) {
 
               // Never pass an empty-only lecture to the summary pipeline.
               if (!pages.length) continue;
-              const emptyPages = allPages.filter(page => !String(page.text || "").trim())
-                .map(page => Number(page.pageNumber) || 0).filter(Boolean);
+              const expectedPageCount = Number(full.pageCount) || allPages.length;
+              const recordedPageNumbers = new Set(allPages
+                .map(page => Number(page.pageNumber))
+                .filter(pageNumber => Number.isInteger(pageNumber) && pageNumber > 0));
+              const emptyPageNumbers = allPages
+                .filter(page => !String(page.text || "").trim())
+                .map(page => Number(page.pageNumber) || 0)
+                .filter(Boolean);
+              // Missing page records are coverage gaps too; do not let a pageCount
+              // metadata value masquerade as proof that every page was indexed.
+              const missingPageNumbers = Array.from(
+                { length: expectedPageCount },
+                (_, index) => index + 1
+              ).filter(pageNumber => !recordedPageNumbers.has(pageNumber));
+              const emptyPages = Array.from(new Set([...emptyPageNumbers, ...missingPageNumbers]))
+                .sort((a, b) => a - b);
               fullSummarySources.push({
                 name: source.name || full.name || "محاضرة بلا عنوان",
                 subject: resolveLectureSubject(source.subject || full.subject || "عام"),
-                pageCount: Number(full.pageCount) || allPages.length,
+                pageCount: expectedPageCount,
                 pages,
                 emptyPages
               });
