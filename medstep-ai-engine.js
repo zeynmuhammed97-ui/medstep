@@ -571,6 +571,16 @@
     return { lectureId: id, size: Number(file.size) || 0 };
   }
 
+  async function deleteLectureSource(lectureId) {
+    const id = String(lectureId || "").trim();
+    if (!id) return false;
+    const database = await openDatabase();
+    const transaction = database.transaction(SOURCE_STORE, "readwrite");
+    transaction.objectStore(SOURCE_STORE).delete(id);
+    await transactionDone(transaction);
+    return true;
+  }
+
   async function getLectureSource(lectureId) {
     const id = String(lectureId || "").trim();
     const database = await openDatabase();
@@ -1489,6 +1499,7 @@
     extractPdfPages: extractPdfPages,
     saveLectureSource: saveLectureSource,
     getLectureSource: getLectureSource,
+    deleteLectureSource: deleteLectureSource,
     saveChatConversation: saveChatConversation,
     getChatConversation: getChatConversation,
     deleteChatConversation: deleteChatConversation,
