@@ -5417,7 +5417,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   const chunks = [];
   const totalPages = sources.reduce((sum, source) => sum + (Number(source.pageCount) || 0), 0);
   sources.forEach(source => {
-    medStepAIBuildLectureSummaryChunks(source, source.pages, 8500).forEach(chunk => {
+    medStepAIBuildLectureSummaryChunks(source, source.pages, 5200).forEach(chunk => {
       chunks.push({
         ...chunk,
         lectureName: source.name || "محاضرة بلا عنوان",
@@ -5481,9 +5481,9 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       pageNumber
     }))
   );
-  for (let batchStart = 0; batchStart < chunks.length; batchStart += 2) {
+  for (let batchStart = 0; batchStart < chunks.length; batchStart += 1) {
     if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
-    const batch = chunks.slice(batchStart, batchStart + 2);
+    const batch = chunks.slice(batchStart, batchStart + 1);
     const first = batchStart + 1;
     const last = batchStart + batch.length;
     medStepAISetThinkingState(batch.length > 1
@@ -5499,7 +5499,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
           "مراجعة اكتمال إلزامية قبل الإخراج: لا تحذف أي عنصر من تعداد أو قائمة، ولا تدمج أمثلة متعددة في مثال واحد، واحتفظ بكل اسم مادة أو مركب أو صيغة أو رقم أو نسبة أو شرط أو استثناء أو وظيفة أو استخدام. لا تختصر عبارة دقيقة مثل (المصدر الوحيد للكربون) إلى عبارة أعم مثل (مصدر للكربون). إذا كان النص قصيراً ففضّل التغطية الكاملة على الاختصار الشديد.",
           "طلب الطالب الأصلي: " + question
         ].join("\n\n");
-        const answer = await medStepAICallAssistant(partQuestion, chunk.text, chunk.subject || subject, { timing, signal });
+        const answer = await medStepAICallAssistant(partQuestion, chunk.text, chunk.subject || subject, { timing, signal, timeoutMs: 90000, maxAttempts: 2 });
         if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
         return {
           note: "المحاضرة: " + chunk.lectureName + " · الصفحات: " + chunk.pages.join("، ") + "\n" + answer
@@ -5507,7 +5507,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       } catch (error) {
         if (!stillCurrent() || signal?.aborted) throw error;
         return {
-          failure: { lectureName: chunk.lectureName, pages: chunk.pages, error: error?.message || "تعذّر معالجة الجزء" }
+          failure: { lectureName: chunk.lectureName, pages: chunk.pages, error: String(error?.message || "تعذّر معالجة الجزء").slice(0, 180) }
         };
       }
     }));
@@ -5515,7 +5515,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       if (result.note) notes.push(result.note);
       if (result.failure) failures.push(result.failure);
     });
-    completedChunks += batch.length;
+    completedChunks += results.filter(result => result.note).length;
     medStepAISetThinkingState("اكتمل " + completedChunks + " من " + chunks.length + " جزءاً" + (failures.length ? " · تعذّر " + failures.length : ""));
   }
   if (!notes.length) {
@@ -5531,7 +5531,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   if (failures.length) {
     coverageItems.push(
       "أجزاء تعذّرت معالجتها: " +
-      failures.map(item => item.lectureName + " (الصفحات " + item.pages.join("، ") + ")").join("؛ ")
+      failures.map(item => item.lectureName + " (الصفحات " + item.pages.join("، ") + (item.error ? "؛ السبب: " + item.error : "") + ")").join("؛ ")
     );
   }
   if (pagesWithoutText.length) {
