@@ -7541,7 +7541,7 @@ function finishFocusQuiz() {
 function returnToLectureAfterQuiz(lectureId) {
   if (!lectureId) { showAppView("quizzes"); return; }
   const lecture = lectures.find(item => String(item.id) === String(lectureId));
-  if (lecture) openLectureDetails(lecture.id);
+  if (lecture) returnToLectureDetails(lecture.id);
   else showAppView("quizzes");
 }
 
