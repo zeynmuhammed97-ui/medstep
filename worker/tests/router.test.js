@@ -287,6 +287,6 @@ test("keeps evidence limits and medical safety guidance in ordinary answers", ()
     question: "ما هو فقر الدم؟", history: []
   }));
   assert.match(messages[0].content, /النتائج الضعيفة/);
-  assert.match(messages[0].content, /لا تشخيصاً شخصياً/);
-  assert.match(messages[1].content, /لا تعرض خطوات التفكير الداخلية/);
+  assert.match(messages[0].content, /لا تشخّص حالة شخصية/);
+  assert.match(messages[0].content, /لا تعرض خطوات التفكير الداخلية/);
 });
