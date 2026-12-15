@@ -1,0 +1,26 @@
+[
+  {
+    "id": "reading-charts",
+    "status": "published",
+    "title": "قراءة المخططات البيانية",
+    "subject": "الإحصاء",
+    "description": "ملف تجريبي يشرح كيف تقرأ محاور المخطط وتقارن القيم.",
+    "file": "charts-example.pdf"
+  },
+  {
+    "id": "review-session",
+    "status": "published",
+    "title": "تنظيم جلسة المراجعة",
+    "subject": "مهارات الدراسة",
+    "description": "ملف تجريبي عن تقسيم وقت المراجعة والتحقق مما تذكّرته.",
+    "file": "review-example.pdf"
+  },
+  {
+    "id": "draft-example",
+    "status": "draft",
+    "title": "مسودة محاضرة تجريبية",
+    "subject": "مهارات الدراسة",
+    "description": "سجل للتحقق من بقاء المسودات خارج الفهرس المنشور.",
+    "file": "draft-example.pdf"
+  }
+]

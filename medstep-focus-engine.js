@@ -28,68 +28,177 @@
     return {phase:old.mode==="break"?"shortBreak":"focus",status:remaining<=0?"awaiting":old.pausedAt?"paused":"running",remaining,planned:Number(old.targetSeconds),startedAt:old.startedAt,resumedAt:old.pausedAt?null:now,elapsedBeforePause:elapsed,cycle:1,subjectId:"",subjectName:"",lectureId:"",lectureName:"",planId:String(old.planId||""),taskId:String(old.taskId||""),taskTitle:String(old.taskTitle||"")};
   }
   if(!state){state=migrateLegacy()||freshState();save(STATE_KEY,state);}
-  function remainingNow(){
-    if(!state)return 0;
-    if(state.status!=="running")return Math.max(0,Number(state.remaining)||0);
-    return Math.max(0,Math.ceil((Number(state.resumedAt)+Number(state.remaining)*1000-Date.now())/1000));
+  function remainingMilliseconds() {
+    if (!state) return 0;
+    if (state.status === "running") {
+      const deadline = Number(state.deadlineAt) || Number(state.resumedAt) + Number(state.remaining) * 1000;
+      return Math.max(0, deadline - Date.now());
+    }
+    return Math.max(0, Number(state.remainingMs ?? (state.remaining * 1000)) || 0);
+  }
+  function remainingNow() {
+    return Math.ceil(remainingMilliseconds() / 1000);
   }
   function fmt(seconds){const n=Math.max(0,Math.floor(seconds));return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");}
   function localDay(value){const d=new Date(value);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
   function todayStats(){const today=localDay(Date.now());return sessions.filter(s=>s.phase==="focus"&&localDay(s.endedAt)===today);}
-  function renderFlip(display,seconds){
-    if(!display)return;
-    const formatted=fmt(seconds),tokens=[...formatted],signature=tokens.map(ch=>ch===":"?"colon":"digit").join("|");
-    if(display.dataset.signature!==signature){display.innerHTML=tokens.map(ch=>ch===":"?'<span class="timer-flip-separator" aria-hidden="true">:</span>':flipDigit(ch)).join("");display.dataset.signature=signature;}
-    const nodes=display.querySelectorAll(".timer-flip-digit"),digits=tokens.filter(ch=>/\d/.test(ch));
-    digits.forEach((digit,index)=>{const node=nodes[index];if(!node||node.dataset.value===digit)return;node.dataset.value=digit;node.querySelectorAll(".timer-flip-value").forEach(value=>{value.textContent=digit;});node.classList.remove("is-flipping");});
-    display.setAttribute("aria-label",formatted);
+  const digitAnimations = new WeakMap();
+
+  function renderFlip(display, seconds) {
+    if (!display) return;
+    const formatted = fmt(seconds);
+    if (display.getAttribute("aria-label") === formatted && display.firstChild) return;
+    const tokens = [...formatted];
+    const signature = tokens.map(char => char === ":" ? "colon" : "digit").join("|");
+    const mayAnimate = state.status === "running" && !document.hidden && display.getClientRects().length &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (display.dataset.signature !== signature) {
+      display.replaceChildren(...tokens.map(char => {
+        const tile = document.createElement("span");
+        tile.className = char === ":" ? "timer-flip-separator" : "focus-digital-tile";
+        tile.setAttribute("aria-hidden", "true");
+        tile.textContent = char;
+        return tile;
+      }));
+      display.dataset.signature = signature;
+    } else {
+      tokens.forEach((char, index) => {
+        const tile = display.children[index];
+        if (tile.textContent === char) return;
+        digitAnimations.get(tile)?.cancel();
+        // Each card has one glyph. Only the complete card moves, so a rapid
+        // update can never leave halves showing different digits.
+        tile.textContent = char;
+        if (mayAnimate && tile.animate) {
+          digitAnimations.set(tile, tile.animate([
+            { transform: "rotateX(-52deg)", opacity: .78 },
+            { transform: "rotateX(0deg)", opacity: 1 }
+          ], { duration: 185, easing: "cubic-bezier(.2,.65,.3,1)" }));
+        }
+      });
+    }
+    display.setAttribute("aria-label", formatted);
   }
-  function flipDigit(v){return '<span class="timer-flip-digit" data-value="'+v+'" aria-hidden="true"><span class="timer-flip-top"><span class="timer-flip-value">'+v+'</span></span><span class="timer-flip-bottom"><span class="timer-flip-value">'+v+'</span></span><span class="timer-flip-flap"><span class="timer-flip-value">'+v+'</span></span></span>';}
   function phaseName(){return state.phase==="focus"?"وقت التركيز":state.phase==="longBreak"?"استراحة طويلة":"استراحة قصيرة";}
-  function currentTime(){return state.status==="running"?remainingNow():state.remaining;}
+  function currentTime(){return remainingNow();}
   function render(){
-    const remaining=currentTime(),display=$("focusClockDisplay"),label=$("focusPhaseLabel"),cycle=$("focusCycleLabel"),progress=$("focusProgressBar"),status=$("focusStatusText"),main=$("[data-focus-action='start']"),actions=$("focusTransitionActions"),endButton=document.querySelector(".focus-end-button");
+    const remaining=currentTime(),display=$("focusClockDisplay"),label=$("focusPhaseLabel"),cycle=$("focusCycleLabel"),progress=$("focusProgressBar"),status=$("focusStatusText"),main=document.querySelector(".focus-primary-button"),actions=$("focusTransitionActions"),endButton=document.querySelector(".focus-end-button");
     renderFlip(display,remaining);
     if(label)label.textContent=phaseName();
     if(cycle)cycle.textContent="الجلسة "+state.cycle+" من "+settings.cycleCount;
-    const progressPercent=state.planned?Math.max(0,Math.min(100,(1-remaining/state.planned)*100)):0;if(progress)progress.style.width=progressPercent+"%";const perimeter=$( "focusPerimeterProgress" );if(perimeter)perimeter.style.strokeDashoffset=String(100-progressPercent);
+    const remainingPercent = state.planned ? Math.max(0, Math.min(100, remaining / state.planned * 100)) : 0;
+    if (progress) progress.style.width = remainingPercent + "%";
     if(status)status.textContent=state.status==="running"?"الجلسة قيد التشغيل":state.status==="paused"?"الجلسة متوقفة مؤقتاً":state.status==="awaiting"?"انتهى الوقت؛ اختر الخطوة التالية":state.status==="completed"?"اكتملت الجلسة":"جاهز لبدء جلسة جديدة";
     if(main){const action=state.status==="running"?"pause":state.status==="paused"?"resume":state.status==="awaiting"?"noop":"start";const label=state.status==="running"?"إيقاف مؤقت":state.status==="paused"?"استئناف":state.status==="awaiting"?"بانتظار اختيار الخطوة":state.status==="completed"?"بدء جلسة جديدة":state.phase==="focus"?"ابدأ التركيز":"ابدأ الاستراحة";main.dataset.focusAction=action;main.title=label;main.setAttribute("aria-label",label);main.innerHTML=action==="pause"?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h3v14H8zM15 5h3v14h-3z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>';main.disabled=state.status==="awaiting";}if(endButton)endButton.disabled=!["running","paused","awaiting"].includes(state.status);
     if(actions){actions.hidden=state.status!=="awaiting"&&state.status!=="completed";actions.innerHTML="";if(state.status==="awaiting"){if(state.phase==="focus"){const next=state.cycle%settings.cycleCount===0?"longBreak":"shortBreak";actions.append(makeAction(next==="longBreak"?"ابدأ الاستراحة الطويلة":"ابدأ الاستراحة القصيرة", "start-break",next));actions.append(makeAction("إنهاء الجلسة","finish"));}else{actions.append(makeAction("بدء جلسة التركيز التالية","next-focus"));}}else if(state.status==="completed"){actions.append(makeAction("جلسة جديدة","new"));}}
     const summary=$("focusCompletionSummary");if(summary&&state.status!=="completed"){summary.hidden=true;summary.innerHTML="";}
     renderStats();renderFab();renderMini();
   }
-  function makeAction(label,action,value){const b=document.createElement("button");b.type="button";b.dataset.focusAction=action;if(value)b.dataset.value=value;b.title=label;b.setAttribute("aria-label",label);const paths={ "start-break":'<path d="m8 5 11 7-11 7z"/>',"next-focus":'<path d="m8 5 11 7-11 7z"/>',"finish":'<rect x="6" y="6" width="12" height="12" rx="2"/>',"new":'<path d="m8 5 11 7-11 7z"/>',"close-summary":'<path d="m6 6 12 12M18 6 6 18"/>'};b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(paths[action]||'<path d="m8 5 11 7-11 7z"/>')+'</svg>';return b;}
+  function makeAction(label,action,value){const b=document.createElement("button");b.type="button";b.dataset.focusAction=action;if(value)b.dataset.value=value;b.title=label;b.setAttribute("aria-label",label);if(action==="close-summary"){b.className="medstep-close";return b;}const paths={ "start-break":'<path d="m8 5 11 7-11 7z"/>',"next-focus":'<path d="m8 5 11 7-11 7z"/>',"finish":'<rect x="6" y="6" width="12" height="12" rx="2"/>',"new":'<path d="m8 5 11 7-11 7z"/>'};b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(paths[action]||'<path d="m8 5 11 7-11 7z"/>')+'</svg>';return b;}
   function renderStats(){const day=todayStats(),total=day.reduce((n,s)=>n+(Number(s.actualSeconds)||0),0),time=$("focusTodayTime"),count=$("focusTodaySessions");if(time)time.textContent=fmt(total);if(count)count.textContent=String(day.filter(s=>s.status==="completed").length);}
-  function renderFab(){const fab=$("focusFab");if(!fab)return;fab.dataset.position=settings.position;fab.classList.toggle("is-running",state.status==="running");const time=fab.querySelector("strong"),caption=fab.querySelector("small");if(time)time.textContent=fmt(currentTime());if(caption)caption.textContent=state.status==="running"?"FOCUS":state.phase==="focus"?"FOCUS":"BREAK";}
+  function renderFab() {
+    const fab = $("focusFab");
+    const toggle = $("focusFabPause");
+    if (!fab || !toggle) return;
+    const running = state.status === "running";
+    const active = running || state.status === "paused";
+    fab.parentElement.dataset.position = settings.position;
+    fab.classList.toggle("is-running", running);
+    fab.querySelector("strong").textContent = fmt(currentTime());
+    fab.querySelector("small").textContent = state.phase === "focus" ? "FOCUS" : "BREAK";
+    if (!active && document.activeElement === toggle) fab.focus();
+    toggle.hidden = !active;
+    if (!active) return;
+    const action = running ? "pause" : "resume";
+    if (toggle.dataset.focusAction !== action) {
+      const label = running ? "إيقاف المؤقت مؤقتًا" : "استئناف المؤقت";
+      toggle.dataset.focusAction = action;
+      toggle.setAttribute("aria-label", label);
+      toggle.title = label;
+      toggle.innerHTML = running
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>';
+    }
+  }
   function renderMini(){const panel=$("focusMiniPanel"),time=$("focusMiniTime"),label=$("focusMiniLabel"),pause=$("focusMiniPause"),status=$("focusMiniStatus");if(!panel)return;panel.dataset.position=settings.position;if(time)time.textContent=fmt(currentTime());if(label)label.textContent=phaseName();if(status)status.textContent=state.status==="running"?"المؤقت يعمل":state.status==="paused"?"المؤقت متوقف مؤقتاً":state.status==="awaiting"?"انتهى الوقت":state.status==="completed"?"الجلسة منتهية":"جاهز للبدء";if(pause){const active=state.status==="running"||state.status==="paused";pause.hidden=!active;pause.textContent=state.status==="running"?"إيقاف مؤقت":"استئناف";pause.dataset.focusAction=state.status==="running"?"pause":"resume";}}
-  function saveState(){state.remaining=currentTime();if(state.status==="running")state.resumedAt=Date.now();save(STATE_KEY,state);}
   function startPhase(phase){
     const mins=phase==="focus"?settings.focusMinutes:phase==="longBreak"?settings.longBreakMinutes:settings.shortBreakMinutes;
     state.phase=phase;state.status="running";state.planned=mins*60;state.remaining=mins*60;state.startedAt=Date.now();state.resumedAt=Date.now();state.elapsedBeforePause=0;
+    state.remainingMs = state.remaining * 1000;
+    state.deadlineAt = state.resumedAt + state.remainingMs;
     if(phase==="focus"){state.subjectId=$("focusSubjectSelect")?.value||state.subjectId||"";state.subjectName=selectedText("focusSubjectSelect");state.lectureId=$("focusLectureSelect")?.value||state.lectureId||"";state.lectureName=selectedText("focusLectureSelect");}
     save(STATE_KEY,state);hideSummary();render();startTicker();
   }
   function selectedText(id){const s=$(id);return s&&s.selectedIndex>0?s.options[s.selectedIndex].text:"";}
-  function pause(){if(state.status!=="running")return;state.remaining=remainingNow();state.elapsedBeforePause+=Math.max(0,Math.floor((Date.now()-state.resumedAt)/1000));state.resumedAt=null;state.status="paused";save(STATE_KEY,state);render();}
-  function resume(){if(state.status!=="paused")return;state.status="running";state.resumedAt=Date.now();save(STATE_KEY,state);render();startTicker();}
-  function startTicker(){if(ticker)clearInterval(ticker);ticker=setInterval(()=>{if(state.status!=="running")return;if(remainingNow()<=0){state.remaining=0;state.status="awaiting";state.resumedAt=null;save(STATE_KEY,state);if(ticker){clearInterval(ticker);ticker=null;}playAlert();showVisualAlert();}render();},250);}
+  function completeIfDue(remainingMs = remainingMilliseconds()) {
+    if (state.status !== "running" || remainingMs > 0) return false;
+    state.remaining = state.remainingMs = 0;
+    state.status = "awaiting";
+    state.resumedAt = state.deadlineAt = null;
+    save(STATE_KEY, state);
+    clearInterval(ticker);
+    ticker = null;
+    playAlert();
+    showVisualAlert();
+    return true;
+  }
+  function pause() {
+    if (state.status !== "running") return;
+    const remainingMs = remainingMilliseconds();
+    if (completeIfDue(remainingMs)) { render(); return; }
+    state.remainingMs = remainingMs;
+    state.remaining = Math.ceil(state.remainingMs / 1000);
+    state.elapsedBeforePause = Math.floor((state.planned * 1000 - state.remainingMs) / 1000);
+    state.resumedAt = state.deadlineAt = null;
+    state.status = "paused";
+    clearInterval(ticker);
+    ticker = null;
+    save(STATE_KEY, state);
+    render();
+  }
+  function resume() {
+    if (state.status !== "paused") return;
+    const remainingMs = remainingMilliseconds();
+    state.status = "running";
+    state.resumedAt = Date.now();
+    state.deadlineAt = state.resumedAt + remainingMs;
+    save(STATE_KEY, state);
+    render();
+    startTicker();
+  }
+  function startTicker() {
+    clearInterval(ticker);
+    ticker = setInterval(() => {
+      if (state.status !== "running") return;
+      completeIfDue();
+      render();
+    }, 250);
+  }
   function playAlert(){if(!settings.sound)return;try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;audioContext=audioContext||new Ctx();if(audioContext.state==="suspended")audioContext.resume();const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type="sine";osc.frequency.value=660;gain.gain.setValueAtTime(.0001,audioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.12,audioContext.currentTime+.04);gain.gain.exponentialRampToValueAtTime(.0001,audioContext.currentTime+.55);osc.connect(gain);gain.connect(audioContext.destination);osc.start();osc.stop(audioContext.currentTime+.58);}catch(_){}}
-  function showVisualAlert(){if(document.hidden)return;const msg=state.phase==="focus"?"انتهت جلسة التركيز. اختر الاستراحة أو إنهاء الجلسة.":"انتهت الاستراحة. يمكنك بدء جلسة التركيز التالية.";window.medStepAlert?.(msg);if("Notification"in window&&Notification.permission==="granted"){try{new Notification("MedStep Focus",{body:msg,icon:"/assets/medstep-favicon.svg"});}catch(_){}}}
-  function recordSession(status){const end=Date.now(),elapsed=Math.max(0,Math.min(state.planned,Number(state.elapsedBeforePause||0)+(state.status==="running"?Math.floor((end-state.resumedAt)/1000):state.planned-state.remaining)));const actual=state.status==="awaiting"?state.planned:elapsed;const record={id:"focus_"+end,phase:state.phase,status,startedAt:new Date(state.startedAt||end).toISOString(),endedAt:new Date(end).toISOString(),plannedSeconds:state.planned,actualSeconds:actual,subjectId:state.subjectId||"",subjectName:state.subjectName||"",lectureId:state.lectureId||"",lectureName:state.lectureName||"",planId:state.planId||"",taskId:state.taskId||""};sessions.push(record);save(SESSIONS_KEY,sessions);
+  function showVisualAlert(){if(document.hidden)return;const msg=state.phase==="focus"?"انتهت جلسة التركيز. اختر الاستراحة أو إنهاء الجلسة.":"انتهت الاستراحة. يمكنك بدء جلسة التركيز التالية.";window.medStepAlert?.(msg);if("Notification"in window&&Notification.permission==="granted")void showMedStepNotification("MedStep Focus",{body:msg,tag:"medstep-focus"}).catch(()=>{});}
+  function recordSession(status){const end = Date.now();
+    const actual = state.status === "awaiting" ? state.planned :
+      Math.max(0, Math.min(state.planned, Math.floor((state.planned * 1000 - remainingMilliseconds()) / 1000)));
+    const record={id:"focus_"+end,phase:state.phase,status,startedAt:new Date(state.startedAt||end).toISOString(),endedAt:new Date(end).toISOString(),plannedSeconds:state.planned,actualSeconds:actual,subjectId:state.subjectId||"",subjectName:state.subjectName||"",lectureId:state.lectureId||"",lectureName:state.lectureName||"",planId:state.planId||"",taskId:state.taskId||""};sessions.push(record);save(SESSIONS_KEY,sessions);
     if(record.planId){try{const plans=JSON.parse(localStorage.getItem("medstep_smart_planner_v1"))||[];const plan=plans.find(p=>String(p.id)===String(record.planId));if(plan){plan.sessions=Array.isArray(plan.sessions)?plan.sessions:[];plan.sessions.push({id:record.id,taskId:record.taskId,title:state.taskTitle||record.subjectName||record.lectureName||"جلسة تركيز",mode:record.phase==="focus"?"study":"break",startedAt:record.startedAt,endedAt:record.endedAt,plannedSeconds:record.plannedSeconds,actualSeconds:record.actualSeconds,status});if(record.phase==="focus"&&record.taskId&&record.actualSeconds>=record.plannedSeconds*.8){const task=(plan.tasks||[]).find(t=>String(t.id)===String(record.taskId));if(task){task.completed=true;plan.lastActivityAt=record.endedAt;}}localStorage.setItem("medstep_smart_planner_v1",JSON.stringify(plans));window.renderSmartPlannerAnalytics?.();}}catch(_){}}
     renderStats();return record;
   }
-  async function finish(){if(state.status==="running"||state.status==="paused"){if(!(await window.medStepConfirm?.("إنهاء جلسة التركيز قبل المتابعة؟","إنهاء الجلسة")))return;lastSessionRecord=recordSession("early");}else if(state.status==="awaiting"){lastSessionRecord=recordSession("completed");}state.status="completed";state.remaining=0;state.resumedAt=null;save(STATE_KEY,state);if(ticker){clearInterval(ticker);ticker=null;}showSummary();render();}
+  async function finish(){if(state.status==="running"||state.status==="paused"){if(!(await window.medStepConfirm?.("إنهاء جلسة التركيز قبل المتابعة؟","إنهاء الجلسة")))return;lastSessionRecord=recordSession("early");}else if(state.status==="awaiting"){lastSessionRecord=recordSession("completed");}state.status="completed";state.remaining=state.remainingMs=0;state.resumedAt=state.deadlineAt=null;save(STATE_KEY,state);if(ticker){clearInterval(ticker);ticker=null;}showSummary();render();}
   function showSummary(){const box=$("focusCompletionSummary");if(!box)return;const record=lastSessionRecord||{};const duration=Number(record.actualSeconds)||0;const mins=Math.floor(duration/60),secs=duration%60;const time=mins?mins+" دقيقة"+(secs?" و"+secs+" ثانية":""):secs+" ثانية";const title=record.status==="early"?"تم إنهاء الجلسة":"أحسنت، اكتملت الجلسة";const caption=(record.phase==="focus"?"جلسة تركيز":"جلسة استراحة")+" · "+(record.subjectName||state.subjectName||"جلسة مستقلة");box.hidden=false;box.innerHTML='<div class="focus-summary-layout"><div class="focus-summary-copy"><strong class="focus-summary-title">'+title+'</strong><span class="focus-summary-caption">'+caption+'</span></div><strong class="focus-summary-duration">'+time+'</strong></div>';box.append(makeAction("إغلاق","close-summary"));}
   function hideSummary(){const box=$("focusCompletionSummary");if(box){box.hidden=true;box.innerHTML="";}}
   function reset(){if(state.status==="running"||state.status==="paused"||state.status==="awaiting"){window.medStepConfirm?.("إعادة ضبط المؤقت ستنهي الجلسة الحالية دون تسجيلها. هل تريد المتابعة؟","إعادة الضبط").then(ok=>{if(ok){state=freshState();save(STATE_KEY,state);if(ticker)clearInterval(ticker);ticker=null;hideSummary();render();}});return;}state=freshState();save(STATE_KEY,state);hideSummary();render();}
   function saveSettings(){settings.focusMinutes=clamp($("focusSettingDuration")?.value,1,300,25);settings.shortBreakMinutes=clamp($("focusSettingShortBreak")?.value,1,90,5);settings.longBreakMinutes=clamp($("focusSettingLongBreak")?.value,1,180,15);settings.cycleCount=clamp($("focusSettingCycle")?.value,2,12,4);settings.position=document.querySelector("[data-focus-position].is-selected")?.dataset.focusPosition||settings.position;settings.sound=!!$("focusSettingSound")?.checked;save(SETTINGS_KEY,settings);if(state.status==="idle"||state.status==="completed"){state=freshState();save(STATE_KEY,state);}render();window.medStepAlert?.("تم حفظ إعدادات مؤقت التركيز.");}
   function initSettings(){const map={focusSettingDuration:settings.focusMinutes,focusSettingShortBreak:settings.shortBreakMinutes,focusSettingLongBreak:settings.longBreakMinutes,focusSettingCycle:settings.cycleCount,focusSettingPosition:settings.position};Object.entries(map).forEach(([id,v])=>{const el=$(id);if(el)el.value=String(v);});if($("focusSettingSound"))$("focusSettingSound").checked=!!settings.sound;renderPickerLabels();}
   function populateLinkSelects(){
-    const sourceSubject=$("manualQuizSubject")||$("lectureSubjectInput"),sourceLecture=$("manualQuizLecture")||$("settingsLectureThumbnailSelect");
+    const sourceLecture=$("manualQuizLecture")||$("settingsLectureThumbnailSelect");
     const targetSubject=$("focusSubjectSelect"),targetLecture=$("focusLectureSelect");
-    if(sourceSubject&&targetSubject){const value=targetSubject.value;targetSubject.innerHTML='<option value="">بدون تحديد مادة</option>';[...sourceSubject.options].slice(1).forEach(o=>{const n=document.createElement("option");n.value=o.value;n.textContent=o.textContent;targetSubject.append(n);});targetSubject.value=value;}
+    if(targetSubject){
+      const value=targetSubject.value;
+      const labels=typeof getStudySubjectNames==="function"?getStudySubjectNames():[];
+      targetSubject.replaceChildren(new Option("بدون تحديد مادة",""),...labels.map(label=>new Option(label,label)));
+      targetSubject.value=labels.includes(value)?value:"";
+    }
     if(sourceLecture&&targetLecture){const value=targetLecture.value;targetLecture.innerHTML='<option value="">بدون ربط بمحاضرة</option>';[...sourceLecture.options].slice(1).forEach(o=>{const n=document.createElement("option");n.value=o.value;n.textContent=o.textContent;targetLecture.append(n);});targetLecture.value=value;}
   }
 
@@ -99,21 +208,58 @@
     if(lb)lb.textContent=selectedText("focusLectureSelect")||"بدون ربط بمحاضرة";
     document.querySelectorAll("[data-focus-position]").forEach(b=>b.classList.toggle("is-selected",b.dataset.focusPosition===settings.position));
   }
-  function openPicker(kind){
+  let pickerTrigger;
+  function closePicker(){
+    const modal=$("focusPickerModal");
+    if(!modal||modal.hidden)return;
+    modal.hidden=true;
+    pickerTrigger?.setAttribute("aria-expanded", "false");
+    pickerTrigger?.focus();
+    pickerTrigger=null;
+  }
+  function openPicker(kind,trigger){
+    populateLinkSelects();
     const select=$(kind==="subject"?"focusSubjectSelect":"focusLectureSelect");
     let modal=$("focusPickerModal");
     if(!modal){
       modal=document.createElement("div");modal.id="focusPickerModal";modal.className="focus-picker-modal";modal.hidden=true;
-      modal.innerHTML='<div class="focus-picker-backdrop" data-focus-picker-close></div><section class="focus-picker-dialog" role="dialog" aria-modal="true"><header><strong id="focusPickerTitle">اختيار</strong><button type="button" data-focus-picker-close aria-label="إغلاق">×</button></header><div id="focusPickerOptions" class="focus-picker-options"></div></section>';
+      modal.innerHTML='<div class="focus-picker-backdrop" data-focus-picker-close></div><section class="focus-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="focusPickerTitle"><header><strong id="focusPickerTitle">اختيار</strong><button class="medstep-close" type="button" data-focus-picker-close aria-label="إغلاق"></button></header><div id="focusPickerOptions" class="focus-picker-options"></div></section>';
       document.body.append(modal);
+      modal.addEventListener("keydown",event=>{if(event.key==="Escape")closePicker();});
     }
     const list=$("focusPickerOptions");$("focusPickerTitle").textContent=kind==="subject"?"اختيار المادة":"اختيار المحاضرة";list.innerHTML="";
-    [...select.options].forEach(option=>{const b=document.createElement("button");b.type="button";b.className="focus-picker-option";b.textContent=option.textContent;b.dataset.focusOption=option.value;b.dataset.focusKind=kind;b.classList.toggle("is-selected",option.value===select.value);list.append(b);});
+    for(const option of select.options){
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="focus-picker-option";
+      button.textContent=option.textContent;
+      button.dataset.focusOption=option.value;
+      button.dataset.focusKind=kind;
+      button.classList.toggle("is-selected",option.value===select.value);
+      list.append(button);
+    }
+    prepareMedStepChoiceList(list);
+    pickerTrigger=trigger;
+    pickerTrigger.setAttribute("aria-expanded", "true");
     modal.hidden=false;
+    modal.querySelector("button[data-focus-picker-close]").focus();
   }
   function createFloating(){
-    if(!$("focusFab")){const fab=document.createElement("button");fab.type="button";fab.id="focusFab";fab.className="focus-fab";fab.setAttribute("aria-label","فتح مؤقت التركيز");fab.innerHTML="<strong>25:00</strong><small>FOCUS</small>";fab.addEventListener("click",()=>{const panel=$("focusMiniPanel");if(panel)panel.hidden=!panel.hidden;renderMini();});document.body.append(fab);}
-    if(!$("focusMiniPanel")){const panel=document.createElement("section");panel.id="focusMiniPanel";panel.className="focus-mini-panel";panel.hidden=true;panel.innerHTML='<div class="focus-mini-head"><strong id="focusMiniLabel">وقت التركيز</strong><button type="button" data-focus-action="close-mini" aria-label="إغلاق اللوحة">×</button></div><div id="focusMiniTime" class="focus-mini-time">25:00</div><div id="focusMiniStatus" class="focus-mini-status">جاهز للبدء</div><div class="focus-mini-actions"><button type="button" id="focusMiniPause" data-focus-action="pause">إيقاف مؤقت</button></div>';document.body.append(panel);}
+    if (!$("focusFab")) {
+      const widget = document.createElement("div");
+      widget.className = "focus-widget";
+      widget.innerHTML = '<button type="button" id="focusFab" class="focus-fab" aria-label="فتح مؤقت التركيز" ' +
+        'aria-controls="focusMiniPanel" aria-expanded="false"><strong>25:00</strong><small>FOCUS</small></button>' +
+        '<button type="button" id="focusFabPause" class="focus-fab-pause" hidden></button>';
+      widget.querySelector("#focusFab").addEventListener("click", () => {
+        const panel = $("focusMiniPanel");
+        panel.hidden = !panel.hidden;
+        $("focusFab").setAttribute("aria-expanded", String(!panel.hidden));
+        renderMini();
+      });
+      document.body.append(widget);
+    }
+    if(!$("focusMiniPanel")){const panel=document.createElement("section");panel.id="focusMiniPanel";panel.className="focus-mini-panel";panel.hidden=true;panel.innerHTML='<div class="focus-mini-head"><strong id="focusMiniLabel">وقت التركيز</strong><button class="medstep-close" type="button" data-focus-action="close-mini" aria-label="إغلاق اللوحة"></button></div><div id="focusMiniTime" class="focus-mini-time">25:00</div><div id="focusMiniStatus" class="focus-mini-status">جاهز للبدء</div><div class="focus-mini-actions"><button type="button" id="focusMiniPause" data-focus-action="pause">إيقاف مؤقت</button></div>';document.body.append(panel);}
   }
   function handleAction(action,button){
     if(action==="start"){if(state.status==="completed")state=freshState();startPhase(state.phase||"focus");}
@@ -126,16 +272,33 @@
     else if(action==="save-settings")saveSettings();
     else if(action==="toggle-settings"){$("focusSettingsPanel")?.toggleAttribute("open");$("focusSettingsPanel")?.scrollIntoView({behavior:"smooth",block:"nearest"});}
     
-    else if(action==="close-mini"){$("focusMiniPanel").hidden=true;}
+    else if (action === "close-mini") {
+      $("focusMiniPanel").hidden = true;
+      $("focusFab").setAttribute("aria-expanded", "false");
+      $("focusFab").focus();
+    }
     else if(action==="close-summary")hideSummary();
   }
   function bind(){document.addEventListener("click",event=>{
-    const picker=event.target.closest("[data-focus-picker]");if(picker){openPicker(picker.dataset.focusPicker);return;}
-    const option=event.target.closest("[data-focus-option]");if(option){const select=$(option.dataset.focusKind==="subject"?"focusSubjectSelect":"focusLectureSelect");if(select){select.value=option.dataset.focusOption;select.dispatchEvent(new Event("change"));}const modal=$("focusPickerModal");if(modal)modal.hidden=true;renderPickerLabels();return;}
-    if(event.target.closest("[data-focus-picker-close]")){$("focusPickerModal").hidden=true;return;}
+    const picker=event.target.closest("[data-focus-picker]");if(picker){openPicker(picker.dataset.focusPicker,picker);return;}
+    const option=event.target.closest("[data-focus-option]");if(option){const select=$(option.dataset.focusKind==="subject"?"focusSubjectSelect":"focusLectureSelect");if(select){select.value=option.dataset.focusOption;select.dispatchEvent(new Event("change"));}closePicker();renderPickerLabels();return;}
+    if(event.target.closest("[data-focus-picker-close]")){closePicker();return;}
     const pos=event.target.closest("[data-focus-position]");if(pos){settings.position=pos.dataset.focusPosition==="left"?"left":"right";renderPickerLabels();renderFab();renderMini();return;}
     const btn=event.target.closest("[data-focus-action]");if(!btn)return;event.preventDefault();handleAction(btn.dataset.focusAction,btn);});$("focusSubjectSelect")?.addEventListener("change",()=>{state.subjectId=$("focusSubjectSelect").value;state.subjectName=selectedText("focusSubjectSelect");save(STATE_KEY,state);});$("focusLectureSelect")?.addEventListener("change",()=>{state.lectureId=$("focusLectureSelect").value;state.lectureName=selectedText("focusLectureSelect");save(STATE_KEY,state);});}
-  function init(){createFloating();populateLinkSelects();initSettings();bind();if(state.status==="running"){if(remainingNow()<=0){state.remaining=0;state.status="awaiting";state.resumedAt=null;save(STATE_KEY,state);playAlert();showVisualAlert();}else startTicker();}render();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.status==="running"&&remainingNow()<=0){state.remaining=0;state.status="awaiting";state.resumedAt=null;save(STATE_KEY,state);playAlert();showVisualAlert();render();}});window.addEventListener("beforeunload",()=>save(STATE_KEY,state));}
+  function init() {
+    createFloating();
+    populateLinkSelects();
+    initSettings();
+    bind();
+    if (state.status === "running" && !completeIfDue()) startTicker();
+    render();
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      completeIfDue();
+      render();
+    });
+    window.addEventListener("beforeunload", () => save(STATE_KEY, state));
+  }
   async function startForTask(planId,taskId){
     const plans=load("medstep_smart_planner_v1",[]),plan=Array.isArray(plans)?plans.find(p=>String(p.id)===String(planId)):null,task=plan?.tasks?.find(t=>String(t.id)===String(taskId));
     if(!task)return;
@@ -144,10 +307,10 @@
       if(!ok)return;
       if(state.status==="awaiting")recordSession("completed");else recordSession("early");
     }
-    state=freshState();state.planId=String(planId);state.taskId=String(taskId);state.taskTitle=String(task.title||"");state.subjectName=String(plan.subject||"");state.lectureName=String(task.title||"");
+    state=freshState();state.planId=String(planId);state.taskId=String(taskId);state.taskTitle=String(task.title||"");state.subjectName=typeof resolveLectureSubject==="function"?resolveLectureSubject(plan.subject):String(plan.subject||"");state.lectureName=String(task.title||"");
     const minutes=clamp(task.duration||plan.settings?.studyMinutes||settings.focusMinutes,1,300,settings.focusMinutes);
     const defaultMinutes=settings.focusMinutes;settings.focusMinutes=minutes;state.remaining=minutes*60;state.planned=minutes*60;
-    save(STATE_KEY,state);window.showAppView?.("focus");startPhase("focus");settings.focusMinutes=defaultMinutes;state.subjectName=String(plan.subject||"");state.lectureName=String(task.title||"");save(STATE_KEY,state);render();
+    save(STATE_KEY,state);window.showAppView?.("focus");startPhase("focus");settings.focusMinutes=defaultMinutes;state.subjectName=typeof resolveLectureSubject==="function"?resolveLectureSubject(plan.subject):String(plan.subject||"");state.lectureName=String(task.title||"");save(STATE_KEY,state);render();
   }
   window.MedStepFocus={refresh:()=>{populateLinkSelects();render();},startForTask,getState:()=>({...state}),getSessions:()=>sessions.slice()};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();

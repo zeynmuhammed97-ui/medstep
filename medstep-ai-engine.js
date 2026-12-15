@@ -4,11 +4,12 @@
   "use strict";
 
   const DB_NAME = "medstep_ai_local";
-  const DB_VERSION = 3;
+  const DB_VERSION = 4;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
   const SOURCE_STORE = "lecture_sources";
   const CHAT_STORE = "chat_conversations";
+  const PREPARATION_STORE = "lecture_preparation_pages";
   const MAX_CHAT_MESSAGES = 30;
   const MAX_CHUNK_CHARS = 1100;
   const CHUNK_OVERLAP = 140;
@@ -63,28 +64,48 @@
       .replace(/ة/g, "ه")
       .replace(/[ًٌٍَُِّْـ]/g, "");
     const pageWord = "(?:الصفحات|الصفحه|صفحات|صفحه)";
-    const listMatch = source.match(new RegExp(pageWord + "\\s*(\\d{1,4}(?:\\s*[,،]\\s*\\d{1,4})+)", "u"));
-    if (listMatch) {
-      const numbers = listMatch[1].split(/[,،]/).map(value => Number(value.trim()));
-      const contiguous = numbers.every((number, index) =>
-        Number.isInteger(number) && number > 0 && (index === 0 || number === numbers[index - 1] + 1)
-      );
-      if (contiguous) return { from: numbers[0], to: numbers[numbers.length - 1], count: numbers.length };
+    const pageNumber = pageWord + "\\s*(?:رقم\\s*)?";
+    const rangeSeparator = "\\s*(?:الى|حتى|لغايه|للصفحات|للصفحه|ل(?=\\s*(?:الصفحه|صفحه|\\d))|[-–—])\\s*";
+    const makeRange = (from, to) => from > 0 && to >= from ? { from, to, count: to - from + 1 } : null;
+    const list = source.match(new RegExp(pageNumber + "(\\d{1,4}(?:\\s*(?:[,،]|و)\\s*\\d{1,4})+)", "u"));
+    if (list) {
+      const numbers = list[1].split(/[,،و]/).map(Number);
+      return numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1)
+        ? makeRange(numbers[0], numbers[numbers.length - 1]) : null;
     }
-    const patterns = [
-      new RegExp("من\\s*" + pageWord + "\\s*(\\d{1,4})\\s*(?:الى|حتى|لغاية|[-–—])\\s*(?:" + pageWord + "\\s*)?(\\d{1,4})", "u"),
-      new RegExp(pageWord + "\\s*(\\d{1,4})\\s*(?:الى|حتى|لغاية|[-–—])\\s*(\\d{1,4})", "u"),
-      new RegExp("من\\s*(\\d{1,4})\\s*(?:الى|حتى|لغاية|[-–—])\\s*(?:" + pageWord + "\\s*)?(\\d{1,4})", "u")
-    ];
-    for (const pattern of patterns) {
-      const match = source.match(pattern);
-      if (!match) continue;
-      const from = Number(match[1]);
-      const to = Number(match[2]);
-      if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from) return null;
-      return { from, to, count: to - from + 1 };
+    const interval = source.match(new RegExp("(?:" + pageNumber + "|من\\s*)(\\d{1,4})" +
+      rangeSeparator + "(?:" + pageNumber + ")?(\\d{1,4})(?!\\d)", "u"));
+    if (interval) return makeRange(Number(interval[1]), Number(interval[2]));
+    const single = source.match(new RegExp(pageNumber + "(\\d{1,4})(?!\\d)(?!" + rangeSeparator + ")", "u"));
+    if (single) return makeRange(Number(single[1]), Number(single[1]));
+    const ordinals = ["الاول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر"];
+    const ordinal = source.match(new RegExp(pageWord + "\\s*(" + ordinals.join("|") + ")(?:ه|ى)?(?!\\p{L})", "u"));
+    if (ordinal) {
+      const page = ordinals.indexOf(ordinal[1]) + 1;
+      return makeRange(page, page);
     }
     return null;
+  }
+
+  function summaryPageScope(value) {
+    const text = String(value || "").normalize("NFKC")
+      .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660))
+      .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x06f0))
+      .replace(/[إأآٱ]/g, "ا").replace(/ة/g, "ه").replace(/[\u064B-\u065F\u0670\u0640]/g, "");
+    const words = { واحد: 1, واحده: 1, اثنتين: 2, ثلاث: 3, اربع: 4, خمس: 5, ست: 6, سبع: 7, ثمان: 8,
+      ثماني: 8, تسع: 9, عشر: 10, عشره: 10, "احدى عشره": 11, "اثنتا عشره": 12, "اثنتي عشره": 12,
+      "ثلاث عشره": 13, "اربع عشره": 14, "خمس عشره": 15, عشرون: 20, عشرين: 20, ثلاثون: 30, ثلاثين: 30 };
+    const countPattern = "(\\d{1,3}|صفحتين|صفحتان|" + Object.keys(words).sort((a, b) => b.length - a.length).join("|") + ")";
+    const pageCount = countPattern + "(?:\\s+(?:صفحه|صفحات)(?!\\p{L}|\\d)|(?<=صفحتين|صفحتان)(?!\\p{L}))";
+    const toCount = value => words[value] ?? (/^صفحت/u.test(value ?? "") ? 2 : Number(value) || 0);
+    const output = text.match(new RegExp("(?:^|\\s)(?:في|بحدود|حوالي|نحو|ضمن|ب|الى)\\s*" + pageCount, "u"));
+    const outputPages = Math.min(100, toCount(output?.[1])) || null;
+    const explicit = parsePageRange(text);
+    if (explicit) return { range: explicit, outputPages };
+    const first = text.match(new RegExp("(?:^|\\s)اول\\s+" + pageCount, "u"));
+    const bare = !outputPages && text.match(new RegExp("(?:^|\\s)" + pageCount, "u"));
+    const count = toCount(first?.[1] ?? bare?.[1]);
+    return { range: count ? { from: 1, to: count, count } : null, outputPages };
   }
 
   function splitLectureContextByPages(value, maxBytes) {
@@ -251,6 +272,9 @@
         if (!database.objectStoreNames.contains(CHAT_STORE)) {
           database.createObjectStore(CHAT_STORE, { keyPath: "conversationId" });
         }
+        if (!database.objectStoreNames.contains(PREPARATION_STORE)) {
+          database.createObjectStore(PREPARATION_STORE, { keyPath: ["lectureId", "pageNumber"] });
+        }
       };
       request.onsuccess = function () {
         const database = request.result;
@@ -268,6 +292,27 @@
       };
     });
     return dbPromise;
+  }
+
+  function preparationRange(id) {
+    return IDBKeyRange.bound([id, 1], [id, Number.MAX_SAFE_INTEGER]);
+  }
+
+  async function preparationPages(id, fingerprint) {
+    const database = await openDatabase();
+    return new Promise((resolve, reject) => {
+      const request = database.transaction(PREPARATION_STORE).objectStore(PREPARATION_STORE).getAll(preparationRange(id));
+      request.onsuccess = () => resolve(new Map(request.result.filter(page => page.fingerprint === fingerprint)
+        .map(page => [page.pageNumber, page])));
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async function rememberPreparationPage(id, fingerprint, page) {
+    const database = await openDatabase();
+    const transaction = database.transaction(PREPARATION_STORE, "readwrite");
+    transaction.objectStore(PREPARATION_STORE).put({ ...page, lectureId: id, fingerprint });
+    await transactionDone(transaction);
   }
 
   function transactionDone(transaction) {
@@ -530,16 +575,31 @@
     const settings = options || {};
     const onProgress = typeof settings.onProgress === "function" ? settings.onProgress : function () {};
     const bytes = await toPdfBytes(source);
-    const loadingTask = window.pdfjsLib.getDocument({ data: bytes });
+    const loadingTask = window.pdfjsLib.getDocument({ data: bytes, isEvalSupported: false });
     const pdf = await loadingTask.promise;
     const pageCount = pdf.numPages;
     const pages = [];
     let characterCount = 0;
     let ocrWorker = null;
     let ocrPages = 0;
+    let workerInitError;
+    let firstOcrError;
+    const failedOcrPages = [];
 
     try {
+      const fingerprint = pdf.fingerprints?.[0];
+      const saved = fingerprint && settings.preparationId && !settings.forceOcr
+        ? await preparationPages(settings.preparationId, fingerprint) : new Map();
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+        settings.signal?.throwIfAborted();
+        const savedPage = saved.get(pageNumber);
+        if (savedPage) {
+          pages.push(savedPage);
+          characterCount += savedPage.text.length;
+          if (savedPage.extractionMethod === "ocr") ocrPages++;
+          onProgress({ stage: "extract", page: pageNumber, pageCount, resumed: true });
+          continue;
+        }
         const page = await pdf.getPage(pageNumber);
         try {
           const content = await page.getTextContent();
@@ -551,41 +611,76 @@
               )
             : null;
           let text = String(layout && layout.text ? layout.text : extractPageText(content.items)).trim();
-          const needsOcr = text.replace(/\s/g, "").length < 40;
+          const countBrokenGlyphs = value => (value.match(/[\uFFFD\p{Co}]/gu) || []).length;
+          const brokenGlyphs = countBrokenGlyphs(text);
+          const textLength = text.replace(/\s/g, "").length;
+          const hasDamagedText = brokenGlyphs > 0;
+          const needsOcr = settings.forceOcr === true || textLength < 40 || hasDamagedText;
+          let usedOcr = false;
 
           if (needsOcr) {
-            if (!window.Tesseract || typeof window.Tesseract.createWorker !== "function") {
-              throw new Error("هذه الصفحة تبدو ممسوحة ضوئياً، لكن مكتبة OCR غير متاحة. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
-            }
-            onProgress({ stage: "ocr", page: pageNumber, pageCount: pageCount, message: "يتعرّف OCR على الصفحة " + pageNumber + " من " + pageCount + "…" });
-            if (!ocrWorker) {
-              ocrWorker = await window.Tesseract.createWorker("ara+eng");
-            }
-            const viewport = page.getViewport({ scale: 2 });
-            const canvas = document.createElement("canvas");
-            const context = canvas.getContext("2d", { willReadFrequently: false });
-            if (!context) throw new Error("تعذّر تجهيز الصفحة لمعالجة OCR.");
-            canvas.width = Math.ceil(viewport.width);
-            canvas.height = Math.ceil(viewport.height);
-            await page.render({ canvasContext: context, viewport: viewport }).promise;
-            const recognized = await ocrWorker.recognize(canvas);
-            const ocrText = String(recognized && recognized.data && recognized.data.text || "").trim();
-            canvas.width = 0;
-            canvas.height = 0;
-            if (ocrText.replace(/\s/g, "").length > text.replace(/\s/g, "").length) {
-              text = ocrText;
-              ocrPages++;
+            let canvas;
+            try {
+              if (workerInitError) throw workerInitError;
+              if (!window.Tesseract?.createWorker) {
+                throw new Error("مكتبة OCR غير متاحة. تحقق من الاتصال ثم أعد المحاولة.");
+              }
+              onProgress({ stage: "ocr", page: pageNumber, pageCount: pageCount, message: "يتعرّف OCR على الصفحة " + pageNumber + " من " + pageCount + "…" });
+              if (!ocrWorker) {
+                try {
+                  ocrWorker = await window.Tesseract.createWorker("ara+eng");
+                } catch (error) {
+                  workerInitError = error;
+                  throw error;
+                }
+              }
+              const viewport = page.getViewport({ scale: 2 });
+              canvas = document.createElement("canvas");
+              const context = canvas.getContext("2d", { willReadFrequently: false });
+              if (!context) throw new Error("تعذّر تجهيز الصفحة لمعالجة OCR.");
+              canvas.width = Math.ceil(viewport.width);
+              canvas.height = Math.ceil(viewport.height);
+              // PDF.js display rendering waits for animation frames, which stop
+              // in hidden tabs. Print intent renders the OCR bitmap independently.
+              await page.render({ canvasContext: context, viewport, intent: "print" }).promise;
+              const recognized = await ocrWorker.recognize(canvas);
+              const ocrText = String(recognized?.data?.text || "").trim();
+              const ocrLength = ocrText.replace(/\s/g, "").length;
+              const referenceNumbers = (text.normalize("NFKC").match(/\p{Nd}+/gu) || []);
+              const ocrNumbers = new Set(ocrText.normalize("NFKC").match(/\p{Nd}+/gu) || []);
+              const keepsNumbers = referenceNumbers.filter(number => ocrNumbers.has(number)).length >= referenceNumbers.length * .9;
+              const usableRepair = hasDamagedText && ocrLength >= textLength * .85 && keepsNumbers &&
+                countBrokenGlyphs(ocrText) < brokenGlyphs && Number(recognized?.data?.confidence) >= 75;
+              if (ocrText && (settings.forceOcr === true || usableRepair || (textLength < 40 && ocrLength > textLength))) {
+                text = ocrText;
+                usedOcr = true;
+                ocrPages++;
+              }
+              if (!usedOcr && textLength < 40) failedOcrPages.push(pageNumber);
+            } catch (error) {
+              failedOcrPages.push(pageNumber);
+              firstOcrError ||= error;
+            } finally {
+              if (canvas) {
+                canvas.width = 0;
+                canvas.height = 0;
+              }
             }
           }
           characterCount += text.length;
-          pages.push({
+          const prepared = {
             pageNumber: pageNumber,
             text: text,
-            extractionMethod: needsOcr ? "ocr" : "text",
+            extractionMethod: usedOcr ? "ocr" : "text",
             headingCount: Number(layout && layout.stats && layout.stats.headingCount) || 0,
             bulletCount: Number(layout && layout.stats && layout.stats.bulletCount) || 0,
             paragraphCount: Number(layout && layout.stats && layout.stats.paragraphCount) || 0
-          });
+          };
+          pages.push(prepared);
+          settings.signal?.throwIfAborted();
+          if (fingerprint && settings.preparationId && text && !failedOcrPages.includes(pageNumber)) {
+            await rememberPreparationPage(settings.preparationId, fingerprint, prepared);
+          }
           onProgress({ stage: "extract", page: pageNumber, pageCount: pageCount, message: "تم تجهيز الصفحة " + pageNumber + " من " + pageCount + "…" });
         } finally {
           if (page.cleanup) page.cleanup();
@@ -599,7 +694,7 @@
     }
 
     if (!characterCount) {
-      throw new Error("لم يُعثر على نص قابل للاستخراج حتى بعد محاولة OCR. قد تكون جودة الصور منخفضة جداً.");
+      throw firstOcrError || new Error("لم يُعثر على نص قابل للاستخراج حتى بعد محاولة OCR. قد تكون جودة الصور منخفضة جداً.");
     }
 
     return {
@@ -607,6 +702,7 @@
       pageCount: pageCount,
       characterCount: characterCount,
       ocrPages: ocrPages,
+      failedOcrPages,
       sourceSize: bytes.byteLength
     };
   }
@@ -626,8 +722,9 @@
     const id = String(lectureId || "").trim();
     if (!id) return false;
     const database = await openDatabase();
-    const transaction = database.transaction(SOURCE_STORE, "readwrite");
+    const transaction = database.transaction([SOURCE_STORE, PREPARATION_STORE], "readwrite");
     transaction.objectStore(SOURCE_STORE).delete(id);
+    transaction.objectStore(PREPARATION_STORE).delete(preparationRange(id));
     await transactionDone(transaction);
     return true;
   }
@@ -657,6 +754,8 @@
           aiGenerated: Boolean(message.aiGenerated),
           pageNumber: Number(message.pageNumber) || 0,
           pageCount: Number(message.pageCount) || 0,
+          studySheet: Boolean(message.studySheet),
+          sourceLectureId: String(message.sourceLectureId || ""),
           sourcePages: Array.isArray(message.sourcePages) ? message.sourcePages.map(Number).filter(Number.isFinite).slice(0, 100) : [],
           matchedTerms: Array.isArray(message.matchedTerms) ? message.matchedTerms.map(String).slice(0, 30) : [],
           hasReplacementChars: Boolean(message.hasReplacementChars),
@@ -666,6 +765,7 @@
           bulletCount: Number(message.bulletCount) || 0,
           hasMore: Boolean(message.hasMore),
           sourceNote: String(message.sourceNote || "").slice(0, 200),
+          historyScope: String(message.historyScope || ""),
           savedAt: String(message.savedAt || new Date().toISOString())
         };
       });
@@ -722,7 +822,7 @@
     });
 
     const database = await openDatabase();
-    const transaction = database.transaction([CHUNK_STORE, META_STORE], "readwrite");
+    const transaction = database.transaction([CHUNK_STORE, META_STORE, PREPARATION_STORE], "readwrite");
     const chunkStore = transaction.objectStore(CHUNK_STORE);
     const metaStore = transaction.objectStore(META_STORE);
     const existingRequest = chunkStore.index("lectureId").openCursor(IDBKeyRange.only(id));
@@ -740,13 +840,20 @@
           name: String((metadata && metadata.name) || ""),
           subject: String((metadata && metadata.subject) || ""),
           pageCount: safePages.length,
+          pageTexts: safePages.map(page => page.text),
           chunkCount: allChunks.length,
           characterCount: characterCount,
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: Number(sourceSize) || 0,
+          readablePages: safePages.filter(page => page.text).length,
+          ocrPages: Number(metadata?.ocrPages) || 0,
+          failedOcrPages: metadata?.failedOcrPages ?? [],
           indexedAt: new Date().toISOString(),
           engineVersion: 40
         });
+        if (safePages.every(page => page.text) && !metadata?.failedOcrPages?.length) {
+          transaction.objectStore(PREPARATION_STORE).delete(preparationRange(id));
+        }
       }
     };
 
@@ -755,6 +862,7 @@
       lectureId: id,
       pageCount: safePages.length,
       chunkCount: allChunks.length,
+      readablePages: safePages.filter(page => page.text).length,
       characterCount: characterCount,
       indexedAt: new Date().toISOString()
     };
@@ -767,9 +875,14 @@
   async function indexPdf(lectureId, source, metadata, options) {
     const id = String(lectureId || "").trim();
     if (!id) throw new Error("معرّف المحاضرة غير صالح.");
-    const extraction = await extractPdfPages(source, options);
-    const result = await indexExtractedPages(id, extraction.pages, metadata, extraction.sourceSize);
+    const preparationId = options?.resume ? id : "";
+    const extraction = await extractPdfPages(source, { ...options, preparationId });
+    options?.signal?.throwIfAborted();
+    const result = await indexExtractedPages(id, extraction.pages, {
+      ...metadata, ocrPages: extraction.ocrPages, failedOcrPages: extraction.failedOcrPages
+    }, extraction.sourceSize);
     result.ocrPages = extraction.ocrPages;
+    result.failedOcrPages = extraction.failedOcrPages;
     return result;
   }
 
@@ -886,7 +999,7 @@
           });
           pages.push({
             pageNumber: pageNumber,
-            text: mergeChunkSequence(pageChunks),
+            text: metadata?.pageTexts?.[pageNumber - 1] ?? mergeChunkSequence(pageChunks),
             chunkCount: pageChunks.length
           });
         }
@@ -1470,7 +1583,7 @@
     if (!window.pdfjsLib) throw new Error("مكتبة PDF غير جاهزة.");
     const requestedPage = Math.max(1, Math.floor(Number(pageNumber) || 1));
     const bytes = await toPdfBytes(source);
-    const loadingTask = window.pdfjsLib.getDocument({ data: bytes });
+    const loadingTask = window.pdfjsLib.getDocument({ data: bytes, isEvalSupported: false });
     const pdf = await loadingTask.promise;
     try {
       if (requestedPage > pdf.numPages) throw new Error("رقم الصفحة أكبر من عدد صفحات الملف (" + pdf.numPages + ").");
@@ -1544,6 +1657,7 @@
     version: 1,
     normalizeText: normalizeText,
     parsePageRange: parsePageRange,
+    summaryPageScope: summaryPageScope,
     splitLectureContextByPages: splitLectureContextByPages,
     tokenize: tokenize,
     expandSemanticQuery: expandSemanticQuery,

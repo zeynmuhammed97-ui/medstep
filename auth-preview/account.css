@@ -1,0 +1,107 @@
+body.account-page {
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(14px, 3vw, 36px);
+}
+.account-page [hidden] { display: none !important; }
+.account-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.account-back {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--medstep-control-radius);
+  color: var(--text-main);
+  background: var(--panel-bg);
+}
+.account-back svg { inline-size: 20px; block-size: 20px; }
+.account-card {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding-block: clamp(18px, 4vh, 48px);
+}
+.account-surface {
+  inline-size: min(100%, 440px);
+  padding: clamp(18px, 5vw, 32px);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--medstep-dialog-radius);
+  background: var(--panel-bg);
+  box-shadow: var(--shadow);
+}
+.account-card h1 {
+  font-size: clamp(1.35rem, 4vw, 1.85rem);
+  line-height: 1.4;
+  margin-block-end: 8px;
+}
+.account-preview-note {
+  margin-block-end: 18px;
+  color: var(--text-muted);
+  font-size: .88rem;
+}
+.has-student-profile .account-card { justify-items: start; }
+.has-student-profile .account-surface { inline-size: min(100%, 540px); }
+.has-student-profile #verifiedPanel { margin-block-start: 16px; }
+.account-profile-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: clamp(12px, 4vw, 20px);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--medstep-dialog-radius);
+  background: var(--bg-soft);
+}
+.account-profile-avatar {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(44px, 12vw, 58px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--accent-purple);
+  background: var(--medstep-choice-fill);
+}
+.account-profile-avatar svg { inline-size: 52%; }
+.account-profile-identity { overflow-wrap: anywhere; }
+.account-profile-identity h2 { font-size: clamp(1rem, 4vw, 1.2rem); }
+.account-profile-identity p { color: var(--text-muted); }
+.account-profile-verified { font-size: .82rem; color: var(--text-main); }
+.account-profile-actions .btn { white-space: normal; }
+.private-study-panel {
+  border-block-start: 1px solid var(--panel-border);
+  padding-block: 14px;
+}
+.private-study-panel h2 {
+  font-size: 1.1rem;
+}
+.private-study-panel [role="status"] {
+  color: var(--text-muted);
+}
+.private-study-panel [role="status"]:empty, .private-study-panel ul:empty {
+  display: none;
+}
+.private-study-panel ul {
+  display: grid;
+  list-style: none;
+  gap: 8px;
+}
+.private-study-panel li {
+  display: grid;
+  gap: 6px;
+  background: var(--bg-soft);
+  padding: 8px 12px;
+  border-radius: var(--medstep-control-radius);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+#backupImportSummary {
+  white-space: pre-line;
+}

@@ -1,17 +1,41 @@
 /* MedStep Smart Planner — task management and study sessions */
 (() => {
   "use strict";
+  const account = window.MedStepStudyPreview;
   const KEY = "medstep_smart_planner_v1";
   const TIMER_KEY = "medstep_smart_timer_v1";
-  let timer = loadTimer();
+  let timer = account ? null : loadTimer();
   let interval = null;
   let lastRenderedPlan = "";
   const $ = id => document.getElementById(id);
   const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  function plans(){ try { const x=JSON.parse(localStorage.getItem(KEY)); return Array.isArray(x)?x:[]; } catch(_){ return []; } }
+  function plans(){ if(account)return account.plans;try { const x=JSON.parse(localStorage.getItem(KEY)); return Array.isArray(x)?x:[]; } catch(_){ return []; } }
   function save(list){ try { localStorage.setItem(KEY,JSON.stringify(list)); return true; } catch(_){ window.medStepAlert("تعذّر حفظ التغييرات. تحقق من مساحة التخزين."); return false; } }
   function current(id){ return plans().find(p=>String(p.id)===String(id)); }
   function update(id,fn){ const all=plans(), p=all.find(x=>String(x.id)===String(id)); if(!p)return false; fn(p); const ok=save(all); if(ok)window.renderSmartPlannerAnalytics?.(); return ok; }
+  const formFields = ["spwTitle", "spwDate", "spwDuration", "spwKind"];
+  const taskEditVersion = task => task ? JSON.stringify([task.title, task.date, task.duration, task.kind]) : "";
+  let pendingTask;
+  let taskSaving = false;
+
+  async function updateTask(id, change) {
+    if (!account) return update(id, change);
+    if (!account.active || taskSaving) return false;
+    taskSaving = true;
+    const root = $("smartPlanWorkflow");
+    if (root) root.inert = true;
+    try {
+      await account.updatePlan(id, change);
+      return account.active;
+    } catch (error) {
+      const status = $("spwTaskStatus");
+      if (account.active && status) status.textContent = error?.code ? "تعذّر حفظ المهمة. حاول مجددًا عند توفر الاتصال." : error?.message || "تعذّر حفظ المهمة.";
+      return false;
+    } finally {
+      taskSaving = false;
+      if ($("smartPlanWorkflow")) $("smartPlanWorkflow").inert = false;
+    }
+  }
   function dateLabel(value){ if(!value)return "بلا موعد"; const d=new Date(value+"T00:00:00"); return Number.isNaN(d.getTime())?value:d.toLocaleDateString("ar",{weekday:"short",day:"numeric",month:"short"}); }
   function loadTimer(){ try{return JSON.parse(localStorage.getItem(TIMER_KEY))||null;}catch(_){return null;} }
   function persistTimer(){ try{ if(timer)localStorage.setItem(TIMER_KEY,JSON.stringify(timer)); else localStorage.removeItem(TIMER_KEY); }catch(_){} }
@@ -49,14 +73,14 @@
       '<span class="timer-flip-bottom"><span class="timer-flip-value">'+value+'</span></span>'+
       '<span class="timer-flip-flap"><span class="timer-flip-value">'+value+'</span></span></span>';
   }
-  function renderWorkflow(id){
+  function renderWorkflow(id, draft){
     const panel=$("smartPlanDetails"); if(!panel||panel.hidden||String(panel.dataset.smartPlanId)!==String(id))return;
     const p=current(id); if(!p)return;
     if(!Array.isArray(p.tasks))p.tasks=[]; if(!Array.isArray(p.sessions))p.sessions=[];
     const root=$("smartPlanWorkflow"); if(!root)return;
     const today=new Date().toISOString().slice(0,10);
     const tasks=[...p.tasks].sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))||Number(a.completed)-Number(b.completed));
-    const editing=tasks.find(t=>String(t.id)===String(root.dataset.editing||""));
+    const editing=tasks.find(t=>String(t.id)===String(draft?.editing || root.dataset.editing || ""));
     root.innerHTML=
       '<section class="spw-section"><div class="spw-heading"><div><h4>إدارة المهام</h4><p>أضف مهاماً حرة أو عدّل المهام التي أنشأها الجدول الذكي.</p></div><span>'+tasks.filter(t=>t.completed).length+' / '+tasks.length+' منجزة</span></div>'+
       '<form id="spwTaskForm" class="spw-task-form">'+
@@ -64,11 +88,14 @@
       '<div class="spw-form-row"><label>التاريخ<input id="spwDate" type="date" required value="'+escape(editing?.date||today)+'"></label><label>المدة بالدقائق<input id="spwDuration" type="number" min="5" max="720" step="5" required value="'+escape(editing?.duration||30)+'"></label>'+
       '<label>النوع<select id="spwKind"><option value="task" '+(editing?.kind==="task"?"selected":"")+'>مهمة عامة</option><option value="study" '+(editing?.kind==="study"?"selected":"")+'>دراسة</option><option value="review" '+(editing?.kind==="review"?"selected":"")+'>مراجعة</option></select></label></div>'+
       '<div class="spw-form-actions"><button class="btn btn-primary" type="submit">'+(editing?"حفظ التعديل":"إضافة مهمة")+'</button>'+(editing?'<button class="btn btn-ghost" type="button" id="spwCancelEdit">إلغاء</button>':"")+'</div></form>'+
-      '<div class="spw-task-list">'+(tasks.length?tasks.map(t=>'<article class="spw-task '+(t.completed?"is-done":"")+'"><button type="button" class="spw-check" data-spw-action="toggle" data-id="'+escape(t.id)+'" aria-label="تغيير حالة المهمة">'+(t.completed?"✓":"")+'</button><div class="spw-task-copy"><strong>'+escape(t.title)+'</strong><small>'+dateLabel(t.date)+' · '+Math.max(0,Number(t.duration)||0)+' دقيقة · '+(t.kind==="review"?"مراجعة":t.kind==="study"?"دراسة":"مهمة عامة")+'</small></div><div class="spw-task-actions"><button type="button" data-spw-action="start" data-id="'+escape(t.id)+'" '+(t.completed?"disabled":"")+' title="بدء جلسة">▶</button><button type="button" data-spw-action="edit" data-id="'+escape(t.id)+'" title="تعديل">✎</button><button type="button" data-spw-action="delete" data-id="'+escape(t.id)+'" title="حذف">×</button></div></article>').join(""):'<p class="spw-empty">لا توجد مهام بعد. أضف أول مهمة من النموذج أعلاه.</p>')+'</div></section>'+
+      (account?'<p id="spwTaskStatus" role="status"></p>':'')+
+      '<div class="spw-task-list">'+(tasks.length?tasks.map(t=>'<article class="spw-task '+(t.completed?"is-done":"")+'"><button type="button" class="spw-check" data-spw-action="toggle" data-id="'+escape(t.id)+'" aria-pressed="'+Boolean(t.completed)+'" aria-label="تغيير حالة المهمة">'+(t.completed?"✓":"")+'</button><div class="spw-task-copy"><strong>'+escape(t.title)+'</strong><small>'+escape(dateLabel(t.date))+' · '+Math.max(0,Number(t.duration)||0)+' دقيقة · '+(t.kind==="review"?"مراجعة":t.kind==="study"?"دراسة":"مهمة عامة")+'</small></div><div class="spw-task-actions">'+(account?'':'<button type="button" data-spw-action="start" data-id="'+escape(t.id)+'" '+(t.completed?"disabled":"")+' title="بدء جلسة">▶</button>')+'<button type="button" data-spw-action="edit" data-id="'+escape(t.id)+'" title="تعديل">✎</button><button type="button" data-spw-action="delete" data-id="'+escape(t.id)+'" title="حذف">×</button></div></article>').join(""):'<p class="spw-empty">لا توجد مهام بعد. أضف أول مهمة من النموذج أعلاه.</p>')+'</div></section>'+
       '<section class="spw-section"><div class="spw-heading"><div><h4>سجل الجلسات</h4><p>الوقت الفعلي المسجل لكل جلسة مكتملة أو منتهية مبكراً.</p></div><span>'+p.sessions.length+' جلسة</span></div>'+
-      (p.sessions.length?'<div class="spw-session-list">'+p.sessions.slice().reverse().slice(0,12).map(x=>'<article><div><strong>'+escape(x.title|| (x.mode==="break"?"استراحة":"جلسة دراسة"))+'</strong><small>'+dateLabel(String(x.startedAt||"").slice(0,10))+' · '+(x.status==="early"?"انتهت مبكراً":x.status==="overrun"?"تجاوزت الوقت":"مكتملة")+'</small></div><b>'+fmt(x.actualSeconds||0)+'</b></article>').join("")+'</div>':'<p class="spw-empty">لم تُسجّل جلسات بعد.</p>')+'</section>';
+      (p.sessions.length?'<div class="spw-session-list">'+p.sessions.slice().reverse().slice(0,12).map(x=>'<article><div><strong>'+escape(x.title|| (x.mode==="break"?"استراحة":"جلسة دراسة"))+'</strong><small>'+escape(dateLabel(String(x.startedAt||"").slice(0,10)))+' · '+(x.status==="early"?"انتهت مبكراً":x.status==="overrun"?"تجاوزت الوقت":"مكتملة")+'</small></div><b>'+fmt(x.actualSeconds||0)+'</b></article>').join("")+'</div>':'<p class="spw-empty">لم تُسجّل جلسات بعد.</p>')+'</section>';
     root.dataset.editing=editing?String(editing.id):"";
-    renderTimerLauncher(id,p);
+    root.dataset.editBase = editing ? (draft?.base || root.dataset.editBase || taskEditVersion(editing)) : "";
+    if (draft) formFields.forEach(field => { if (field in draft.values && $(field)) $(field).value = draft.values[field]; });
+    if (!account) renderTimerLauncher(id,p);
     bindWorkflow(id);
     updateTimerDisplay();
   }
@@ -76,7 +103,7 @@
   function renderTimerLauncher(id,p){
     let fab=$("spwTimerFab"),modal=$("spwTimerModal"),content=$("spwTimerModalContent");
     if(!fab){
-      document.body.insertAdjacentHTML("beforeend",'<button type="button" id="spwTimerFab" class="spw-timer-fab" aria-label="فتح مؤقت الدراسة" title="مؤقت الدراسة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5"></circle><path d="M12 8v5l3 2M9 2h6M12 2v3"></path></svg><span class="spw-timer-fab-dot" hidden></span></button><div id="spwTimerModal" class="spw-timer-modal" hidden><div class="spw-timer-backdrop" data-spw-timer-close></div><section class="spw-timer-dialog" role="dialog" aria-modal="true" aria-labelledby="spwTimerDialogTitle"><header><strong id="spwTimerDialogTitle">مؤقت الدراسة</strong><button type="button" class="spw-timer-close" data-spw-timer-close aria-label="إغلاق">×</button></header><div id="spwTimerModalContent"></div></section></div>');
+      document.body.insertAdjacentHTML("beforeend",'<button type="button" id="spwTimerFab" class="spw-timer-fab" aria-label="فتح مؤقت الدراسة" title="مؤقت الدراسة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5"></circle><path d="M12 8v5l3 2M9 2h6M12 2v3"></path></svg><span class="spw-timer-fab-dot" hidden></span></button><div id="spwTimerModal" class="spw-timer-modal" hidden><div class="spw-timer-backdrop" data-spw-timer-close></div><section class="spw-timer-dialog" role="dialog" aria-modal="true" aria-labelledby="spwTimerDialogTitle"><header><strong id="spwTimerDialogTitle">مؤقت الدراسة</strong><button type="button" class="spw-timer-close medstep-close" data-spw-timer-close aria-label="إغلاق"></button></header><div id="spwTimerModalContent"></div></section></div>');
       fab=$("spwTimerFab");modal=$("spwTimerModal");content=$("spwTimerModalContent");
       fab.addEventListener("click",()=>{modal.hidden=false;});
       modal.addEventListener("click",async e=>{
@@ -112,20 +139,42 @@
   }
   function bindWorkflow(id){
     const root=$("smartPlanWorkflow"); if(!root)return;
-    $("spwTaskForm")?.addEventListener("submit",e=>{
-      e.preventDefault();const title=$("spwTitle").value.trim(),date=$("spwDate").value,duration=Math.max(5,Math.min(720,Number($("spwDuration").value)||30)),kind=$("spwKind").value;
+    $("spwTaskForm")?.addEventListener("submit",async e=>{
+      e.preventDefault();
+      if (!window.medStepRequireStudent(() => $("spwTaskForm")?.requestSubmit())) return;
+      const title=$("spwTitle").value.trim(),date=$("spwDate").value,duration=Math.max(5,Math.min(720,Number($("spwDuration").value)||30)),kind=$("spwKind").value;
       if(!title||!date)return;
       const editId=root.dataset.editing;
-      const ok=update(id,p=>{p.tasks=p.tasks||[];if(editId){const t=p.tasks.find(x=>String(x.id)===editId);if(t)Object.assign(t,{title,date,duration,kind,source:t.source||"manual"});}else p.tasks.push({id:"manual_"+Date.now()+"_"+Math.random().toString(36).slice(2),title,date,duration,kind,completed:false,source:"manual"});});
-      if(ok){root.dataset.editing="";renderWorkflow(id);}
+      const expectedEdit = root.dataset.editBase;
+      if (account && !editId) {
+        const identity = JSON.stringify([id, title, date, duration, kind]);
+        if (pendingTask?.identity !== identity) pendingTask = { identity, id: "manual_" + crypto.randomUUID() };
+      }
+      const taskId = account ? pendingTask?.id : "manual_"+Date.now()+"_"+Math.random().toString(36).slice(2);
+      const ok=await updateTask(id,p=>{
+        p.tasks=p.tasks||[];
+        if(editId){
+          const task=p.tasks.find(x=>String(x.id)===editId);
+          if (account && (!task || taskEditVersion(task) !== expectedEdit)) throw new Error("تغيّرت المهمة في جلسة أخرى. افتحها من جديد قبل التعديل.");
+          if(task)Object.assign(task,{title,date,duration,kind,source:task.source||"manual"});
+        } else if (!p.tasks.some(task => task.id === taskId)) p.tasks.push({id:taskId,title,date,duration,kind,completed:false,source:"manual"});
+      });
+      if(ok){pendingTask=undefined;const live=$("smartPlanWorkflow");if(live)live.dataset.editing="";renderWorkflow(id);}
     });
     $("spwCancelEdit")?.addEventListener("click",()=>{root.dataset.editing="";renderWorkflow(id);});
     root.querySelectorAll("[data-spw-action]").forEach(btn=>btn.addEventListener("click",async()=>{
       const taskId=btn.dataset.id,action=btn.dataset.spwAction;
       if(action==="start"){window.MedStepFocus?.startForTask(id,taskId);return;}
-      if(action==="edit"){root.dataset.editing=taskId;renderWorkflow(id);return;}
-      if(action==="toggle"){update(id,p=>{const t=p.tasks.find(x=>String(x.id)===taskId);if(t){t.completed=!t.completed;if(t.completed)p.lastActivityAt=new Date().toISOString();}});window.smartPlannerOnTaskChanged?.(id,taskId);renderWorkflow(id);return;}
-      if(action==="delete"&&await window.medStepConfirm("حذف هذه المهمة؟")){update(id,p=>{p.tasks=p.tasks.filter(x=>String(x.id)!==taskId);});renderWorkflow(id);}
+      if(action==="edit"){root.dataset.editing=taskId;root.dataset.editBase="";renderWorkflow(id);return;}
+      if(action==="toggle"){
+        const desired=btn.getAttribute("aria-pressed")!=="true";
+        const ok=await updateTask(id,p=>{const t=p.tasks.find(x=>String(x.id)===taskId);if(t){t.completed=account?desired:!t.completed;if(t.completed)p.lastActivityAt=new Date().toISOString();}});
+        if(ok){window.smartPlannerOnTaskChanged?.(id,taskId);renderWorkflow(id,window.getAccountPlanTaskDraft?.());}return;
+      }
+      if(action==="delete"&&await window.medStepConfirm("حذف هذه المهمة؟")){
+        const ok=await updateTask(id,p=>{p.tasks=p.tasks.filter(x=>String(x.id)!==taskId);});
+        if(ok)renderWorkflow(id,window.getAccountPlanTaskDraft?.());
+      }
     }));
 
   }
@@ -183,6 +232,24 @@
     });
     observer.observe(panel,{childList:true,subtree:false,attributes:true,attributeFilter:["hidden"]});
   }
-  window.addEventListener("beforeunload",persistTimer);
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount,{once:true});else mount();
+  if (account) {
+    window.getAccountPlanTaskDraft = () => $("spwTaskForm") && ({
+      editing: $("smartPlanWorkflow").dataset.editing,
+      base: $("smartPlanWorkflow").dataset.editBase,
+      values: Object.fromEntries(formFields.map(id => [id, $(id).value]))
+    });
+    window.renderAccountPlanWorkflow = (id, draft) => {
+      const panel = $("smartPlanTabTasks");
+      if (!panel) return;
+      const root = document.createElement("div");
+      root.id = "smartPlanWorkflow";
+      root.inert = taskSaving;
+      panel.replaceChildren(root);
+      renderWorkflow(id, draft);
+    };
+    window.addEventListener("medstep-study-records", () => { if (!account.active) pendingTask = undefined; });
+  } else {
+    window.addEventListener("beforeunload",persistTimer);
+    if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount,{once:true});else mount();
+  }
 })();

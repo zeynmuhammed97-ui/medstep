@@ -4,40 +4,116 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101a2c" />
   <title>MedStep — بطاقات ومراجعة طبية</title>
+  <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
+  <link rel="icon" href="assets/medstep-app-192.png?v=20261215-ring" type="image/png" />
+  <link rel="apple-touch-icon" href="assets/medstep-app-192.png?v=20261215-ring" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261213-form-pickers2" />
+  <link rel="stylesheet" href="style.css?v=20261216-study-reliability" />
+  <link rel="stylesheet" href="/medstep-nuwa-map.css?v=20261215-maps" />
+  <script src="pwa.js" defer></script>
 </head>
 <body>
 <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
     <section id="medstepAIDialog" class="medstep-ai-dialog" role="dialog" aria-modal="true" aria-labelledby="medstepAITitle">
       <header class="medstep-ai-modal-header">
-        <div class="medstep-ai-modal-brand"><img class="medstep-ai-brand-avatar" src="assets/medstep-ai-avatar.webp?v=20261208-avatar-real1" alt="" aria-hidden="true"><div><h2 id="medstepAITitle">المساعد نُوى</h2><p id="medstepAISubtitle">اسألني عن الموقع أو دراستك</p></div></div>
-        <div class="medstep-ai-modal-actions"><button type="button" class="medstep-ai-help-btn" onclick="openMedStepAIHowItWorks()" title="طريقة العمل" aria-label="طريقة العمل">؟</button><button type="button" class="medstep-ai-window-btn" id="medstepAIFullscreenButton" aria-pressed="false" onclick="toggleMedStepAIFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 3H3v5M16 3h5v5M3 16v5h5m13-5v5h-5"/></svg></button><button type="button" class="icon-btn medstep-ai-close-btn" onclick="closeMedStepAI()" aria-label="إغلاق المساعد نُوى">✕</button></div>
+        <div class="medstep-ai-modal-brand">
+          <span class="medstep-ai-brand-avatar" aria-hidden="true">
+            <img src="assets/medstep-nuwa-thinking.webp" width="1024" height="1024" alt="">
+          </span>
+          <div><h2 id="medstepAITitle">المساعد نُوى</h2><p id="medstepAISubtitle">اسألني عن الموقع أو دراستك</p></div>
+        </div>
+        <div class="medstep-ai-modal-actions"><button type="button" class="medstep-ai-help-btn" onclick="openMedStepAIHowItWorks()" title="طريقة العمل" aria-label="طريقة العمل">؟</button><button type="button" class="medstep-ai-window-btn" id="medstepAIFullscreenButton" aria-pressed="false" onclick="toggleMedStepAIFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 3H3v5M16 3h5v5M3 16v5h5m13-5v5h-5"/></svg></button><button type="button" class="icon-btn medstep-ai-close-btn medstep-close" onclick="closeMedStepAI()" aria-label="إغلاق المساعد نُوى"></button></div>
       </header>
-      <div class="medstep-ai-workspace medstep-ai-workspace-compact">
+      <div id="medstepAIConversationSurface" class="medstep-ai-workspace medstep-ai-workspace-compact">
         <section class="medstep-ai-lecturebar" aria-label="مصادر المحاضرات">
           <div class="medstep-ai-lecture-select-wrap">
             <label for="medstepAILectureSelect">تصفية البحث حسب محاضرة (اختياري)</label>
-            <select id="medstepAILectureSelect" onchange="medStepAISelectLecture(this.value)" hidden><option value="">كل المحاضرات المفهرسة</option></select><button type="button" id="medstepAILectureSourceButton" class="medstep-ai-source-trigger" onclick="medStepAIToggleLectureSourcePicker()" aria-expanded="false" aria-controls="medstepAILectureSourcePanel"><span>محاضراتي</span><strong id="medstepAILectureSourceCount">كل المحاضرات</strong><span aria-hidden="true">⌄</span></button><div id="medstepAILectureSourcePanel" class="medstep-ai-source-panel" hidden><div class="medstep-ai-source-panel-head"><strong>حدد مصادر نُوى</strong><button type="button" onclick="medStepAIChangeAllLectureSources(true)">تحديد الكل</button><button type="button" onclick="medStepAIChangeAllLectureSources(false)">مسح</button></div><div id="medstepAILectureSourceList" class="medstep-ai-source-list"></div><p>المحاضرات غير المفهرسة لن تظهر كمصدر حتى يكتمل تجهيزها.</p></div>
+            <select id="medstepAILectureSelect" onchange="medStepAISelectLecture(this.value)" hidden><option value="">محادثة عامة</option></select><button type="button" id="medstepAILectureSourceButton" class="medstep-ai-source-trigger" onclick="medStepAIToggleLectureSourcePicker()" aria-expanded="false" aria-controls="medstepAILectureSourcePanel"><span>محاضراتي</span><strong id="medstepAILectureSourceCount">بلا مصادر</strong><span class="medstep-chevron" aria-hidden="true"></span></button><div id="medstepAILectureSourcePanel" class="medstep-ai-source-panel" hidden><div class="medstep-ai-source-panel-head"><strong>حدد مصادر نُوى</strong><button type="button" onclick="medStepAIChangeAllLectureSources(true)">تحديد الكل</button><button type="button" onclick="medStepAIChangeAllLectureSources(false)">مسح</button></div><div id="medstepAILectureSourceList" class="medstep-ai-source-list"></div><p>يُرسل نُوى مقتطفات من المحاضرات التي تختارها فقط. امسح التحديد للمحادثة العامة.</p></div>
           </div>
           <div class="medstep-ai-lecture-identity medstep-ai-lecture-identity-compact" aria-live="polite">
-            <strong id="medstepAILectureName">كل المحاضرات</strong>
+            <strong id="medstepAILectureName">محادثة عامة</strong>
             <span id="medstepAILectureSubject"></span>
           </div>
+          <button id="medstepAIIndexButton" class="btn btn-ghost medstep-ai-ocr-button" type="button" hidden onclick="medStepAIExtractForReview(medStepAICurrentLectureId)">استخراج PDF / OCR</button>
+          <p id="medstepAIIndexMeta" class="medstep-ai-index-meta medstep-ai-ocr-status" role="status"></p>
           <p id="medstepAIAutoIndexStatus" class="medstep-ai-index-meta" aria-live="polite" hidden></p>
+        </section>
+        <section id="medstepAIReviewPanel" class="medstep-ai-review-panel" aria-labelledby="medstepAIReviewTitle" hidden>
+          <div class="medstep-ai-review-heading">
+            <div><strong id="medstepAIReviewTitle">مراجعة النص المستخرج</strong><p id="medstepAIReviewMeta"></p></div>
+            <button class="medstep-close" type="button" onclick="medStepAICancelReview();document.getElementById('medstepAIIndexButton').focus()" aria-label="إغلاق مراجعة النص"></button>
+          </div>
+          <label class="sr-only" for="medstepAIReviewText">نص المحاضرة المستخرج</label>
+          <textarea id="medstepAIReviewText" aria-describedby="medstepAIReviewMeta"></textarea>
+          <div class="medstep-ai-review-actions">
+            <button id="medstepAIApproveReviewButton" class="btn btn-primary" type="button" onclick="medStepAIApproveReview()">اعتماد النص وفهرسته</button>
+            <button id="medstepAIForceOcr" class="btn btn-ghost" type="button" onclick="medStepAIExtractForReview(medStepAICurrentLectureId, true)">إعادة الاستخراج بـ OCR لكل الصفحات</button>
+          </div>
         </section>
         <main class="medstep-ai-chat-panel">
           <p id="medstepAIStatus" class="medstep-ai-status-accessible">اسألني عن وظيفة الصفحة الحالية وكيفية استخدام أدوات MedStep.</p>
                     <div id="medstepAIResults" class="medstep-ai-results" aria-live="polite"></div>
           <div class="medstep-ai-edge-character" aria-hidden="true"><img src="assets/Gemini_Generated_Image_lsyfgglsyfgglsyf.png" alt="" loading="eager" decoding="async"></div>
-          
-          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><nav class="medstep-ai-quick-tools medstep-ai-suggestions" aria-label="اقتراحات المساعد" id="medstepAISuggestions"><button type="button" class="medstep-ai-suggestions-close" onclick="medStepAIHideSuggestions()" aria-label="إغلاق الأوامر الجاهزة" title="إغلاق">×</button>
-            <button type="button" onclick="medStepAIUseQuickAction('organize-all')">تنظيم المحاضرة</button><button type="button" onclick="medStepAIUseQuickAction('organize-topic')">تنظيم فقرة</button><button type="button" onclick="medStepAIUseQuickAction('search')">بحث بالمحاضرة</button><button type="button" onclick="medStepAIUseQuickAction('explain')">شرح مبسط</button><button type="button" onclick="medStepAIUseQuickAction('summarize')">تلخيص</button><button type="button" onclick="medStepAIUseQuickAction('rewrite')">إعادة صياغة</button><button type="button" onclick="medStepAIUseQuickAction('compare')">مقارنة</button><button type="button" onclick="medStepAIUseQuickAction('quiz')">اختبرني</button><button type="button" onclick="medStepAIUseQuickAction('flashcards')">بطاقات مراجعة</button><button type="button" onclick="medStepAIUseQuickAction('plan')">خطة دراسة</button>
+          <form class="medstep-ai-search-form" id="medstepAISearchForm" onsubmit="event.preventDefault();medStepAISearchLecture(medStepAICurrentLectureId)"><nav class="medstep-ai-quick-tools medstep-ai-suggestions" aria-label="اقتراحات المساعد" id="medstepAISuggestions"><button type="button" class="medstep-ai-suggestions-close medstep-close" onclick="medStepAIHideSuggestions()" aria-label="إغلاق الأوامر الجاهزة" title="إغلاق"></button>
+            <button type="button" onclick="medStepAIUseQuickAction('organize-all')">تنظيم المحاضرة</button><button type="button" onclick="medStepAIUseQuickAction('organize-topic')">تنظيم فقرة</button><button type="button" onclick="medStepAIUseQuickAction('search')">بحث بالمحاضرة</button><button type="button" onclick="medStepAIUseQuickAction('explain')">شرح مبسط</button><button type="button" onclick="medStepAIUseQuickAction('summarize')">تلخيص</button><button type="button" onclick="medStepAIUseQuickAction('memorize')">مفاتيح الحفظ</button><button type="button" onclick="medStepAIUseQuickAction('rewrite')">إعادة صياغة</button><button type="button" onclick="medStepAIUseQuickAction('compare')">مقارنة</button><button type="button" onclick="medStepAIUseQuickAction('quiz')">اختبرني</button><button type="button" onclick="medStepAIUseQuickAction('flashcards')">بطاقات مراجعة</button><button type="button" onclick="medStepAIUseQuickAction('plan')">خطة دراسة</button>
           </nav><div id="medstepAIThinkingStatus" class="medstep-ai-thinking-status" role="status" aria-live="polite" hidden><span class="medstep-ai-thinking-mark" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 3.2 13.8 9l5.8 1.8-5.8 1.8-1.8 5.8-1.8-5.8L4.4 10.8 10.2 9 12 3.2Z"/><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14Z"/></svg></span><span class="medstep-ai-thinking-label">يراجع سؤالك</span><span class="medstep-ai-thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span></div><div class="medstep-ai-search-controls"><input id="medstepAIQuestion" type="search" maxlength="6000" placeholder="اكتب ما تريده هنا" autocomplete="off" onfocus="this.closest('.medstep-ai-chat-panel')?.classList.add('has-input-focus')" oninput="this.closest('.medstep-ai-chat-panel')?.classList.add('has-input-focus');medStepAISyncSendButton()"><button type="submit" class="btn btn-primary medstep-ai-send-button" id="medstepAISearchButton" aria-label="إرسال" title="إرسال" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 3 10.8 13.2M21 3l-6.5 18-3.7-7.8L3 9.5 21 3Z"/></svg></button></div></form>
 
         </main>
+        <section id="nuwaMapPanel" class="nuwa-map-panel" aria-labelledby="nuwaMapTitle" hidden>
+          <div class="nuwa-map-shell">
+            <div class="nuwa-map-toolbar">
+              <div><p class="nuwa-map-caption" id="nuwaMapCaption">مثال تجريبي</p><h3 id="nuwaMapTitle">خريطة المفاهيم</h3></div>
+              <button id="nuwaMapClose" class="btn btn-ghost" type="button">رجوع للمحادثة</button>
+            </div>
+            <details id="nuwaMapBuilder" class="nuwa-map-builder">
+              <summary>أنشئ خريطة جديدة</summary>
+              <form id="nuwaMapForm">
+                <label for="nuwaMapSource">المصدر</label>
+                <select id="nuwaMapSource"></select>
+                <div id="nuwaMapPageField" hidden>
+                  <label for="nuwaMapPages">الصفحات (اختياري)</label>
+                  <input id="nuwaMapPages" type="text" placeholder="مثال ٢–٧" maxlength="60">
+                </div>
+                <div id="nuwaMapTopicField">
+                  <label for="nuwaMapTopic">موضوع دراسي أو نص</label>
+                  <textarea id="nuwaMapTopic" rows="2" maxlength="6000" placeholder="مثال: العلاقات في النظام البيئي"></textarea>
+                </div>
+                <button id="nuwaMapGenerate" class="btn btn-primary" type="submit">إنشاء الخريطة</button>
+              </form>
+            </details>
+            <p id="nuwaMapStatus" class="nuwa-map-status" role="status"></p>
+            <div class="nuwa-map-trail">
+              <button id="nuwaMapBack" class="btn btn-ghost" type="button" hidden>→ رجوع للخريطة</button>
+              <span id="nuwaMapTrail">الجهاز التنفّسي</span>
+            </div>
+            <div id="nuwaMapGraph" class="nuwa-map-graph">
+              <h4 id="nuwaMapCenter" class="nuwa-map-center" tabindex="-1">الجهاز التنفّسي</h4>
+              <button type="button" data-map-node="0" class="nuwa-map-node" aria-pressed="false"></button>
+              <span data-map-wire="0" class="nuwa-map-wire" aria-hidden="true"></span>
+              <button type="button" data-map-node="1" class="nuwa-map-node" aria-pressed="false"></button>
+              <span data-map-wire="1" class="nuwa-map-wire" aria-hidden="true"></span>
+              <button type="button" data-map-node="2" class="nuwa-map-node" aria-pressed="false"></button>
+              <span data-map-wire="2" class="nuwa-map-wire" aria-hidden="true"></span>
+            </div>
+            <div id="nuwaMapPaging" class="nuwa-map-paging" hidden>
+              <button id="nuwaMapPrev" class="btn btn-ghost" type="button">الفروع السابقة</button>
+              <span id="nuwaMapPageCount" aria-live="polite"></span>
+              <button id="nuwaMapNext" class="btn btn-ghost" type="button">فروع أخرى</button>
+            </div>
+            <div class="nuwa-map-note" aria-live="polite">
+              <h4 id="nuwaMapNoteTitle"></h4>
+              <p id="nuwaMapNoteText"></p>
+              <details id="nuwaMapEvidence" hidden>
+                <summary id="nuwaMapEvidenceTitle"></summary>
+                <button id="nuwaMapOpenPdf" class="btn btn-ghost" type="button" hidden>فتح الصفحة في PDF</button>
+                <p id="nuwaMapEvidenceText"></p>
+              </details>
+            </div>
+          </div>
+        </section>
       </div>
     </section>
   </div>
@@ -45,7 +121,7 @@
     <section class="medstep-ai-page-info-dialog" role="dialog" aria-modal="true" aria-labelledby="medstepAIPageInfoTitle">
       <header class="medstep-ai-page-info-header">
         <div><span class="medstep-ai-page-info-eyebrow">MEDSTEP · معلومات الصفحة</span><h2 id="medstepAIPageInfoTitle">طريقة العمل</h2></div>
-        <button type="button" class="icon-btn" onclick="closeMedStepAIPageInfo()" aria-label="إغلاق نافذة طريقة العمل">✕</button>
+        <button type="button" class="icon-btn medstep-close" onclick="closeMedStepAIPageInfo()" aria-label="إغلاق نافذة طريقة العمل"></button>
       </header>
       <div id="medstepAIPageInfoContent" class="medstep-ai-page-info-content" tabindex="0"></div>
       <footer class="medstep-ai-page-info-footer"><button type="button" class="btn btn-primary" onclick="closeMedStepAIPageInfo()">فهمت</button></footer>
@@ -55,7 +131,7 @@
     <section class="pdf-extractor-dialog" role="dialog" aria-modal="true" aria-labelledby="pdfExtractorTitle">
       <header class="pdf-extractor-header">
         <h3 id="pdfExtractorTitle">📄 استخراج النصوص من PDF</h3>
-        <button type="button" class="icon-btn pdf-extractor-close" onclick="closePdfExtractor()" aria-label="إغلاق نافذة استخراج النصوص">✕</button>
+        <button type="button" class="icon-btn pdf-extractor-close medstep-close" onclick="closePdfExtractor()" aria-label="إغلاق نافذة استخراج النصوص"></button>
       </header>
           <div class="pdf-extractor-body">
       <div class="pdf-import-panel">
@@ -76,12 +152,14 @@
     <header class="card-panel top-header">
       <div class="brand-block">
         <div class="brand-title brand-wordmark">
-          <h1 class="medstep-name" aria-label="MedStep">Med<span>Step</span></h1>
+          <h1 class="medstep-wordmark" aria-label="MedStep">Med<span>Step</span></h1>
           <span class="brand-kicker">MEDICAL LEARNING</span>
         </div>
+        <!-- student-account-header -->
       </div>
 
       <div class="header-actions" aria-label="إجراءات سريعة">
+        <!-- student-library-header -->
         <button type="button" id="mainNavigationToggle" class="icon-btn main-navigation-toggle top-header-action" onclick="toggleMainNavigation()" title="قائمة التنقل" aria-label="قائمة التنقل" aria-controls="mainNavigation" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>القائمة</span>
         </button>
@@ -91,15 +169,12 @@
         <button type="button" class="btn btn-review top-header-action" onclick="showAppView('home'); startReview()">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/></svg><span>مراجعة البطاقات</span>
         </button>
-        <button type="button" class="btn medstep-ai-launch-btn top-header-action" onclick="openMedStepAI()" aria-label="فتح المساعد نُوى" title="المساعد نُوى">
-          <img class="medstep-ai-launch-avatar" src="assets/medstep-ai-avatar.webp?v=20261208-avatar-real1" alt="" aria-hidden="true"><span>نُوى</span>
-        </button>
       </div>
     </header>
     <div class="workspace-layout">
       <div class="main-navigation-backdrop" id="mainNavigationBackdrop" onclick="toggleMainNavigation(false)" aria-hidden="true"></div>
       <nav class="main-navigation" id="mainNavigation" aria-label="التنقل الرئيسي">
-        <div class="main-navigation-heading"><span>مساحة الدراسة</span><button type="button" class="main-navigation-close" onclick="toggleMainNavigation(false)" aria-label="إغلاق القائمة">×</button></div>
+        <div class="main-navigation-heading"><span>المزيد</span><button type="button" class="main-navigation-close medstep-close" onclick="toggleMainNavigation(false)" aria-label="إغلاق القائمة"></button></div>
         <button type="button" class="main-nav-btn active" data-view="home" onclick="showAppView('home');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button>
         <button type="button" class="main-nav-btn" data-view="stats" onclick="showAppView('stats');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>الإحصائيات</span></button>
         <button type="button" class="main-nav-btn" data-view="lectures" onclick="showAppView('lectures');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg><span>المحاضرات</span></button>
@@ -108,10 +183,13 @@
         <button type="button" class="main-nav-btn" data-view="focus" onclick="showAppView('focus');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M12 2v3"/></svg><span>التركيز</span></button>
         <button type="button" class="main-nav-btn" data-view="planner" onclick="showAppView('planner');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>مخطط الدراسة</span></button>
         <button type="button" class="main-nav-btn" data-view="translator" onclick="showAppView('translator');toggleMainNavigation(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 6 8"/><path d="m4 14 6-8 2-2"/><path d="M2 5h12"/><path d="M12 19h10"/><path d="m16 5 5 14"/></svg><span>المترجم الطبي</span></button>
+        <!-- mobile-library-link -->
+        <button type="button" class="main-nav-btn" id="mainNavigationMore" onclick="toggleMainNavigation()" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>المزيد</span></button>
         <div class="main-navigation-spacer"></div>
         
       </nav>
       <main class="workspace-main">
+        <button type="button" id="lecturePreparationIndicator" class="lecture-preparation-indicator" onclick="showAppView('lectures')" hidden></button>
         <div id="homeView" class="app-view active home-minimal">
           <section class="home-minimal-welcome" aria-label="الترحيب">
             <h2>أهلاً بك في MedStep</h2>
@@ -238,45 +316,33 @@
 <div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"></path><path d="M5 9v11h14V9"></path><path d="M9 20v-6h6v6"></path></svg><span>الرئيسية</span></button></div>
 
           <section class="card-panel">
-            <div class="section-head"><div><h2>مكتبة المحاضرات</h2><p class="stats-subtitle">أضف محاضراتك ونظّمها وافتح تفاصيل كل محاضرة.</p></div></div>
+            <div class="section-head"><div><h2>مكتبة المحاضرات</h2><p class="stats-subtitle">أضف محاضراتك ونظّمها وافتح تفاصيل كل محاضرة.</p></div><button type="button" class="btn btn-ghost" data-manage-subjects>إدارة المواد</button></div>
             
       <label for="lectureFileInput" class="upload-dropzone">
         <span class="upload-dropzone-icon" aria-hidden="true">+</span><span>إضافة ملف للمادة</span>
         <input type="file" id="lectureFileInput" multiple onchange="handleLectureUpload(event)" hidden />
       </label>
-      <p id="lectureStorageInfo" class="lecture-storage-info" role="status" aria-live="polite">جارٍ فحص مساحة التخزين…</p>
+      <p id="lectureStorageInfo" class="lecture-storage-info" role="status"></p>
 
       <div class="lecture-library-tools">
         <div class="field-group">
           <label for="lectureSubjectInput">المادة</label>
           <div class="lecture-subject-edit-row">
-            <button type="button" id="lectureSubjectPickerButton" class="lecture-picker-trigger" onclick="openLectureSubjectPicker('lectureSubjectInput')" aria-haspopup="dialog" aria-controls="lectureSubjectPickerModal"><span data-picker-value>اختر المادة</span><span class="lecture-picker-chevron" aria-hidden="true">⌄</span></button>
+            <button type="button" id="lectureSubjectPickerButton" class="lecture-picker-trigger" onclick="openLectureSubjectPicker('lectureSubjectInput')" aria-haspopup="dialog" aria-controls="lectureSubjectPickerModal"><span data-picker-value>اختر المادة</span><span class="medstep-chevron lecture-picker-chevron" aria-hidden="true"></span></button>
             <select id="lectureSubjectInput" aria-label="اختيار مادة المحاضرة" hidden></select>
-            <div class="subject-action-buttons">
-              <button type="button" class="btn-small-ghost subject-icon-action" onclick="addLectureSubject()" aria-label="إضافة مادة" title="إضافة مادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-              <button type="button" class="btn-small-ghost subject-icon-action" onclick="renameLectureSubject()" aria-label="تعديل اسم المادة" title="تعديل اسم المادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z"/></svg></button>
-            </div>
+
           </div>
+        </div>
+        <div class="field-group">
+          <label for="lectureFilterPickerButton">عرض مادة محددة</label>
+          <button type="button" id="lectureFilterPickerButton" class="lecture-picker-trigger" onclick="openLectureSubjectPicker('lectureFilterSelect')" aria-haspopup="dialog" aria-controls="lectureSubjectPickerModal"><span data-picker-value>كل المواد</span><span class="medstep-chevron lecture-picker-chevron" aria-hidden="true"></span></button>
+          <select id="lectureFilterSelect" onchange="renderLectures()" hidden>
+            <option value="الكل">كل المواد</option>
+          </select>
         </div>
         <div class="field-group">
           <label for="lectureSearchInput">البحث في المحاضرات</label>
           <input type="search" id="lectureSearchInput" class="search-input" placeholder="ابحث باسم المحاضرة..." oninput="renderLectures()" />
-        </div>
-        <div class="field-group">
-          <label for="lectureFilterPickerButton">عرض مادة محددة</label>
-          <button type="button" id="lectureFilterPickerButton" class="lecture-picker-trigger" onclick="openLectureSubjectPicker('lectureFilterSelect')" aria-haspopup="dialog" aria-controls="lectureSubjectPickerModal"><span data-picker-value>كل المواد</span><span class="lecture-picker-chevron" aria-hidden="true">⌄</span></button>
-          <select id="lectureFilterSelect" onchange="renderLectures()" hidden>
-            <option value="الكل">كل المواد</option>
-            <option value="تشريح 1">تشريح 1</option>
-            <option value="تشريح 2">تشريح 2</option>
-            <option value="فيزيولوجيا">فيزيولوجيا</option>
-            <option value="نسج">نسج</option>
-            <option value="كيمياء حيوية">كيمياء حيوية</option>
-            <option value="باثولوجيا">باثولوجيا</option>
-            <option value="فارماكولوجيا">فارماكولوجيا</option>
-            <option value="عام">عام</option>
-            <option value="غير مصنف">غير مصنف</option>
-          </select>
         </div>
       </div>
 
@@ -286,7 +352,7 @@
         <div class="lecture-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="lectureSubjectPickerTitle">
           <div class="lecture-picker-heading">
             <h3 id="lectureSubjectPickerTitle">اختيار المادة</h3>
-            <button type="button" class="lecture-picker-close" aria-label="إغلاق" onclick="closeLectureSubjectPicker()">×</button>
+            <button type="button" class="lecture-picker-close medstep-close" aria-label="إغلاق" onclick="closeLectureSubjectPicker()"></button>
           </div>
           <div id="lectureSubjectPickerOptions" class="lecture-picker-options"></div>
         </div>
@@ -366,7 +432,7 @@
   <section class="card-panel card-add-dialog" role="dialog" aria-modal="false" aria-labelledby="cardAddTitle">
     <div class="card-add-heading">
       <div><h2 id="cardAddTitle">إضافة بطاقة جديدة</h2><p>أدخل السؤال والجواب، والتصنيف اختياري.</p></div>
-      <button type="button" class="card-add-close" onclick="closeCardAddModal()" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button>
+      <button type="button" class="card-add-close medstep-close" onclick="closeCardAddModal()" aria-label="إغلاق"></button>
     </div>
 
     <div class="field-group card-content-field">
@@ -383,18 +449,15 @@
       <div class="field-group">
         <label for="subject">المادة</label>
         <div class="subject-edit-row card-subject-edit-row">
-          <button type="button" id="cardSubjectPickerButton" class="lecture-picker-trigger card-picker-trigger" onclick="openCardPicker('subject')" aria-haspopup="dialog" aria-controls="cardSubjectPickerModal"><span data-picker-value>اختر المادة</span><span class="lecture-picker-chevron" aria-hidden="true">⌄</span></button>
+          <button type="button" id="cardSubjectPickerButton" class="lecture-picker-trigger card-picker-trigger" onclick="openCardPicker('subject')" aria-haspopup="dialog" aria-controls="cardSubjectPickerModal"><span data-picker-value>اختر المادة</span><span class="medstep-chevron lecture-picker-chevron" aria-hidden="true"></span></button>
           <select id="subject" onchange="renderCardLectureOptions()" hidden></select>
-          <div class="subject-action-buttons">
-            <button type="button" class="btn-small-ghost" onclick="addSubjectFromSelect('subject')" title="إضافة مادة" aria-label="إضافة مادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-            <button type="button" class="btn-small-ghost" onclick="renameSelectedSubject()" title="تعديل اسم المادة" aria-label="تعديل اسم المادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-.8 4.8L8 20l11-11a2.1 2.1 0 0 0-3-3Z"/><path d="m14.5 7.5 3 3"/></svg></button>
-          </div>
+          <button type="button" class="btn-small-ghost" data-manage-subjects>إدارة المواد</button>
         </div>
       </div>
 
       <div class="field-group card-lecture-field">
         <label for="cardLecture">المحاضرة <span class="optional-field-label">اختياري</span></label>
-        <button type="button" id="cardLecturePickerButton" class="lecture-picker-trigger card-picker-trigger" onclick="openCardPicker('cardLecture')" aria-haspopup="dialog" aria-controls="cardSubjectPickerModal"><span data-picker-value>بدون ربط بمحاضرة</span><span class="lecture-picker-chevron" aria-hidden="true">⌄</span></button>
+        <button type="button" id="cardLecturePickerButton" class="lecture-picker-trigger card-picker-trigger" onclick="openCardPicker('cardLecture')" aria-haspopup="dialog" aria-controls="cardSubjectPickerModal"><span data-picker-value>بدون ربط بمحاضرة</span><span class="medstep-chevron lecture-picker-chevron" aria-hidden="true"></span></button>
         <select id="cardLecture" aria-describedby="cardLectureHint" onchange="syncCardSubjectWithLecture()" hidden>
           <option value="">بدون ربط بمحاضرة</option>
         </select>
@@ -425,7 +488,7 @@
       <div class="lecture-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="cardPickerTitle">
         <div class="lecture-picker-heading">
           <h3 id="cardPickerTitle">اختيار المادة</h3>
-          <button type="button" class="lecture-picker-close" aria-label="إغلاق" onclick="closeCardPicker()">×</button>
+          <button type="button" class="lecture-picker-close medstep-close" aria-label="إغلاق" onclick="closeCardPicker()"></button>
         </div>
         <div id="cardPickerOptions" class="lecture-picker-options"></div>
       </div>
@@ -445,12 +508,12 @@
       <div class="quiz-editor-top"><button type="button" class="quiz-back-button" onclick="showQuizLanding()">← الاختبارات</button><span class="quiz-type-badge">اختبار ذكي</span></div><div class="section-head"><div><h2>إنشاء اختبار من محاضرة</h2><p class="stats-subtitle">اختر المحاضرة وحدد إعدادات الاختبار.</p></div></div>
       <div class="quiz-setup-grid">
         <div class="field-group"><label for="quizLectureSelect">المحاضرة</label><select id="quizLectureSelect" onchange="updateQuizSetupSummary()"><option value="">اختر محاضرة</option></select></div>
-        <div class="field-group"><label for="quizQuestionCount">عدد الأسئلة</label><select id="quizQuestionCount" onchange="updateQuizSetupSummary()"><option value="5">5 أسئلة</option><option value="10">10 أسئلة</option><option value="15">15 سؤالاً</option></select></div>
+        <div class="field-group"><label for="quizQuestionCount">عدد الأسئلة</label><select id="quizQuestionCount" onchange="updateQuizSetupSummary()"><option value="5">5 أسئلة</option><option value="10">10 أسئلة</option><option value="15">15 سؤالاً</option><option value="20">20 سؤالًا</option><option value="25">25 سؤالًا</option><option value="30">30 سؤالًا</option></select></div>
         <div class="field-group"><label for="quizDifficulty">الصعوبة</label><select id="quizDifficulty"><option value="سهل">سهل</option><option value="متوسط" selected>متوسط</option><option value="صعب">صعب</option></select></div>
       </div>
       <div class="field-group quiz-mode-picker"><label for="quizRunMode">نمط أداء الاختبار</label><select id="quizRunMode"><option value="training">تدريبي — إظهار صحة الإجابة بعد كل سؤال</option><option value="exam">امتحاني — إظهار النتيجة بعد النهاية فقط</option></select></div>
       <div id="quizSetupSummary" class="quiz-setup-summary" aria-live="polite">اختر محاضرة للبدء.</div>
-      <div class="quiz-setup-note"><strong>ملاحظة:</strong> يدعم حالياً ملفات PDF ذات النص القابل للاستخراج. ملفات PDF المصوّرة بالكامل تحتاج OCR غير متاح بعد.</div>
+      <div class="quiz-setup-note">تُقرأ الصفحات المصوّرة تلقائيًا بتقنية OCR. <label class="quiz-ocr-option"><input type="checkbox" id="quizRefreshOcr"> إعادة قراءة الصفحات المصوّرة</label></div>
       <div class="quiz-setup-actions"><button type="button" class="btn" onclick="saveQuizSettings()">حفظ الإعدادات</button><button type="button" id="quizGenerateBtn" class="btn btn-primary" onclick="generateSmartQuiz()">🧠 توليد أسئلة من المحاضرة</button></div>
       <p id="quizSettingsStatus" class="quiz-settings-status" aria-live="polite"></p>
       <div id="quizGeneratedQuestions" class="quiz-generated-questions" aria-live="polite" hidden></div>
@@ -465,7 +528,7 @@
       </div>
       <div class="quiz-setup-grid manual-quiz-details-grid">
         <div class="field-group"><label for="manualQuizTitle">اسم الاختبار</label><input id="manualQuizTitle" placeholder="مثال: اختبار محاضرة الخلية"></div>
-        <div class="field-group"><label for="manualQuizSubject">المادة</label><div class="subject-edit-row quiz-subject-edit-row"><select id="manualQuizSubject" onchange="syncManualQuizLectureSubject()"></select><div class="subject-action-buttons"><button type="button" class="btn-small-ghost subject-icon-action" onclick="addSubjectFromSelect('manualQuizSubject')" aria-label="إضافة مادة" title="إضافة مادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="btn-small-ghost subject-icon-action" onclick="renameManualQuizSubject()" aria-label="تعديل اسم المادة" title="تعديل اسم المادة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z"/></svg></button></div></div></div>
+        <div class="field-group"><label for="manualQuizSubject">المادة</label><div class="subject-edit-row quiz-subject-edit-row"><select id="manualQuizSubject" onchange="syncManualQuizLectureSubject()"></select><button type="button" class="btn-small-ghost" data-manage-subjects>إدارة المواد</button></div></div>
         <div class="field-group"><label for="manualQuizLecture">المحاضرة <span class="optional-field-label">اختياري</span></label><select id="manualQuizLecture" onchange="syncManualQuizSubjectFromLecture()"><option value="">بدون ربط بمحاضرة</option></select></div>
       </div>
       <div class="manual-quiz-action-row">
@@ -474,7 +537,7 @@
       </div>
       <section id="manualQuestionModal" class="manual-question-modal" hidden aria-hidden="true">
         <div class="manual-question-dialog" role="dialog" aria-modal="true" aria-labelledby="manualQuestionModalTitle">
-          <div class="manual-question-modal-head"><div><h3 id="manualQuestionModalTitle">إضافة سؤال جديد</h3><p>أدخل السؤال والخيارات ثم حدّد الإجابة الصحيحة.</p></div><button type="button" class="manual-question-close" onclick="closeManualQuestionModal()" aria-label="إغلاق">×</button></div>
+          <div class="manual-question-modal-head"><div><h3 id="manualQuestionModalTitle">إضافة سؤال جديد</h3><p>أدخل السؤال والخيارات ثم حدّد الإجابة الصحيحة.</p></div><button type="button" class="manual-question-close medstep-close" onclick="closeManualQuestionModal()" aria-label="إغلاق"></button></div>
           <div class="manual-question-editor">
             <h3 id="manualQuestionEditorTitle">السؤال الأول</h3>
             <div class="field-group"><label for="manualQuestionText">نص السؤال</label><textarea id="manualQuestionText" rows="3" placeholder="اكتب السؤال هنا..."></textarea></div>
@@ -507,23 +570,20 @@
             <button type="button" class="focus-icon-button" data-focus-action="toggle-settings" aria-label="إعدادات المؤقت" title="إعدادات المؤقت"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.8 0l-.2.1-3.6-1.2v-.2a1.7 1.7 0 0 0-1-1.5l-.2-.1-3.6 1.2-.1-.2a1.7 1.7 0 0 0-1.5-.9h-.2l-1.8-3.1.2-.1a1.7 1.7 0 0 0 .8-1.5v-.2l-2.4-2.9.1-.2a1.7 1.7 0 0 0 0-1.8l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.8 0l.2-.1 3.6 1.2v.2a1.7 1.7 0 0 0 1 1.5l.2.1 3.6-1.2.1.2a1.7 1.7 0 0 0 1.5.9h.2l1.8 3.1-.2.1a1.7 1.7 0 0 0-.8 1.5v.2l2.4 2.9-.1.2a1.7 1.7 0 0 0 0 1.8l.1.2Z"/></svg></button>
           </header>
           <div class="focus-timer-layout">
-            <section class="focus-clock-card" aria-live="polite">
+            <section class="focus-clock-card" aria-label="مؤقت الجلسة">
               <div class="focus-clock-frame">
-                <svg class="focus-perimeter-svg" viewBox="0 0 540 154" preserveAspectRatio="none" aria-hidden="true">
-                  <rect class="focus-perimeter-track" x="2" y="2" width="536" height="150" rx="17" pathLength="100"/>
-                  <rect id="focusPerimeterProgress" class="focus-perimeter-progress" x="2" y="2" width="536" height="150" rx="17" pathLength="100"/>
-                </svg>
-                <div class="focus-clock-meta"><span id="focusPhaseLabel">وقت التركيز</span><span id="focusCycleLabel">الجلسة 1</span></div>
+                <span id="focusPhaseLabel">وقت التركيز</span>
                 <div id="focusClockDisplay" class="focus-clock-display" role="timer" aria-label="25:00"></div>
+                <span id="focusCycleLabel">الجلسة 1</span>
+                <div class="focus-progress-track" aria-hidden="true"><span id="focusProgressBar"></span></div>
+              </div>
+              <div class="focus-main-controls">
+                <button type="button" class="focus-primary-button" data-focus-action="start" title="ابدأ التركيز" aria-label="ابدأ التركيز"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></button>
+                <button type="button" class="focus-secondary-button focus-reset-button" data-focus-action="reset" title="إعادة ضبط" aria-label="إعادة ضبط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+                <button type="button" class="focus-end-button" data-focus-action="finish" title="إنهاء الجلسة" aria-label="إنهاء الجلسة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
               </div>
             </section>
-            <div class="focus-main-controls">
-              <button type="button" class="focus-primary-button" data-focus-action="start" title="ابدأ التركيز" aria-label="ابدأ التركيز"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></button>
-              <button type="button" class="focus-secondary-button focus-reset-button" data-focus-action="reset" title="إعادة ضبط" aria-label="إعادة ضبط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
-              <button type="button" class="focus-end-button" data-focus-action="finish" title="إنهاء الجلسة" aria-label="إنهاء الجلسة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
-            </div>
-            <div class="focus-progress-track" aria-hidden="true"><span id="focusProgressBar"></span></div>
-            <div id="focusStatusText" class="focus-status-text">جاهز لبدء جلسة جديدة</div>
+            <div id="focusStatusText" class="focus-status-text" role="status">جاهز لبدء جلسة جديدة</div>
             <div id="focusTransitionActions" class="focus-transition-actions" hidden></div>
           </div>
           <section class="focus-stats-grid" aria-label="إحصائيات التركيز">
@@ -533,8 +593,9 @@
           <details id="focusSettingsPanel" class="focus-settings-panel">
             <summary>إعدادات الجلسات والتنبيهات</summary>
             <div class="focus-settings-grid">
-              <label class="focus-link-setting">المادة (اختياري)<button type="button" id="focusSubjectPickerButton" class="focus-picker-trigger" data-focus-picker="subject">بدون تحديد مادة</button><select id="focusSubjectSelect" hidden><option value="">بدون تحديد مادة</option></select></label>
-              <label class="focus-link-setting">المحاضرة (اختياري)<button type="button" id="focusLecturePickerButton" class="focus-picker-trigger" data-focus-picker="lecture">بدون ربط بمحاضرة</button><select id="focusLectureSelect" hidden><option value="">بدون ربط بمحاضرة</option></select></label>
+              <label class="focus-link-setting">المادة (اختياري)<button type="button" id="focusSubjectPickerButton" class="focus-picker-trigger" aria-haspopup="dialog" aria-expanded="false" data-focus-picker="subject">بدون تحديد مادة</button><select id="focusSubjectSelect" hidden><option value="">بدون تحديد مادة</option></select></label>
+              <button type="button" class="btn-small-ghost" data-manage-subjects>إدارة المواد</button>
+              <label class="focus-link-setting">المحاضرة (اختياري)<button type="button" id="focusLecturePickerButton" class="focus-picker-trigger" aria-haspopup="dialog" aria-expanded="false" data-focus-picker="lecture">بدون ربط بمحاضرة</button><select id="focusLectureSelect" hidden><option value="">بدون ربط بمحاضرة</option></select></label>
               <label>مدة التركيز (دقيقة)<input id="focusSettingDuration" type="number" min="1" max="300" step="1"></label>
               <label>الاستراحة القصيرة<input id="focusSettingShortBreak" type="number" min="1" max="90" step="1"></label>
               <label>الاستراحة الطويلة<input id="focusSettingLongBreak" type="number" min="1" max="180" step="1"></label>
@@ -564,8 +625,8 @@
         <label><input type="radio" name="smartPlanType" value="exam"><span><b>خطة لامتحان</b><small>الاستعداد لموعد امتحان</small></span></label>
       </div>
       <div class="smart-plan-form-grid">
-        <label class="smart-plan-field"><span>اسم الخطة</span><input id="smartPlanTitle" maxlength="90" required placeholder="مثال: خطة دراسة التشريح"></label>
-        <label class="smart-plan-field"><span>المادة</span><input id="smartPlanSubject" maxlength="60" list="smartPlanSubjects" required placeholder="اختر أو اكتب اسم المادة"><datalist id="smartPlanSubjects"></datalist></label>
+        <label class="smart-plan-field"><span>اسم الخطة</span><input id="smartPlanTitle" maxlength="90" required placeholder="اسم الخطة"></label>
+        <div class="smart-plan-field"><label for="smartPlanSubject">المادة</label><div class="subject-entry-row"><input id="smartPlanSubject" maxlength="60" list="smartPlanSubjects" required placeholder="اختر أو اكتب اسم المادة"><button type="button" class="btn-small-ghost" data-manage-subjects>إدارة المواد</button></div><datalist id="smartPlanSubjects"></datalist></div>
         <label class="smart-plan-field smart-plan-exam-date" hidden><span>موعد الامتحان</span><input id="smartPlanExamDate" type="date"></label>
         <label class="smart-plan-field"><span>أهمية الخطة</span><select id="smartPlanPriority"><option value="2">متوسطة</option><option value="3">مرتفعة</option><option value="1">عادية</option></select></label>
       </div>
@@ -591,123 +652,164 @@
         <section id="settingsView" class="app-view medstep-settings-view" aria-labelledby="settingsPageTitle">
           <header class="settings-page-heading">
             <div class="settings-page-title-copy">
-              <span class="settings-eyebrow">MEDSTEP · PERSONALIZE</span>
               <h2 id="settingsPageTitle">الإعدادات</h2>
-              <p>كل ما تحتاجه لتخصيص MedStep في مكان واحد.</p>
+              <p>اختر القسم الذي تريد تعديله.</p>
             </div>
             <button type="button" class="settings-home-return" onclick="showAppView('home')"><span aria-hidden="true">⌂</span> الرئيسية</button>
           </header>
           <div class="settings-content-stack">
-          <details class="settings-section-card planner-settings-accordion"><summary class="planner-settings-summary"><strong>إعدادات التخطيط الذكي</strong><span>القيم الافتراضية والنسخ الاحتياطي</span></summary><section id="smartPlannerSettings" class="spsettings-panel" aria-labelledby="smartPlannerSettingsTitle"></section></details>
-          <details class="settings-section-card planner-reminders-accordion"><summary class="planner-settings-summary"><strong>تذكيرات خطة الدراسة</strong><span>المواعيد والتنبيهات والمراجعات</span></summary><div id="smartPlannerReminderSettings"></div></details>
-          <section class="settings-section-card" aria-labelledby="settingsAppearanceTitle">
-            <div class="settings-section-heading">
-              <span class="settings-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.5-3.3 1.7 1.7 0 0 1 1.3-2.8H18a3 3 0 0 0 3-3c0-5-4-8.9-9-8.9Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="11" cy="6.8" r="1"/><circle cx="16" cy="8" r="1"/></svg></span>
-              <div><h3 id="settingsAppearanceTitle">المظهر والألوان</h3><p>اختر الهوية اللونية التي تفضّلها، ويمكنك تغييرها في أي وقت.</p></div>
-            </div>
-            <div class="settings-control-row">
-              <div><strong>هوية MedStep</strong><small>ثلاث هويات مستقلة بألوان متناسقة.</small></div>
-              <label class="settings-select-wrap" for="paletteSelect"><span class="sr-only">اختيار الهوية اللونية</span><select id="paletteSelect" aria-label="اختيار الهوية اللونية" onchange="setMedStepPalette(this.value)"><option value="violet">فحمي وزهري</option><option value="vibrant">عاجي وبرتقالي</option><option value="bold">الكحلي النيون</option></select></label>
-            </div>
-            <div class="settings-control-row">
-              <div><strong>الوضع الفاتح والداكن</strong><small>بدّل بين الوضعين حسب راحتك.</small></div>
-              <button type="button" id="themeToggleBtn" class="settings-theme-button" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع"><span class="settings-theme-icon" aria-hidden="true">◐</span><span class="settings-theme-label">تبديل المظهر</span></button>
-            </div>
-          </section>
-          <section class="settings-section-card" aria-labelledby="settingsReadingTitle">
-            <div class="settings-section-heading">
-              <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 19 6-14 6 14"/><path d="M6 15h8"/><path d="M16 11h5"/><path d="M18.5 8.5v9"/></svg></span>
-              <div><h3 id="settingsReadingTitle">الخطوط والقراءة</h3><p>اضبط حجم النص وتباعده لتكون القراءة أريح.</p></div>
-            </div>
-            <div class="settings-control-row">
-              <div><strong>نوع الخط</strong><small>اختر الخط الأنسب للقراءة.</small></div>
-              <label class="settings-select-wrap"><span class="sr-only">نوع الخط</span><select id="settingsFontFamily" onchange="saveMedStepPreferences()"><option value="cairo">Cairo</option><option value="system">خط الجهاز</option><option value="arial">Arial</option></select></label>
-            </div>
-            <div class="settings-control-row">
-              <div><strong>حجم النص</strong><small>يمكنك تكبير النص أو تصغيره.</small></div>
-              <label class="settings-select-wrap"><span class="sr-only">حجم النص</span><select id="settingsFontSize" onchange="saveMedStepPreferences()"><option value="14">صغير</option><option value="15">متوسط</option><option value="16">مريح</option><option value="18">كبير</option><option value="20">كبير جداً</option></select></label>
-            </div>
-            <div class="settings-control-row">
-              <div><strong>تباعد الأسطر</strong><small>زيادة التباعد تساعد على متابعة الفقرات.</small></div>
-              <label class="settings-select-wrap"><span class="sr-only">تباعد الأسطر</span><select id="settingsLineHeight" onchange="saveMedStepPreferences()"><option value="1.5">متقارب</option><option value="1.7">متوسط</option><option value="1.9">واسع</option><option value="2.1">واسع جداً</option></select></label>
-            </div>
-            <p class="settings-preview" id="settingsReadingPreview">هذا مثال لمعاينة شكل النص بعد تطبيق إعدادات القراءة.</p>
-          </section>
-          <section class="settings-section-card" aria-labelledby="settingsInterfaceTitle">
-            <div class="settings-section-heading">
-              <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"/><path d="m19 14 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z"/></svg></span>
-              <div><h3 id="settingsInterfaceTitle">تخصيص الواجهة</h3><p>تحكّم بمساحة العرض دون التأثير على أي ميزة.</p></div>
-            </div>
-            <div class="settings-control-row">
-              <div><strong>واجهة أكثر اختصاراً</strong><small>تقليل المسافات بين البطاقات والعناصر.</small></div>
-              <label class="settings-switch"><input id="settingsCompactMode" type="checkbox" onchange="saveMedStepPreferences()"><span>تفعيل</span></label>
-            </div>
-          </section>
-          <section class="settings-section-card" aria-labelledby="settingsStudyTitle">
-            <div class="settings-section-heading">
-              <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-              <div><h3 id="settingsStudyTitle">تفضيلات الدراسة</h3><p>حدد مدة جلسة التركيز الافتراضية للمؤقت.</p></div>
-            </div>
-            <div class="settings-control-row">
-              <div><strong>مدة جلسة التركيز</strong><small>تُطبّق على الجلسة التالية عند عدم تشغيل المؤقت.</small></div>
-              <label class="settings-select-wrap"><span class="sr-only">مدة جلسة التركيز</span><select id="settingsFocusDuration" onchange="saveMedStepPreferences()"><option value="15">15 دقيقة</option><option value="25">25 دقيقة</option><option value="40">40 دقيقة</option><option value="50">50 دقيقة</option></select></label>
-            </div>
-          </section>
-          <section class="settings-section-card" aria-labelledby="settingsNotificationsTitle">
-            <div class="settings-section-heading">
-              <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a3 3 0 0 0-6 0v8a3 3 0 0 0 6 0V8Z"/><path d="M12 12a3 3 0 0 0-6 0v4a3 3 0 0 0 6 0"/><path d="M12 20v2"/></svg></span>
-              <div><h3 id="settingsNotificationsTitle">التنبيهات</h3><p>تحكّم بإذن إشعارات المتصفح من MedStep.</p></div>
-            </div>
-            <div class="settings-control-row">
-              <div><strong>السماح بإشعارات المتصفح</strong><small id="settingsNotificationStatus">لن يطلب الموقع الإذن إلا عند تفعيلك لهذا الخيار.</small></div>
-              <label class="settings-switch"><input id="settingsNotifications" type="checkbox" onchange="setMedStepNotifications(this.checked)"><span>السماح</span></label>
-            </div>
-            <div class="settings-control-row">
-              <div><strong>اختبار الإشعار</strong><small>إشعار تجريبي للتأكد من عمل الإذن؛ لا توجد تذكيرات تلقائية حالياً.</small></div>
-              <button type="button" class="settings-theme-button" onclick="sendMedStepTestNotification()">إرسال إشعار تجريبي</button>
-            </div>
-          </section>
-          <section class="settings-section-card" aria-labelledby="settingsDataTitle">
-            <div class="settings-section-heading">
-              <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg></span>
-              <div><h3 id="settingsDataTitle">البيانات والنسخ الاحتياطي</h3><p>احمِ محاضراتك وبطاقاتك وسجل تقدمك الدراسي.</p></div>
-            </div>
-            <div class="settings-backup-actions">
-              <button type="button" class="btn btn-primary" id="medstepBackupExport" onclick="exportFullMedStepBackup()">تنزيل نسخة احتياطية كاملة</button>
-              <button type="button" class="btn btn-ghost medstep-restore-label" id="medstepBackupChoose" onclick="document.getElementById('medstepBackupImport').click()">استعادة نسخة احتياطية</button>
-              <input type="file" id="medstepBackupImport" accept=".medstep,.json,application/json" onchange="importFullMedStepBackup(event)" hidden>
-            </div>
-            <p id="medstepBackupStatus" class="settings-help-text" aria-live="polite">ننصحك بتنزيل نسخة احتياطية بعد كل جلسة دراسة مهمة.</p>
-            <p class="settings-help-text">تتضمن النسخة ملفات المحاضرات الأصلية والبطاقات والملاحظات ومحادثات نُوى المحفوظة على هذا الجهاز. احفظها في مكان خاص.</p>
-          </section>
-          <section class="settings-section-card" aria-labelledby="settingsLectureThumbnailTitle">
-            <div class="settings-section-heading">
-              <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span>
-              <div><h3 id="settingsLectureThumbnailTitle">صور المحاضرات المصغّرة</h3><p>اختر صورة مستقلة لكل ملف محاضرة، ويمكنك تغييرها أو إزالتها متى شئت.</p></div>
-            </div>
-            <div class="settings-control-row settings-lecture-thumbnail-control">
-              <div class="settings-lecture-thumbnail-fields">
-                <label for="settingsLectureThumbnailSelect"><strong>المحاضرة</strong></label>
-                <select id="settingsLectureThumbnailSelect" onchange="updateLectureThumbnailPreview()"><option value="">اختر محاضرة</option></select>
-                <div class="settings-thumbnail-actions">
-                  <label class="btn btn-primary settings-thumbnail-upload">إضافة / تغيير الصورة<input id="settingsLectureThumbnailInput" type="file" accept="image/*" onchange="handleLectureThumbnailSelect(event)" hidden></label>
-                  <button type="button" id="settingsLectureThumbnailClear" class="btn btn-ghost" onclick="clearLectureThumbnail()" disabled>إلغاء الصورة</button>
-                </div>
+            <details class="settings-group" id="settingsGroup-appearance" name="medstep-settings">
+              <summary class="settings-group-summary">
+                <span><strong>المظهر والقراءة</strong><small>الثيم، الوضع الفاتح والداكن، وحجم الخط</small></span>
+                <span class="settings-group-chevron medstep-chevron" aria-hidden="true"></span>
+              </summary>
+              <div class="settings-group-body">
+                <section class="settings-section-card" aria-labelledby="settingsAppearanceTitle">
+                  <div class="settings-section-heading">
+                    <span class="settings-section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.5-3.3 1.7 1.7 0 0 1 1.3-2.8H18a3 3 0 0 0 3-3c0-5-4-8.9-9-8.9Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="11" cy="6.8" r="1"/><circle cx="16" cy="8" r="1"/></svg></span>
+                    <div><h3 id="settingsAppearanceTitle">المظهر والألوان</h3><p>اختر الهوية اللونية التي تفضّلها، ويمكنك تغييرها في أي وقت.</p></div>
+                  </div>
+                  <div class="settings-control-row">
+                    <div><strong>هوية MedStep</strong><small>ثلاث هويات مستقلة بألوان متناسقة.</small></div>
+                    <label class="settings-select-wrap" for="paletteSelect"><span class="sr-only">اختيار الهوية اللونية</span><select id="paletteSelect" aria-label="اختيار الهوية اللونية" onchange="setMedStepPalette(this.value)"><option value="violet">فحمي وزهري</option><option value="vibrant">عاجي وبرتقالي</option><option value="bold">الكحلي النيون</option></select></label>
+                  </div>
+                  <div class="settings-control-row">
+                    <div><strong>الوضع الفاتح والداكن</strong><small>بدّل بين الوضعين حسب راحتك.</small></div>
+                    <button type="button" id="themeToggleBtn" class="settings-theme-button" onclick="toggleDarkMode()" title="تبديل الوضع" aria-label="تبديل الوضع"><span class="settings-theme-icon" aria-hidden="true">◐</span><span class="settings-theme-label">تبديل المظهر</span></button>
+                  </div>
+                </section>
+                <section class="settings-section-card" aria-labelledby="settingsReadingTitle">
+                  <div class="settings-section-heading">
+                    <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 19 6-14 6 14"/><path d="M6 15h8"/><path d="M16 11h5"/><path d="M18.5 8.5v9"/></svg></span>
+                    <div><h3 id="settingsReadingTitle">الخطوط والقراءة</h3><p>اضبط حجم النص وتباعده لتكون القراءة أريح.</p></div>
+                  </div>
+                  <div class="settings-control-row">
+                    <div><strong>نوع الخط</strong><small>اختر الخط الأنسب للقراءة.</small></div>
+                    <label class="settings-select-wrap"><span class="sr-only">نوع الخط</span><select id="settingsFontFamily" onchange="saveMedStepPreferences()"><option value="cairo">Cairo</option><option value="system">خط الجهاز</option><option value="arial">Arial</option></select></label>
+                  </div>
+                  <div class="settings-control-row">
+                    <div><strong>حجم النص</strong><small>يمكنك تكبير النص أو تصغيره.</small></div>
+                    <label class="settings-select-wrap"><span class="sr-only">حجم النص</span><select id="settingsFontSize" onchange="saveMedStepPreferences()"><option value="14">صغير</option><option value="15">متوسط</option><option value="16">مريح</option><option value="18">كبير</option><option value="20">كبير جداً</option></select></label>
+                  </div>
+                  <div class="settings-control-row">
+                    <div><strong>تباعد الأسطر</strong><small>زيادة التباعد تساعد على متابعة الفقرات.</small></div>
+                    <label class="settings-select-wrap"><span class="sr-only">تباعد الأسطر</span><select id="settingsLineHeight" onchange="saveMedStepPreferences()"><option value="1.5">متقارب</option><option value="1.7">متوسط</option><option value="1.9">واسع</option><option value="2.1">واسع جداً</option></select></label>
+                  </div>
+                  <p class="settings-preview" id="settingsReadingPreview">هذا مثال لمعاينة شكل النص بعد تطبيق إعدادات القراءة.</p>
+                </section>
+                <section class="settings-section-card" aria-labelledby="settingsInterfaceTitle">
+                  <div class="settings-section-heading">
+                    <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"/><path d="m19 14 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z"/></svg></span>
+                    <div><h3 id="settingsInterfaceTitle">تخصيص الواجهة</h3><p>تحكّم بمساحة العرض دون التأثير على أي ميزة.</p></div>
+                  </div>
+                  <div class="settings-control-row">
+                    <div><strong>واجهة أكثر اختصاراً</strong><small>تقليل المسافات بين البطاقات والعناصر.</small></div>
+                    <label class="settings-switch"><input id="settingsCompactMode" type="checkbox" onchange="saveMedStepPreferences()"><span>تفعيل</span></label>
+                  </div>
+                </section>
               </div>
-              <div id="settingsLectureThumbnailPreviewWrap" class="settings-thumbnail-preview" hidden>
-                <img id="settingsLectureThumbnailPreview" alt="معاينة الصورة المصغّرة">
-                <small>معاينة الصورة الحالية</small>
+            </details>
+            <details class="settings-group" id="settingsGroup-study" name="medstep-settings">
+              <summary class="settings-group-summary">
+                <span><strong>الدراسة والتنبيهات</strong><small>التركيز، الخطة الدراسية والإشعارات</small></span>
+                <span class="settings-group-chevron medstep-chevron" aria-hidden="true"></span>
+              </summary>
+              <div class="settings-group-body">
+                <section class="settings-section-card" aria-labelledby="settingsStudyTitle">
+                  <div class="settings-section-heading">
+                    <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                    <div><h3 id="settingsStudyTitle">تفضيلات الدراسة</h3><p>حدد مدة جلسة التركيز الافتراضية للمؤقت.</p></div>
+                  </div>
+                  <div class="settings-control-row">
+                    <div><strong>مدة جلسة التركيز</strong><small>تُطبّق على الجلسة التالية عند عدم تشغيل المؤقت.</small></div>
+                    <label class="settings-select-wrap"><span class="sr-only">مدة جلسة التركيز</span><select id="settingsFocusDuration" onchange="saveMedStepPreferences()"><option value="15">15 دقيقة</option><option value="25">25 دقيقة</option><option value="40">40 دقيقة</option><option value="50">50 دقيقة</option></select></label>
+                  </div>
+                </section>
+                <details class="settings-section-card planner-settings-accordion"><summary class="planner-settings-summary"><strong>إعدادات التخطيط الذكي</strong><span>القيم الافتراضية والنسخ الاحتياطي</span></summary><section id="smartPlannerSettings" class="spsettings-panel" aria-labelledby="smartPlannerSettingsTitle"></section></details>
+                <details class="settings-section-card planner-reminders-accordion"><summary class="planner-settings-summary"><strong>تذكيرات خطة الدراسة</strong><span>المواعيد والتنبيهات والمراجعات</span></summary><div id="smartPlannerReminderSettings"></div></details>
+                <section class="settings-section-card" aria-labelledby="settingsNotificationsTitle">
+                  <div class="settings-section-heading">
+                    <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a3 3 0 0 0-6 0v8a3 3 0 0 0 6 0V8Z"/><path d="M12 12a3 3 0 0 0-6 0v4a3 3 0 0 0 6 0"/><path d="M12 20v2"/></svg></span>
+                    <div><h3 id="settingsNotificationsTitle">التنبيهات</h3><p>تحكّم بإذن إشعارات المتصفح من MedStep.</p></div>
+                  </div>
+                  <div class="settings-control-row">
+                    <div><strong>السماح بإشعارات المتصفح</strong><small id="settingsNotificationStatus">لن يطلب الموقع الإذن إلا عند تفعيلك لهذا الخيار.</small></div>
+                    <label class="settings-switch"><input id="settingsNotifications" type="checkbox" onchange="setMedStepNotifications(this.checked)"><span>السماح</span></label>
+                  </div>
+                  <div class="settings-control-row">
+                    <div><strong>اختبار الإشعار</strong><small>إشعار تجريبي للتأكد من عمل الإذن؛ لا توجد تذكيرات تلقائية حالياً.</small></div>
+                    <button type="button" class="settings-theme-button" onclick="sendMedStepTestNotification()">إرسال إشعار تجريبي</button>
+                  </div>
+                </section>
               </div>
-            </div>
-            <p class="settings-help-text">تُحفظ الصورة بحجم مصغّر على هذا الجهاز لتقليل مساحة التخزين.</p>
-          </section>
-          <section class="settings-section-card" aria-labelledby="settingsAboutTitle">
-            <div class="settings-section-heading">
-              <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
-              <div><h3 id="settingsAboutTitle">حول MedStep</h3><p>مساحة تساعدك على تنظيم المحاضرات والمراجعة والاختبارات وخطة الدراسة في مكان واحد.</p></div>
-            </div>
-            <p class="settings-help-text">تُحفظ تفضيلات المظهر والقراءة على هذا الجهاز، ويمكن تضمينها ضمن النسخة الاحتياطية الكاملة.</p>
-          </section>
+            </details>
+            <details class="settings-group" id="settingsGroup-data" name="medstep-settings">
+              <summary class="settings-group-summary">
+                <span><strong>البيانات والنسخ الاحتياطي</strong><small>حفظ بيانات الدراسة واستعادتها</small></span>
+                <span class="settings-group-chevron medstep-chevron" aria-hidden="true"></span>
+              </summary>
+              <div class="settings-group-body">
+                <section class="settings-section-card" aria-labelledby="settingsDataTitle">
+                  <div class="settings-section-heading">
+                    <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg></span>
+                    <div><h3 id="settingsDataTitle">نسخة هذا الجهاز</h3><p>احفظ بيانات دراستك أو استعدها من ملف سابق.</p></div>
+                  </div>
+                  <div class="settings-backup-actions">
+                    <button type="button" class="btn btn-primary" id="medstepBackupExport" onclick="exportFullMedStepBackup()">تنزيل نسخة احتياطية كاملة</button>
+                    <button type="button" class="btn btn-ghost medstep-restore-label" id="medstepBackupChoose" onclick="document.getElementById('medstepBackupImport').click()">استعادة نسخة احتياطية</button>
+                    <input type="file" id="medstepBackupImport" accept=".medstep,.json,application/json" onchange="importFullMedStepBackup(event)" hidden>
+                  </div>
+                  <p id="medstepBackupStatus" class="settings-help-text" aria-live="polite"></p>
+                  <p class="settings-help-text">تتضمن النسخة ملفات المحاضرات الأصلية والبطاقات والملاحظات ومحادثات نُوى المحفوظة على هذا الجهاز. احفظها في مكان خاص.</p>
+                </section>
+              </div>
+            </details>
+            <details class="settings-group" id="settingsGroup-device" name="medstep-settings">
+              <summary class="settings-group-summary">
+                <span><strong>إعدادات إضافية</strong><small>صور المحاضرات ومعلومات التطبيق</small></span>
+                <span class="settings-group-chevron medstep-chevron" aria-hidden="true"></span>
+              </summary>
+              <div class="settings-group-body">
+                <section class="settings-section-card" aria-labelledby="settingsLectureThumbnailTitle">
+                  <div class="settings-section-heading">
+                    <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span>
+                    <div><h3 id="settingsLectureThumbnailTitle">صور المحاضرات المصغّرة</h3><p>اختر صورة مستقلة لكل ملف محاضرة، ويمكنك تغييرها أو إزالتها متى شئت.</p></div>
+                  </div>
+                  <div class="settings-control-row settings-lecture-thumbnail-control">
+                    <div class="settings-lecture-thumbnail-fields">
+                      <label for="settingsLectureThumbnailSelect"><strong>المحاضرة</strong></label>
+                      <select id="settingsLectureThumbnailSelect" onchange="updateLectureThumbnailPreview()"><option value="">اختر محاضرة</option></select>
+                      <div class="settings-thumbnail-actions">
+                        <label class="btn btn-primary settings-thumbnail-upload">إضافة / تغيير الصورة<input id="settingsLectureThumbnailInput" type="file" accept="image/*" onchange="handleLectureThumbnailSelect(event)" hidden></label>
+                        <button type="button" id="settingsLectureThumbnailClear" class="btn btn-ghost" onclick="clearLectureThumbnail()" disabled>إلغاء الصورة</button>
+                      </div>
+                    </div>
+                    <div id="settingsLectureThumbnailPreviewWrap" class="settings-thumbnail-preview" hidden>
+                      <img id="settingsLectureThumbnailPreview" alt="معاينة الصورة المصغّرة">
+                      <small>معاينة الصورة الحالية</small>
+                    </div>
+                  </div>
+                  <p class="settings-help-text">تُحفظ الصورة بحجم مصغّر على هذا الجهاز لتقليل مساحة التخزين.</p>
+                </section>
+                <section class="settings-section-card" aria-labelledby="medstepInstallTitle">
+                  <div class="settings-control-row">
+                    <div>
+                      <h3 id="medstepInstallTitle">تطبيق MedStep</h3>
+                      <small id="medstepInstallHelp">من قائمة المتصفح (⋮)، اختر تثبيت التطبيق أو إضافته إلى الشاشة الرئيسية.</small>
+                      <small id="medstepInstallStatus" role="status"></small>
+                    </div>
+                    <button id="medstepInstallButton" type="button" class="btn btn-primary" hidden>تثبيت التطبيق</button>
+                  </div>
+                </section>
+                <section class="settings-section-card" aria-labelledby="settingsAboutTitle">
+                  <div class="settings-section-heading">
+                    <span class="settings-section-icon" aria-hidden="true"><svg class="lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
+                    <div><h3 id="settingsAboutTitle">حول MedStep</h3><p>مساحة تساعدك على تنظيم المحاضرات والمراجعة والاختبارات وخطة الدراسة في مكان واحد.</p></div>
+                  </div>
+                  <p class="settings-help-text">تُحفظ تفضيلات المظهر والقراءة على هذا الجهاز، ويمكن تضمينها ضمن النسخة الاحتياطية الكاملة.</p>
+                </section>
+              </div>
+            </details>
           </div>
         </section></main>
     </div></div>
@@ -717,7 +819,7 @@
     <section class="pdf-reader-shell" role="dialog" aria-modal="true" aria-labelledby="pdfReaderTitle">
       <header class="pdf-reader-header">
         <div class="pdf-reader-heading"><strong id="pdfReaderTitle">قارئ المحاضرات</strong><small id="pdfReaderStatus" aria-live="polite">جارٍ التحميل…</small></div>
-        <button type="button" class="icon-btn" onclick="closeLectureReader()" aria-label="إغلاق القارئ">✕</button>
+        <button type="button" class="icon-btn medstep-close" onclick="closeLectureReader()" aria-label="إغلاق القارئ"></button>
       </header>
       <div class="pdf-reader-toolbar">
         <div class="pdf-reader-tools" role="toolbar" aria-label="أدوات تدوين PDF">
@@ -839,28 +941,33 @@
   <dialog id="studySessionDialog" class="medstep-dialog study-session-dialog" aria-labelledby="studySessionTitle">
     <header class="study-session-header">
       <h2 id="studySessionTitle">جلسة الدراسة اليوم</h2>
-      <form method="dialog"><button class="btn btn-ghost" aria-label="إغلاق جلسة الدراسة">×</button></form>
+      <form method="dialog"><button class="btn btn-ghost medstep-close" aria-label="إغلاق جلسة الدراسة"></button></form>
     </header>
-    <ol id="studySessionTasks" class="study-session-tasks"></ol>
-    <footer class="study-session-footer">
-      <span id="studySessionEstimate"></span>
-      <button type="button" id="studySessionStart" class="btn btn-primary">ابدأ الجلسة</button>
-    </footer>
+    <div class="study-session-primary">
+      <button type="button" id="studySessionStart" class="btn btn-primary" aria-describedby="studySessionReason"></button>
+      <p id="studySessionReason"></p>
+    </div>
+    <section id="studySessionAlternatives" aria-labelledby="studySessionAlternativesTitle" hidden>
+      <h3 id="studySessionAlternativesTitle">خيارات أخرى</h3>
+      <ul id="studySessionTasks" class="study-session-tasks"></ul>
+    </section>
   </dialog>
-  <script src="app.js?v=backup-v2-1"></script>
-  <script src="medstep-ai-engine.js?v=backup-v2-1"></script>
-  <script src="medstep-backup.js?v=backup-v2-1"></script>
-  <script src="medstep-ai-layout-engine.js?v=20261204-05"></script>
-  <script src="smart-planner.js?v=20261205-schedule-fix1"></script>
-  <script src="smart-planner-workflow.js?v=20261205-focus1"></script>
-  <script src="medstep-focus-engine.js?v=20261205-focus14"></script>
+  <script src="/medstep-subjects.js"></script>
+  <script src="medstep-ai-lecture-view.js?v=20261216-relevant-figures"></script>
+  <script src="app.js?v=20261216-account-sync"></script>
+  <script src="medstep-ai-engine.js?v=20261216-lecture-updates"></script>
+  <script src="medstep-backup.js?v=study-reliability"></script>
+  <script src="medstep-ai-layout-engine.js?v=20261216-caption-positions"></script>
+  <script src="smart-planner.js?v=20261215-study-access"></script>
+  <script src="smart-planner-workflow.js?v=20261215-study-access"></script>
+  <script src="medstep-focus-engine.js?v=20261215-study-polish"></script>
   <script src="smart-planner-calendar.js?v=20261205-planner-tabs1"></script>
-  <script src="smart-planner-analytics.js?v=20261206-appendix1"></script>
-  <script src="smart-planner-support.js?v=20261205-planner-tabs1"></script>
+  <script src="smart-planner-analytics.js?v=20261215-controls"></script>
+  <script src="smart-planner-support.js?v=20261214-notification-icon"></script>
   <script src="smart-planner-settings.js?v=20261205-planner-compact1"></script>
-  <script src="medstep-study-session.js?v=20261213-study-session1"></script>
+  <script src="medstep-study-session.js?v=20261215-controls"></script>
   <div class="medstep-guide-root" id="medstepSiteGuide">
-    <div class="medstep-nuwa-hint" id="medstepNuwaHint" role="status" aria-live="polite" hidden><span>أنا نُوى! إذا احتجت شرح هالصفحة أو مساعدة باستخدامها، انقر عليّ.</span><button type="button" id="medstepNuwaHintClose" aria-label="إخفاء التلميح">×</button></div>
+    <div class="medstep-nuwa-hint" id="medstepNuwaHint" role="status" aria-live="polite" hidden><span>أنا نُوى! إذا احتجت شرح هالصفحة أو مساعدة باستخدامها، انقر عليّ.</span><button class="medstep-close" type="button" id="medstepNuwaHintClose" aria-label="إخفاء التلميح"></button></div>
     <button type="button" class="medstep-guide-fab" id="medstepGuideToggle" aria-label="افتح المساعد نُوى">
       <span class="medstep-mascot-art" aria-hidden="true">
         <img class="medstep-guide-mascot" src="assets/Gemini_Generated_Image_lsyfgglsyfgglsyf.png" alt="">
@@ -875,7 +982,7 @@
 
   <div id="lectureFilePreviewModal" class="lecture-file-preview-modal" hidden aria-hidden="true" onclick="if(event.target===this)closeLectureFilePreview()">
   <section class="lecture-file-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="lectureFilePreviewTitle">
-    <header class="lecture-file-preview-header"><div><h3 id="lectureFilePreviewTitle">معاينة الملف</h3><p id="lectureFilePreviewHint">تظهر الملفات المدعومة هنا داخل MedStep.</p></div><button type="button" class="icon-btn" onclick="closeLectureFilePreview()" aria-label="إغلاق المعاينة">✕</button></header>
+    <header class="lecture-file-preview-header"><div><h3 id="lectureFilePreviewTitle">معاينة الملف</h3><p id="lectureFilePreviewHint">تظهر الملفات المدعومة هنا داخل MedStep.</p></div><button type="button" class="icon-btn medstep-close" onclick="closeLectureFilePreview()" aria-label="إغلاق المعاينة"></button></header>
     <iframe id="lectureFilePreviewFrame" title="معاينة ملف المحاضرة" sandbox="allow-same-origin" referrerpolicy="no-referrer"></iframe>
     <footer class="lecture-file-preview-footer"><span>إذا لم يظهر محتوى الملف، استخدم زر التنزيل.</span><a id="lectureFilePreviewDownload" class="btn btn-primary" download>تنزيل الملف</a></footer>
   </section>
@@ -893,5 +1000,29 @@
     </section>
   </div>
 
+  <dialog id="medstepSubjectDialog" class="student-account-action-dialog medstep-subject-dialog" aria-labelledby="medstepSubjectTitle">
+    <header class="student-account-dialog-heading">
+      <h2 id="medstepSubjectTitle">إدارة المواد</h2>
+      <button class="student-account-close medstep-close" type="button" data-close-subjects aria-label="إغلاق إدارة المواد"></button>
+    </header>
+    <form id="medstepSubjectForm">
+      <label for="medstepSubjectName">اسم المادة</label>
+      <div class="subject-entry-row">
+        <input id="medstepSubjectName" maxlength="60" autocomplete="off" dir="auto" required>
+        <button class="btn btn-primary" type="submit">إضافة مادة</button>
+        <button class="btn btn-ghost" type="button" data-cancel-subject-edit hidden>إلغاء التعديل</button>
+      </div>
+    </form>
+    <div id="medstepSubjectDelete" hidden>
+      <p>ستنقل المحاضرات والبطاقات والاختبارات والخطط المرتبطة إلى «غير مصنف».</p>
+      <div class="student-account-action-buttons">
+        <button class="btn btn-ghost" type="button" data-cancel-subject-edit>إلغاء</button>
+        <button class="btn btn-primary" type="button" data-confirm-subject-delete>حذف المادة</button>
+      </div>
+    </div>
+    <p id="medstepSubjectStatus" role="status"></p>
+    <ul id="medstepSubjectList"></ul>
+  </dialog>
+  <!-- student-account-dialog -->
 </body>
 </html>

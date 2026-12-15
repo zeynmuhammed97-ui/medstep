@@ -1,0 +1,16 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isVerifiedOwner(studentId) {
+      return request.auth != null
+        && request.auth.uid == studentId
+        && request.auth.token.email_verified == true;
+    }
+
+    match /students/{studentId}/{dataset}/{recordId} {
+      allow get, list, create, update, delete: if isVerifiedOwner(studentId)
+        && dataset in ['lectures', 'cards', 'quizzes', 'results', 'studyPlans', 'notes'];
+    }
+  }
+}

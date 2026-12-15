@@ -1,0 +1,92 @@
+import { RequestError } from "./library-http.mjs";
+
+const tools = new Map([
+  ["/api/student/assistant", { endpoint: "assistant", maxBytes: 24000 }],
+  ["/api/student/quiz", { endpoint: "generate", maxBytes: 190000 }]
+]);
+const upstreamOrigin = "https://medstep-quiz.zeynmuhammed97.workers.dev";
+const responseHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+const unauthorized = () => new RequestError(401, "سجّل دخولك إلى MedStep لاستخدام هذه الأداة.");
+
+export async function verifyStudent(request, env, remote = fetch) {
+  const token = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+  if (!token || token.length > 8192) throw unauthorized();
+  const project = env.MEDSTEP_FIREBASE_PROJECT_ID;
+  if (!project || !env.MEDSTEP_FIREBASE_WEB_KEY) throw new Error("Student verification is not configured");
+  let claims;
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, "=")));
+  } catch { throw unauthorized(); }
+  const now = Math.floor(Date.now() / 1000);
+  if (claims?.aud !== project || claims.iss !== "https://securetoken.google.com/" + project ||
+      typeof claims.sub !== "string" || !claims.sub || !Number.isFinite(claims.exp) || claims.exp <= now ||
+      !Number.isFinite(claims.auth_time) || claims.auth_time > now + 60) throw unauthorized();
+
+  // Identity Toolkit validates the ID token. The decoded claims above only
+  // constrain the expected project and are not proof of authentication.
+  const lookup = new URL("https://identitytoolkit.googleapis.com/v1/accounts:lookup");
+  lookup.searchParams.set("key", env.MEDSTEP_FIREBASE_WEB_KEY);
+  const response = await remote(lookup, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken: token }),
+    redirect: "error",
+    signal: AbortSignal.timeout(8000)
+  });
+  if ([400, 401, 403].includes(response.status)) throw unauthorized();
+  if (!response.ok) throw new Error("Student verification unavailable");
+  const { users } = await response.json();
+  const user = users?.length === 1 ? users[0] : null;
+  if (!user || user.localId !== claims.sub || user.disabled === true ||
+      (user.validSince && claims.auth_time < Number(user.validSince))) throw unauthorized();
+  if (user.emailVerified !== true) throw new RequestError(403, "أكّد بريدك الإلكتروني لاستخدام هذه الأداة.");
+  return user.localId;
+}
+
+export async function routeStudentTool(request, env, readBody, remote = fetch) {
+  let upstream = false;
+  try {
+    const tool = tools.get(new URL(request.url).pathname);
+    if (!tool) throw new RequestError(404, "الأداة غير متاحة.");
+    if (request.method !== "POST") throw new RequestError(405, "طريقة الطلب غير مدعومة.");
+    await verifyStudent(request, env, remote);
+    const body = await readBody("application/json", tool.maxBytes);
+    upstream = true;
+    const result = await remote(new URL(tool.endpoint, upstreamOrigin + "/"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      redirect: "error",
+      signal: AbortSignal.timeout(50000)
+    });
+    if (!result.ok) {
+      const data = await result.json().catch(() => null);
+      const error = typeof data?.error === "string" ? data.error : "";
+      if (/\b(?:4006|3036)\b|daily free allocation|neurons.*exhausted/i.test(error)) {
+        const reset = new Date();
+        reset.setUTCHours(24, 0, 0, 0);
+        return Response.json({ success: false, code: "daily_quota", error: "نفدت حصة التوليد المجانية لليوم." },
+          { status: 429, headers: { ...responseHeaders, "Retry-After": reset.toUTCString() } });
+      }
+      const unavailable = result.status >= 500;
+      return Response.json({ success: false, code: unavailable ? "generator_unavailable" : "generator_request_failed",
+        error: unavailable ? "توليد المحتوى متعذّر مؤقتًا." : error || "لم تقبل خدمة التوليد هذا الطلب." },
+      { status: result.status, headers: responseHeaders });
+    }
+    return new Response(result.body, {
+      status: result.status,
+      headers: { ...responseHeaders, "Content-Type": "application/json; charset=utf-8" }
+    });
+  } catch (error) {
+    if (error instanceof RequestError) {
+      return Response.json({ success: false, error: error.message }, { status: error.status, headers: responseHeaders });
+    }
+    const timedOut = upstream && ["TimeoutError", "AbortError"].includes(error?.name);
+    const code = !upstream ? "account_verification_unavailable" : timedOut ? "generator_timeout" : "generator_unavailable";
+    return Response.json({ success: false, code, error: !upstream
+      ? "تعذّر التحقق من جلسة الحساب. أعد المحاولة." : timedOut
+        ? "استغرق التوليد وقتًا أطول من المتوقع." : "توليد المحتوى متعذّر مؤقتًا." },
+    { status: timedOut ? 504 : 503, headers: responseHeaders });
+  }
+}

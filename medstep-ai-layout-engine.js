@@ -15,6 +15,7 @@
 
   function cleanText(value) {
     return String(value || "")
+      .replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]/g, glyph => glyph.normalize("NFKC"))
       .replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "")
       .replace(/[ \t]+/g, " ")
       .trim();
@@ -99,7 +100,11 @@
         const leftWord = WORD_END.test(left);
         const rightWord = WORD_START.test(right);
         if (leftWord && rightWord) {
-          if (previous.dir === item.dir && previous.dir === "ltr") {
+          const latinBoundary = /[A-Za-z]/.test(left) && /[A-Za-z]/.test(right);
+          if (latinBoundary) {
+            const gap = Math.max(item.x - (previous.x + previous.width), previous.x - (item.x + item.width));
+            addSpace = gap >= Math.max(0.7, Math.min(previous.fontSize, item.fontSize) * .095);
+          } else if (previous.dir === item.dir && previous.dir === "ltr") {
             const gap = item.x - (previous.x + previous.width);
             addSpace = gap > Math.max(1.2, previous.fontSize * 0.16);
           } else if (previous.dir === item.dir && previous.dir === "rtl") {
@@ -513,6 +518,8 @@
         return {
           text: line.text,
           y: Math.round(line.y * 100) / 100,
+          left: line.bounds.left,
+          right: line.bounds.right,
           fontSize: Math.round(line.fontSize * 100) / 100,
           boldRatio: Math.round(line.boldRatio * 100) / 100,
           gapBefore: Math.round(line.gapBefore * 100) / 100,

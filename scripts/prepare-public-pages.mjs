@@ -1,0 +1,92 @@
+import { copyFile, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+export const installFiles = [
+  "install/index.html", "install/style.css", "install/install.js",
+  "install/screens/home.jpg", "install/screens/lectures.jpg", "install/screens/cards.jpg", "install/screens/quizzes.jpg"
+];
+export const installCsp = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self' https://fonts.googleapis.com",
+  "img-src 'self'", "font-src https://fonts.gstatic.com", "manifest-src 'self'", "worker-src 'self'",
+  "form-action 'none'", "frame-ancestors 'none'", "base-uri 'none'"
+].join("; ");
+
+// Only browser assets belong in a direct upload. Account fixtures, drafts, and local databases stay out.
+const publicFiles = [
+  "index.html",
+  "style.css",
+  "manifest.webmanifest",
+  "sw.js",
+  "pwa.js",
+  "app.js",
+  "medstep-subjects.js",
+  "medstep-ai-engine.js",
+  "medstep-ai-layout-engine.js",
+  "medstep-ai-lecture-view.js",
+  "medstep-nuwa-map.js",
+  "medstep-nuwa-map.css",
+  "medstep-avatar-3d.js",
+  "medstep-backup.js",
+  "medstep-focus-engine.js",
+  "medstep-mascot-motion.js",
+  "medstep-site-guide.js",
+  "medstep-study-session.js",
+  "smart-planner-analytics.js",
+  "smart-planner-calendar.js",
+  "smart-planner-settings.js",
+  "smart-planner-support.js",
+  "smart-planner-workflow.js",
+  "smart-planner.js",
+  "pdf-viewer-test.html",
+  "pdfium-notes-test.html",
+  "medStep AI Dostu Tıp Asistanı.png.jpeg",
+  "assets/Gemini_Generated_Image_lsyfgglsyfgglsyf.png",
+  "assets/doctor-layers-preview.jpeg",
+  "assets/doctor-peeking.png",
+  "assets/medstep-ai-avatar.svg",
+  "assets/medstep-ai-avatar.webp",
+  "assets/medstep-nuwa-thinking.webp",
+  "assets/nuwa-figures/action-potential.png",
+  "assets/nuwa-figures/alveoli-ar.png",
+  "assets/nuwa-figures/chemical-synapse.png",
+  "assets/nuwa-figures/neuron.png",
+  "assets/nuwa-figures/lung-volumes.png",
+  "assets/nuwa-figures/respiratory-system.png",
+  "assets/medstep-app-192.png",
+  "assets/medstep-app-512.png",
+  "assets/medstep-app-maskable-512.png",
+  "assets/medstep-notification-badge.png",
+  "assets/medstep-favicon.svg",
+  "assets/medstep-logo.svg",
+  "assets/medstep-wordmark-med.png",
+  "assets/medstep-wordmark-step.png",
+  "assets/cairo/LICENSE",
+  "assets/cairo/cairo-arabic-wght-normal.woff2",
+  "assets/cairo/cairo-latin-ext-wght-normal.woff2",
+  "assets/cairo/cairo-latin-wght-normal.woff2",
+  ...installFiles
+];
+
+const root = await realpath(fileURLToPath(new URL("../", import.meta.url)));
+export async function preparePublicPages() {
+  const output = await mkdtemp(join(tmpdir(), "medstep-public-pages-"));
+  try {
+    for (const relative of publicFiles) {
+      const source = join(root, relative);
+      if (await realpath(source) !== source) throw new Error(`Cannot publish a linked path: ${relative}`);
+      const target = join(output, relative);
+      await mkdir(dirname(target), { recursive: true });
+      await copyFile(source, target);
+    }
+    return output;
+  } catch (error) {
+    await rm(output, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.stdout.write(await preparePublicPages() + "\n");
+}
