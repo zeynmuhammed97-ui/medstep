@@ -25,23 +25,103 @@ test("page-range retrieval path bypasses semantic top-k retrieval and uses chunk
 
 
 test("plain multi-page lecture summary uses whole-lecture scope and one summary task", () => {
-  assert.match(appSource, /const explicitPageSelection = \/\(\?:الصفحه\|صفحه\|الصفحات\|صفحات\)/);
-  assert.ok(appSource.includes('const scope = wholeLecture ? "whole_lecture" : pageRange ? "page_range"'));
-  assert.ok(appSource.includes("المحدده|المعينه"));
-  assert.match(appSource, /const targetedScope = \/\(\?:الفقره\|المقطع\|الجزء/);
-  assert.match(appSource, /tasks\.splice\(0, tasks\.length, "summarize"\)/);
-  assert.match(appSource, /if \(wantsFullSummary\)/);
-  assert.match(appSource, /let mergeItems = notes\s*\n\s*\.map\(note => String\(note\.note \|\| ""\)\.trim\(\)\)/);
-  assert.match(appSource, /mergeItems = mergedGroups\.flatMap\(item => splitNoteForMerge\(item\)\)/);
-  assert.match(appSource, /let answer = await mergeNoteGroup\(mergeItems, mergeRound, true\)/);
-  assert.doesNotMatch(appSource, /let currentNotes = notes/);
+  const engineSource = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  const declaration = appSource.slice(appSource.indexOf("function medStepAIClassifyRequest("),
+    appSource.indexOf("async function medStepAIAddAssistantMessage("));
+  const classify = new Script(engineSource + "\n" + declaration + "\nmedStepAIClassifyRequest").runInNewContext({ window: {} });
+  const requested = classify("لخّص لي المحاضرة كاملة واذكر أهم الأفكار");
+  assert.equal(classify("لخّص المحاضرة المحددة كلها").scope, "whole_lecture");
+  assert.equal(requested.tasks[0], "summarize");
+  const first = classify("لخّص لي عشر صفحات من المحاضرة بالتفصيل");
+  assert.equal(first.scope, "page_range");
+  assert.deepEqual({ ...first.pageRange }, { from: 1, to: 10, count: 10 });
+  assert.equal(first.outputPages, null);
+  const length = classify("لخّص المحاضرة في عشر صفحات");
+  assert.equal(length.scope, "whole_lecture");
+  assert.equal(length.pageRange, null);
+  assert.equal(length.outputPages, 10);
+  assert.deepEqual({ ...classify("لخص الصفحات ٣ إلى ١٢").pageRange }, { from: 3, to: 12, count: 10 });
+  const both = classify("لخّص أول عشر صفحات في صفحتين");
+  assert.deepEqual({ ...both.pageRange }, { from: 1, to: 10, count: 10 });
+  assert.equal(both.outputPages, 2);
 });
 
-test("single-chunk full lecture summaries use original source text without a lossy intermediate summary", () => {
-  assert.match(appSource, /if \(chunks\.length === 1\)/);
-  assert.match(appSource, /أنشئ الإجابة النهائية مباشرة من النص الأصلي/);
-  assert.match(appSource, /لا تحذف أي عنصر من تعداد أو قائمة/);
-  assert.match(appSource, /sourceNote: "نص مستخرج في " \+ summary\.textPageCount/);
+const fullSummarySource = [
+  appSource.slice(appSource.indexOf("function medStepAISplitLongText("), appSource.indexOf("const MEDSTEP_AI_QUOTA_COOLDOWN_KEY")),
+  appSource.slice(appSource.indexOf("function medStepAIExtractSummaryPoints("), appSource.indexOf("async function medStepAISearchLecture("))
+].join("\n");
+const lecture = (count, emptyPages = []) => [{
+  name: "محاضرة تجريبية",
+  pageCount: count + emptyPages.length,
+  pages: Array.from({ length: count }, (_, index) => ({
+    pageNumber: index + 1,
+    text: "## موضوع الصفحة " + (index + 1) + "\nمعلومة مرجعية خاصة بالصفحة " + (index + 1) +
+      " تذكر العامل الأصلي وتفاصيله. " + "وصف مرجعي إضافي للموضوع وظروفه. ".repeat(150)
+  })),
+  emptyPages
+}];
+
+function summaryHarness(respond, { quotaUntil = 0 } = {}) {
+  const requests = [];
+  const cache = new Map();
+  const context = {
+    DOMException,
+    medStepAITruncateUtf8Bytes: text => text,
+    medStepAINormalizeTaskText: text => text,
+    medStepAISetThinkingState() {},
+    medStepAIQuotaUntil: () => quotaUntil,
+    medStepAIIsQuotaError: error => error.message === "quota",
+    medStepAIStartQuotaCooldown() {},
+    medStepAISummaryCacheHash: text => text,
+    medStepAIGetCachedSummaryChunk: key => cache.get(key) || "",
+    medStepAISaveSummaryChunk: (key, text) => cache.set(key, text),
+    medStepAICallAssistant: async (prompt, text, subject, options) => {
+      requests.push({ prompt, text, subject, options });
+      return respond(requests.at(-1));
+    }
+  };
+  const generate = new Script(fullSummarySource + "\nmedStepAIGenerateFullLectureAnswer").runInNewContext(context);
+  const summarize = (sources, signal) => generate("لخّص المحاضرة المحددة كاملة", sources, "", null, null, signal);
+  return { summarize, requests };
+}
+
+test("long summaries retain completed pages when another request times out and reuse the successful results", async () => {
+  const harness = summaryHarness(({ text, options }) => {
+    assert.equal(options.timeoutMs, 35000);
+    assert.equal(options.maxAttempts, 1);
+    const page = Number(text.match(/— الصفحة (\d+) —/u)[1]);
+    if (page === 2) throw Error("timeout");
+    return "[[page:" + page + "]]\n### عنوان المصدر\nنص موجز محكوم بالصفحة " + page + "\n[[MEDSTEP_END]]";
+  });
+  const sources = lecture(3, [4]);
+  const result = await harness.summarize(sources);
+  assert.deepEqual(Array.from(result.answer.matchAll(/^\[\[page:(\d+)\]\]$/gm), match => Number(match[1])), [1, 2, 3]);
+  assert.match(result.answer, /نص موجز محكوم بالصفحة 3/);
+  assert.match(result.answer, /معلومة مرجعية خاصة بالصفحة 2/);
+  assert.match(result.answer, /خلاصة للمراجعة/);
+  assert.equal(result.missingPages, 1);
+  assert.equal(result.localPages, 1);
+  assert.equal(harness.requests.length, 3);
+  await harness.summarize(sources);
+  assert.equal(harness.requests.length, 4);
+});
+
+test("a partial model section cannot replace a different page and local summary works through a quota cooldown", async () => {
+  const sources = lecture(2);
+  for (const page of sources[0].pages) page.text = page.text.slice(0, 250);
+  const partial = summaryHarness(() =>
+    "[[page:1]]\nهذه فقرة ملخصة من الصفحة الأولى بالتأكيد.\n[[page:99]]\nرقم صفحة مختلق.\n[[MEDSTEP_END]]");
+  const result = await partial.summarize(sources);
+  assert.match(result.answer, /هذه فقرة ملخصة/);
+  assert.match(result.answer, /معلومة مرجعية خاصة بالصفحة 2/);
+  assert.doesNotMatch(result.answer, /رقم صفحة مختلق/);
+  assert.equal(result.localPages, 1);
+
+  const offline = summaryHarness(() => assert.fail("inference during quota cooldown"), { quotaUntil: 1 });
+  const local = await offline.summarize(sources);
+  assert.equal(local.localPages, 2);
+  assert.equal(local.textPageCount, 2);
+  assert.match(local.answer, /الفكرة العامة/);
 });
 
 test("Nuwa assistant preserves LaTeX expressions for safe KaTeX rendering", () => {
@@ -52,17 +132,29 @@ test("Nuwa assistant preserves LaTeX expressions for safe KaTeX rendering", () =
 });
 
 
-test("full lecture summaries process smaller chunks sequentially and expose failed chunk reasons", () => {
-  assert.match(appSource, /medStepAIBuildLectureSummaryChunks\(source, source\.pages, 5200\)/);
-  assert.match(appSource, /for \(let batchStart = 0; batchStart < chunks\.length; batchStart \+= 1\)/);
-  assert.match(appSource, /const batch = chunks\.slice\(batchStart, batchStart \+ 1\)/);
-  assert.match(appSource, /timeoutMs: 90000, maxAttempts: 2/);
-  assert.match(appSource, /item\.error \? "؛ السبب: " \+ item\.error/);
-  assert.match(appSource, /completedChunks \+= results\.filter\(result => result\.note\)\.length/);
-});
-
 test("full lecture coverage treats absent page records as missing pages", () => {
   assert.match(appSource, /const recordedPageNumbers = new Set\(allPages/);
   assert.match(appSource, /const missingPageNumbers = Array\.from\(/);
   assert.match(appSource, /\[\.\.\.emptyPageNumbers, \.\.\.missingPageNumbers\]/);
+});
+
+test("Nuwa matches a PDF illustration by its caption and preserves quoted topic text", () => {
+  const source = readFileSync(new URL("../../medstep-ai-lecture-view.js", import.meta.url), "utf8");
+  const context = { window: {} };
+  new Script(source).runInNewContext(context);
+  const view = context.window.MedStepAILectureView;
+  const html = view.render('[[page:1]]\n### Chemical synapse "review"\nText', {
+    inline: String, escape: String, title: "", messageIndex: 0, sourcePages: [1], withFigures: true
+  });
+  const encodedTopics = html.match(/data-nuwa-topics="([^"]+)"/)[1];
+  assert.deepEqual(JSON.parse(decodeURIComponent(encodedTopics)), ['Chemical synapse "review"']);
+  assert.doesNotMatch(html, /<canvas|<img|data-inline-preview/);
+
+  const coded = { convertToViewportPoint: (x, y) => [x, y] };
+  const boxes = [{ left: 90, top: 100, width: 190, height: 130 }];
+  const lines = [{ text: "Figure 1. University logo", left: 100, right: 220, y: 242, fontSize: 12 },
+    { text: "Figure 2. Chemical synapse", left: 100, right: 220, y: 242, fontSize: 12 }];
+  assert.equal(view.matchSourceFigure(boxes, lines, coded, ["Chemical synapse"]).caption, "Chemical synapse");
+  assert.equal(view.matchSourceFigure(boxes, lines, coded, ["Action potential"]), null);
+  assert.match(view.externalFigure(["Action potential"], String), /action-potential\.png.*Wikimedia|action-potential\.png.*commons\.wikimedia\.org/);
 });
