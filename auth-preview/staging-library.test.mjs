@@ -5,7 +5,7 @@ import { MAX_PDF_BYTES } from "./library-common.mjs";
 import { adminOperation } from "./library-http.mjs";
 import { routeStagingLibrary } from "./staging-library-access.mjs";
 import { routeStudentTool } from "./student-tools-worker.mjs";
-import { COMPARE_MODEL, SHORT_MODEL } from "./study-model-pool.mjs";
+import { COMPARE_MODEL, QUIZ_FALLBACK_MODEL } from "./study-model-pool.mjs";
 import { DEFAULT_AI_MODEL } from "../worker/src/ai/provider.js";
 import { routeStudentFile, studentFileOperation } from "./student-files-worker.mjs";
 import { stagingLibraryStore } from "./staging-library-store.mjs";
@@ -268,12 +268,12 @@ test("the staging model pool routes verified study requests and retries only whe
   assert.equal((await send("assistant", short, () => assert.fail("AI ran without authentication"), false)).status, 401);
   assert.deepEqual(calls, []);
   const definition = await send("assistant", short, (model, input) => {
-    assert.equal(input.max_tokens, 350);
-    assert.equal(input.chat_template_kwargs, undefined);
+    assert.equal(input.max_completion_tokens, 500);
+    assert.match(input.messages.at(-1).content, /تعريفًا دقيقًا في جملتين أو ثلاث/);
     return answer;
   });
-  assert.deepEqual(calls, [SHORT_MODEL]);
-  assert.equal(definition.headers.get("X-MedStep-AI-Model"), SHORT_MODEL);
+  assert.deepEqual(calls, [DEFAULT_AI_MODEL]);
+  assert.equal(definition.headers.get("X-MedStep-AI-Model"), DEFAULT_AI_MODEL);
   assert.equal((await definition.json()).answer, answer.response);
 
   const comparison = await send("assistant", { question: "قارن بين الانتشار والنقل النشط" },
@@ -282,29 +282,32 @@ test("the staging model pool routes verified study requests and retries only whe
   assert.equal(comparison.headers.get("X-MedStep-AI-Model"), COMPARE_MODEL);
   assert.equal((await comparison.json()).answer, answer.response);
 
-  const grounded = await send("assistant", { ...short, context: "مقتطف من المحاضرة" }, () => answer);
+  const grounded = await send("assistant", { ...short, context: "مقتطف من المحاضرة" }, (model, input) => {
+    assert.equal(input.max_completion_tokens, 2600);
+    return answer;
+  });
   assert.deepEqual(calls, [DEFAULT_AI_MODEL]);
   assert.equal(grounded.headers.get("X-MedStep-AI-Model"), DEFAULT_AI_MODEL);
 
   const retry = await send("assistant", short, (model, input) => {
-    if (model === SHORT_MODEL) throw Object.assign(new Error("Model temporarily unavailable"), { status: 503 });
+    if (model === DEFAULT_AI_MODEL) throw Object.assign(new Error("Model temporarily unavailable"), { status: 503 });
     assert.equal(input.max_completion_tokens, 800);
     return answer;
   });
-  assert.deepEqual(calls, [SHORT_MODEL, DEFAULT_AI_MODEL]);
-  assert.equal(retry.headers.get("X-MedStep-AI-Model"), DEFAULT_AI_MODEL);
+  assert.deepEqual(calls, [DEFAULT_AI_MODEL, COMPARE_MODEL]);
+  assert.equal(retry.headers.get("X-MedStep-AI-Model"), COMPARE_MODEL);
 
   const generated = await send("quiz", quiz, model => ({ response: JSON.stringify(model === DEFAULT_AI_MODEL
     ? { questions: [{ ...validQuiz.questions[0], options: ["خلايا", "خلايا", "معادن", "بروتينات فقط"] }] }
     : validQuiz) }));
-  assert.deepEqual(calls, [DEFAULT_AI_MODEL, COMPARE_MODEL]);
-  assert.equal(generated.headers.get("X-MedStep-AI-Model"), COMPARE_MODEL);
+  assert.deepEqual(calls, [DEFAULT_AI_MODEL, QUIZ_FALLBACK_MODEL]);
+  assert.equal(generated.headers.get("X-MedStep-AI-Model"), QUIZ_FALLBACK_MODEL);
   assert.deepEqual((await generated.json()).questions, validQuiz.questions);
 
   const exhausted = () => { throw Object.assign(new Error("Inference unavailable"), { code: 4006 }); };
-  for (const [tool, body, model] of [["assistant", short, SHORT_MODEL], ["quiz", quiz, DEFAULT_AI_MODEL]]) {
+  for (const [tool, body] of [["assistant", short], ["quiz", quiz]]) {
     const daily = await send(tool, body, exhausted);
-    assert.deepEqual(calls, [model]);
+    assert.deepEqual(calls, [DEFAULT_AI_MODEL]);
     assert.equal(daily.status, 429);
     assert.equal((await daily.json()).code, "daily_quota");
     assert.ok(daily.headers.has("Retry-After"));
@@ -318,7 +321,7 @@ test("the staging model pool routes verified study requests and retries only whe
   });
   env.GROQ_API_KEY = "test-key";
   const independent = await send("assistant", short, exhausted);
-  assert.deepEqual(calls, [SHORT_MODEL]);
+  assert.deepEqual(calls, [DEFAULT_AI_MODEL]);
   assert.equal(groq.mock.callCount(), 1);
   assert.equal(independent.status, 200);
   assert.equal(independent.headers.get("X-MedStep-AI-Model"), "openai/gpt-oss-20b");
