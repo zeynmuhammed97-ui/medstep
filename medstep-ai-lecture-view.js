@@ -6,7 +6,7 @@
   const heading = /^(#{1,6})\s+(.+)$/u;
   const pageTag = /^(?:—\s*الصفحة\s+([0-9٠-٩۰-۹]+)\s*—|\[\[page:([0-9]+)\]\])$/u;
   const pageRefs = /^\[\[refs:([0-9]+(?:,[0-9]+)*)\]\]$/u;
-  const formatGuide = "استخدم ## للعناوين الرئيسية و### للعناوين الفرعية، وفقرات قصيرة وتعدادات حقيقية عند الحاجة. استخدم جدول Markdown للمقارنة وLaTeX للمعادلات. يمكنك كتابة «تعريف» أو «للحفظ» أو «تنبيه» في أول السطر متبوعاً بنقطتين. أبرز الكلمات المفتاحية المهمة بـ **خط عريض** باعتدال، وحافظ على المسافات داخل المصطلحات الإنجليزية. عند وجود تسلسل واضح ومسنود فقط، يمكن تمثيله بسطر يبدأ بـ «مخطط:» ثم خطوات قصيرة مفصولة بـ ←. لا تضع روابط صور ولا تخترع رسماً أو رقماً أو معلومة من خارج المصدر.";
+  const formatGuide = "استخدم ## للعناوين الرئيسية و### للعناوين الفرعية، وفكرة واحدة في كل فقرة. افصل الخصائص والأسباب والأنواع في نقاط مع حفظ الشروط والأرقام العلمية. استخدم جدول Markdown من عمودين أو ثلاثة للمقارنة عند توفر بيانات متقابلة فقط، ولا تملأ الخانات بالتخمين. استخدم النص للمعلومات الأخرى وLaTeX للمعادلات. يمكنك كتابة «تعريف» أو «للحفظ» أو «تنبيه» في أول السطر متبوعاً بنقطتين. أبرز الكلمات المفتاحية المهمة بـ **خط عريض** باعتدال، وحافظ على المسافات داخل المصطلحات الإنجليزية. عند وجود تسلسل واضح ومسنود فقط، يمكن تمثيله بسطر يبدأ بـ «مخطط:» ثم خطوات قصيرة مفصولة بـ ←. لا تضع روابط صور ولا تخترع رسماً أو رقماً أو معلومة من خارج المصدر.";
 
   // Reviewed illustrations with specific topic triggers and source attribution.
   const illustrations = [
@@ -64,10 +64,17 @@
 
     function openSourceButton(value) {
       return withFigures && allowedPages.has(value)
-        ? '<button type="button" class="nuwa-open-pdf" data-nuwa-pdf-page="' + value + '">فتح الصفحة في PDF</button>' : "";
+        ? '<button type="button" class="nuwa-open-pdf" data-nuwa-pdf-page="' + value + '" aria-label="فتح ' + pageLabel(value) + ' في PDF">عرض الأصل</button>' : "";
+    }
+
+    let topics = false, gridOpen = false, lead = false;
+    function endOverview() {
+      if (gridOpen) blocks.push("</section></div>");
+      topics = gridOpen = lead = false;
     }
 
     function closeSourcePage() {
+      endOverview();
       if (!pageOpen) return;
       blocks.push("</div>", illustrationSlot(page, pageHeadings), "</section>");
       pageOpen = false;
@@ -110,10 +117,18 @@
       if (titleLine) {
         (pageOpen ? pageHeadings : replyHeadings).push(titleLine[2]);
         if (titleLine[1].length > 2) {
+          if (topics && titleLine[1].length === 3) {
+            blocks.push(gridOpen ? '</section>' : '<div class="nuwa-topic-grid">');
+            gridOpen = true;
+            blocks.push('<section class="nuwa-topic-card">');
+          }
           blocks.push("<h5>" + inline(titleLine[2]) + "</h5>");
           continue;
         }
         const label = titleLine[2].replace(/\*\*/g, "").replace(/^[0-9٠-٩۰-۹]+[.)،]\s+/u, "");
+        endOverview();
+        topics = !pageOpen && label === "محاور مترابطة";
+        lead = !pageOpen && label === "الفكرة العامة";
         const target = "nuwa-reading-" + messageIndex + "-section-" + (++section);
         contents.push({ target, label, page, section });
         blocks.push('<h4 id="' + target + '" tabindex="-1"><span class="nuwa-section-number">' + number.format(section) + '</span><span class="nuwa-section-title">' + inline(label) + "</span></h4>");
@@ -138,15 +153,18 @@
       if (line.includes("|") && /^\|?\s*:?-{3,}:?\s*\|/u.test(nextLine) &&
           cells(nextLine).length === cells(line).length && cells(nextLine).every(cell => /^:?-{3,}:?$/.test(cell))) {
         const columns = cells(line);
-        const row = (values, tag) => "<tr>" + values.map(value => "<" + tag +
-          (tag === "th" ? ' scope="col"' : "") + ">" + inline(value) + "</" + tag + ">").join("") + "</tr>";
+        const responsive = columns.length >= 2 && columns.length <= 4;
+        const row = (values, tag) => '<tr role="row">' + values.map((value, index) => "<" + tag +
+          (tag === "th" ? ' scope="col" role="columnheader"' : ' role="cell"') + ">" +
+          (tag === "td" && responsive ? '<span class="nuwa-mobile-cell-label" aria-hidden="true">' + inline(columns[index]) + '</span>' : "") +
+          '<span class="nuwa-cell-value">' + inline(value) + "</span></" + tag + ">").join("") + "</tr>";
         const rows = [];
         i++;
         while (lines[i + 1]?.includes("|") && cells(lines[i + 1]).length === columns.length) {
           rows.push(row(cells(lines[++i]), "td"));
         }
-        blocks.push('<div class="nuwa-table-scroll" tabindex="0" role="region" aria-label="جدول المقارنة"><table><thead>' +
-          row(columns, "th") + "</thead><tbody>" + rows.join("") + "</tbody></table></div>");
+        blocks.push('<div class="nuwa-table-scroll' + (responsive ? ' nuwa-responsive-table' : '') + '" tabindex="0" role="region" aria-label="جدول المقارنة"><table role="table"><thead role="rowgroup">' +
+          row(columns, "th") + '</thead><tbody role="rowgroup">' + rows.join("") + "</tbody></table></div>");
         continue;
       }
       const opening = ["$$", "\\["].find(delimiter => line.startsWith(delimiter));
@@ -177,7 +195,18 @@
         }
         continue;
       }
-      blocks.push('<p dir="auto">' + inline(line) + "</p>");
+      const sentences = line.length >= 200 && !/[*$\\]/u.test(line)
+        ? line.split(/(?<=[.!؟])\s+(?=\p{Script=Arabic})/u) : [line];
+      const paragraphs = [];
+      for (const sentence of sentences) {
+        if (paragraphs.length && paragraphs.at(-1).length + sentence.length < 180) {
+          paragraphs[paragraphs.length - 1] += " " + sentence;
+        } else paragraphs.push(sentence);
+      }
+      for (const paragraph of paragraphs) {
+        blocks.push('<p dir="auto"' + (lead ? ' class="nuwa-overview-lead"' : '') + '>' + inline(paragraph) + "</p>");
+        lead = false;
+      }
     }
     closeSourcePage();
     if (withFigures && !gotPage && allowedPages.size) {

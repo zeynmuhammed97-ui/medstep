@@ -6203,17 +6203,17 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
         if (!overview.includes(title)) return;
         const key = medStepAINormalizeTaskText(title).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
         const body = text.slice(match.index + match[0].length, headings[index + 1]?.index);
-        const description = medStepAIExtractSummaryPoints(body, 1).find(point => point.length <= 380);
-        const topic = topics.get(key) ?? { title, pages: new Set(), description: "" };
+        const points = medStepAIExtractSummaryPoints(body, 3).filter(point => point.length <= 165).slice(0, 2);
+        const topic = topics.get(key) ?? { title, pages: new Set(), points: [] };
         topic.pages.add(page);
-        topic.description ||= description || "";
+        if (!topic.points.length) topic.points = points;
         topics.set(key, topic);
       });
     }
   }
   const topicCards = [...topics.values()].slice(0, 16).map(topic => [
     "### " + topic.title,
-    topic.description,
+    topic.points.length > 1 ? topic.points.map(point => "- " + point).join("\n") : topic.points[0],
     "[[refs:" + [...topic.pages].join(",") + "]]"
   ].filter(Boolean).join("\n\n"));
   let currentSource;

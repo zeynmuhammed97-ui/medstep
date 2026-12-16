@@ -190,3 +190,16 @@ test("Nuwa matches a PDF illustration by its caption and preserves quoted topic 
   assert.equal(view.matchSourceFigure(boxes, lines, coded, ["Action potential"]), null);
   assert.match(view.externalFigure(["Action potential"], String), /action-potential\.png.*Wikimedia|action-potential\.png.*commons\.wikimedia\.org/);
 });
+
+test("Nuwa groups summary topics, keeps page links and labels comparison values on mobile", () => {
+  const context = { window: {} };
+  new Script(readFileSync(new URL("../../medstep-ai-lecture-view.js", import.meta.url), "utf8")).runInNewContext(context);
+  const html = context.window.MedStepAILectureView.render([
+    "## الفكرة العامة", "فكرة", "## محاور مترابطة", "### الأول", "نص", "[[refs:2]]",
+    "### الثاني", "نص آخر", "[[refs:3]]", "## أهم النقاط والتفاصيل", "[[page:2]]",
+    "| الصفة | القيمة |", "| --- | --- |", "| A | 125 mg |", "[[page:3]]", "45%"
+  ].join("\n"), { inline: String, escape: String, sourcePages: [2, 3], messageIndex: 1, withFigures: true });
+  assert.equal(html.split('class="nuwa-topic-card"').length - 1, 2);
+  assert.ok(html.includes('</section></div><h4'));
+  for (const value of ["nuwa-overview-lead", "nuwa-topic-grid", "nuwa-responsive-table", "nuwa-mobile-cell-label", "125 mg", "45%", 'data-reading-target="nuwa-reading-1-page-', 'data-nuwa-pdf-page="2"']) assert.ok(html.includes(value), value);
+});
