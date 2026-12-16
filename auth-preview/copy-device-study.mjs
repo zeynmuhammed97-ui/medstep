@@ -50,7 +50,10 @@ export async function copyDeviceStudy(auth, user, progress, signal, localPreview
       pdfs++;
     } catch (error) {
       requireActive();
-      failed.push(lecture.name + " (" + error.message + ")");
+      const reason = error.code === "permission-denied"
+        ? "تعذّر حفظ سجل المحاضرة في الحساب."
+        : error.retryable !== undefined ? error.message : "تعذّر الاتصال أثناء رفع الملف.";
+      failed.push({ name: lecture.name, reason });
     }
   }
   return { imported, skipped, pdfs, unavailable, failed };

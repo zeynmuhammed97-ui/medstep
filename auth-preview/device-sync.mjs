@@ -72,7 +72,10 @@ export function connectDeviceSync(auth, staging) {
       const { copyDeviceStudy } = await import("./copy-device-study.mjs");
       const result = await copyDeviceStudy(auth, account, message => { status.textContent = message; }, signal, !staging);
       signal.throwIfAborted();
-      if (result.failed.length) throw new Error("تعذّرت مزامنة بعض الملفات. ستُعاد المحاولة تلقائيًا.");
+      if (result.failed.length) {
+        const { name, reason } = result.failed[0];
+        throw new Error("تعذّرت مزامنة «" + name + "». " + reason + " ستُعاد المحاولة تلقائيًا.");
+      }
       const message = result.skipped || result.unavailable.length
         ? "تم نقل البيانات المتاحة. سجلات تعذّر نقلها: " + (result.skipped + result.unavailable.length) + "."
         : "تم نقل بيانات الدراسة السابقة إلى حسابك.";
