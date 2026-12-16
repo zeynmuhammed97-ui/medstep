@@ -5245,7 +5245,7 @@ function medStepAIShowNextResult() {
     pageNumber: Number(item.pageNumber) || 1,
     text: item.text || "",
     matchedTerms: item.matchedTerms || [],
-    hasReplacementChars: /[\uFFFD\p{Co}]/u.test(item.text || ""),
+    hasReplacementChars: /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/u.test(item.text || ""),
     hasMore: medStepAICurrentIndex < medStepAICurrentResults.length - 1
   });
   if (medStepAIConversation.length > 30) medStepAIConversation = medStepAIConversation.slice(-30);
@@ -6084,9 +6084,16 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   const ensureCurrent = () => {
     if (!stillCurrent()) throw new DOMException("تم إلغاء التلخيص بعد تغيير المحادثة.", "AbortError");
   };
+  // Leave broken-font pages visible as coverage gaps; do not ask a model to
+  // invent missing sentences from unreadable control characters.
+  sources = sources.map(source => {
+    const unusable = source.pages.filter(page => /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/u.test(page.text));
+    return { ...source, pages: source.pages.filter(page => !unusable.includes(page)),
+      emptyPages: Array.from(new Set([...(source.emptyPages || []), ...unusable.map(page => page.pageNumber)])) };
+  });
   const chunks = sources.flatMap(source => medStepAIBuildLectureSummaryChunks(source, source.pages, 5200, 3)
     .map(chunk => ({ ...chunk, source })));
-  if (!chunks.length) throw new Error("لم أعثر على صفحات مفهرسة تحتوي نصاً قابلاً للتلخيص.");
+  if (!chunks.length) throw new Error("لم أعثر على صفحات مفهرسة تحتوي نصاً صالحاً للتلخيص. أعد استخراج المحاضرة عبر OCR وراجع النص قبل المحاولة مجدداً.");
 
   const pageCount = sources.reduce((sum, source) => sum + (Number(source.pageCount) || 0), 0);
   const textPageCount = sources.reduce((sum, source) => sum + source.pages.length, 0);
@@ -6114,7 +6121,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   let quotaBlocked = Boolean(medStepAIQuotaUntil());
   const clean = value => medStepAINormalizeTaskText(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   function usable(unit, text) {
-    if (!text || /[\uFFFD\p{Co}]/u.test(text)) return false;
+    if (!text || /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/u.test(text)) return false;
     const body = text.replace(/^#{1,6}[^\n]*$/gm, "").trim();
     if (!/\p{L}/u.test(body)) return false;
     const source = clean(unit.sourceText);
@@ -6255,9 +6262,9 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     Array.from(gaps, ([source, pages]) => formatPages(source, pages)).join("؛ ") + "." +
     (quotaBlocked ? " نفدت الحصة مؤقتًا. أعد الطلب بعد تجددها." : " أعد الطلب للمحاولة مجددًا."));
   const failedPages = Array.from(gaps.values()).reduce((count, pages) => count + pages.size, 0);
-  const unclear = sources.filter(source => source.pages.some(page => /[\uFFFD\p{Co}]/u.test(page.text)));
+  const unclear = sources.filter(source => source.pages.some(page => /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/u.test(page.text)));
   if (unclear.length) notes.push("أحرف غير واضحة في الصفحات: " + unclear.map(source =>
-    formatPages(source, source.pages.filter(page => /[\uFFFD\p{Co}]/u.test(page.text)).map(page => page.pageNumber))
+    formatPages(source, source.pages.filter(page => /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/u.test(page.text)).map(page => page.pageNumber))
   ).join("؛ ") + ". راجع الأصل أو أعد القراءة عبر OCR.");
   const incomplete = notes.length > 0;
   const status = !details.length ? "تعذّر توليد الرد من المحاضرة." :
@@ -6356,7 +6363,8 @@ async function medStepAISearchLecture(lectureId) {
             const storedPages = Array.isArray(storedContent?.pages) ? storedContent.pages : [];
             const hasAnyText = storedPages.some(page => String(page.text || "").trim());
             const pageCountMismatch = storedPages.length !== Number(currentIndex.pageCount || 0);
-            needsIndex = !hasAnyText || pageCountMismatch;
+            needsIndex = !hasAnyText || pageCountMismatch ||
+              storedPages.some(page => window.MedStepAIEngine.countBrokenGlyphs?.(page.text) > 0);
           }
         } catch (indexReadError) {
           needsIndex = true;
@@ -6439,7 +6447,7 @@ async function medStepAISearchLecture(lectureId) {
           text: organized.text, organized: true, pageCount: lecture.pageCount,
           sourceLectureId: id, sourcePages: lecture.indexedPageNumbers,
           headingCount: organized.headingCount, paragraphCount: organized.paragraphCount,
-          bulletCount: organized.bulletCount, hasReplacementChars: /[\uFFFD\p{Co}]/u.test(organized.text)
+          bulletCount: organized.bulletCount, hasReplacementChars: /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/u.test(organized.text)
         });
       } else {
         const topicResults = await window.MedStepAIEngine.searchLecture(id, request.topic, { limit: 12 });
@@ -6454,7 +6462,7 @@ async function medStepAISearchLecture(lectureId) {
           await medStepAIAddAssistantMessage({
             text: organized.text, organized: true, sourcePages, sourceLectureId: id,
             headingCount: organized.headingCount, paragraphCount: organized.paragraphCount,
-            bulletCount: organized.bulletCount, hasReplacementChars: /[\uFFFD\p{Co}]/u.test(organized.text)
+            bulletCount: organized.bulletCount, hasReplacementChars: /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/u.test(organized.text)
           });
         }
       }
@@ -6770,7 +6778,7 @@ async function medStepAISearchLecture(lectureId) {
         if (!isCurrentRequest()) return;
         await medStepAIAddAssistantMessage({
           text: context, verbatim: true, sourcePages, sourceLectureId: id,
-          hasReplacementChars: /[\uFFFD\p{Co}]/u.test(context),
+          hasReplacementChars: /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/u.test(context),
           sourceNote: "النص المستخرج من " + sourcePages.length + " صفحة"
         }, timing);
         return;
@@ -6781,7 +6789,7 @@ async function medStepAISearchLecture(lectureId) {
         await medStepAIAddAssistantMessage({
           text: organized.text, organized: true, sourcePages, sourceLectureId: id,
           headingCount: organized.headingCount, paragraphCount: organized.paragraphCount,
-          bulletCount: organized.bulletCount, hasReplacementChars: /[\uFFFD\p{Co}]/u.test(organized.text)
+          bulletCount: organized.bulletCount, hasReplacementChars: /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/u.test(organized.text)
         }, timing);
         return;
       }
@@ -6809,7 +6817,7 @@ async function medStepAISearchLecture(lectureId) {
           sourceLectureId: id,
           sourcePages: summary.hasContent && fullSummarySources.length === 1 ? fullSummarySources[0].pages.map(page => page.pageNumber) : [],
           aiGenerated: true,
-          hasReplacementChars: fullSummarySources.some(source => source.pages.some(page => /[\uFFFD\p{Co}]/u.test(page.text))),
+          hasReplacementChars: fullSummarySources.some(source => source.pages.some(page => /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/u.test(page.text))),
           sourceNote: summary.status + " · صفحات عولجت: " +
             (summary.textPageCount - summary.failedPages) + " من " + summary.pageCount
         }, timing);

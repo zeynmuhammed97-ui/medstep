@@ -43,6 +43,12 @@
     "this", "are", "was", "were", "the", "and", "for", "has", "have"
   ]);
 
+  // PDF.js may emit NUL/control characters for broken ToUnicode maps.
+  // Keep legitimate whitespace and Arabic bidi marks out of this check.
+  function countBrokenGlyphs(value) {
+    return (String(value || "").match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/gu) || []).length;
+  }
+
   function normalizeText(value) {
     return String(value || "")
       .toLocaleLowerCase("ar")
@@ -303,7 +309,7 @@
     return new Promise((resolve, reject) => {
       const request = database.transaction(PREPARATION_STORE).objectStore(PREPARATION_STORE).getAll(preparationRange(id));
       request.onsuccess = () => resolve(new Map(request.result.filter(page =>
-        page.fingerprint === fingerprint && !/[\uFFFD\p{Co}]/u.test(page.text))
+        page.fingerprint === fingerprint && countBrokenGlyphs(page.text) === 0)
         .map(page => [page.pageNumber, page])));
       request.onerror = () => reject(request.error);
     });
@@ -612,10 +618,12 @@
               )
             : null;
           let text = String(layout && layout.text ? layout.text : extractPageText(content.items)).trim();
-          const countBrokenGlyphs = value => (value.match(/[\uFFFD\p{Co}]/gu) || []).length;
-          const brokenGlyphs = countBrokenGlyphs(text);
+          const rawPdfText = content.items.map(item => item.str || "").join(" ");
+          const brokenGlyphs = Math.max(countBrokenGlyphs(text), countBrokenGlyphs(rawPdfText));
           const textLength = text.replace(/\s/g, "").length;
           const hasDamagedText = brokenGlyphs > 0;
+          const severelyDamaged = brokenGlyphs >= 8 &&
+            brokenGlyphs / Math.max(1, rawPdfText.replace(/\s/g, "").length, textLength) >= .1;
           const needsOcr = settings.forceOcr === true || textLength < 40 || hasDamagedText;
           let usedOcr = false;
 
@@ -653,7 +661,11 @@
               const keepsNumbers = referenceNumbers.filter(number => ocrNumbers.has(number)).length >= referenceNumbers.length * .9;
               const usableRepair = hasDamagedText && ocrLength >= textLength * .85 && keepsNumbers &&
                 countBrokenGlyphs(ocrText) < brokenGlyphs && ocrConfidence >= 75;
-              if (ocrText && (settings.forceOcr === true || usableRepair || (textLength < 40 && ocrLength > textLength))) {
+              // With a severely broken font map, its length and apparent numbers
+              // are unreliable references. Require readable OCR and acceptable confidence.
+              const repairsBrokenEncoding = severelyDamaged && countBrokenGlyphs(ocrText) === 0 &&
+                (ocrText.match(/\p{L}/gu) || []).length >= 20 && ocrConfidence >= 60;
+              if (ocrText && (settings.forceOcr === true || usableRepair || repairsBrokenEncoding || (textLength < 40 && ocrLength > textLength))) {
                 text = ocrText;
                 usedOcr = true;
                 ocrPages++;
@@ -1659,6 +1671,7 @@
   window.MedStepAIEngine = Object.freeze({
     version: 1,
     normalizeText: normalizeText,
+    countBrokenGlyphs: countBrokenGlyphs,
     parsePageRange: parsePageRange,
     summaryPageScope: summaryPageScope,
     splitLectureContextByPages: splitLectureContextByPages,

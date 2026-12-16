@@ -245,3 +245,48 @@ test("34 pages with an unavailable page and a recovered page", async()=>{
   assert.match(r.status,/جزئية/);
 });
 
+
+
+test("PDF control characters from broken Arabic fonts activate OCR, even on long pages", async () => {
+  const engineSource = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  const broken = "\u0000".repeat(120) + " 1 2";
+  const correct = "هذا مثال اختباري لنص عربي واضح يمكن قراءته من صورة الصفحة.";
+  const page = {
+    getTextContent: async () => ({ items: [{ str: broken }] }),
+    getViewport: () => ({ width: 100, height: 100 }),
+    render: () => ({ promise: Promise.resolve() })
+  };
+  const pdf = { numPages: 1, getPage: async () => page, destroy: async () => {} };
+  let recognized = 0;
+  const window = {
+    pdfjsLib: { getDocument: () => ({ promise: Promise.resolve(pdf) }) },
+    Tesseract: { createWorker: async () => ({
+      recognize: async () => { recognized++; return { data: { text: correct, confidence: 85 } }; },
+      terminate: async () => {}
+    }) }
+  };
+  new Script(engineSource).runInNewContext({
+    window, Uint8Array, document: { createElement: () => ({ getContext: () => ({}) }) }
+  });
+  const result = await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]));
+  assert.equal(recognized, 1);
+  assert.equal(result.pages[0].extractionMethod, "ocr");
+  assert.equal(result.pages[0].text, correct);
+  assert.equal(result.failedOcrPages.length, 0);
+  assert.equal(window.MedStepAIEngine.countBrokenGlyphs("عربي\n\tEnglish\u200F"), 0);
+});
+
+test("summary skips broken control glyphs and reports affected pages", async () => {
+  const sources = lecture(2);
+  sources[0].pages[0].text = "\u0000".repeat(125);
+  const harness = summaryHarness(({ text }) => {
+    assert.doesNotMatch(text, /\u0000/u);
+    return "[[page:2]]\n### موضوع واضح\nأساسي: توضيح المعنى العلمي للفقرة.\n[[MEDSTEP_END]]";
+  });
+  const result = await harness.summarize(sources);
+  assert.equal(result.missingPages, 1);
+  assert.equal(result.pageCount, 2);
+  assert.equal(result.textPageCount, 1);
+  assert.match(result.answer, /صفحات لم يتوفر لها نص/);
+  assert.doesNotMatch(result.answer, /\[\[page:1\]\]/);
+});
