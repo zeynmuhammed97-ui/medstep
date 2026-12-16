@@ -3781,7 +3781,7 @@ function getPdfReaderSelection() {
   if (!selection || selection.isCollapsed || !layer || !layer.contains(selection.anchorNode) || !layer.contains(selection.focusNode)) return "";
   return selection.toString().trim().slice(0, 600);
 }
-function savePdfReaderNote() {
+async function savePdfReaderNote() {
   if (!activePdfReader) return;
   const quote = getPdfReaderSelection();
   const noteInput = document.getElementById("pdfReaderNoteInput");
@@ -3791,9 +3791,26 @@ function savePdfReaderNote() {
     noteInput?.focus();
     return;
   }
-  const item = { id: String(Date.now()) + Math.random().toString(16).slice(2,6), page: activePdfReader.page, quote: quote || "", note, createdAt: new Date().toISOString() };
-  const saved = updateCurrentPdfReaderRecord(record => { record.notes = Array.isArray(record.notes) ? record.notes : []; record.notes.push(item); });
-  if (saved) {
+  const reader = activePdfReader;
+  const status = document.getElementById("pdfReaderStatus");
+  const item = { id: medStepStudyPreview ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2,6), page: reader.page, quote: quote || "", note, createdAt: new Date().toISOString() };
+  let saved;
+  if (medStepStudyPreview?.saveNote) {
+    if (noteInput.readOnly) return;
+    noteInput.readOnly = true;
+    status.textContent = "جارٍ حفظ الملاحظة في حسابك…";
+    try {
+      await medStepStudyPreview.saveNote(reader.lectureId, item);
+      saved = true;
+    } catch (error) {
+      if (activePdfReader === reader) status.textContent = error.message || "تعذّر حفظ الملاحظة. أعد المحاولة.";
+    } finally {
+      noteInput.readOnly = false;
+    }
+  } else {
+    saved = updateCurrentPdfReaderRecord(record => { record.notes = Array.isArray(record.notes) ? record.notes : []; record.notes.push(item); });
+  }
+  if (saved && activePdfReader === reader) {
     noteInput.value = "";
     window.getSelection()?.removeAllRanges();
     document.getElementById("pdfReaderStatus").textContent = quote ? "تم حفظ الملاحظة وربطها بالنص المحدد." : "تم حفظ ملاحظة الصفحة.";
@@ -3895,7 +3912,7 @@ function updatePdfReaderNotesList() {
   const bookmarks = (record.bookmarks || []).map(page => ({ type:"bookmark", page, label:"علامة مرجعية" }));
   const notes = (record.notes || []).map(note => ({ type:"note", page:note.page, label:note.note, quote:note.quote, id:note.id }));
   const items = [...bookmarks, ...notes].sort((a,b)=>a.page-b.page);
-  host.innerHTML = items.length ? items.map(item => `<article class="pdf-reader-saved-item"><button type="button" class="pdf-reader-saved-jump" onclick="jumpToPdfReaderPage(${item.page})"><strong>${item.type === "bookmark" ? "★" : "✎"} صفحة ${item.page}</strong><span>${escapePdfReaderHtml(item.label)}</span>${item.quote ? `<small>${escapePdfReaderHtml(item.quote)}</small>` : ""}</button>${item.type === "note" && !medStepStudyPreview ? `<button type="button" class="pdf-reader-delete-note" onclick="deletePdfReaderNote('${item.id}')">حذف</button>` : ""}</article>`).join("") : '<p class="pdf-reader-empty">ستظهر هنا تعليقاتك وعلاماتك المرجعية.</p>';
+  host.innerHTML = items.length ? items.map(item => `<article class="pdf-reader-saved-item"><button type="button" class="pdf-reader-saved-jump" onclick="jumpToPdfReaderPage(${item.page})"><strong>${item.type === "bookmark" ? "★" : "✎"} صفحة ${item.page}</strong><span>${escapePdfReaderHtml(item.label)}</span>${item.quote ? `<small>${escapePdfReaderHtml(item.quote)}</small>` : ""}</button>${item.type === "note" && (!medStepStudyPreview || medStepStudyPreview.deleteNote) ? `<button type="button" class="pdf-reader-delete-note" onclick="deletePdfReaderNote('${item.id}')">حذف</button>` : ""}</article>`).join("") : '<p class="pdf-reader-empty">ستظهر هنا تعليقاتك وعلاماتك المرجعية.</p>';
 }
 function escapePdfReaderHtml(value) {
   return String(value || "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
@@ -3906,7 +3923,16 @@ function jumpToPdfReaderPage(page) {
   renderPdfReaderPage();
 }
 async function deletePdfReaderNote(id) {
-  if (!activePdfReader || !(await medStepConfirm("هل تريد حذف هذا التعليق؟"))) return;
+  const reader = activePdfReader;
+  if (!reader || !(await medStepConfirm("هل تريد حذف هذا التعليق؟")) || activePdfReader !== reader) return;
+  if (medStepStudyPreview?.deleteNote) {
+    try {
+      await medStepStudyPreview.deleteNote(reader.lectureId, id);
+    } catch (error) {
+      if (activePdfReader === reader) document.getElementById("pdfReaderStatus").textContent = error.message || "تعذّر حذف الملاحظة.";
+    }
+    return;
+  }
   updateCurrentPdfReaderRecord(record => { record.notes = (record.notes || []).filter(item => String(item.id) !== String(id)); });
   updatePdfReaderNotesList();
   applyPdfReaderMarks();

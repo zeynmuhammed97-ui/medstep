@@ -28,6 +28,8 @@ export function createStudentPdfQueue({ uid, signal, upload, onChange }) {
   const completed = new Map();
   let loading;
   let running;
+  let attempt;
+  let paused = false;
   let timer;
   let delay = 3000;
   const requireActive = () => signal.throwIfAborted();
@@ -52,15 +54,18 @@ export function createStudentPdfQueue({ uid, signal, upload, onChange }) {
   }
 
   function flush() {
-    if (signal.aborted || running || !navigator.onLine) return;
+    if (signal.aborted || paused || running || !navigator.onLine) return;
     clearTimeout(timer);
+    const controller = new AbortController();
+    attempt = controller;
+    const uploadSignal = AbortSignal.any([signal, controller.signal]);
     running = (async () => {
       await readQueue();
       const items = [...pending.values()].filter(item => !item.blocked);
       for (const item of items) {
-        requireActive();
+        uploadSignal.throwIfAborted();
         try {
-          await upload(item, item.file);
+          await upload(item, item.file, uploadSignal);
           const db = await store();
           await useStore(db, "readwrite", source => source.delete([uid, item.id]));
           requireActive();
@@ -69,7 +74,7 @@ export function createStudentPdfQueue({ uid, signal, upload, onChange }) {
           completed.set(item.id, { id: item.id, name: item.name, subject: item.subject });
           changed();
         } catch (error) {
-          requireActive();
+          uploadSignal.throwIfAborted();
           if (error.retryable === false || ["permission-denied", "invalid-argument"].includes(error.code)) {
             const blocked = { ...item, blocked: true };
             const db = await store();
@@ -82,7 +87,12 @@ export function createStudentPdfQueue({ uid, signal, upload, onChange }) {
       }
     })().catch(() => {}).finally(() => {
       running = undefined;
-      if (signal.aborted) return;
+      attempt = undefined;
+      if (signal.aborted || paused) return;
+      if (controller.signal.aborted) {
+        flush();
+        return;
+      }
       if (!loading || [...pending.values()].some(item => !item.blocked)) {
         timer = setTimeout(flush, delay);
         delay = Math.min(delay * 2, 60000);
@@ -101,6 +111,17 @@ export function createStudentPdfQueue({ uid, signal, upload, onChange }) {
   }, { once: true });
 
   return {
+    setPaused(next) {
+      if (paused === next) return;
+      paused = next;
+      if (paused) {
+        clearTimeout(timer);
+        attempt?.abort();
+      } else {
+        delay = 3000;
+        flush();
+      }
+    },
     start() {
       void readQueue().then(flush).catch(() => { if (!signal.aborted) flush(); });
     },

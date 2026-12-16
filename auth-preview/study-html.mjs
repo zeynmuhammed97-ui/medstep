@@ -109,11 +109,6 @@ const accountActionDialog = `<dialog id="studentAccountActionDialog" class="stud
     </nav>
     <p id="studentAccountLibraryStatus" role="status"></p>
     <ul id="studentAccountLibraryItems"></ul>
-    <div id="studentDeviceSync" hidden>
-      <label><input id="studentDeviceSyncToggle" type="checkbox" checked> مزامنة بيانات هذا الجهاز تلقائيًا</label>
-      <p>تُنقل بيانات الدراسة المحفوظة سابقًا على هذا الجهاز إلى حسابك.</p>
-      <p id="studentDeviceSyncStatus" role="status"></p>
-    </div>
     <footer class="student-account-action-buttons">
       <a id="studentAccountLibraryOpen" class="btn btn-primary" href="/study/?view=cards">فتح قسم البطاقات</a>
     </footer>
@@ -137,7 +132,16 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
   const shared = shell.replace('<!-- student-account-dialog -->', accountMenu ? profileDialog + accountActionDialog + signInSheet : "");
   const withLibrary = libraryLink ? shared.replace("</body>", libraryDialog + "</body>") : shared;
   const libraryHead = libraryLink ? libraryAssets : "";
+  const syncSettings = `<section id="studentDeviceSync" class="settings-section-card" aria-labelledby="studentDeviceSyncTitle" hidden>
+    <div class="settings-control-row">
+      <div><strong id="studentDeviceSyncTitle">مزامنة الحساب على هذا الجهاز</strong>
+      <small>احفظ ملفات المحاضرات والبطاقات والاختبارات والنتائج والخطط على حسابك تلقائيًا.</small></div>
+      <label class="settings-switch"><input id="studentDeviceSyncToggle" type="checkbox" aria-labelledby="studentDeviceSyncTitle" aria-describedby="studentDeviceSyncStatus" checked><span>تشغيل</span></label>
+    </div>
+    <p id="studentDeviceSyncStatus" class="settings-help-text" role="status"></p>
+  </section>`;
   const homeBody = embedded ? withLibrary
+    .replace('<section class="settings-section-card" aria-labelledby="settingsDataTitle">', syncSettings + '$&')
     .replace(/<script src="((?!https?:|pwa\.js)[^"]+)"><\/script>/g, '<script type="application/x-medstep-workspace" src="$1"></script>')
     .replace('<div class="app-container">', '<div class="app-container"><p id="studentStudyStatus" role="status" hidden></p>')
     .replace('<div id="smartPlansList"', '<p id="studentPlanSyncStatus" role="status"></p><div id="smartPlansList"')
@@ -145,7 +149,7 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
       '<section id="studentQuizResults" hidden aria-labelledby="studentQuizResultsTitle"><h2 id="studentQuizResultsTitle">نتائج اختباراتي</h2>' +
       '<div id="studentQuizResultRows" class="quiz-landing-list"></div></section>') : withLibrary;
   const studyHtml = homeBody.replace('<!-- student-account-header -->', accountMenu ? profileButton : previewProfileLink)
-    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=pdf-recovery-1"></script>' : '') + '</head>');
+    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=account-sync-2"></script>' : '') + '</head>');
   const studentStudyHtml = withLibrary
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
     .replace('<div id="smartPlansList"', '<p id="studentPlanSyncStatus" role="status"></p><div id="smartPlansList"')

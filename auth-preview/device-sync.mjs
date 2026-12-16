@@ -2,21 +2,37 @@ import { getIdTokenResult } from "firebase/auth";
 
 const migrationKey = "medstep_device_study_migration";
 const pauseKey = "medstep_device_study_paused_";
+const changeEvent = "medstep-device-sync-change";
+
+export function isDeviceSyncPaused(uid) {
+  return localStorage.getItem(pauseKey + uid) === "1";
+}
+
+export function watchDeviceSync(uid, onChange, signal) {
+  const update = () => onChange(isDeviceSyncPaused(uid));
+  window.addEventListener(changeEvent, event => {
+    if (event.detail === uid) update();
+  }, { signal });
+  window.addEventListener("storage", event => {
+    if (event.key === pauseKey + uid || event.key === null) update();
+  }, { signal });
+  update();
+}
 
 export function connectDeviceSync(auth, staging) {
   const panel = document.getElementById("studentDeviceSync");
   const toggle = document.getElementById("studentDeviceSyncToggle");
   const status = document.getElementById("studentDeviceSyncStatus");
-  if (!panel || !toggle || !status || !document.documentElement.hasAttribute("data-student-tools")) return;
+  if (!panel || !toggle || !status || !document.documentElement.hasAttribute("data-account-study-home")) return;
 
   let user;
+  let preference;
   let running;
   let retry;
   let delay = 5000;
   const waitsForWorkspace = document.body.classList.contains("student-study") ||
     document.documentElement.hasAttribute("data-account-study-home");
   let pageReady = !waitsForWorkspace && document.readyState === "complete";
-  panel.hidden = false;
 
   function stop() {
     clearTimeout(retry);
@@ -25,7 +41,7 @@ export function connectDeviceSync(auth, staging) {
   }
 
   function start() {
-    if (!pageReady || !user?.emailVerified || !toggle.checked || running) return;
+    if (!pageReady || !user?.emailVerified || isDeviceSyncPaused(user.uid) || running) return;
     if (!navigator.onLine) {
       status.textContent = "ستبدأ المزامنة عند عودة الاتصال.";
       return;
@@ -59,7 +75,7 @@ export function connectDeviceSync(auth, staging) {
       if (result.failed.length) throw new Error("تعذّرت مزامنة بعض الملفات. ستُعاد المحاولة تلقائيًا.");
       const message = result.skipped || result.unavailable.length
         ? "تم نقل البيانات المتاحة. سجلات تعذّر نقلها: " + (result.skipped + result.unavailable.length) + "."
-        : "بيانات هذا الجهاز محدثة في حسابك.";
+        : "تم نقل بيانات الدراسة السابقة إلى حسابك.";
       localStorage.setItem(migrationKey, JSON.stringify({ uid: account.uid, done: true, message }));
       status.textContent = message;
     }
@@ -84,36 +100,39 @@ export function connectDeviceSync(auth, staging) {
   window.addEventListener("medstep-device-study-ready", ready, { once: true });
   if (!waitsForWorkspace) window.addEventListener("load", ready, { once: true });
   window.addEventListener("online", start);
-  window.addEventListener("storage", event => {
-    if (user && event.key === pauseKey + user.uid) updatePause();
-  });
-
-  function updatePause() {
-    toggle.checked = localStorage.getItem(pauseKey + user.uid) !== "1";
-    if (toggle.checked) {
-      status.textContent = "";
-      start();
-    } else {
-      stop();
-      status.textContent = "مزامنة بيانات هذا الجهاز متوقفة.";
-    }
-  }
-
   toggle.addEventListener("change", () => {
     if (!user?.emailVerified) return;
-    localStorage.setItem(pauseKey + user.uid, toggle.checked ? "0" : "1");
-    updatePause();
+    try {
+      localStorage.setItem(pauseKey + user.uid, toggle.checked ? "0" : "1");
+    } catch {
+      toggle.checked = !toggle.checked;
+      status.textContent = "تعذّر حفظ إعداد المزامنة على هذا الجهاز.";
+      return;
+    }
+    window.dispatchEvent(new CustomEvent(changeEvent, { detail: user.uid }));
   });
 
   return {
     setUser(next) {
       if (user?.uid === next?.uid) return;
       stop();
+      preference?.abort();
       user = next?.emailVerified ? next : undefined;
+      panel.hidden = !user;
       status.textContent = "";
       if (!user) return;
       delay = 5000;
-      updatePause();
+      preference = new AbortController();
+      watchDeviceSync(user.uid, paused => {
+        toggle.checked = !paused;
+        if (paused) {
+          stop();
+          status.textContent = "تنتظر ملفات المحاضرات الجديدة استئناف المزامنة. استأنفها لحفظ تغييرات الدراسة الأخرى.";
+        } else {
+          status.textContent = "تعمل المزامنة تلقائيًا عند الاتصال بالإنترنت.";
+          start();
+        }
+      }, preference.signal);
     }
   };
 }

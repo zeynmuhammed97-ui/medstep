@@ -7,6 +7,7 @@ import { isLectureId, isPlanId, lectureStepKeys, normalizeLectureSteps, normaliz
 import { connectAccountMenu } from "./account-menu.mjs";
 import { studentFile } from "./student-file-client.mjs";
 import { createStudentPdfQueue } from "./student-pdf-queue.mjs";
+import { isDeviceSyncPaused, watchDeviceSync } from "./device-sync.mjs";
 import { validLibraryPdf } from "./library-common.mjs";
 
 const pdfModule = "/study/pdf.mjs";
@@ -58,7 +59,7 @@ function projectStudy(lectureRecords, cards, notes, quizzes, results, planRecord
   for (const record of notes) {
     const data = record.data();
     const id = data.sourceLectureId;
-    if (!isLectureId(id) || typeof data.text !== "string") continue;
+    if (!isLectureId(id) || !isStudyAssessmentId(record.id) || typeof data.text !== "string") continue;
     const source = sourceRecord(data);
     if (!Number.isSafeInteger(source.page) || source.page < 1) continue;
     lecture(id, data.sourceLectureName, data.sourceLectureSubject);
@@ -154,7 +155,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
   model.active = embedded;
   const db = initializeFirestore(auth.app, { localCache: memoryLocalCache() });
   if (!staging) connectFirestoreEmulator(db, FIRESTORE_HOST, FIRESTORE_PORT);
-  const subscriptions = [];
+  const listeners = [];
   const snapshots = new Map();
   let appReady = false;
   let stopped = false;
@@ -164,6 +165,24 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
   };
 
   const fileSession = new AbortController();
+  let cloudSession;
+  function requireCloudSession(signal) {
+    requireSession();
+    if (!signal || signal.aborted || (embedded && isDeviceSyncPaused(user.uid))) {
+      throw new Error("استأنف مزامنة الحساب من الإعدادات لحفظ هذا التغيير.");
+    }
+  }
+
+  async function cloudTransaction(change) {
+    const signal = cloudSession?.signal;
+    requireCloudSession(signal);
+    return runTransaction(db, async transaction => {
+      requireCloudSession(signal);
+      const result = await change(transaction);
+      requireCloudSession(signal);
+      return result;
+    });
+  }
   if (privatePdfEnabled) {
     model.saveCard = async card => {
       requireSession();
@@ -178,7 +197,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
         throw new Error("تعذّر حفظ البطاقة. راجع المحتوى وحجم الصورة.");
       }
       const ref = doc(db, "students", user.uid, "cards", card.id);
-      await runTransaction(db, async transaction => {
+      await cloudTransaction(async transaction => {
         requireSession();
         const current = await transaction.get(ref);
         requireSession();
@@ -189,7 +208,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     model.saveCardReview = async (card, previous, review) => {
       requireSession();
       const ref = doc(db, "students", user.uid, "cards", card.id);
-      await runTransaction(db, async transaction => {
+      await cloudTransaction(async transaction => {
         const current = await transaction.get(ref);
         requireSession();
         if (!current.exists()) throw new Error("البطاقة غير متاحة.");
@@ -207,7 +226,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     model.deleteCard = id => {
       requireSession();
       if (!isStudyAssessmentId(id)) throw new Error("البطاقة غير متاحة.");
-      return runTransaction(db, async transaction => {
+      return cloudTransaction(async transaction => {
         requireSession();
         const ref = doc(db, "students", user.uid, "cards", id);
         const existing = await transaction.get(ref);
@@ -216,17 +235,44 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
       });
     };
 
+    model.saveNote = async (lectureId, note) => {
+      const lecture = model.lectures.find(item => item.id === lectureId);
+      if (!lecture || !isStudyAssessmentId(note.id) || !Number.isSafeInteger(note.page) || note.page < 1 || !note.note.trim()) {
+        throw new Error("تعذّر حفظ الملاحظة.");
+      }
+      const sourceBackupRecord = JSON.stringify(note);
+      const payload = { text: note.note, sourceBackupRecord, sourceLectureId: lectureId, sourceLectureName: lecture.name, sourceLectureSubject: lecture.subject };
+      if (new TextEncoder().encode(JSON.stringify(payload)).byteLength > 900 * 1024) throw new Error("تجاوزت الملاحظة حجم الحفظ المتاح.");
+      const ref = doc(db, "students", user.uid, "notes", note.id);
+      await cloudTransaction(async transaction => {
+        const existing = await transaction.get(ref);
+        if (!existing.exists()) transaction.set(ref, { ...payload, createdAt: serverTimestamp() });
+        else if (existing.get("sourceBackupRecord") !== sourceBackupRecord) throw new Error("توجد ملاحظة مختلفة بالمعرّف نفسه.");
+      });
+    };
+    model.deleteNote = (lectureId, id) => {
+      if (!isLectureId(lectureId) || !isStudyAssessmentId(id)) throw new Error("الملاحظة غير متاحة.");
+      const ref = doc(db, "students", user.uid, "notes", id);
+      return cloudTransaction(async transaction => {
+        const existing = await transaction.get(ref);
+        if (existing.get("sourceLectureId") === lectureId) transaction.delete(ref);
+      });
+    };
+
     model.getPdf = id => {
       requireSession();
       return pdfQueue.file(id) ?? studentFile(auth, user, id, fileSession.signal);
     };
-    async function syncPdf({ id, name, subject }, file) {
+    async function syncPdf({ id, name, subject }, file, signal) {
       requireSession();
       const ref = doc(db, "students", user.uid, "lectures", id);
-      await studentFile(auth, user, id, fileSession.signal, file);
-      await runTransaction(db, async transaction => {
+      await studentFile(auth, user, id, signal, file);
+      signal.throwIfAborted();
+      await cloudTransaction(async transaction => {
+        signal.throwIfAborted();
         requireSession();
         const snapshot = await transaction.get(ref);
+        signal.throwIfAborted();
         requireSession();
         if (snapshot.exists()) {
           if (snapshot.get("hasPrivatePdf") !== true) transaction.update(ref, { hasPrivatePdf: true, pdfSyncedAt: serverTimestamp() });
@@ -251,7 +297,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
   model.changeSubject = action => {
     requireSession();
     const ref = doc(db, "students", user.uid, "studyPlans", subjectCatalogId);
-    return runTransaction(db, async transaction => {
+    return cloudTransaction(async transaction => {
       requireSession();
       const snapshot = await transaction.get(ref);
       requireSession();
@@ -268,7 +314,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     const payload = assessmentPayload(dataset, assessment, assessment.id);
     if (!payload || payload.bytes > 900 * 1024) throw new Error("تعذّر حفظ السجل. راجع محتواه وحجمه.");
     const ref = doc(db, "students", user.uid, dataset, assessment.id);
-    await runTransaction(db, async transaction => {
+    await cloudTransaction(async transaction => {
       requireSession();
       const current = await transaction.get(ref);
       requireSession();
@@ -286,7 +332,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
   model.deleteQuiz = id => {
     requireSession();
     if (!isStudyAssessmentId(id)) throw new Error("الاختبار غير متاح.");
-    return runTransaction(db, async transaction => {
+    return cloudTransaction(async transaction => {
       requireSession();
       const ref = doc(db, "students", user.uid, "quizzes", id);
       const existing = await transaction.get(ref);
@@ -299,7 +345,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     requireSession();
     if (!isPlanId(id)) throw new Error("الخطة غير متاحة.");
     const ref = doc(db, "students", user.uid, "studyPlans", id);
-    return runTransaction(db, async transaction => {
+    return cloudTransaction(async transaction => {
       requireSession();
       const snapshot = await transaction.get(ref);
       requireSession();
@@ -339,7 +385,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     const lecture = model.lectures.find(item => item.id === lectureId);
     if (!lecture) throw new Error("هذه المحاضرة غير متاحة.");
     const ref = doc(db, "students", user.uid, "studyPlans", "progress-" + lectureId);
-    return runTransaction(db, async transaction => {
+    return cloudTransaction(async transaction => {
       requireSession();
       const snapshot = await transaction.get(ref);
       requireSession();
@@ -354,7 +400,8 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     if (stopped) return;
     stopped = true;
     fileSession.abort();
-    subscriptions.forEach(unsubscribe => unsubscribe());
+    disconnectCloud();
+    unsubscribeAuth();
     snapshots.clear();
     Object.assign(model, records(), { active: false });
     document.documentElement.classList.remove(readyClass);
@@ -391,20 +438,42 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     }
   }
 
-  subscriptions.push(onAuthStateChanged(auth, current => {
-    if (current?.uid !== user.uid) stop("تغيّرت جلسة الحساب. ارجع إلى الحساب لفتح المكتبة.");
-  }));
+  const unsubscribeAuth = onAuthStateChanged(auth, current => {
+    if (!current?.emailVerified || current.uid !== user.uid) stop("تغيّرت جلسة الحساب. ارجع إلى الحساب لفتح المكتبة.");
+  });
   if (!embedded) window.addEventListener("pagehide", () => stop(""));
   window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 
-  for (const dataset of datasets) {
-    const path = collection(db, "students", user.uid, dataset);
-    subscriptions.push(onSnapshot(path, { includeMetadataChanges: true }, snapshot => {
-      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites || stopped) return;
-      snapshots.set(dataset, snapshot.docs);
-      publish();
-    }, () => stop("تعذّر تحميل مكتبة الحساب. أعد فتحها من صفحة الحساب.")));
+  function disconnectCloud() {
+    cloudSession?.abort();
+    cloudSession = undefined;
+    for (const unsubscribe of listeners.splice(0)) unsubscribe();
   }
+
+  function updateSync(paused) {
+    if (stopped) return;
+    pdfQueue?.setPaused(paused);
+    if (paused) {
+      disconnectCloud();
+      return;
+    }
+    if (cloudSession) return;
+    cloudSession = new AbortController();
+    const { signal } = cloudSession;
+    for (const dataset of datasets) {
+      const path = collection(db, "students", user.uid, dataset);
+      listeners.push(onSnapshot(path, { includeMetadataChanges: true }, snapshot => {
+        if (signal.aborted || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+        snapshots.set(dataset, snapshot.docs);
+        publish();
+      }, () => {
+        if (!signal.aborted) stop("تعذّر تحميل مكتبة الحساب. أعد فتحها من صفحة الحساب.");
+      }));
+    }
+  }
+
+  if (embedded) watchDeviceSync(user.uid, updateSync, fileSession.signal);
+  else updateSync(false);
 
   return () => {
     appReady = true;
