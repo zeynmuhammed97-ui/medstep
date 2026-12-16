@@ -70,6 +70,7 @@ test("the staging library binds its own SQLite object without publishing draft f
   assert.equal(config.name, "medstep-staging");
   assert.equal(config.vars.MEDSTEP_PUBLISHER_UID, publisherUid);
   assert.deepEqual(config.ai, { binding: "AI" });
+  assert.ok(config.compatibility_flags.includes("fetch_redirect_error"));
   assert.deepEqual(config.migrations[0].new_sqlite_classes, ["StagingLibrary"]);
   const site = join(directory, "site");
   const home = await readFile(join(site, "index.html"), "utf8");
