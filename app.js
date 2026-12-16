@@ -1834,7 +1834,7 @@ function importCardsJSON(event) {
 
   const reader = new FileReader();
 
-  reader.onload = function (e) {
+  reader.onload = async function (e) {
     try {
       const parsed = JSON.parse(e.target.result);
 
@@ -1877,6 +1877,20 @@ function importCardsJSON(event) {
             ? item.fsrsReviews
             : []
         }));
+
+      if (medStepStudyPreview?.saveCard) {
+        let saved = 0;
+        for (const card of normalized) {
+          try {
+            await medStepStudyPreview.saveCard(card);
+            saved++;
+          } catch {
+            if (!medStepStudyPreview.active) return;
+          }
+        }
+        medStepAlert(`تمت مزامنة ${saved} من ${normalized.length} بطاقة مع حسابك.`);
+        return;
+      }
 
       const previousCards = [...cards];
 
@@ -2317,24 +2331,19 @@ async function rateCard(ratingValue) {
       ]
     };
 
-    cards[cardIndex] = updatedCard;
-
-    // حفظ التغييرات
-    if (!saveToStorage()) {
-      cards[cardIndex] = oldCard;
-      isRatingCard = false;
-
-      if (ratingButton) {
-        ratingButton.disabled = false;
+    if (medStepStudyPreview?.saveCardReview) {
+      await medStepStudyPreview.saveCardReview(updatedCard, oldCard, result.revlog);
+    } else {
+      cards[cardIndex] = updatedCard;
+      if (!saveToStorage()) {
+        cards[cardIndex] = oldCard;
+        isRatingCard = false;
+        if (ratingButton) ratingButton.disabled = false;
+        document.querySelectorAll(".fsrs-rating").forEach(button => { button.disabled = false; });
+        return;
       }
-
-      document.querySelectorAll(".fsrs-rating").forEach(btn => {
-        btn.disabled = false;
-      });
-
-      return;
     }
-updateCardStats();
+    updateCardStats();
     // الانتقال إلى البطاقة التالية
    
     reviewQueue.shift();
@@ -2468,7 +2477,8 @@ async function translateMedicalTerm() {
 
 void renderLectureStorageInfo();
 
-document.addEventListener("DOMContentLoaded", renderTranslatorHistory);
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", renderTranslatorHistory, { once: true });
+else renderTranslatorHistory();
 
 // =====================================
 // استخراج النص من ملفات PDF
@@ -7768,7 +7778,7 @@ let accountQuizCompletion = null;
 
 function getSelectedQuizMode(source = focusQuizSource) {
   if (source === "study-review") return "training";
-  const selectorId = medStepStudyPreview ? "studentQuizRunMode" : source === "manual" ? "manualQuizRunMode" : "quizRunMode";
+  const selectorId = document.body.classList.contains("student-study") ? "studentQuizRunMode" : source === "manual" ? "manualQuizRunMode" : "quizRunMode";
   return document.getElementById(selectorId)?.value === "exam" ? "exam" : "training";
 }
 
@@ -8527,10 +8537,9 @@ document.getElementById("mainNavigation")?.addEventListener("keydown", event => 
 });
 
 function showAppView(viewName) {
-  if (window.MedStepOpenAccountStudy?.(viewName)) return;
   if (window.matchMedia("(max-width: 760px)").matches) toggleMainNavigation(false);
   if (viewName === "quizzes" && !medStepRequireStudent(() => showAppView(viewName))) return;
-  if (medStepStudyPreview && !["cards", "lectures", "quizzes", "stats", "planner"].includes(viewName)) return;
+  if (document.body.classList.contains("student-study") && !["cards", "lectures", "quizzes", "stats", "planner"].includes(viewName)) return;
   const views = {
     home: document.getElementById("homeView"),
     lectures: document.getElementById("lecturesView"),
@@ -9038,6 +9047,7 @@ function closeManualQuestionModal() {
 }
 
 if (medStepStudyPreview) {
+  document.getElementById("studentQuizResults")?.removeAttribute("hidden");
   window.addEventListener("medstep-study-records", () => {
     const nextCatalog = medStepStudyPreview.subjectCatalog;
     const subjectListChanged = JSON.stringify([...subjectCatalog]) !== JSON.stringify(nextCatalog);

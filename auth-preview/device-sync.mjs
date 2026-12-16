@@ -13,7 +13,9 @@ export function connectDeviceSync(auth, staging) {
   let running;
   let retry;
   let delay = 5000;
-  let pageReady = document.readyState === "complete" && !document.body.classList.contains("student-study");
+  const waitsForWorkspace = document.body.classList.contains("student-study") ||
+    document.documentElement.hasAttribute("data-account-study-home");
+  let pageReady = !waitsForWorkspace && document.readyState === "complete";
   panel.hidden = false;
 
   function stop() {
@@ -80,7 +82,7 @@ export function connectDeviceSync(auth, staging) {
     start();
   }
   window.addEventListener("medstep-device-study-ready", ready, { once: true });
-  if (!document.body.classList.contains("student-study")) window.addEventListener("load", ready, { once: true });
+  if (!waitsForWorkspace) window.addEventListener("load", ready, { once: true });
   window.addEventListener("online", start);
   window.addEventListener("storage", event => {
     if (user && event.key === pauseKey + user.uid) updatePause();

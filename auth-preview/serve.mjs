@@ -96,7 +96,7 @@ export async function startPreview(port = 4173, cloud = null, libraryDbPath = ":
     .replace("<!-- account-credential-panels -->", credentialPanels);
   const accountCss = await readFile(new URL("account.css", location));
   const studentStudyCss = cloudTest ? null : await readFile(new URL("study-view.css", location));
-  const { studyHtml, studentStudyHtml } = studyPages(await readFile(new URL("index.html", root), "utf8"), libraryLink, "", !cloudTest);
+  const { studyHtml, studentStudyHtml } = studyPages(await readFile(new URL("index.html", root), "utf8"), libraryLink, "", !cloudTest, studentTools && !cloudTest);
 
   const server = createServer(async (request, response) => {
     try {
@@ -149,7 +149,7 @@ export async function startPreview(port = 4173, cloud = null, libraryDbPath = ":
         const file = await readFile(new URL("node_modules/pdfjs-dist/build/" + basename(path), location));
         response.writeHead(200, { "Content-Type": contentTypes[".js"] }).end(file);
       } else if (path === "/" || path === "/index.html") {
-        const html = studentTools && !cloudTest ? studyHtml.replace("<html ", "<html data-student-tools ") : studyHtml;
+        const html = studentTools && !cloudTest ? studyHtml.replace("<html ", "<html data-student-tools data-account-study-home data-account-pdfs ") : studyHtml;
         response.writeHead(200, { "Content-Type": contentTypes[".html"], "Content-Security-Policy": studyCsp }).end(html);
       } else if (path === "/install") {
         response.writeHead(308, { Location: "/install/" }).end();

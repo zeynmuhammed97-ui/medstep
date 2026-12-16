@@ -40,6 +40,15 @@ export function connectAccountActions({ auth, staging, profile, onSaved }) {
   const items = document.getElementById("studentAccountLibraryItems");
   const openLibrary = document.getElementById("studentAccountLibraryOpen");
   const categoryButtons = [...library.querySelectorAll("[data-study-category]")];
+  const embeddedStudy = document.documentElement.hasAttribute("data-account-study-home");
+  if (embeddedStudy) openLibrary.addEventListener("click", event => {
+    if (!window.MedStepStudyPreview?.active || !window.showAppView || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const view = new URL(openLibrary.href).searchParams.get("view");
+    close(true);
+    window.showAppView(view);
+    if (view === "quizzes") window.showQuizLanding();
+  });
   const emailSettings = staging ? { url: staging.origin + "/account/" } : undefined;
   let opener;
   let pending = false;
@@ -78,7 +87,8 @@ export function connectAccountActions({ auth, staging, profile, onSaved }) {
     const category = button.dataset.studyCategory;
     for (const choice of categoryButtons) choice.setAttribute("aria-pressed", String(choice === button));
     openLibrary.textContent = "فتح قسم " + button.textContent;
-    openLibrary.href = "/study/?view=" + studyViews[category];
+    openLibrary.href = (embeddedStudy ? "/" : "/study/") +
+      "?view=" + studyViews[category];
     items.replaceChildren();
     libraryStatus.textContent = "جارٍ تحميل القسم…";
     try {

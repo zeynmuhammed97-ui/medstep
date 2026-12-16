@@ -9,7 +9,6 @@ import { studentFile } from "./student-file-client.mjs";
 
 const pdfModule = "/study/pdf.mjs";
 const readyClass = "student-study-ready";
-const status = document.getElementById("studentStudyStatus");
 const records = () => ({ cards: [], lectures: [], notes: Object.create(null), quizzes: [], results: [], plans: [], subjectCatalog: [], lectureSteps: Object.create(null) });
 const model = { active: false, ...records() };
 const subjectCatalogId = "subject-catalog";
@@ -127,8 +126,31 @@ async function start() {
     return;
   }
 
+  const markReady = attachAccountStudy(auth, user, staging);
+  if (privatePdfEnabled) {
+    await Promise.all([loadScript("/medstep-ai-layout-engine.js?v=20261216-caption-positions"),
+      loadScript("/medstep-ai-engine.js?v=20261216-lecture-updates"),
+      loadScript("/medstep-ai-lecture-view.js?v=20261216-relevant-figures"),
+      loadScript("/medstep-backup.js?v=study-reliability")]);
+    void loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js").catch(() => {});
+  }
+  await Promise.all([
+    loadScript("/medstep-subjects.js").then(() => loadScript("/app.js?v=20261216-inline-study")),
+    import(pdfModule).then(pdf => {
+      pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";
+      window.pdfjsLib = pdf;
+    }).catch(() => {})
+  ]);
+  await Promise.all([loadScript("/smart-planner.js?v=20261215-subjects"), loadScript("/smart-planner-workflow.js")]);
+  markReady();
+  window.dispatchEvent(new Event("medstep-device-study-ready"));
+}
+
+export function attachAccountStudy(auth, user, staging, embedded = false) {
+  const status = document.getElementById("studentStudyStatus");
   window.MedStepStudyPreview = model;
-  const db = initializeFirestore(app, { localCache: memoryLocalCache() });
+  model.active = embedded;
+  const db = initializeFirestore(auth.app, { localCache: memoryLocalCache() });
   if (!staging) connectFirestoreEmulator(db, FIRESTORE_HOST, FIRESTORE_PORT);
   const subscriptions = [];
   const snapshots = new Map();
@@ -159,6 +181,24 @@ async function start() {
         requireSession();
         if (!current.exists()) transaction.set(ref, { ...payload, createdAt: serverTimestamp() });
         else if (current.get("sourceBackupRecord") !== sourceBackupRecord) throw new Error("يوجد سجل مختلف بالمعرّف نفسه.");
+      });
+    };
+    model.saveCardReview = async (card, previous, review) => {
+      requireSession();
+      const ref = doc(db, "students", user.uid, "cards", card.id);
+      await runTransaction(db, async transaction => {
+        const current = await transaction.get(ref);
+        requireSession();
+        if (!current.exists()) throw new Error("البطاقة غير متاحة.");
+        const source = sourceRecord(current.data());
+        const reviews = Array.isArray(source.fsrsReviews) ? source.fsrsReviews : [];
+        if (reviews.some(item => JSON.stringify(item) === JSON.stringify(review))) return;
+        if (JSON.stringify(source.fsrs ?? null) !== JSON.stringify(previous.fsrs ?? null)) {
+          throw new Error("تم تحديث البطاقة على جهاز آخر. أعد المحاولة.");
+        }
+        const sourceBackupRecord = JSON.stringify({ ...source, fsrs: card.fsrs, fsrsReviews: [...reviews, review] });
+        if (new TextEncoder().encode(sourceBackupRecord).byteLength > 900 * 1024) throw new Error("تجاوزت البطاقة حجم الحفظ المتاح.");
+        transaction.update(ref, { sourceBackupRecord, updatedAt: serverTimestamp() });
       });
     };
     model.deleteCard = id => {
@@ -305,6 +345,7 @@ async function start() {
     Object.assign(model, records(), { active: false });
     document.documentElement.classList.remove(readyClass);
     status.textContent = message;
+    if (embedded) status.hidden = !message;
     if (appReady) announce();
   }
 
@@ -320,7 +361,10 @@ async function start() {
     Object.assign(model, projectStudy(snapshots.get("lectures"), snapshots.get("cards"), snapshots.get("notes"), quizzes, results,
       snapshots.get("studyPlans")), { active: true });
     announce();
-    if (first) {
+    if (embedded) {
+      status.hidden = true;
+      status.textContent = "";
+    } else if (first) {
       const requested = new URLSearchParams(location.search).get("view");
       const views = ["cards", "lectures", "quizzes", "stats", "planner"];
       const view = views.includes(requested) ? requested : "cards";
@@ -334,7 +378,7 @@ async function start() {
   subscriptions.push(onAuthStateChanged(auth, current => {
     if (current?.uid !== user.uid) stop("تغيّرت جلسة الحساب. ارجع إلى الحساب لفتح المكتبة.");
   }));
-  window.addEventListener("pagehide", () => stop(""));
+  if (!embedded) window.addEventListener("pagehide", () => stop(""));
   window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 
   for (const dataset of datasets) {
@@ -346,27 +390,18 @@ async function start() {
     }, () => stop("تعذّر تحميل مكتبة الحساب. أعد فتحها من صفحة الحساب.")));
   }
 
-  if (privatePdfEnabled) {
-    await Promise.all([loadScript("/medstep-ai-layout-engine.js?v=20261216-caption-positions"),
-      loadScript("/medstep-ai-engine.js?v=20261216-lecture-updates"),
-      loadScript("/medstep-ai-lecture-view.js?v=20261216-relevant-figures"),
-      loadScript("/medstep-backup.js?v=study-reliability")]);
-    // Native PDF text remains available when the OCR engine is still downloading.
-    void loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js").catch(() => {});
-  }
-  await Promise.all([
-    loadScript("/medstep-subjects.js").then(() => loadScript("/app.js?v=20261216-account-sync")),
-    import(pdfModule).then(pdf => {
-      pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";
-      window.pdfjsLib = pdf;
-    }).catch(() => {})
-  ]);
-  await Promise.all([loadScript("/smart-planner.js?v=20261215-subjects"), loadScript("/smart-planner-workflow.js")]);
-  appReady = true;
-  publish();
-  window.dispatchEvent(new Event("medstep-device-study-ready"));
+  return () => {
+    appReady = true;
+    publish();
+  };
 }
 
-start().catch(() => {
-  status.textContent = "تعذّر فتح مكتبة الحساب. ارجع إلى الحساب وحاول مجددًا.";
-});
+if (document.body.classList.contains("student-study")) {
+  if (document.documentElement.hasAttribute("data-account-pdfs")) {
+    location.replace("/" + location.search);
+  } else {
+    start().catch(() => {
+      document.getElementById("studentStudyStatus").textContent = "تعذّر فتح مكتبة الحساب. ارجع إلى الحساب وحاول مجددًا.";
+    });
+  }
+}

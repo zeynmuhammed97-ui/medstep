@@ -98,8 +98,8 @@ async function buildSite(account, library, production) {
     }
     const homeHtml = await readFile(join(site, "index.html"), "utf8");
     const stagingNote = production ? "" : '<span class="student-staging-note">نسخة تجريبية</span>';
-    const { studyHtml, studentStudyHtml } = studyPages(homeHtml, libraryLink, stagingNote);
     const restrictStudentTools = !production && libraryEnabled;
+    const { studyHtml, studentStudyHtml } = studyPages(homeHtml, libraryLink, stagingNote, true, restrictStudentTools);
     if (!production) {
       const manifestPath = join(site, "manifest.webmanifest");
       const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
@@ -174,7 +174,7 @@ async function buildSite(account, library, production) {
         legalComments: "inline",
         define: { __MEDSTEP_CLOUD_TEST__: "null", __MEDSTEP_STAGING__: JSON.stringify({ ...account, libraryEnabled, production }) }
       }),
-      writeFile(join(site, "index.html"), restrictStudentTools ? studyHtml.replace("<html ", "<html data-student-tools ") : studyHtml),
+      writeFile(join(site, "index.html"), restrictStudentTools ? studyHtml.replace("<html ", "<html data-student-tools data-account-study-home data-account-pdfs ") : studyHtml),
       writeFile(join(site, "account/index.html"), accountHtml),
       writeFile(join(site, "account/action/index.html"), accountHtml),
       writeFile(join(site, "study/index.html"), restrictStudentTools ? studentStudyHtml.replace("<html ", "<html data-student-tools data-account-pdfs ") : studentStudyHtml),

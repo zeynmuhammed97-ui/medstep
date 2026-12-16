@@ -121,7 +121,7 @@ const accountActionDialog = `<dialog id="studentAccountActionDialog" class="stud
   <p id="studentAccountActionStatus" role="status" aria-atomic="true"></p>
 </dialog>`;
 
-export function studyPages(siteHtml, libraryLink = "", stagingNote = "", accountMenu = true) {
+export function studyPages(siteHtml, libraryLink = "", stagingNote = "", accountMenu = true, embedded = false) {
   const inlineLibraryLink = libraryLink.replace('href="/library/"', 'href="/library/" data-open-public-library aria-haspopup="dialog" aria-controls="publicLibraryDialog"');
   const desktopLibraryMenu = libraryLink ? `<details class="student-library-menu" id="studentLibraryMenu">
     <summary class="icon-btn top-header-action" aria-label="المزيد">
@@ -137,8 +137,15 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
   const shared = shell.replace('<!-- student-account-dialog -->', accountMenu ? profileDialog + accountActionDialog + signInSheet : "");
   const withLibrary = libraryLink ? shared.replace("</body>", libraryDialog + "</body>") : shared;
   const libraryHead = libraryLink ? libraryAssets : "";
-  const studyHtml = withLibrary.replace('<!-- student-account-header -->', accountMenu ? profileButton : previewProfileLink)
-    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=account-sync-1"></script>' : '') + '</head>');
+  const homeBody = embedded ? withLibrary
+    .replace(/<script src="((?!https?:|pwa\.js)[^"]+)"><\/script>/g, '<script type="application/x-medstep-workspace" src="$1"></script>')
+    .replace('<div class="app-container">', '<div class="app-container"><p id="studentStudyStatus" role="status" hidden></p>')
+    .replace('<div id="smartPlansList"', '<p id="studentPlanSyncStatus" role="status"></p><div id="smartPlansList"')
+    .replace('<section id="statsSection" class="card-panel stats-section">', '<section id="statsSection" class="card-panel stats-section">' +
+      '<section id="studentQuizResults" hidden aria-labelledby="studentQuizResultsTitle"><h2 id="studentQuizResultsTitle">نتائج اختباراتي</h2>' +
+      '<div id="studentQuizResultRows" class="quiz-landing-list"></div></section>') : withLibrary;
+  const studyHtml = homeBody.replace('<!-- student-account-header -->', accountMenu ? profileButton : previewProfileLink)
+    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=inline-study-1"></script>' : '') + '</head>');
   const studentStudyHtml = withLibrary
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
     .replace('<div id="smartPlansList"', '<p id="studentPlanSyncStatus" role="status"></p><div id="smartPlansList"')
@@ -149,7 +156,7 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
       '<div id="studentQuizResultRows" class="quiz-landing-list"></div></section>')
     .replace('<details class="stats-extra-details stats-appendix">', '<details class="stats-extra-details stats-appendix" open>')
     .replace("</head>", libraryHead + "</head>")
-    .replace("<head>", '<head><base href="/"><link rel="stylesheet" href="/study/view.css"><script type="module" src="/study/view.js?v=account-sync-1"></script>')
+    .replace("<head>", '<head><base href="/"><link rel="stylesheet" href="/study/view.css"><script type="module" src="/study/view.js?v=inline-study-1"></script>')
     .replace("<body>", '<body class="student-study"><header class="card-panel student-study-top">' + profileButton +
       '<nav class="account-links student-study-tabs" aria-label="مكتبة الحساب"><button class="btn btn-ghost" type="button" onclick="showAppView(\'cards\')">البطاقات</button>' +
       '<button class="btn btn-ghost" type="button" onclick="showAppView(\'lectures\')">المحاضرات</button>' +

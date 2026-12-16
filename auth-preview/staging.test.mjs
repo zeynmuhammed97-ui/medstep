@@ -71,7 +71,12 @@ test("the staging library binds its own SQLite object without publishing draft f
   assert.equal(config.vars.MEDSTEP_PUBLISHER_UID, publisherUid);
   assert.deepEqual(config.migrations[0].new_sqlite_classes, ["StagingLibrary"]);
   const site = join(directory, "site");
-  assert.match(await readFile(join(site, "index.html"), "utf8"), /href="\/library\/"/);
+  const home = await readFile(join(site, "index.html"), "utf8");
+  assert.match(home, /href="\/library\/"/);
+  assert.match(home, /data-account-study-home/);
+  assert.match(home, /id="mainNavigation"/);
+  assert.match(home, /type="application\/x-medstep-workspace" src="app\.js/);
+  assert.doesNotMatch(home, /جارٍ التحقق من الحساب/);
   await stat(join(site, "admin/index.html"));
   await assert.rejects(stat(join(site, "library/catalog.json")), { code: "ENOENT" });
   await assert.rejects(stat(join(site, "library/files")), { code: "ENOENT" });
