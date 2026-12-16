@@ -194,6 +194,11 @@ test("account PDFs sync across sessions and are isolated by the verified student
   const pdf = new TextEncoder().encode("%PDF-1.7\n" + " ".repeat(2 * 1024 * 1024) + "%%EOF");
   assert.equal((await send(null, pdf)).status, 401);
   assert.equal((await send("unverified", pdf)).status, 403);
+  const outage = await routeStudentFile(new Request(origin + "/api/student/files/same-file-id", {
+    method: "PUT", body: pdf, headers: { Authorization: "Bearer " + token("student-laptop") }
+  }), env, async () => new Response(null, { status: 503 }));
+  assert.equal(outage.status, 503);
+  assert.equal((await outage.json()).code, "account_verification_unavailable");
   assert.equal(objects.size, 0);
   assert.equal((await send("student-laptop", pdf)).status, 201);
   assert.equal((await send("student-laptop", pdf)).status, 200);

@@ -14,28 +14,32 @@ function requestLectureId(request) {
   return id;
 }
 
-function errorResponse(error) {
+function errorResponse(error, phase) {
   const expected = error instanceof RequestError;
-  return Response.json({ error: expected ? error.message : "تعذّر الوصول إلى ملفات الحساب مؤقتًا." },
+  if (!expected) console.warn("MedStep student PDF unavailable", phase);
+  const message = phase === "account_verification"
+    ? "تعذّر التحقق من جلسة الحساب مؤقتًا."
+    : "تعذّر الوصول إلى ملفات الحساب مؤقتًا.";
+  return Response.json({ error: expected ? error.message : message,
+    ...(!expected ? { code: phase + "_unavailable" } : {}) },
     { status: expected ? error.status : 503, headers: privateHeaders });
 }
 
 export async function routeStudentFile(request, env, remote = fetch) {
+  let phase = "account_verification";
   try {
-    const id = requestLectureId(request);
+    requestLectureId(request);
     if (!["GET", "PUT"].includes(request.method)) throw new RequestError(405, "طريقة الطلب غير مدعومة.");
     const uid = await verifyStudent(request, env, remote);
+    phase = "file_storage";
     const headers = new Headers();
     for (const field of ["Content-Type", "Content-Length"]) {
       if (request.headers.has(field)) headers.set(field, request.headers.get(field));
     }
-    const target = new URL("/api/student/files/" + id, "https://student-files.internal");
     const object = env.MEDSTEP_LIBRARY.getByName("student-pdfs:" + uid);
-    return await object.fetch(new Request(target, {
-      method: request.method, headers, body: request.body, ...(request.body ? { duplex: "half" } : {})
-    }));
+    return await object.fetch(new Request(request, { headers }));
   } catch (error) {
-    return errorResponse(error);
+    return errorResponse(error, phase);
   }
 }
 
@@ -85,6 +89,6 @@ export async function studentFileOperation(request, storage, readBody) {
     });
     return Response.json({ bytes: bytes.byteLength }, { status: created ? 201 : 200, headers: privateHeaders });
   } catch (error) {
-    return errorResponse(error);
+    return errorResponse(error, "file_storage");
   }
 }

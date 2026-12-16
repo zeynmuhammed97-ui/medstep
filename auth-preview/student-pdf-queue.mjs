@@ -1,0 +1,139 @@
+const databaseName = "medstep-account-pdf-uploads";
+const storeName = "uploads";
+
+function openUploadStore() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(databaseName, 1);
+    request.onupgradeneeded = () => {
+      const store = request.result.createObjectStore(storeName, { keyPath: ["uid", "id"] });
+      store.createIndex("by-account", "uid");
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function useStore(db, mode, action) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, mode);
+    const request = action(tx.objectStore(storeName));
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = () => reject(tx.error || request.error);
+  });
+}
+
+export function createStudentPdfQueue({ uid, signal, upload, onChange }) {
+  let database;
+  const pending = new Map();
+  const completed = new Map();
+  let loading;
+  let running;
+  let timer;
+  let delay = 3000;
+  const requireActive = () => signal.throwIfAborted();
+  const changed = () => { if (!signal.aborted) onChange(); };
+
+  async function store() {
+    requireActive();
+    database ??= openUploadStore().catch(error => { database = undefined; throw error; });
+    const db = await database;
+    requireActive();
+    return db;
+  }
+
+  function readQueue() {
+    return loading ??= (async () => {
+      const db = await store();
+      const saved = await useStore(db, "readonly", source => source.index("by-account").getAll(uid));
+      requireActive();
+      for (const item of saved) pending.set(item.id, item);
+      changed();
+    })().catch(error => { loading = undefined; throw error; });
+  }
+
+  function flush() {
+    if (signal.aborted || running || !navigator.onLine) return;
+    clearTimeout(timer);
+    running = (async () => {
+      await readQueue();
+      const items = [...pending.values()].filter(item => !item.blocked);
+      for (const item of items) {
+        requireActive();
+        try {
+          await upload(item, item.file);
+          const db = await store();
+          await useStore(db, "readwrite", source => source.delete([uid, item.id]));
+          requireActive();
+          pending.delete(item.id);
+          // Keep the confirmed lecture visible while the Firestore listener catches up.
+          completed.set(item.id, { id: item.id, name: item.name, subject: item.subject });
+          changed();
+        } catch (error) {
+          requireActive();
+          if (error.retryable === false || ["permission-denied", "invalid-argument"].includes(error.code)) {
+            const blocked = { ...item, blocked: true };
+            const db = await store();
+            await useStore(db, "readwrite", source => source.put(blocked));
+            requireActive();
+            pending.set(item.id, blocked);
+            changed();
+          }
+        }
+      }
+    })().catch(() => {}).finally(() => {
+      running = undefined;
+      if (signal.aborted) return;
+      if (!loading || [...pending.values()].some(item => !item.blocked)) {
+        timer = setTimeout(flush, delay);
+        delay = Math.min(delay * 2, 60000);
+      } else {
+        delay = 3000;
+      }
+    });
+  }
+
+  window.addEventListener("online", flush, { signal });
+  signal.addEventListener("abort", () => {
+    clearTimeout(timer);
+    pending.clear();
+    completed.clear();
+    void database?.then(db => db.close()).catch(() => {});
+  }, { once: true });
+
+  return {
+    start() {
+      void readQueue().then(flush).catch(() => { if (!signal.aborted) flush(); });
+    },
+    async add(lecture, file) {
+      await readQueue();
+      const db = await store();
+      const item = { uid, id: lecture.id, name: lecture.name, subject: lecture.subject, file };
+      await useStore(db, "readwrite", source => source.put(item));
+      requireActive();
+      pending.set(item.id, item);
+      changed();
+      flush();
+    },
+    async retry(id) {
+      const item = pending.get(id);
+      if (item) await this.add(item, item.file);
+    },
+    file(id) {
+      return pending.get(id)?.file;
+    },
+    project(lectures) {
+      const byId = new Map(lectures.map(lecture => [lecture.id, lecture]));
+      for (const note of completed.values()) {
+        if (byId.get(note.id)?.hasPrivatePdf) completed.delete(note.id);
+        else byId.set(note.id, { ...note, type: "application/pdf", hasPrivatePdf: true });
+      }
+      for (const item of pending.values()) {
+        const existing = byId.get(item.id);
+        if (existing?.hasPrivatePdf) continue;
+        byId.set(item.id, { ...existing, id: item.id, name: item.name, subject: item.subject, type: "application/pdf",
+          pdfSync: item.blocked ? "blocked" : "pending" });
+      }
+      return [...byId.values()];
+    }
+  };
+}

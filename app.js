@@ -2763,10 +2763,11 @@ async function handleLectureUpload(event) {
         if (!isLecturePdf(file)) { failed.push(file.name + " (يدعم الحساب PDF)"); continue; }
         try {
           if (file.size > 20 * 1024 * 1024) throw new Error("حجم الملف يتجاوز ٢٠ ميغابايت.");
-          const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
-          const id = "pdf-" + Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-          const lecture = { id, name: file.name, subject, type: "application/pdf", hasPrivatePdf: true };
-          await medStepStudyPreview.savePdf(lecture, file);
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+          const id = "pdf-" + Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+          const lecture = { id, name: file.name, subject, type: "application/pdf" };
+          await medStepStudyPreview.savePdf(lecture, file, bytes);
           if (!medStepStudyPreview.active) break;
           void medStepAIAutoIndexLecture({ ...lecture, _sourceFile: file });
         } catch (error) {
@@ -2869,7 +2870,7 @@ async function getLectureSourceUrl(lecture) {
   const source = lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl;
   if (source) return source;
   const file = medStepStudyPreview
-    ? lecture.hasPrivatePdf && await medStepStudyPreview.getPdf?.(id)
+    ? (lecture.hasPrivatePdf || lecture.pdfSync) && await medStepStudyPreview.getPdf?.(id)
     : (await window.MedStepAIEngine?.getLectureSource(id))?.blob;
   if (!file) return "";
   if (sessionLectureUrls.has(id)) return sessionLectureUrls.get(id);
@@ -4247,8 +4248,9 @@ function renderLectureDetails() {
   if (medStepStudyPreview) {
     panel.innerHTML = '<button type="button" class="btn-small-ghost" onclick="closeLectureDetails()">← العودة إلى المحاضرات</button>' +
       '<section class="lecture-details-hero lecture-details-hero-compact"><div class="lecture-details-title"><h3>' + escapeHTML(lecture.name) +
-      '</h3><p>' + (lecture.hasPrivatePdf ? "محفوظة في حسابك" : "اختر ملف PDF الخاص بهذه المحاضرة لعرض ملاحظاتها على الصفحات.") + '</p></div>' +
-      (lecture.hasPrivatePdf ? '<button type="button" class="btn btn-primary" id="studyPreviewOpenSyncedPdf">فتح ملف المحاضرة</button>' : "") +
+      '</h3><p>' + (lecture.hasPrivatePdf ? "محفوظة في حسابك" : lecturePdfSyncLabel(lecture.pdfSync) ||
+        "اختر ملف PDF الخاص بهذه المحاضرة لعرض ملاحظاتها على الصفحات.") + '</p></div>' +
+      (lecture.hasPrivatePdf || lecture.pdfSync ? '<button type="button" class="btn btn-primary" id="studyPreviewOpenSyncedPdf">فتح ملف المحاضرة</button>' : "") +
       '<button type="button" class="btn btn-ghost" id="studyPreviewChoosePdf">اختيار ملف PDF</button>' +
       '<input type="file" id="studyPreviewPdf" accept=".pdf,application/pdf" hidden></section>' +
       '<section class="lecture-details-section"><h4>تقدّم المحاضرة</h4><div class="student-lecture-progress" id="studentLectureProgress">' +
@@ -7140,6 +7142,8 @@ function renderLectures() {
             </svg>`}
             <span class="lecture-folder-name" title="${escapeAttr(lec.name)}">${escapeHTML(lec.name)}</span>
             ${medStepStudyPreview ? "" : `<span class="lecture-folder-meta">${escapeHTML(lec.sizeKB)} KB</span>`}
+            ${lec.pdfSync ? `<small class="lecture-preparation" role="status">${lecturePdfSyncLabel(lec.pdfSync)}</small>` : ""}
+            ${lec.pdfSync === "blocked" ? `<button type="button" class="btn-small-ghost" onclick="retryLecturePdfSync(event, &quot;${escapeAttr(lec.id)}&quot;)">إعادة المزامنة</button>` : ""}
             ${(!medStepStudyPreview || medStepStudyPreview.savePdf) && isLecturePdf(lec) ? renderLecturePreparation(lec.id) : ""}
             <button type="button" class="lecture-folder-menu-trigger" aria-label="خيارات ${escapeAttr(lec.name)}" aria-haspopup="true" aria-expanded="false" title="خيارات المحاضرة">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="19" r="1.6" fill="currentColor"/></svg>
@@ -7156,6 +7160,21 @@ function renderLectures() {
     </section>
   `;
   }).join("");
+}
+
+function lecturePdfSyncLabel(state) {
+  if (state === "pending") return "محفوظ على هذا الجهاز · بانتظار المزامنة";
+  if (state === "blocked") return "محفوظ على هذا الجهاز · تعذّرت المزامنة";
+  return "";
+}
+
+async function retryLecturePdfSync(event, id) {
+  event.stopPropagation();
+  try {
+    await medStepStudyPreview?.retryPdf(id);
+  } catch {
+    await medStepAlert("تعذّرت إعادة المزامنة. تأكّد من اتصالك وحاول مجددًا.");
+  }
 }
 
 function renderLecturePreparation(lectureId) {
@@ -9053,7 +9072,11 @@ if (medStepStudyPreview) {
     const subjectListChanged = JSON.stringify([...subjectCatalog]) !== JSON.stringify(nextCatalog);
     subjectCatalog = subjectRegistry.catalog(nextCatalog);
     cards = medStepStudyPreview.cards;
+    const lastLecture = lectures.find(lecture => String(lecture.id) === activeLectureDetailsId);
     lectures = medStepStudyPreview.lectures;
+    const currentLecture = lectures.find(lecture => String(lecture.id) === activeLectureDetailsId);
+    if (lastLecture && currentLecture && (lastLecture.pdfSync !== currentLecture.pdfSync ||
+        lastLecture.hasPrivatePdf !== currentLecture.hasPrivatePdf)) renderLectureDetails();
     manualQuizzes = medStepStudyPreview.quizzes;
     refreshStudySubjectLists();
     renderCardSubjectOptions();

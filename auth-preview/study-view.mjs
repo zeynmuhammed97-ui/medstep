@@ -6,6 +6,8 @@ import { assessmentPayload, isStudyAssessmentId, readAssessments } from "./study
 import { isLectureId, isPlanId, lectureStepKeys, normalizeLectureSteps, normalizePlan, readPlan } from "./study-plans.mjs";
 import { connectAccountMenu } from "./account-menu.mjs";
 import { studentFile } from "./student-file-client.mjs";
+import { createStudentPdfQueue } from "./student-pdf-queue.mjs";
+import { validLibraryPdf } from "./library-common.mjs";
 
 const pdfModule = "/study/pdf.mjs";
 const readyClass = "student-study-ready";
@@ -156,6 +158,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
   const snapshots = new Map();
   let appReady = false;
   let stopped = false;
+  let pdfQueue;
   const requireSession = () => {
     if (stopped || !model.active || auth.currentUser?.uid !== user.uid) throw new Error("انتهت جلسة الحساب.");
   };
@@ -215,9 +218,9 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
 
     model.getPdf = id => {
       requireSession();
-      return studentFile(auth, user, id, fileSession.signal);
+      return pdfQueue.file(id) ?? studentFile(auth, user, id, fileSession.signal);
     };
-    model.savePdf = async ({ id, name, subject }, file) => {
+    async function syncPdf({ id, name, subject }, file) {
       requireSession();
       const ref = doc(db, "students", user.uid, "lectures", id);
       await studentFile(auth, user, id, fileSession.signal, file);
@@ -231,7 +234,18 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
           transaction.set(ref, { name, subject, hasPrivatePdf: true, createdAt: serverTimestamp() });
         }
       });
+    }
+    pdfQueue = createStudentPdfQueue({ uid: user.uid, signal: fileSession.signal, upload: syncPdf, onChange: publish });
+    model.savePdf = async (lecture, file, bytes) => {
+      requireSession();
+      if (!validLibraryPdf(bytes)) throw new Error("اختر ملف PDF صالحًا.");
+      try {
+        await pdfQueue.add(lecture, file);
+      } catch {
+        throw new Error("تعذّر حفظ الملف على هذا الجهاز. تحقّق من مساحة التخزين وأعد اختيار الملف.");
+      }
     };
+    model.retryPdf = id => pdfQueue.retry(id);
   }
 
   model.changeSubject = action => {
@@ -350,16 +364,18 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
   }
 
   function publish() {
-    if (stopped || !appReady || snapshots.size !== datasets.length) return;
+    if (stopped || !appReady || (!embedded && snapshots.size !== datasets.length)) return;
     if (auth.currentUser?.uid !== user.uid) {
       stop("تغيّرت جلسة الحساب. ارجع إلى الحساب لفتح المكتبة.");
       return;
     }
     const first = !model.active;
-    const quizzes = readAssessments("quizzes", snapshots.get("quizzes"));
-    const results = readAssessments("results", snapshots.get("results"));
-    Object.assign(model, projectStudy(snapshots.get("lectures"), snapshots.get("cards"), snapshots.get("notes"), quizzes, results,
-      snapshots.get("studyPlans")), { active: true });
+    const rows = dataset => snapshots.get(dataset) ?? [];
+    const quizzes = readAssessments("quizzes", rows("quizzes"));
+    const results = readAssessments("results", rows("results"));
+    const data = projectStudy(rows("lectures"), rows("cards"), rows("notes"), quizzes, results, rows("studyPlans"));
+    if (pdfQueue) data.lectures = pdfQueue.project(data.lectures);
+    Object.assign(model, data, { active: true });
     announce();
     if (embedded) {
       status.hidden = true;
@@ -393,6 +409,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
   return () => {
     appReady = true;
     publish();
+    pdfQueue?.start();
   };
 }
 
