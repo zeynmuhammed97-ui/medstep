@@ -1,11 +1,13 @@
 import generator from "../worker/src/index.js";
 import { normalizeAssistantRequest } from "../worker/src/assistant/router.js";
-import { DEFAULT_AI_MODEL, shouldUseFallback } from "../worker/src/ai/provider.js";
+import { DEFAULT_AI_MODEL, runAI, shouldUseFallback } from "../worker/src/ai/provider.js";
 
 export const COMPARE_MODEL = "@cf/zai-org/glm-4.7-flash";
 export const QUIZ_FALLBACK_MODEL = "@cf/openai/gpt-oss-20b";
 const SHORT_GROQ_MODEL = "openai/gpt-oss-20b";
 const ANALYSIS_GROQ_MODEL = "openai/gpt-oss-120b";
+const OPENROUTER_MODEL = "qwen/qwen3.6-plus:free";
+const END_MARKER = "[[MEDSTEP_END]]";
 
 function studyRoute(endpoint, body) {
   let payload;
@@ -18,16 +20,25 @@ function studyRoute(endpoint, body) {
   }
   const input = normalizeAssistantRequest(payload);
   const tasks = input.taskIntent.tasks;
+  const standalone = !input.context && !input.evidenceCoverage && !input.history.length &&
+    input.question.length <= 450 && tasks.every(task => ["answer", "explain", "compare"].includes(task));
   const question = input.question.normalize("NFKC").replace(/[أإآ]/g, "ا").replace(/[ًٌٍَُِّْـ]/g, "");
-  const short = !input.context && !input.evidenceCoverage && !input.history.length && question.length <= 100 &&
+  const short = standalone && question.length <= 100 &&
     tasks.length === 1 && ["answer", "explain"].includes(tasks[0]) &&
     /^(?:عرف|ما هو|ما هي|شو يعني|ماذا يعني|ما معنى|ما المقصود ب)\s/.test(question) &&
     !/(?:بالتفصيل|بشكل مفصل|مع امثل|وكيف|ولماذا|خطوات)/.test(question);
-  if (short) return { models: [DEFAULT_AI_MODEL, COMPARE_MODEL], short: true };
-  if (tasks.length === 1 && tasks[0] === "compare" && input.context.length < 6000) {
-    return { models: [COMPARE_MODEL, DEFAULT_AI_MODEL] };
+  const comparison = tasks.length === 1 && tasks[0] === "compare" && input.context.length < 6000;
+  const route = { models: comparison ? [COMPARE_MODEL, DEFAULT_AI_MODEL] : [DEFAULT_AI_MODEL, COMPARE_MODEL], short };
+  if (standalone) route.openRouterQuestion = input.question;
+  if (input.question.includes(END_MARKER) && input.context) {
+    if (input.question.includes("هذا جزء من صفحة واحدة")) {
+      route.rewriteNumbers = numbersIn(input.context.replace(/^— الصفحة \d+ —\n/u, ""));
+    } else if (input.question.includes("لكل صفحة متاحة ابدأ بسطر مستقل")) {
+      const pages = [...input.context.matchAll(/^— الصفحة (\d+) —$/gm)].map(match => match[1]);
+      route.summaryPages = new Set(pages);
+    }
   }
-  return { models: [DEFAULT_AI_MODEL, COMPARE_MODEL] };
+  return route;
 }
 
 function responseText(result) {
@@ -49,6 +60,42 @@ function usableQuiz(text) {
   } catch {
     return false;
   }
+}
+
+function numbersIn(text) {
+  const normalized = text.normalize("NFKC")
+    .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x6F0))
+    .replace(/٫/g, ".").replace(/٬/g, "");
+  const counts = new Map();
+  for (const number of normalized.match(/\d+(?:\.\d+)?/g) || []) {
+    counts.set(number, (counts.get(number) || 0) + 1);
+  }
+  return counts;
+}
+
+function summaryCoverage(content, pages) {
+  if (!content.endsWith("\n" + END_MARKER)) return 0;
+  const answer = content.slice(0, -END_MARKER.length).trim();
+  const tags = [...answer.matchAll(/^\[\[page:(\d+)\]\][ \t]*$/gm)];
+  const uniquePages = new Set(tags.map(match => match[1]));
+  if (uniquePages.size !== tags.length || tags.some(match => !pages.has(match[1]))) return 0;
+  return tags.filter((tag, index) => /\p{L}/u.test(answer.slice(tag.index + tag[0].length, tags[index + 1]?.index))).length;
+}
+
+function usableAnswer(result, route) {
+  const content = responseText(result);
+  if (!content || result?.choices?.[0]?.finish_reason === "length") return false;
+  if (route.quiz) return usableQuiz(content);
+  if (route.summaryPages) return route.summaryPages.size > 0 && summaryCoverage(content, route.summaryPages) === route.summaryPages.size;
+  if (route.rewriteNumbers) {
+    if (!content.endsWith("\n" + END_MARKER)) return false;
+    const answer = content.slice(0, -END_MARKER.length).trim();
+    const numbers = numbersIn(answer.replace(/^(?:— الصفحة \d+ —|\[\[page:\d+\]\])\s*$/gm, ""));
+    return /\p{L}/u.test(answer) && [...route.rewriteNumbers].every(([number, count]) => numbers.get(number) === count) &&
+      [...numbers.keys()].every(number => route.rewriteNumbers.has(number));
+  }
+  return true;
 }
 
 function modelInput(input, model, short) {
@@ -74,45 +121,98 @@ function sharedLimit(error) {
   );
 }
 
+async function runOpenRouter(question, apiKey, maxTokens) {
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: OPENROUTER_MODEL,
+      messages: [
+        { role: "system", content: "أنت نُوى، مساعد تعليمي. أجب بلغة السؤال بدقة وباختصار. في المواضيع الطبية قدّم شرحًا دراسيًا عامًا، وتجنّب التشخيص أو العلاج الفردي. اذكر أي جزء غير مؤكد." },
+        { role: "user", content: question }
+      ],
+      stream: false,
+      max_tokens: maxTokens,
+      provider: { data_collection: "deny", zdr: true, max_price: { prompt: 0, completion: 0, request: 0 } }
+    }),
+    redirect: "error",
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw Object.assign(new Error("OpenRouter unavailable"), { status: response.status });
+  const result = await response.json();
+  if (result.error) throw new Error("OpenRouter returned an error");
+  return result;
+}
+
 export async function runStudyGenerator(endpoint, body, env) {
   const route = studyRoute(endpoint, body);
   let usedModel = "";
   let cloudflareQuotaReached = false;
+  const configuredGroqModel = typeof env.GROQ_MODEL === "string" ? env.GROQ_MODEL.trim() : "";
+  const groqModel = configuredGroqModel || (route.short ? SHORT_GROQ_MODEL : ANALYSIS_GROQ_MODEL);
   const ai = {
     async run(_model, input) {
-      for (const [index, model] of route.models.entries()) {
+      let lastError;
+      let partial;
+      const accept = (result, model) => {
+        if (usableAnswer(result, route)) {
+          usedModel = model;
+          return true;
+        }
+        if (route.summaryPages && result?.choices?.[0]?.finish_reason !== "length") {
+          const coverage = summaryCoverage(responseText(result), route.summaryPages);
+          if (coverage > (partial?.coverage || 0)) partial = { result, model, coverage };
+        }
+        return false;
+      };
+      for (const model of route.models) {
         try {
           const result = await env.AI.run(model, modelInput(input, model, route.short));
-          const content = responseText(result);
-          const truncatedDefinition = route.short && index === 0 && result?.choices?.[0]?.finish_reason === "length";
-          if (!content || truncatedDefinition || (route.quiz && !usableQuiz(content))) {
-            const unavailable = new Error("Study model returned no usable answer");
-            unavailable.status = 502;
-            throw unavailable;
-          }
-          usedModel = model;
-          return result;
+          if (accept(result, model)) return result;
+          lastError = new Error("Study model returned an incomplete answer");
         } catch (error) {
           if (sharedLimit(error)) {
             cloudflareQuotaReached = true;
-            throw Object.assign(new Error("Cloudflare daily free allocation exhausted"), { status: 429 });
+            lastError = new Error("Cloudflare daily free allocation exhausted");
+            break;
           }
-          if (!shouldUseFallback(error) || index === route.models.length - 1) throw error;
+          if (!shouldUseFallback(error)) throw error;
+          lastError = error;
         }
       }
+      if (env.GROQ_API_KEY) {
+        try {
+          const result = await runAI({ GROQ_API_KEY: env.GROQ_API_KEY, GROQ_MODEL: groqModel }, endpoint,
+            modelInput(input, DEFAULT_AI_MODEL, route.short));
+          if (accept(result, groqModel)) return result;
+        } catch {
+          // A rejected provider request can still be handled by the next provider.
+        }
+      }
+      if (route.openRouterQuestion && env.OPENROUTER_ENABLED === "true" && env.OPENROUTER_API_KEY) {
+        try {
+          const result = await runOpenRouter(route.openRouterQuestion, env.OPENROUTER_API_KEY, route.short ? 700 : 2000);
+          if (accept(result, OPENROUTER_MODEL)) return result;
+        } catch {
+          // Keep provider errors and credential details out of student responses.
+        }
+      }
+      if (partial) {
+        usedModel = partial.model;
+        return partial.result;
+      }
+      throw lastError || new Error("Study generation unavailable");
     }
   };
-  const configuredGroqModel = typeof env.GROQ_MODEL === "string" ? env.GROQ_MODEL.trim() : "";
-  const groqModel = configuredGroqModel || (route.short ? SHORT_GROQ_MODEL : ANALYSIS_GROQ_MODEL);
   const result = await generator.fetch(new Request(new URL(endpoint, "https://medstep-generator.internal/"), {
     method: "POST", headers: { "Content-Type": "application/json" }, body
-  }), { AI: ai, GROQ_API_KEY: env.GROQ_API_KEY, GROQ_MODEL: groqModel });
+  }), { AI: ai });
   if (!result.ok) {
     return cloudflareQuotaReached
       ? Response.json({ success: false, code: "daily_quota" }, { status: 429 })
       : result;
   }
   const headers = new Headers(result.headers);
-  headers.set("X-MedStep-AI-Model", usedModel || groqModel);
+  if (usedModel) headers.set("X-MedStep-AI-Model", usedModel);
   return new Response(result.body, { status: result.status, headers });
 }

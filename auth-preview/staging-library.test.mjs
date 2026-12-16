@@ -5,7 +5,7 @@ import { MAX_PDF_BYTES } from "./library-common.mjs";
 import { adminOperation } from "./library-http.mjs";
 import { routeStagingLibrary } from "./staging-library-access.mjs";
 import { routeStudentTool } from "./student-tools-worker.mjs";
-import { COMPARE_MODEL, QUIZ_FALLBACK_MODEL } from "./study-model-pool.mjs";
+import { COMPARE_MODEL, QUIZ_FALLBACK_MODEL, runStudyGenerator } from "./study-model-pool.mjs";
 import { DEFAULT_AI_MODEL } from "../worker/src/ai/provider.js";
 import { routeStudentFile, studentFileOperation } from "./student-files-worker.mjs";
 import { stagingLibraryStore } from "./staging-library-store.mjs";
@@ -325,4 +325,79 @@ test("the staging model pool routes verified study requests and retries only whe
   assert.equal(groq.mock.callCount(), 1);
   assert.equal(independent.status, 200);
   assert.equal(independent.headers.get("X-MedStep-AI-Model"), "openai/gpt-oss-20b");
+});
+
+test("study generation checks page coverage and original numbers before accepting an answer", async () => {
+  const partOne = "[[page:2]]\nتنتج الخلايا الطاقة.";
+  const partTwo = "[[page:3]]\nالغشاء ينظم تبادل المواد.";
+  const marker = "\n[[MEDSTEP_END]]";
+  const summarize = {
+    question: "لخّص المصدر. لكل صفحة متاحة ابدأ بسطر مستقل [[page:N]] واختم بـ [[MEDSTEP_END]].",
+    context: "— الصفحة 2 —\nالخلايا تنتج الطاقة.\n\n— الصفحة 3 —\nالغشاء ينظم تبادل المواد."
+  };
+  const rewrite = {
+    question: "أعد صياغة النص دون تلخيص. هذا جزء من صفحة واحدة. اختم بـ [[MEDSTEP_END]].",
+    context: "— الصفحة 2 —\nبلغ القياس ٣٫٥ واستمر ١٢ دقيقة."
+  };
+  const encoder = new TextEncoder();
+  const run = (body, primary, fallback) => runStudyGenerator("assistant",
+    encoder.encode(JSON.stringify(body)),
+    { AI: { run: async model => ({ response: model === DEFAULT_AI_MODEL ? primary : fallback }) } });
+
+  const recovered = await run(summarize, partOne + marker, partOne + "\n" + partTwo + marker);
+  assert.equal(recovered.headers.get("X-MedStep-AI-Model"), COMPARE_MODEL);
+  assert.match((await recovered.json()).answer, /\[\[page:3\]\]/);
+  const partial = await run(summarize, partOne + marker, partOne + "\n[[page:19]]\nصفحة مختلفة." + marker);
+  assert.equal((await partial.json()).answer, partOne + marker);
+  const rewritten = await run(rewrite, "بلغ القياس 3.5 واستمر 21 دقيقة." + marker,
+    "بلغ القياس 3.5 واستغرق 12 دقيقة." + marker);
+  assert.equal(rewritten.headers.get("X-MedStep-AI-Model"), COMPARE_MODEL);
+  assert.match((await rewritten.json()).answer, /12 دقيقة/);
+  const missingNumber = await run(rewrite, "بلغ القياس 3.5." + marker, "استغرق 12 دقيقة." + marker);
+  assert.equal(missingNumber.ok, false);
+});
+
+test("OpenRouter is opt-in, free-only, and receives only the standalone prompt after Groq fails", async t => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const host = new URL(url).hostname;
+    const payload = JSON.parse(options.body);
+    calls.push({ host, payload });
+    if (host === "api.groq.com") return Response.json({}, { status: 429 });
+    assert.equal(host, "openrouter.ai");
+    return Response.json({ choices: [{ message: { content: "الأسموزية انتقال الماء عبر غشاء شبه نفوذ." } }] });
+  });
+  const env = {
+    AI: { async run() { throw Object.assign(new Error("Daily free allocation"), { code: 4006 }); } },
+    GROQ_API_KEY: "test-groq",
+    OPENROUTER_API_KEY: "test-openrouter"
+  };
+  const question = "ما معنى الأسموزية؟";
+  const run = (extra = {}) => runStudyGenerator("assistant",
+    new TextEncoder().encode(JSON.stringify({ question, ...extra })), env);
+  assert.equal((await run()).status, 429);
+  assert.deepEqual(calls.map(call => call.host), ["api.groq.com"]);
+
+  env.OPENROUTER_ENABLED = "true";
+  calls.length = 0;
+  const recovered = await run({ subject: "اسم خاص", model: "openrouter/auto" });
+  assert.equal(recovered.status, 200);
+  assert.deepEqual(calls.map(call => call.host), ["api.groq.com", "openrouter.ai"]);
+  const { payload } = calls[1];
+  assert.equal(payload.model, "qwen/qwen3.6-plus:free");
+  assert.deepEqual(payload.messages.slice(1), [{ role: "user", content: question }]);
+  assert.deepEqual(payload.provider.max_price, { prompt: 0, completion: 0, request: 0 });
+  assert.equal(payload.provider.data_collection, "deny");
+  assert.equal(payload.provider.zdr, true);
+  assert.doesNotMatch(JSON.stringify(payload), /اسم خاص|openrouter\/auto/);
+
+  for (const extra of [
+    { context: "مقتطف من محاضرة خاصة" },
+    { history: [{ role: "user", content: "طلب سابق" }] },
+    { evidenceCoverage: { totalParts: 1 } }
+  ]) {
+    calls.length = 0;
+    assert.equal((await run(extra)).status, 429);
+    assert.deepEqual(calls.map(call => call.host), ["api.groq.com"]);
+  }
 });

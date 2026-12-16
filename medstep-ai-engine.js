@@ -302,7 +302,8 @@
     const database = await openDatabase();
     return new Promise((resolve, reject) => {
       const request = database.transaction(PREPARATION_STORE).objectStore(PREPARATION_STORE).getAll(preparationRange(id));
-      request.onsuccess = () => resolve(new Map(request.result.filter(page => page.fingerprint === fingerprint)
+      request.onsuccess = () => resolve(new Map(request.result.filter(page =>
+        page.fingerprint === fingerprint && !/[\uFFFD\p{Co}]/u.test(page.text))
         .map(page => [page.pageNumber, page])));
       request.onerror = () => reject(request.error);
     });
@@ -646,17 +647,19 @@
               const recognized = await ocrWorker.recognize(canvas);
               const ocrText = String(recognized?.data?.text || "").trim();
               const ocrLength = ocrText.replace(/\s/g, "").length;
+              const ocrConfidence = Number(recognized?.data?.confidence);
               const referenceNumbers = (text.normalize("NFKC").match(/\p{Nd}+/gu) || []);
               const ocrNumbers = new Set(ocrText.normalize("NFKC").match(/\p{Nd}+/gu) || []);
               const keepsNumbers = referenceNumbers.filter(number => ocrNumbers.has(number)).length >= referenceNumbers.length * .9;
               const usableRepair = hasDamagedText && ocrLength >= textLength * .85 && keepsNumbers &&
-                countBrokenGlyphs(ocrText) < brokenGlyphs && Number(recognized?.data?.confidence) >= 75;
+                countBrokenGlyphs(ocrText) < brokenGlyphs && ocrConfidence >= 75;
               if (ocrText && (settings.forceOcr === true || usableRepair || (textLength < 40 && ocrLength > textLength))) {
                 text = ocrText;
                 usedOcr = true;
                 ocrPages++;
+                if (ocrConfidence < 60 || countBrokenGlyphs(text) > 0) failedOcrPages.push(pageNumber);
               }
-              if (!usedOcr && textLength < 40) failedOcrPages.push(pageNumber);
+              if (!usedOcr && (textLength < 40 || hasDamagedText)) failedOcrPages.push(pageNumber);
             } catch (error) {
               failedOcrPages.push(pageNumber);
               firstOcrError ||= error;

@@ -44,6 +44,38 @@ test("plain multi-page lecture summary uses whole-lecture scope and one summary 
   const both = classify("لخّص أول عشر صفحات في صفحتين");
   assert.deepEqual({ ...both.pageRange }, { from: 1, to: 10, count: 10 });
   assert.equal(both.outputPages, 2);
+  const exact = classify("استخرج النص حرفيًا من الصفحات ٢ إلى ٤ بدون تلخيص");
+  assert.equal(exact.verbatim, true);
+  assert.deepEqual([...exact.tasks], ["extract"]);
+  assert.deepEqual({ ...exact.pageRange }, { from: 2, to: 4, count: 3 });
+  assert.equal(classify("رتّب المحاضرة كاملة بدون تلخيص أو تغيير").verbatim, true);
+  assert.equal(classify("أعد صياغة المحاضرة كاملة بدون تلخيص").verbatim, false);
+});
+
+test("damaged PDF text stays marked for review when OCR cannot reliably repair it", async () => {
+  const engineSource = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  const original = "نص دراسي يتضمن قياس 17 وحدة قبل التجربة وأحد الرموز لا يظهر بصورة صحيحة \uFFFD.";
+  const page = {
+    getTextContent: async () => ({ items: [{ str: original }] }),
+    getViewport: () => ({ width: 100, height: 100 }),
+    render: () => ({ promise: Promise.resolve() })
+  };
+  const pdf = { numPages: 1, getPage: async () => page, destroy: async () => {} };
+  const window = {
+    pdfjsLib: { getDocument: () => ({ promise: Promise.resolve(pdf) }) },
+    Tesseract: { createWorker: async () => ({
+      recognize: async () => ({ data: { text: original.replace("17", "71").replace("\uFFFD", "؟"), confidence: 42 } }),
+      terminate: async () => {}
+    }) }
+  };
+  new Script(engineSource).runInNewContext({
+    window, Uint8Array, document: { createElement: () => ({ getContext: () => ({}) }) }
+  });
+  const result = await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]));
+  assert.deepEqual([...result.failedOcrPages], [1]);
+  assert.equal(result.pages[0].extractionMethod, "text");
+  assert.match(result.pages[0].text, /17/);
+  assert.doesNotMatch(result.pages[0].text, /71/);
 });
 
 const fullSummarySource = [

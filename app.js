@@ -5043,7 +5043,10 @@ function medStepAIRenderConversation() {
       sourcePages: message.sourcePages,
       withFigures: Boolean(lecture)
     }) : "";
-    return '<article class="medstep-ai-chat-row is-assistant' + (isReadingSheet ? " has-reading-sheet" : "") + '"><div class="medstep-ai-chat-avatar" aria-hidden="true"><img src="assets/medstep-ai-avatar.webp?v=20261208-avatar-real1" alt=""></div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">نُوى <span>المساعد الذكي</span></div>' + (sourceLabel || sourceNote ? '<div class="medstep-ai-chat-source">' + sourceLabel + sourceNote + '</div>' : '') + (sheet || '<div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + medStepAIFormatExcerpt(message.text) + '</div>') + organizationMeta + qualityNote + (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "") + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
+    const excerpt = message.verbatim
+      ? escapeHTML(message.text).replace(/\r?\n/g, "<br>")
+      : sheet ? "" : medStepAIFormatExcerpt(message.text);
+    return '<article class="medstep-ai-chat-row is-assistant' + (isReadingSheet ? " has-reading-sheet" : "") + '"><div class="medstep-ai-chat-avatar" aria-hidden="true"><img src="assets/medstep-ai-avatar.webp?v=20261208-avatar-real1" alt=""></div><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">نُوى <span>المساعد الذكي</span></div>' + (sourceLabel || sourceNote ? '<div class="medstep-ai-chat-source">' + sourceLabel + sourceNote + '</div>' : '') + (sheet || '<div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + excerpt + '</div>') + organizationMeta + qualityNote + (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "") + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
   }).join("");
   const figureQueue = [];
   let loadingFigures = false;
@@ -5233,7 +5236,10 @@ function medStepAIClassifyRequest(question) {
   const tasks = [];
   const add = (name, pattern) => { if (pattern.test(normalized)) tasks.push(name); };
   const wantsRewrite = /(?:اعد\s*(?:لي\s*)?صياغه|اعاده\s+صياغه|حسن\s+الصياغه|صغ\s+المحاضره)/u.test(normalized);
-  const excludesSummary = /(?:دون|بدون|بلا|لا)\s+(?:اي\s+)?(?:تلخيص|اختصار|تلخص|تختصر)/u.test(normalized);
+  const excludesSummary = /(?:دون|بدون|بلا|لا|ما)\s+(?:اي\s+)?(?:تلخيص|اختصار|تلخص|تختصر)/u.test(normalized);
+  const preservesWording = /(?:حرفيا|كما هو|كما هي|متل ما هو|مثل ما هو|(?:دون|بدون|بلا)\s+(?:اي\s+)?(?:(?:تلخيص|اختصار)\s+(?:او\s+|و))?(?:تغيير|تعديل|اعاده صياغه)|(?:لا|ما)\s+(?:تغير|تعدل|تحذف))/u.test(normalized);
+  const copiesText = /(?:استخرج|استخراج|انسخ|نسخ|اكتب|اعرض|رتب|نظم|نسق)/u.test(normalized);
+  const verbatim = preservesWording && copiesText && !/(?:ثم|بعدها)\s+(?:اشرح|لخص|ترجم|قارن|استخرج)/u.test(normalized);
   if (!excludesSummary) add("summarize", /(?:لخص|تلخيص|ملخص|خلاصه|اختصر|موجز)/);
   add("explain", /(?:اشرح|شرح|فسر|وضح|بسط|تبسيط|ما معنى|ماذا يعني)/);
   add("compare", /(?:قارن|مقارنه|الفرق بين|ما الفرق)/);
@@ -5259,7 +5265,7 @@ function medStepAIClassifyRequest(question) {
   const pageRange = (summaryScope ? summaryScope.range : window.MedStepAIEngine?.parsePageRange?.(value)) || null;
   const reindex = /(?:اعد\s+فهرس(?:ه|ة)?|اعاده\s+فهرس(?:ه|ة)?|قم\s+ب(?:اعاده\s+)?فهرس(?:ه|ة)?|فهرس(?:ه|ة)?\s+من\s+جديد|^فهرس(?:ه|ة)?\s+(?:المحاضره|الملف)(?:\s|$))/.test(normalized);
   const memorize = /مفاتيح الحفظ|(?:جمل|عبارات) (?:جاهزه |مخصصه )?للحفظ|(?:لازم|يجب|المطلوب)\s+(?:ينحفظ|حفظه)|قالب الحفظ|(?:رتب|لخص|جهز|اعمل).{0,20}للحفظ/u.test(normalized);
-  const organize = !memorize && tasks.includes("organize");
+  const organize = !memorize && !verbatim && tasks.includes("organize");
   const explicitPageSelection = /(?:الصفحه|صفحه|الصفحات|صفحات)\s*(?:رقم\s*)?(?:[0-9٠-٩۰-۹]+|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الاخيره|المحدده|المعينه)/.test(normalized);
   const targetedScope = /(?:الفقره|المقطع|الجزء|هذا النص|النص التالي|الموضوع|موضوع|المصطلح|مصطلح|التعريف|تعريف|الفصل|الباب|المحاضره\s+(?:عن|حول))/.test(normalized) || explicitPageSelection;
   const wholeLecture = /(?:المحاضره(?:\s+(?:المحدده|المعينه))?\s*(?:كلها|كامله|بالكامل)|كامل المحاضره|كل المحاضره|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized) ||
@@ -5273,7 +5279,8 @@ function medStepAIClassifyRequest(question) {
     .replace(/[؟?!،,:؛.]+$/g, "")
     .trim();
   const scope = pageRange ? "page_range" : (wholeLecture || summaryScope?.outputPages) ? "whole_lecture" : targetedScope ? "selected_text" : "request";
-  return { tasks: tasks.length ? Array.from(new Set(tasks)) : (pageRange ? ["extract"] : ["answer"]), organize, wholeLecture: scope === "whole_lecture", scope, topic: cleanedTopic, pageRange, outputPages: summaryScope?.outputPages, invalidPageRange: explicitPageSelection && !pageRange, reindex, memorize };
+  const selectedTasks = verbatim ? ["extract"] : tasks.length ? Array.from(new Set(tasks)) : (pageRange ? ["extract"] : ["answer"]);
+  return { tasks: selectedTasks, organize, wholeLecture: scope === "whole_lecture", scope, topic: cleanedTopic, pageRange, outputPages: summaryScope?.outputPages, invalidPageRange: explicitPageSelection && !pageRange, reindex, memorize, verbatim };
 }
 
 async function medStepAIAddAssistantMessage(message, timing = null) {
@@ -6092,7 +6099,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       requestedPages ? "الحجم التقريبي المطلوب لهذا الجزء " + Math.max(0.2, requestedPages * chunk.text.length / totalChars).toFixed(1) + " صفحة." : "",
       "طلب الطالب: " + medStepAITruncateUtf8Bytes(question, 1350)
     ].filter(Boolean).join("\n\n");
-    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 2, prompt, subject: lectureSubject, text: chunk.text }));
+    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 3, prompt, subject: lectureSubject, text: chunk.text }));
     let pageAnswers = parseSections(medStepAIGetCachedSummaryChunk(cacheKey), chunk.pages);
     let serviceFailed = false;
     if (pageAnswers.size < chunk.pages.length && aiAvailable) {
@@ -6262,6 +6269,12 @@ async function medStepAISearchLecture(lectureId) {
     }
     if (request.invalidPageRange) {
       await medStepAIAddAssistantMessage({ text: "حدّد رقم صفحة أو نطاقًا متصلًا وصالحًا، مثل «الصفحة ٢» أو «الصفحات ٢ إلى ٤»." }, timing);
+      return;
+    }
+    if (request.verbatim && selectedIds.length !== 1) {
+      await medStepAIAddAssistantMessage({
+        text: "اختر محاضرة واحدة من «محاضراتي» وحدّد الصفحة أو النطاق المطلوب. إذا أردت نسخ المحاضرة كاملة اكتب «انسخ المحاضرة حرفيًا»."
+      }, timing);
       return;
     }
     if (request.memorize && !request.pageRange && (!selectedIds.length || !request.wholeLecture)) {
@@ -6436,11 +6449,11 @@ async function medStepAISearchLecture(lectureId) {
           }
           // Whole-lecture simplification uses the same source-grounded chunk pipeline as summarization.
           // This prevents a long lecture from being truncated into one ordinary assistant request.
-          wantsFullSummary = request.memorize || (request.tasks.length === 1 &&
+          wantsFullSummary = !request.verbatim && (request.memorize || (request.tasks.length === 1 &&
             (request.tasks.includes("summarize") || request.tasks.includes("explain")) &&
-            (request.scope === "whole_lecture" || request.scope === "page_range"));
-          const wantsFullLectureTasks = request.scope === "whole_lecture" &&
-            request.tasks.some(task => ["extract", "explain", "compare", "organize", "questions", "rewrite", "translate"].includes(task)) &&
+            (request.scope === "whole_lecture" || request.scope === "page_range")));
+          const wantsFullLectureTasks = !request.pageRange && (request.verbatim || (request.scope === "whole_lecture" &&
+            request.tasks.some(task => ["extract", "explain", "compare", "organize", "questions", "rewrite", "translate"].includes(task)))) &&
             !wantsFullSummary;
           if (request.pageRange) {
             if (selectedIds.length !== 1) {
@@ -6667,7 +6680,7 @@ async function medStepAISearchLecture(lectureId) {
           if (selectedIds.length && eligibleLectures.length) subject = "المحاضرات المحددة: " + eligibleLectures.map(item => item.name || "محاضرة بلا عنوان").join("، ");
         } catch (contextError) {
           if (!isCurrentRequest()) return;
-          if (request.wholeLecture && !wantsFullSummary) fullLectureTaskError = "تعذّر قراءة المحاضرة كاملة من الفهرس.";
+          if ((request.wholeLecture || request.verbatim) && !request.pageRange && !wantsFullSummary) fullLectureTaskError = "تعذّر قراءة المحاضرة كاملة من الفهرس.";
           if (request.pageRange) pageRangeError = "تعذّر قراءة الصفحات المطلوبة من الفهرس.";
           console.warn("MedStep AI local context retrieval failed:", contextError);
         }
@@ -6690,6 +6703,16 @@ async function medStepAISearchLecture(lectureId) {
         if (!isCurrentRequest()) return;
         const status = document.getElementById("medstepAIStatus");
         if (status) status.textContent = "تعذّر تجهيز نطاق الصفحات المطلوب.";
+        return;
+      }
+
+      if (request.verbatim && context && (pageRangeResult || fullLectureTaskResult)) {
+        if (!isCurrentRequest()) return;
+        await medStepAIAddAssistantMessage({
+          text: context, verbatim: true, sourcePages, sourceLectureId: id,
+          hasReplacementChars: /[\uFFFD\p{Co}]/u.test(context),
+          sourceNote: "النص المستخرج من " + sourcePages.length + " صفحة"
+        }, timing);
         return;
       }
 

@@ -12,7 +12,10 @@ export function classifyAssistantTasks(question) {
     .replace(/ة/g, "ه").replace(/[ًٌٍَُِّْـ]/g, "");
   const tasks = [];
   const add = (name, pattern) => { if (pattern.test(normalized)) tasks.push(name); };
-  add("summarize", /(?:لخص|تلخيص|ملخص|خلاصه|اختصر|موجز)/);
+  // Only inspect the instruction when a writing prompt contains a pasted passage.
+  const instruction = normalized.split(/\n\s*(?:النص التالي|النص المرفق|الفقره):/u, 1)[0];
+  const excludesSummary = /(?:دون|بدون|بلا|لا|ما)\s+(?:اي\s+)?(?:تلخيص|اختصار|تلخص|تختصر)/u.test(instruction);
+  if (!excludesSummary) add("summarize", /(?:لخص|تلخيص|ملخص|خلاصه|اختصر|موجز)/);
   add("explain", /(?:اشرح|شرح|فسر|وضح|بسط|تبسيط|ما معنى|ماذا يعني)/);
   add("compare", /(?:قارن|مقارنه|الفرق بين|ما الفرق)/);
   // Keep broad verbs such as "اذكر" and "حدد" as direct-answer requests unless the user explicitly asks to extract or list study content.
