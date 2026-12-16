@@ -241,16 +241,29 @@ test("student account lifecycle with Firebase Auth Emulator", { timeout: 90000 }
       assert.equal(await thinking.isVisible(), false);
       assert.equal(replies.size, 2);
 
-      const picture = ui.locator(".medstep-ai-edge-character");
+      assert.equal(await ui.locator("#medstepAIResults .medstep-ai-chat-avatar, .medstep-ai-edge-character").count(), 0);
+      await ui.locator("#medstepAIDialog .medstep-ai-brand-avatar").waitFor();
       const resultPanel = ui.locator("#medstepAIResults");
+      const reply = resultPanel.locator(".medstep-ai-chat-row.is-assistant").last();
+      const content = reply.locator(".medstep-ai-chat-content");
+      async function checkWidth() {
+        const insets = await resultPanel.evaluate(node => {
+          const { paddingLeft, paddingRight } = getComputedStyle(node);
+          return [parseFloat(paddingLeft), parseFloat(paddingRight)];
+        });
+        assert.ok(Math.abs(insets[0] - insets[1]) <= 1, "the scroll area keeps even side padding");
+        const rowBox = await reply.boundingBox();
+        const contentBox = await content.boundingBox();
+        assert.ok(Math.abs(rowBox.x - contentBox.x) <= 1, "the answer reaches the left edge of its row");
+        assert.ok(Math.abs(rowBox.width - contentBox.width) <= 1, "the answer fills its row");
+      }
       for (const width of [360, 390, 1280]) {
         await ui.setViewportSize({ width, height: 800 });
-        const character = await picture.boundingBox();
-        const results = await resultPanel.boundingBox();
-        const inset = await resultPanel.evaluate(node => parseFloat(getComputedStyle(node).paddingLeft));
-        assert.ok(character.width <= (width > 600 ? 140 : 74));
-        assert.ok(results.x + inset > character.x + character.width, "the answer column clears the character");
+        await checkWidth();
       }
+      await ui.locator("#medstepAIFullscreenButton").click();
+      await checkWidth();
+      await ui.locator("#medstepAIFullscreenButton").click();
 
       await ask("رد قديم");
       await ui.evaluate(() => medStepAISelectLecture("", []));
