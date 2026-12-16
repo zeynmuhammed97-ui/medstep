@@ -16,7 +16,7 @@ export function resolveAIProvider(env) {
   };
 }
 
-function shouldUseFallback(error) {
+export function shouldUseFallback(error) {
   const status = Number(error?.status || error?.statusCode || error?.response?.status || 0);
   const message = String(error?.message || error?.cause?.message || error || "");
   return status === 429 || status >= 500 ||
@@ -51,7 +51,8 @@ async function runGroqAI(env, task, input) {
       "Authorization": "Bearer " + apiKey,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15000)
   });
   const raw = await response.text();
   let result;

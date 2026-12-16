@@ -69,6 +69,7 @@ test("the staging library binds its own SQLite object without publishing draft f
   const config = JSON.parse(await readFile(configPath, "utf8"));
   assert.equal(config.name, "medstep-staging");
   assert.equal(config.vars.MEDSTEP_PUBLISHER_UID, publisherUid);
+  assert.deepEqual(config.ai, { binding: "AI" });
   assert.deepEqual(config.migrations[0].new_sqlite_classes, ["StagingLibrary"]);
   const site = join(directory, "site");
   const home = await readFile(join(site, "index.html"), "utf8");
@@ -107,6 +108,7 @@ test("production uses the existing site origin and its own Firebase, with librar
   const config = JSON.parse(await readFile(configPath, "utf8"));
   const library = JSON.parse(await readFile(join(directory, "wrangler.library.json"), "utf8"));
   assert.equal(config.name, "medstep");
+  assert.equal(config.ai, undefined);
   assert.equal(config.durable_objects, undefined);
   assert.equal(config.migrations, undefined);
   assert.deepEqual(config.services, [{ binding: "MEDSTEP_LIBRARY_SERVICE", service: library.name }]);

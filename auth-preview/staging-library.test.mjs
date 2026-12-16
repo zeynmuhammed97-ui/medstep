@@ -5,6 +5,8 @@ import { MAX_PDF_BYTES } from "./library-common.mjs";
 import { adminOperation } from "./library-http.mjs";
 import { routeStagingLibrary } from "./staging-library-access.mjs";
 import { routeStudentTool } from "./student-tools-worker.mjs";
+import { COMPARE_MODEL, SHORT_MODEL } from "./study-model-pool.mjs";
+import { DEFAULT_AI_MODEL } from "../worker/src/ai/provider.js";
 import { routeStudentFile, studentFileOperation } from "./student-files-worker.mjs";
 import { stagingLibraryStore } from "./staging-library-store.mjs";
 
@@ -233,4 +235,91 @@ test("staging reports quota only when the provider confirms it and distinguishes
   assert.equal((await busy.json()).code, "generator_timeout");
   const account = await run(() => assert.fail("must verify the account"), false);
   assert.equal((await account.json()).code, "account_verification_unavailable");
+});
+
+test("the staging model pool routes verified study requests and retries only when needed", async t => {
+  const project = "demo-model-pool";
+  const now = Math.floor(Date.now() / 1000);
+  const token = "header." + Buffer.from(JSON.stringify({
+    sub: "student", aud: project, iss: "https://securetoken.google.com/" + project, exp: now + 3600, auth_time: now
+  })).toString("base64url") + ".signature";
+  const calls = [];
+  const env = { MEDSTEP_FIREBASE_PROJECT_ID: project, MEDSTEP_FIREBASE_WEB_KEY: "test-key" };
+  const remote = async url => {
+    assert.equal(url.pathname, "/v1/accounts:lookup");
+    return Response.json({ users: [{ localId: "student", emailVerified: true }] });
+  };
+  const send = (tool, body, run, signedIn = true) => {
+    calls.length = 0;
+    const request = new Request(origin + "/api/student/" + tool, {
+      method: "POST", headers: signedIn ? { Authorization: "Bearer " + token } : undefined
+    });
+    env.AI = { async run(model, input) { calls.push(model); return run(model, input); } };
+    return routeStudentTool(request, env, () => new TextEncoder().encode(JSON.stringify(body)), remote);
+  };
+  const answer = { response: "إجابة تعليمية." };
+  const short = { question: "ما معنى الأسموزية؟", model: "untrusted-client-value" };
+  const quiz = { lectureText: "تتكوّن الأنسجة من خلايا تتعاون لأداء وظيفة محدّدة. ".repeat(6), count: 1 };
+  const validQuiz = { questions: [{
+    question: "مم تتكوّن الأنسجة؟", options: ["خلايا", "أجهزة", "معادن", "بروتينات فقط"],
+    correctAnswer: 0, explanation: "يتكوّن النسيج من مجموعة من الخلايا."
+  }] };
+
+  assert.equal((await send("assistant", short, () => assert.fail("AI ran without authentication"), false)).status, 401);
+  assert.deepEqual(calls, []);
+  const definition = await send("assistant", short, (model, input) => {
+    assert.equal(input.max_tokens, 350);
+    assert.equal(input.chat_template_kwargs, undefined);
+    return answer;
+  });
+  assert.deepEqual(calls, [SHORT_MODEL]);
+  assert.equal(definition.headers.get("X-MedStep-AI-Model"), SHORT_MODEL);
+  assert.equal((await definition.json()).answer, answer.response);
+
+  const comparison = await send("assistant", { question: "قارن بين الانتشار والنقل النشط" },
+    () => ({ choices: [{ message: { content: answer.response } }] }));
+  assert.deepEqual(calls, [COMPARE_MODEL]);
+  assert.equal(comparison.headers.get("X-MedStep-AI-Model"), COMPARE_MODEL);
+  assert.equal((await comparison.json()).answer, answer.response);
+
+  const grounded = await send("assistant", { ...short, context: "مقتطف من المحاضرة" }, () => answer);
+  assert.deepEqual(calls, [DEFAULT_AI_MODEL]);
+  assert.equal(grounded.headers.get("X-MedStep-AI-Model"), DEFAULT_AI_MODEL);
+
+  const retry = await send("assistant", short, (model, input) => {
+    if (model === SHORT_MODEL) throw Object.assign(new Error("Model temporarily unavailable"), { status: 503 });
+    assert.equal(input.max_completion_tokens, 800);
+    return answer;
+  });
+  assert.deepEqual(calls, [SHORT_MODEL, DEFAULT_AI_MODEL]);
+  assert.equal(retry.headers.get("X-MedStep-AI-Model"), DEFAULT_AI_MODEL);
+
+  const generated = await send("quiz", quiz, model => ({ response: JSON.stringify(model === DEFAULT_AI_MODEL
+    ? { questions: [{ ...validQuiz.questions[0], options: ["خلايا", "خلايا", "معادن", "بروتينات فقط"] }] }
+    : validQuiz) }));
+  assert.deepEqual(calls, [DEFAULT_AI_MODEL, COMPARE_MODEL]);
+  assert.equal(generated.headers.get("X-MedStep-AI-Model"), COMPARE_MODEL);
+  assert.deepEqual((await generated.json()).questions, validQuiz.questions);
+
+  const exhausted = () => { throw Object.assign(new Error("Inference unavailable"), { code: 4006 }); };
+  for (const [tool, body, model] of [["assistant", short, SHORT_MODEL], ["quiz", quiz, DEFAULT_AI_MODEL]]) {
+    const daily = await send(tool, body, exhausted);
+    assert.deepEqual(calls, [model]);
+    assert.equal(daily.status, 429);
+    assert.equal((await daily.json()).code, "daily_quota");
+    assert.ok(daily.headers.has("Retry-After"));
+  }
+
+  const groq = t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(new URL(url).hostname, "api.groq.com");
+    const payload = JSON.parse(options.body);
+    assert.equal(payload.model, "openai/gpt-oss-20b");
+    return Response.json({ choices: [{ message: { content: answer.response } }] });
+  });
+  env.GROQ_API_KEY = "test-key";
+  const independent = await send("assistant", short, exhausted);
+  assert.deepEqual(calls, [SHORT_MODEL]);
+  assert.equal(groq.mock.callCount(), 1);
+  assert.equal(independent.status, 200);
+  assert.equal(independent.headers.get("X-MedStep-AI-Model"), "openai/gpt-oss-20b");
 });

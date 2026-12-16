@@ -1,4 +1,5 @@
 import { RequestError } from "./library-http.mjs";
+import { runStudyGenerator } from "./study-model-pool.mjs";
 
 const tools = new Map([
   ["/api/student/assistant", { endpoint: "assistant", maxBytes: 24000 }],
@@ -53,17 +54,19 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
     await verifyStudent(request, env, remote);
     const body = await readBody("application/json", tool.maxBytes);
     upstream = true;
-    const result = await remote(new URL(tool.endpoint, upstreamOrigin + "/"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body,
-      redirect: "error",
-      signal: AbortSignal.timeout(50000)
-    });
+    const result = typeof env.AI?.run === "function"
+      ? await runStudyGenerator(tool.endpoint, body, env)
+      : await remote(new URL(tool.endpoint, upstreamOrigin + "/"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        redirect: "error",
+        signal: AbortSignal.timeout(50000)
+      });
     if (!result.ok) {
       const data = await result.json().catch(() => null);
       const error = typeof data?.error === "string" ? data.error : "";
-      if (/\b(?:4006|3036)\b|daily free allocation|neurons.*exhausted/i.test(error)) {
+      if (data?.code === "daily_quota" || /\b(?:4006|3036)\b|daily free allocation|neurons.*exhausted/i.test(error)) {
         const reset = new Date();
         reset.setUTCHours(24, 0, 0, 0);
         return Response.json({ success: false, code: "daily_quota", error: "نفدت حصة التوليد المجانية لليوم." },
@@ -74,10 +77,10 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
         error: unavailable ? "توليد المحتوى متعذّر مؤقتًا." : error || "لم تقبل خدمة التوليد هذا الطلب." },
       { status: result.status, headers: responseHeaders });
     }
-    return new Response(result.body, {
-      status: result.status,
-      headers: { ...responseHeaders, "Content-Type": "application/json; charset=utf-8" }
-    });
+    const headers = new Headers({ ...responseHeaders, "Content-Type": "application/json; charset=utf-8" });
+    const model = result.headers.get("X-MedStep-AI-Model");
+    if (model) headers.set("X-MedStep-AI-Model", model);
+    return new Response(result.body, { status: result.status, headers });
   } catch (error) {
     if (error instanceof RequestError) {
       return Response.json({ success: false, error: error.message }, { status: error.status, headers: responseHeaders });

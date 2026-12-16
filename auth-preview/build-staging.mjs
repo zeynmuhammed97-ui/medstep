@@ -138,6 +138,7 @@ async function buildSite(account, library, production) {
         );
       } else {
         Object.assign(config, libraryConfig);
+        config.ai = { binding: "AI" };
         config.vars.MEDSTEP_FIREBASE_PROJECT_ID = account.firebase.projectId;
       }
       additional.push(
