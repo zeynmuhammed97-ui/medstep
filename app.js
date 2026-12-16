@@ -6180,7 +6180,6 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
         }, true);
         parts.push(...recovered.parts);
         if (recovered.parts.length) serviceFailed = false;
-
       } else {
         if (!gaps.has(chunk.source)) gaps.set(chunk.source, new Set());
         gaps.get(chunk.source).add(page);
@@ -6195,7 +6194,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   for (let index = 0; index < chunks.length; index += batchSize) {
     ensureCurrent();
     medStepAISetThinkingState("يلخّص المحاضرة · " + completed + " من " + chunks.length + " مقطع");
-    const batch = await Promise.all(chunks.slice(index, index + batchSize).map(summarizeChunk));
+    const batch = await Promise.all(chunks.slice(index, index + batchSize).map(chunk => summarizeChunk(chunk)));
     if (batch.every(result => result.serviceFailed)) aiAvailable = false;
     sections.push(...batch);
     completed += batch.length;

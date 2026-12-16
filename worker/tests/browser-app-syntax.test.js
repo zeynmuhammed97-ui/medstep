@@ -229,3 +229,19 @@ test("study categories preserve emphasis, neighboring lists and arrow order", ()
   const html = ctx.window.MedStepAILectureView.render("- قائمة\n- **أساسي:** مثال\nتفصيل: نص\nللحفظ: **قيمة**\nاستثناء: شرط\nمخطط: بداية ← وسط ← نهاية", {inline:String,escape:String});
   for (const part of ["is-core", "is-detail", "is-review", "is-warning", "**قيمة**", "<li>بداية</li><li>وسط</li><li>نهاية</li>"]) assert.ok(html.includes(part),part);
 });
+
+test("34 pages with an unavailable page and a recovered page", async()=>{
+  const sources=lecture(34);
+  for(const page of sources[0].pages) page.text=page.text.slice(0,320);
+  const run=summaryHarness(({text})=>{
+    const ids=Array.from(text.matchAll(/— الصفحة (\d+) —/gu),m=>+m[1]);
+    return ids.filter(n=>n!==26&&(n!==12||ids.length===1)).map(n=>"[[page:"+n+"]]\n### مفهوم "+n+"\nأساسي: أعاد النموذج صياغة موضوع الصفحة رقم "+n).join("\n")+"\n[[MEDSTEP_END]]";
+  });
+  const r=await run.summarize(sources);
+  assert.equal(r.failedPages,1);
+  assert.equal(r.answer.match(/^\[\[page:/gm).length,33);
+  assert.ok(r.answer.includes("[[page:12]]"));
+  assert.doesNotMatch(r.answer,/معلومة مرجعية|مقتطفات|\[\[page:26\]\]/);
+  assert.match(r.status,/جزئية/);
+});
+
