@@ -134,7 +134,8 @@
         blocks.push('<h4 id="' + target + '" tabindex="-1"><span class="nuwa-section-number">' + number.format(section) + '</span><span class="nuwa-section-title">' + inline(label) + "</span></h4>");
         continue;
       }
-      const item = line.match(listItem);
+      const labeled = value => /^(?:[-*•]\s+)?(?:\*\*)?(?:أساسي|تفصيل|استثناء|تعريف|للحفظ|ملاحظة|تنبيه|مخطط)(?:\*\*)?\s*[:：]/u.test(value);
+      const item = labeled(line) ? null : line.match(listItem);
       if (item) {
         const ordered = Boolean(item[1]);
         const tag = ordered ? "ol" : "ul";
@@ -142,7 +143,8 @@
         let next = item;
         while (next && Boolean(next[1]) === ordered) {
           items.push("<li" + (ordered ? ' value="' + digits(next[1]) + '"' : "") + ">" + inline(next[3]) + "</li>");
-          next = lines[++i]?.trim().match(listItem);
+          const candidate = lines[++i]?.trim();
+          next = candidate && !labeled(candidate) ? candidate.match(listItem) : null;
         }
         i--;
         blocks.push("<" + tag + ">" + items.join("") + "</" + tag + ">");
@@ -180,15 +182,18 @@
           continue;
         }
       }
-      const callout = line.match(/^(?:\*\*)?(تعريف|للحفظ|ملاحظة|تنبيه|مخطط)\s*(?:\*\*)?\s*[:：]\s*(?:\*\*)?\s*(.+)$/u);
+      const callout = line.replace(/^[-*•]\s+/u, "")
+        .replace(/^\*\*([^*：:]+)[:：]\*\*/u, "$1:")
+        .replace(/^\*\*([^*]+)\*\*\s*[:：]/u, "$1:")
+        .match(/^(أساسي|تفصيل|استثناء|تعريف|للحفظ|ملاحظة|تنبيه|مخطط)\s*[:：]\s*(.+)$/u);
       if (callout) {
         const steps = callout[2].split(/\s*[←→]\s*/u);
         if (callout[1] === "مخطط" && steps.length >= 2 && steps.length <= 8 && steps.every(step => step.trim() && step.length <= 160)) {
           blocks.push('<figure class="nuwa-flow"><figcaption>مخطط توضيحي</figcaption><ol>' +
             steps.map(step => "<li>" + inline(step) + "</li>").join("") + "</ol></figure>");
         } else {
-          const kind = { "للحفظ": " is-review", "تعريف": " is-definition", "تنبيه": " is-warning" }[callout[1]] || "";
-          const mark = { "للحفظ": "💡", "تعريف": "◆", "تنبيه": "⚠" }[callout[1]];
+          const kind = { "أساسي": " is-core", "تفصيل": " is-detail", "استثناء": " is-warning", "للحفظ": " is-review", "تعريف": " is-definition", "تنبيه": " is-warning" }[callout[1]] || "";
+          const mark = { "أساسي": "★", "للحفظ": "✦", "تعريف": "◆", "تنبيه": "!", "استثناء": "!", "تفصيل": "↳" }[callout[1]];
           blocks.push('<aside class="nuwa-callout' + kind + '"><header>' +
             (mark ? '<span aria-hidden="true">' + mark + '</span>' : "") +
             '<span>' + escape(callout[1]) + '</span></header><p>' + inline(callout[2]) + '</p></aside>');

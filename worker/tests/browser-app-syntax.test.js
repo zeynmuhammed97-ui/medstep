@@ -127,33 +127,37 @@ test("long summaries retain completed pages when another request times out and r
   });
   const sources = lecture(3, [4]);
   const result = await harness.summarize(sources);
-  assert.deepEqual(Array.from(result.answer.matchAll(/^\[\[page:(\d+)\]\]$/gm), match => Number(match[1])), [1, 2, 3]);
+  assert.deepEqual(Array.from(result.answer.matchAll(/^\[\[page:(\d+)\]\]$/gm), match => Number(match[1])), [1, 3]);
   assert.match(result.answer, /نص موجز محكوم بالصفحة 3/);
-  assert.match(result.answer, /معلومة مرجعية خاصة بالصفحة 2/);
+  assert.doesNotMatch(result.answer, /معلومة مرجعية خاصة بالصفحة 2/);
+  assert.match(result.answer, /تعذّر تلخيص/);
   assert.match(result.answer, /خلاصة للمراجعة/);
   assert.equal(result.missingPages, 1);
-  assert.equal(result.localPages, 1);
+  assert.equal(result.failedPages, 1);
   assert.equal(harness.requests.length, 3);
   await harness.summarize(sources);
   assert.equal(harness.requests.length, 4);
 });
 
-test("a partial model section cannot replace a different page and local summary works through a quota cooldown", async () => {
+test("a partial model section cannot replace a different page and quota exhaustion never substitutes extracts", async () => {
   const sources = lecture(2);
   for (const page of sources[0].pages) page.text = page.text.slice(0, 250);
   const partial = summaryHarness(() =>
     "[[page:1]]\nهذه فقرة ملخصة من الصفحة الأولى بالتأكيد.\n[[page:99]]\nرقم صفحة مختلق.\n[[MEDSTEP_END]]");
   const result = await partial.summarize(sources);
   assert.match(result.answer, /هذه فقرة ملخصة/);
-  assert.match(result.answer, /معلومة مرجعية خاصة بالصفحة 2/);
+  assert.doesNotMatch(result.answer, /معلومة مرجعية خاصة بالصفحة 2/);
+  assert.match(result.answer, /تعذّر تلخيص/);
   assert.doesNotMatch(result.answer, /رقم صفحة مختلق/);
-  assert.equal(result.localPages, 1);
+  assert.equal(result.failedPages, 1);
 
   const offline = summaryHarness(() => assert.fail("inference during quota cooldown"), { quotaUntil: 1 });
   const local = await offline.summarize(sources);
-  assert.equal(local.localPages, 2);
+  assert.equal(local.failedPages, 2);
   assert.equal(local.textPageCount, 2);
-  assert.match(local.answer, /الفكرة العامة/);
+  assert.doesNotMatch(local.answer, /الفكرة العامة|معلومة مرجعية|مقتطفات/);
+  assert.match(local.answer, /نفدت الحصة/);
+  assert.equal(local.hasContent, false);
 });
 
 test("Nuwa assistant preserves LaTeX expressions for safe KaTeX rendering", () => {
@@ -202,4 +206,26 @@ test("Nuwa groups summary topics, keeps page links and labels comparison values 
   assert.equal(html.split('class="nuwa-topic-card"').length - 1, 2);
   assert.ok(html.includes('</section></div><h4'));
   for (const value of ["nuwa-overview-lead", "nuwa-topic-grid", "nuwa-responsive-table", "nuwa-mobile-cell-label", "125 mg", "45%", 'data-reading-target="nuwa-reading-1-page-', 'data-nuwa-pdf-page="2"']) assert.ok(html.includes(value), value);
+});
+
+test("copying, corrupt characters and changed measurements trigger targeted recovery", async () => {
+  const sources = lecture(1);
+  const original = "توضيح طويل يربط الملاحظة بالمثال ويحافظ على الترتيب وعلى الاستثناءات المهمة كما وردت في المثال الأصلي بنسبة ١٢٫٥٪.";
+  sources[0].pages[0].text = original;
+  for (const invalid of [original, "نص � 12.5%", "بيانات تجريبية 12.7%", "قيمة محذوفة"]) {
+    let n = 0;
+    const run = summaryHarness(() => "[[page:1]]\n### موضوع\n" + (++n === 1 ? invalid : "أساسي: تستثنى حالات تمثل 12.5% من المثال.") + "\n[[MEDSTEP_END]]");
+    const result = await run.summarize(sources);
+    assert.equal(n, 2);
+    assert.equal(result.failedPages, 0);
+    assert.ok(result.answer.includes("تستثنى"));
+    assert.ok(!result.answer.includes(invalid));
+  }
+});
+
+test("study categories preserve emphasis, neighboring lists and arrow order", () => {
+  const ctx = { window: {} };
+  new Script(readFileSync(new URL("../../medstep-ai-lecture-view.js", import.meta.url), "utf8")).runInNewContext(ctx);
+  const html = ctx.window.MedStepAILectureView.render("- قائمة\n- **أساسي:** مثال\nتفصيل: نص\nللحفظ: **قيمة**\nاستثناء: شرط\nمخطط: بداية ← وسط ← نهاية", {inline:String,escape:String});
+  for (const part of ["is-core", "is-detail", "is-review", "is-warning", "**قيمة**", "<li>بداية</li><li>وسط</li><li>نهاية</li>"]) assert.ok(html.includes(part),part);
 });

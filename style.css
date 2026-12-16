@@ -12125,26 +12125,33 @@ details:not(.student-library-menu)[open] > summary:not(:has(.medstep-chevron))::
     display: block; color: #526575; font-size: .75em; font-weight: 650;
   }
 }
-#medstepAIResults .nuwa-flow figcaption { font-weight: 700; }
-#medstepAIResults .nuwa-flow ol {
-  display: grid;
-  gap: .55em;
-  padding: 0;
-  margin-block: .5em 0;
-  list-style: none;
+#medstepAIResults .nuwa-reading-sheet .nuwa-callout.is-core {
+  background: #eef3ff; border-inline-start-color: #4264bc;
 }
-#medstepAIResults .nuwa-flow li { position: relative; background: #fff; margin: 0; padding: .3em .55em; border-radius: 7px; }
-#medstepAIResults .nuwa-flow li + li { margin-block-start: .6em; }
+#medstepAIResults .nuwa-callout.is-core header { color: #23479c; }
+#medstepAIResults .nuwa-reading-sheet .nuwa-callout.is-detail {
+  background: #f5f3fc; border-inline-start-color: #8572ba;
+}
+#medstepAIResults .nuwa-callout.is-detail header { color: #60478f; }
+#medstepAIResults .nuwa-callout.is-review header { color: #82500e; }
+#medstepAIResults .nuwa-callout header span[aria-hidden] {
+  display: inline-grid; place-items: center; width: 1.55em; height: 1.55em;
+  background: #ffffffce; border-radius: .45em; line-height: 1;
+}
+#medstepAIResults .nuwa-flow figcaption { font-weight: 800; color: #125c53; }
+#medstepAIResults .nuwa-reading-sheet .nuwa-flow ol {
+  display: grid; gap: 1.65em; padding: 0; margin: .55em 0 0; list-style: none;
+}
+#medstepAIResults .nuwa-reading-sheet .nuwa-flow li {
+  position: relative; background: #fff; margin: 0; padding: .45em .7em;
+  border: 1px solid #c6e2da; border-radius: 9px; text-align: center;
+}
 #medstepAIResults .nuwa-flow li + li::before {
-  content: "";
-  position: absolute;
-  inline-size: .42em;
-  block-size: .42em;
-  border-inline-end: 2px solid #37877b;
-  border-block-end: 2px solid #37877b;
-  inset-inline-start: 50%;
-  inset-block-start: -.85em;
-  transform: rotate(45deg);
+  content: "↓"; position: absolute; inset-inline: 0; bottom: 100%;
+  height: 1.35em; font-size: 1.22em; line-height: 1.3; color: #126b60;
+}
+#medstepAIResults .nuwa-reading-sheet .nuwa-flow li:last-child {
+  color: #0e554b; background: #d9f2ea; font-weight: 750;
 }
 #medstepAIResults .nuwa-original-figure {
   display: grid;
