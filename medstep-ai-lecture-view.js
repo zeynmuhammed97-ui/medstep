@@ -4,6 +4,20 @@
   const number = new Intl.NumberFormat("ar", { numberingSystem: "arab", useGrouping: false });
   const listItem = /^(?:([0-9٠-٩۰-۹]+)[.)،]|([-*•●▪◦✓✔❖]))\s+(.+)$/u;
   const heading = /^(#{1,6})\s+(.+)$/u;
+  // Accept labels emitted as a plain line, a bullet, or Markdown emphasis.
+  function readCallout(value) {
+    const line = value.replace(/^[-*•●▪◦✓✔❖]\s+/u, "");
+    const match = line.match(/^(\*\*|__)?(أساسي|تفصيل|استثناء|تعريف|للحفظ|ملاحظة|تنبيه|مخطط)(\*\*|__)?\s*[:：]\s*(.*)$/u);
+    if (!match) return null;
+    let body = match[4].trim();
+    // The model sometimes bolds the label including its colon, or the entire card.
+    if (match[1] && !match[3]) {
+      if (body.startsWith(match[1])) body = body.slice(match[1].length).trim();
+      else if (body.endsWith(match[1])) body = body.slice(0, -match[1].length).trim();
+    }
+    return [match[0], match[2], body];
+  }
+
   const pageTag = /^(?:—\s*الصفحة\s+([0-9٠-٩۰-۹]+)\s*—|\[\[page:([0-9]+)\]\])$/u;
   const pageRefs = /^\[\[refs:([0-9]+(?:,[0-9]+)*)\]\]$/u;
   const formatGuide = "استخدم ## للعناوين الرئيسية و### للعناوين الفرعية، وفكرة واحدة في كل فقرة. افصل الخصائص والأسباب والأنواع في نقاط مع حفظ الشروط والأرقام العلمية. استخدم جدول Markdown من عمودين أو ثلاثة للمقارنة عند توفر بيانات متقابلة فقط، ولا تملأ الخانات بالتخمين. استخدم النص للمعلومات الأخرى وLaTeX للمعادلات. يمكنك كتابة «تعريف» أو «للحفظ» أو «تنبيه» في أول السطر متبوعاً بنقطتين. أبرز الكلمات المفتاحية المهمة بـ **خط عريض** باعتدال، وحافظ على المسافات داخل المصطلحات الإنجليزية. عند وجود تسلسل واضح ومسنود فقط، يمكن تمثيله بسطر يبدأ بـ «مخطط:» ثم خطوات قصيرة مفصولة بـ ←. لا تضع روابط صور ولا تخترع رسماً أو رقماً أو معلومة من خارج المصدر.";
@@ -134,7 +148,7 @@
         blocks.push('<h4 id="' + target + '" tabindex="-1"><span class="nuwa-section-number">' + number.format(section) + '</span><span class="nuwa-section-title">' + inline(label) + "</span></h4>");
         continue;
       }
-      const labeled = value => /^(?:[-*•]\s+)?(?:\*\*)?(?:أساسي|تفصيل|استثناء|تعريف|للحفظ|ملاحظة|تنبيه|مخطط)(?:\*\*)?\s*[:：]/u.test(value);
+      const labeled = value => Boolean(readCallout(value));
       const item = labeled(line) ? null : line.match(listItem);
       if (item) {
         const ordered = Boolean(item[1]);
@@ -182,21 +196,43 @@
           continue;
         }
       }
-      const callout = line.replace(/^[-*•]\s+/u, "")
-        .replace(/^\*\*([^*：:]+)[:：]\*\*/u, "$1:")
-        .replace(/^\*\*([^*]+)\*\*\s*[:：]/u, "$1:")
-        .match(/^(أساسي|تفصيل|استثناء|تعريف|للحفظ|ملاحظة|تنبيه|مخطط)\s*[:：]\s*(.+)$/u);
+      const callout = readCallout(line);
       if (callout) {
-        const steps = callout[2].split(/\s*[←→]\s*/u);
-        if (callout[1] === "مخطط" && steps.length >= 2 && steps.length <= 8 && steps.every(step => step.trim() && step.length <= 160)) {
+        // Group consecutive arrows into one separator, without losing any step
+        // or guessing a relationship where arrows were not supplied.
+        const steps = callout[2].split(/\s*(?:[←→]\s*)+/u).map(step => step.trim()).filter(Boolean);
+        if (callout[1] === "مخطط" && /[←→]/u.test(callout[2]) && steps.length >= 2 && steps.length <= 8 && steps.every(step => step.length <= 160)) {
           blocks.push('<figure class="nuwa-flow"><figcaption>مخطط توضيحي</figcaption><ol>' +
             steps.map(step => "<li>" + inline(step) + "</li>").join("") + "</ol></figure>");
         } else {
           const kind = { "أساسي": " is-core", "تفصيل": " is-detail", "استثناء": " is-warning", "للحفظ": " is-review", "تعريف": " is-definition", "تنبيه": " is-warning" }[callout[1]] || "";
           const mark = { "أساسي": "★", "للحفظ": "✦", "تعريف": "◆", "تنبيه": "!", "استثناء": "!", "تفصيل": "↳" }[callout[1]];
-          blocks.push('<aside class="nuwa-callout' + kind + '"><header>' +
-            (mark ? '<span aria-hidden="true">' + mark + '</span>' : "") +
-            '<span>' + escape(callout[1]) + '</span></header><p>' + inline(callout[2]) + '</p></aside>');
+          let body = callout[2] ? '<p>' + inline(callout[2]) + '</p>' : "";
+          // A heading such as "للحفظ:" may introduce a real list rather than
+          // contain inline text. Keep the list inside the labelled card.
+          if (!body) {
+            let next = i + 1;
+            while (next < lines.length && !lines[next].trim()) next++;
+            const first = lines[next]?.trim().match(listItem);
+            if (first && !readCallout(lines[next].trim())) {
+              const ordered = Boolean(first[1]), tag = ordered ? "ol" : "ul";
+              const items = [];
+              for (; next < lines.length; next++) {
+                const value = lines[next].trim(), item = value.match(listItem);
+                if (!item || Boolean(item[1]) !== ordered || readCallout(value)) break;
+                items.push("<li" + (ordered ? ' value="' + digits(item[1]) + '"' : "") + ">" + inline(item[3]) + "</li>");
+              }
+              i = next - 1;
+              body = "<" + tag + ">" + items.join("") + "</" + tag + ">";
+            }
+          }
+          if (!body) {
+            blocks.push('<p dir="auto"><strong>' + escape(callout[1]) + ':</strong></p>');
+          } else {
+            blocks.push('<aside class="nuwa-callout' + kind + '"><header>' +
+              (mark ? '<span aria-hidden="true">' + mark + '</span>' : "") +
+              '<span>' + escape(callout[1]) + '</span></header>' + body + '</aside>');
+          }
         }
         continue;
       }
@@ -327,3 +363,4 @@
 
   window.MedStepAILectureView = { render, figureBounds, matchSourceFigure, externalFigure, formatGuide };
 })();
+

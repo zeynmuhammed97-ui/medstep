@@ -428,3 +428,14 @@ test("clear current chat waits for prior persistence, cancels the active request
   assert.equal(new Script("medStepAIConversation.length").runInNewContext(context), 0);
   assert.equal(new Script("medStepAIActiveAbortController").runInNewContext(context), null);
 });
+
+
+test("Nuwa renders emphasized labels, list-only cards, and repeated flow arrows without stray formatting", () => {
+  const ctx = { window: {} };
+  new Script(readFileSync(new URL("../../medstep-ai-lecture-view.js", import.meta.url), "utf8")).runInNewContext(ctx);
+  const html = ctx.window.MedStepAILectureView.render(
+    "* **تعريف: نص علمي واضح**\n- **تفصيل:** بيان إضافي\n* للحفظ:\n\n- قيمة أ\n- قيمة ب\nمخطط: بداية ← ← وسط ← نهاية",
+    {inline:String,escape:String});
+  for (const bit of ["is-definition","<p>نص علمي واضح</p>","is-detail","is-review","<ul><li>قيمة أ</li><li>قيمة ب</li></ul>","<li>بداية</li><li>وسط</li><li>نهاية</li>"]) assert.ok(html.includes(bit), bit);
+  assert.doesNotMatch(html, /\* تعريف|← ←/);
+});
