@@ -5,6 +5,7 @@
 
   const DB_NAME = "medstep_ai_local";
   const DB_VERSION = 4;
+  const EXTRACTION_VERSION = 41;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
   const SOURCE_STORE = "lecture_sources";
@@ -47,6 +48,75 @@
   // Keep legitimate whitespace and Arabic bidi marks out of this check.
   function countBrokenGlyphs(value) {
     return (String(value || "").match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/gu) || []).length;
+  }
+
+  // A nonempty string is not evidence of a readable page.
+  function isReadablePageText(value) {
+    const text = String(value || "").trim();
+    return countBrokenGlyphs(text) === 0 && (text.match(/\p{L}/gu) || []).length >= 12;
+  }
+
+  // Preserve spatially separated cells when the OCR engine returns geometry.
+  // Do not infer columns from flattened text or reverse mixed-language words.
+  function formatOcrLayout(data, width) {
+    const raw = String(data?.text || "").trim();
+    const rows = (Array.isArray(data?.lines) ? data.lines : []).filter(line =>
+      line.bbox && String(line.text || "").trim()).map(line => ({
+        text: String(line.text).trim(), box: line.bbox,
+        y: (line.bbox.y0 + line.bbox.y1) / 2,
+        height: Math.max(1, line.bbox.y1 - line.bbox.y0)
+      })).sort((a, b) => a.y - b.y);
+    if (!rows.length || !width) return raw;
+    const groups = [];
+    for (const row of rows) {
+      const group = groups.findLast(items => Math.abs(items[0].y - row.y) <=
+        Math.min(items[0].height, row.height) * .45 &&
+        items.every(other => row.box.x1 + width * .025 < other.box.x0 ||
+          other.box.x1 + width * .025 < row.box.x0));
+      if (group) group.push(row); else groups.push([row]);
+    }
+    // Only annotate geometry when more than one visual row shows the same
+    // two-column pattern. A single adjacent label/photo caption is not a table.
+    if (groups.filter(items => items.length > 1).length < 2) return raw;
+    return groups.map(items => items.length === 1 ? items[0].text :
+      items.sort((a, b) => b.box.x0 - a.box.x0).map((item, index) =>
+        (index === 0 ? "[يمين] " : index === items.length - 1 ? "[يسار] " : "[وسط] ") + item.text).join(" | ")
+    ).join("\n");
+  }
+
+  function ocrCandidate(data, width) {
+    const text = formatOcrLayout(data, width);
+    const letters = (text.match(/\p{L}/gu) || []).length;
+    const confidence = Number(data?.confidence);
+    return { text, confidence, letters, valid: isReadablePageText(text) && confidence >= 55 };
+  }
+
+  // Choose a white horizontal gutter near the middle so no line is split.
+  function ocrSplitY(canvas, context) {
+    const width = canvas.width, height = canvas.height;
+    if (!context?.getImageData || width < 200 || height < 200) return Math.round(height / 2);
+    try {
+      const top = Math.floor(height * .30), bottom = Math.ceil(height * .70);
+      const { data } = context.getImageData(0, top, width, bottom - top);
+      let best = Math.round(height / 2), bestScore = -Infinity;
+      for (let y = 4; y < bottom - top - 4; y += 3) {
+        let ink = 0;
+        for (const offset of [-3, 0, 3]) {
+          for (let x = Math.floor(width * .04); x < width * .96; x += 8) {
+            const i = ((y + offset) * width + x) * 4;
+            if (data[i + 3] > 25 && Math.min(data[i], data[i + 1], data[i + 2]) < 200) ink++;
+          }
+        }
+        const score = -ink - Math.abs(top + y - height / 2) / height * 30;
+        if (score > bestScore) { best = top + y; bestScore = score; }
+      }
+      return best;
+    } catch (_) { return Math.round(height / 2); }
+  }
+
+  function scientificNumbers(value) {
+    return String(value || "").normalize("NFKC").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660))
+      .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0)).match(/\d+/g) || [];
   }
 
   function normalizeText(value) {
@@ -309,7 +379,8 @@
     return new Promise((resolve, reject) => {
       const request = database.transaction(PREPARATION_STORE).objectStore(PREPARATION_STORE).getAll(preparationRange(id));
       request.onsuccess = () => resolve(new Map(request.result.filter(page =>
-        page.fingerprint === fingerprint && countBrokenGlyphs(page.text) === 0)
+        page.fingerprint === fingerprint && page.extractionVersion === EXTRACTION_VERSION &&
+        isReadablePageText(page.text))
         .map(page => [page.pageNumber, page])));
       request.onerror = () => reject(request.error);
     });
@@ -624,7 +695,17 @@
           const hasDamagedText = brokenGlyphs > 0;
           const severelyDamaged = brokenGlyphs >= 8 &&
             brokenGlyphs / Math.max(1, rawPdfText.replace(/\s/g, "").length, textLength) >= .1;
-          const needsOcr = settings.forceOcr === true || textLength < 40 || hasDamagedText;
+          // Scanned slides often contain a few selectable captions but most of
+          // their content is raster text. Check the actual PDF image footprint.
+          let mixedRaster = false;
+          if (textLength < 600 && page.getOperatorList && window.MedStepAILectureView?.figureBounds && window.pdfjsLib.OPS) {
+            try {
+              const vp = page.getViewport({ scale: 1 });
+              const bounds = window.MedStepAILectureView.figureBounds(await page.getOperatorList(), window.pdfjsLib.OPS, vp, window.pdfjsLib.Util.transform);
+              mixedRaster = bounds.some(box => box.width * box.height > vp.width * vp.height * .06);
+            } catch (_) {}
+          }
+          const needsOcr = settings.forceOcr === true || textLength < 40 || hasDamagedText || mixedRaster;
           let usedOcr = false;
 
           if (needsOcr) {
@@ -643,7 +724,7 @@
                   throw error;
                 }
               }
-              const viewport = page.getViewport({ scale: 2 });
+              const viewport = page.getViewport({ scale: 3 });
               canvas = document.createElement("canvas");
               const context = canvas.getContext("2d", { willReadFrequently: false });
               if (!context) throw new Error("تعذّر تجهيز الصفحة لمعالجة OCR.");
@@ -652,26 +733,56 @@
               // PDF.js display rendering waits for animation frames, which stop
               // in hidden tabs. Print intent renders the OCR bitmap independently.
               await page.render({ canvasContext: context, viewport, intent: "print" }).promise;
-              const recognized = await ocrWorker.recognize(canvas);
-              const ocrText = String(recognized?.data?.text || "").trim();
-              const ocrLength = ocrText.replace(/\s/g, "").length;
-              const ocrConfidence = Number(recognized?.data?.confidence);
-              const referenceNumbers = (text.normalize("NFKC").match(/\p{Nd}+/gu) || []);
-              const ocrNumbers = new Set(ocrText.normalize("NFKC").match(/\p{Nd}+/gu) || []);
-              const keepsNumbers = referenceNumbers.filter(number => ocrNumbers.has(number)).length >= referenceNumbers.length * .9;
-              const usableRepair = hasDamagedText && ocrLength >= textLength * .85 && keepsNumbers &&
-                countBrokenGlyphs(ocrText) < brokenGlyphs && ocrConfidence >= 75;
-              // With a severely broken font map, its length and apparent numbers
-              // are unreliable references. Require readable OCR and acceptable confidence.
-              const repairsBrokenEncoding = severelyDamaged && countBrokenGlyphs(ocrText) === 0 &&
-                (ocrText.match(/\p{L}/gu) || []).length >= 20 && ocrConfidence >= 60;
-              if (ocrText && (settings.forceOcr === true || usableRepair || repairsBrokenEncoding || (textLength < 40 && ocrLength > textLength))) {
-                text = ocrText;
+              const recognize = async (rectangle) => {
+                settings.signal?.throwIfAborted();
+                const result = await ocrWorker.recognize(canvas, rectangle ? { rectangle } : {}, { text: true, blocks: true });
+                return ocrCandidate(result?.data, canvas.width);
+              };
+              let candidate = await recognize();
+              // A second, independent segmentation is especially important
+              // on scanned slides containing tables and microscopic images.
+              if (canvas.height >= 200 && (!candidate.valid || severelyDamaged || mixedRaster)) {
+                const split = ocrSplitY(canvas, context);
+                const halves = [
+                  { left: 0, top: 0, width: canvas.width, height: split },
+                  { left: 0, top: split, width: canvas.width, height: canvas.height - split }
+                ];
+                const regions = [];
+                for (const rectangle of halves) {
+                  try { regions.push(await recognize(rectangle)); } catch (error) {
+                    settings.signal?.throwIfAborted();
+                    firstOcrError ||= error;
+                  }
+                }
+                const readable = regions.filter(region => region.valid);
+                // Prefer a complete, better segmented reading, not just the
+                // longer string: a long low-confidence page may be gibberish.
+                const letters = readable.reduce((sum, region) => sum + region.letters, 0);
+                const confidence = letters ? readable.reduce((sum, region) => sum + region.letters * region.confidence, 0) / letters : 0;
+                if (readable.length === 2 && letters >= candidate.letters * .78 &&
+                    (!candidate.valid || confidence >= candidate.confidence - 8 || letters >= candidate.letters * 1.25)) {
+                  candidate = { text: readable.map(region => region.text).join("\n\n"), letters, confidence, valid: true };
+                } else if (!candidate.valid && readable.length) {
+                  // Save recoverable material, but flag the page as incomplete.
+                  candidate = { text: readable.map(region => region.text).join("\n\n"), letters, confidence, valid: true, partial: true };
+                }
+              }
+              const referenceNumbers = scientificNumbers(text);
+              const ocrNumbers = new Set(scientificNumbers(candidate.text));
+              const keepsNumbers = referenceNumbers.every(number => ocrNumbers.has(number));
+              const repairsBrokenEncoding = severelyDamaged && candidate.valid && candidate.letters >= 20;
+              const usableRepair = hasDamagedText && candidate.valid &&
+                candidate.letters >= (text.match(/\p{L}/gu) || []).length * .85 && keepsNumbers && candidate.confidence >= 70;
+              const addsRasterText = mixedRaster && candidate.valid && keepsNumbers &&
+                candidate.letters >= (text.match(/\p{L}/gu) || []).length * 1.20;
+              if (candidate.valid && (settings.forceOcr === true || usableRepair || repairsBrokenEncoding ||
+                addsRasterText || (textLength < 40 && candidate.letters > textLength))) {
+                text = candidate.text;
                 usedOcr = true;
                 ocrPages++;
-                if (ocrConfidence < 60 || countBrokenGlyphs(text) > 0) failedOcrPages.push(pageNumber);
+                if (candidate.partial || candidate.confidence < 60 || countBrokenGlyphs(text) > 0) failedOcrPages.push(pageNumber);
               }
-              if (!usedOcr && (textLength < 40 || hasDamagedText)) failedOcrPages.push(pageNumber);
+              if (!usedOcr && (textLength < 40 || hasDamagedText || mixedRaster)) failedOcrPages.push(pageNumber);
             } catch (error) {
               failedOcrPages.push(pageNumber);
               firstOcrError ||= error;
@@ -687,6 +798,8 @@
             pageNumber: pageNumber,
             text: text,
             extractionMethod: usedOcr ? "ocr" : "text",
+            extractionVersion: EXTRACTION_VERSION,
+            extractionUncertain: failedOcrPages.includes(pageNumber) || !isReadablePageText(text),
             headingCount: Number(layout && layout.stats && layout.stats.headingCount) || 0,
             bulletCount: Number(layout && layout.stats && layout.stats.bulletCount) || 0,
             paragraphCount: Number(layout && layout.stats && layout.stats.paragraphCount) || 0
@@ -825,7 +938,8 @@
     const safePages = (Array.isArray(pages) ? pages : []).map(function (page, index) {
       return {
         pageNumber: Math.max(1, Number(page && page.pageNumber) || index + 1),
-        text: String(page && page.text || "").trim()
+        text: String(page && page.text || "").trim(),
+        extractionUncertain: Boolean(page?.extractionUncertain) || !isReadablePageText(page?.text)
       };
     });
     const characterCount = safePages.reduce(function (sum, page) { return sum + page.text.length; }, 0);
@@ -856,17 +970,18 @@
           subject: String((metadata && metadata.subject) || ""),
           pageCount: safePages.length,
           pageTexts: safePages.map(page => page.text),
+          uncertainPages: safePages.filter(page => page.extractionUncertain || metadata?.failedOcrPages?.includes(page.pageNumber)).map(page => page.pageNumber),
           chunkCount: allChunks.length,
           characterCount: characterCount,
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: Number(sourceSize) || 0,
-          readablePages: safePages.filter(page => page.text).length,
+          readablePages: safePages.filter(page => !page.extractionUncertain && !metadata?.failedOcrPages?.includes(page.pageNumber)).length,
           ocrPages: Number(metadata?.ocrPages) || 0,
           failedOcrPages: metadata?.failedOcrPages ?? [],
           indexedAt: new Date().toISOString(),
-          engineVersion: 40
+          engineVersion: EXTRACTION_VERSION
         });
-        if (safePages.every(page => page.text) && !metadata?.failedOcrPages?.length) {
+        if (safePages.every(page => !page.extractionUncertain) && !metadata?.failedOcrPages?.length) {
           transaction.objectStore(PREPARATION_STORE).delete(preparationRange(id));
         }
       }
@@ -877,7 +992,7 @@
       lectureId: id,
       pageCount: safePages.length,
       chunkCount: allChunks.length,
-      readablePages: safePages.filter(page => page.text).length,
+      readablePages: safePages.filter(page => !page.extractionUncertain && !metadata?.failedOcrPages?.includes(page.pageNumber)).length,
       characterCount: characterCount,
       indexedAt: new Date().toISOString()
     };
@@ -1015,7 +1130,8 @@
           pages.push({
             pageNumber: pageNumber,
             text: metadata?.pageTexts?.[pageNumber - 1] ?? mergeChunkSequence(pageChunks),
-            chunkCount: pageChunks.length
+            chunkCount: pageChunks.length,
+            extractionUncertain: Boolean(metadata?.uncertainPages?.includes(pageNumber) || metadata?.failedOcrPages?.includes(pageNumber))
           });
         }
 
@@ -1028,6 +1144,8 @@
           name: String((metadata && metadata.name) || ""),
           subject: String((metadata && metadata.subject) || ""),
           pageCount: pageCount,
+          engineVersion: Number(metadata?.engineVersion) || 0,
+          failedOcrPages: metadata?.failedOcrPages || [],
           chunkCount: (chunks || []).length,
           characterCount: fullText.length,
           pages: pages,
@@ -1672,6 +1790,8 @@
     version: 1,
     normalizeText: normalizeText,
     countBrokenGlyphs: countBrokenGlyphs,
+    extractionVersion: EXTRACTION_VERSION,
+    isReadablePageText: isReadablePageText,
     parsePageRange: parsePageRange,
     summaryPageScope: summaryPageScope,
     splitLectureContextByPages: splitLectureContextByPages,
