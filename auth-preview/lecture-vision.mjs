@@ -26,7 +26,9 @@ export async function runLectureVision(body, env) {
         { type: "text", text: prompt },
         { type: "image_url", image_url: { url: image } }
       ] }],
-      max_tokens: 5000, temperature: 0
+      max_completion_tokens: 5000, temperature: 0,
+      chat_template_kwargs: { enable_thinking: false },
+      response_format: { type: "json_object" }
     });
   } catch (error) {
     if (/\b(?:4006|3036)\b|daily free allocation|neurons.*exhausted/i.test(String(error?.message || error))) {

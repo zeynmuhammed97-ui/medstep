@@ -2750,7 +2750,10 @@ async function medStepAIRunAutoIndexLecture(lecture, signal, vision = false) {
       }
     }
   });
-  if (!signal.aborted) readyLecturePreparation(id, result);
+  if (!signal.aborted) {
+    readyLecturePreparation(id, result);
+    if (id === medStepAICurrentLectureId) void medStepAIRefreshLectureStatus(id);
+  }
   return result;
 }
 
@@ -4961,7 +4964,7 @@ async function medStepAIRefreshLectureStatus(lectureId) {
     const question = document.getElementById("medstepAIQuestion");
     if (record && Number(record.engineVersion || 1) >= 32) {
       if (status) status.textContent = "مفهرسة";
-      if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
+      if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع" + (record.visionAttempted ? " · قراءة الصورة: " + (record.visionPages || 0) + " · OCR: " + (record.ocrPages || 0) : "") + " · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
       medStepAISyncSendButton();
       if (question) question.disabled = false;
     } else if (record) {

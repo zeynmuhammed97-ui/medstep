@@ -13,6 +13,8 @@ test("authenticated route's vision generator sends one image to the existing mod
     calls++;
     assert.equal(model, VISION_MODEL);
     assert.equal(payload.messages[0].content[1].image_url.url, image);
+    assert.equal(payload.chat_template_kwargs.enable_thinking, false);
+    assert.equal(payload.response_format.type, "json_object");
     return { response: JSON.stringify(good) };
   } } });
   assert.equal(calls, 1);
