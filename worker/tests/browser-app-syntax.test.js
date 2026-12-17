@@ -19,7 +19,7 @@ test("page-range retrieval path bypasses semantic top-k retrieval and uses chunk
   assert.match(appSource, /Boolean\(fullLectureTaskResult\)/);
   assert.match(appSource, /splitLectureContextByPages/);
   assert.match(appSource, /اربط كل معلومة برقم صفحتها/);
-  assert.match(appSource, /const sourceNote = message\.sourceNote/);
+  assert.match(appSource, /let noteText = String\(message\.sourceNote/);
   assert.match(appSource, /pageCount: fullLectureTaskResult/);
 });
 
@@ -297,7 +297,7 @@ test("summary skips broken control glyphs and reports affected pages", async () 
   assert.equal(result.missingPages, 1);
   assert.equal(result.pageCount, 2);
   assert.equal(result.textPageCount, 1);
-  assert.match(result.answer, /صفحات لم يتوفر لها نص/);
+  assert.match(result.answer, /صفحات لم يتوفر لها نص صالح/);
   assert.doesNotMatch(result.answer, /\[\[page:1\]\]/);
 });
 
@@ -452,6 +452,7 @@ test("isolated broken glyphs preserve readable portions without falsely verifyin
   });
   const result = await harness.summarize(sources);
   assert.equal(result.verifiedPageCount, 0);
+  assert.equal(result.summarizedPageCount, 1);
   assert.equal(result.textPageCount, 1);
   assert.equal(result.missingPages, 1);
   assert.equal(result.hasContent, true);

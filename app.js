@@ -5155,7 +5155,14 @@ function medStepAIRenderConversation() {
     else if (message.sourcePages?.length) sourceLabel = '<span>الصفحات ' + escapeHTML(message.sourcePages.join("، ")) + '</span>';
     else if (Number.isFinite(page) && page > 0) sourceLabel = '<span>من المحاضرة · الصفحة ' + page.toLocaleString("ar") + '</span>';
     const qualityNote = message.hasReplacementChars ? '<div class="medstep-ai-quality-note">بعض الأحرف غير واضحة في النص المستخرج من ملف PDF.</div>' : "";
-    const sourceNote = message.sourceNote ? '<small class="medstep-ai-chat-source-note">' + escapeHTML(message.sourceNote) + '</small>' : "";
+    let noteText = String(message.sourceNote || "");
+    // Older cached summaries reported only validated pages. Show their actual
+    // rendered page coverage as well; never imply that those pages were verified.
+    if (message.sourceLectureId && message.pageCount && /صفحات اجتازت الفحص:/u.test(noteText) && !/صفحات ملخّصة:/u.test(noteText)) {
+      const summarized = new Set(Array.from(String(message.text || "").matchAll(/^\[\[page:(\d+)\]\]$/gm), match => Number(match[1]))).size;
+      if (summarized) noteText += " · صفحات ملخّصة: " + summarized + " من " + message.pageCount;
+    }
+    const sourceNote = noteText ? '<small class="medstep-ai-chat-source-note">' + escapeHTML(noteText) + '</small>' : "";
     const organizationMeta = message.organized
       ? '<div class="medstep-ai-organization-meta">تنظيم بنيوي محلي · ' +
         Number(message.headingCount || 0).toLocaleString("ar") + ' عناوين · ' +
@@ -6456,7 +6463,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   const formatPages = (source, pages) => (sources.length > 1 ? source.name + "، " : "") +
     Array.from(pages).sort((a, b) => a - b).map(page => page.toLocaleString("ar")).join("، ");
   const notes = [];
-  if (missingPages.length) notes.push("صفحات لم يتوفر لها نص في الفهرس: " +
+  if (missingPages.length) notes.push("صفحات لم يتوفر لها نص صالح في الفهرس: " +
     missingPages.map(source => formatPages(source, source.emptyPages)).join("؛ ") + ".");
   if (gaps.size) notes.push("تعذّر تلخيص هذه الصفحات بالكامل: " +
     Array.from(gaps, ([source, pages]) => formatPages(source, pages)).join("؛ ") + "." +
@@ -6492,7 +6499,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   const verifiedPageCount = grouped.filter(({ source, page, verified }) =>
     verified && wholePageVerified(source, page)).length;
   return {
-    answer, pageCount, textPageCount, verifiedPageCount,
+    answer, pageCount, textPageCount, verifiedPageCount, summarizedPageCount: grouped.length,
     failedPages, status, hasContent: Boolean(details.length),
     missingPages: missingPages.reduce((count, source) => count + source.emptyPages.length, 0)
   };
@@ -7061,7 +7068,8 @@ async function medStepAISearchLecture(lectureId) {
           sourcePages: summary.hasContent && fullSummarySources.length === 1 ? fullSummarySources[0].pages.map(page => page.pageNumber) : [],
           aiGenerated: true,
           hasReplacementChars: fullSummarySources.some(source => source.pages.some(page => /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/u.test(page.text))),
-          sourceNote: summary.status + " · صفحات اجتازت الفحص: " +
+          sourceNote: summary.status + " · صفحات ملخّصة: " +
+            summary.summarizedPageCount + " من " + summary.pageCount + " · صفحات اجتازت الفحص: " +
             summary.verifiedPageCount + " من " + summary.pageCount
         }, timing);
         if (!isCurrentRequest()) return;
