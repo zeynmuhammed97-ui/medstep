@@ -463,7 +463,13 @@ test("manual review preserves uncertainty and avoids automatic overwriting durin
   const engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
   assert.match(appSource,/extractionUncertain: Boolean\(medStepAIReviewPages\[index\]\?\.extractionUncertain\)/);
   assert.match(appSource,/indexReviewedPages\(id, reviewedPages,/);
-  assert.match(appSource,/!\(record\?\.manuallyReviewed \|\| record\?\.sourceSize === 0\) && \(stale \|\| incomplete \|\| needsVision\)/);
+  assert.match(appSource,/!\(record\?\.manuallyReviewed \|\| record\?\.sourceSize === 0\) &&\s*\(stale \|\| needsVision \|\| \(incomplete && !record\?\.visionAttempted\)\)/);
   assert.match(engine,/manuallyReviewed: Boolean\(metadata\?\.manuallyReviewed\)/);
   assert.match(engine,/indexExtractedPages\(lectureId, pages, \{ \.\.\.metadata, manuallyReviewed: true \}, 0\)/);
+});
+
+test("summary preflight does not restart OCR merely because a reviewed or partially readable PDF has a damaged glyph", () => {
+  assert.match(appSource,/const reviewedIndex = currentIndex.manuallyReviewed \|\| currentIndex.sourceSize === 0/);
+  assert.match(appSource,/needsIndex = !hasAnyText \|\| \(!reviewedIndex && \(pageCountMismatch \|\|/);
+  assert.match(appSource,/!fullSummaryIntent && storedPages.some/);
 });

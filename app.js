@@ -4972,6 +4972,7 @@ async function medStepAIApproveReview() {
     if (!current()) return;
     medStepAIReviewPages = null;
     medStepAIHideReview();
+    readyLecturePreparation(id, result);
     if (status) status.textContent = "مفهرسة";
     if (meta) meta.textContent = result.pageCount + " صفحة · " + result.chunkCount + " مقطع · " + result.characterCount.toLocaleString("ar") + " حرف";
     document.getElementById("medstepAIQuestion").disabled = false;
@@ -6579,8 +6580,12 @@ async function medStepAISearchLecture(lectureId) {
             const storedPages = Array.isArray(storedContent?.pages) ? storedContent.pages : [];
             const hasAnyText = storedPages.some(page => String(page.text || "").trim());
             const pageCountMismatch = storedPages.length !== Number(currentIndex.pageCount || 0);
-            needsIndex = !hasAnyText || pageCountMismatch ||
-              storedPages.some(page => window.MedStepAIEngine.countBrokenGlyphs?.(page.text) > 0);
+            // Explicitly approved indexes must not be overwritten. A summary
+            // also handles isolated damaged glyphs itself, with page warnings,
+            // instead of restarting a long OCR pass before it can answer.
+            const reviewedIndex = currentIndex.manuallyReviewed || currentIndex.sourceSize === 0;
+            needsIndex = !hasAnyText || (!reviewedIndex && (pageCountMismatch ||
+              (!fullSummaryIntent && storedPages.some(page => window.MedStepAIEngine.countBrokenGlyphs?.(page.text) > 0))));
           }
         } catch (indexReadError) {
           needsIndex = true;
@@ -6746,7 +6751,8 @@ async function medStepAISearchLecture(lectureId) {
               const needsVision = useVision && !record?.visionAttempted;
               // Never silently replace text that the student explicitly reviewed
               // and approved. A fresh extraction remains available on demand.
-              if (!(record?.manuallyReviewed || record?.sourceSize === 0) && (stale || incomplete || needsVision)) {
+              if (!(record?.manuallyReviewed || record?.sourceSize === 0) &&
+                  (stale || needsVision || (incomplete && !record?.visionAttempted))) {
                 medStepAISetThinkingState("يعيد فحص الصفحات غير المؤكدة من الملف الأصلي…");
                 const started = medStepAINow();
                 await medStepAIAutoIndexLecture(lecture, { retry: true, vision: useVision, requestSignal: requestController.signal });
