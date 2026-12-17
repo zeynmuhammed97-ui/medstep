@@ -129,7 +129,7 @@ function summaryHarness(respond, { quotaUntil = 0, audit } = {}) {
 
 test("long summaries retain completed pages when another request times out and reuse the successful results", async () => {
   const harness = summaryHarness(({ text, options }) => {
-    assert.equal(options.timeoutMs, 35000);
+    assert.equal(options.timeoutMs, 75000);
     assert.equal(options.maxAttempts, 1);
     const page = Number(text.match(/— الصفحة (\d+) —/u)[1]);
     if (page === 2) throw Error("timeout");
@@ -144,9 +144,9 @@ test("long summaries retain completed pages when another request times out and r
   assert.match(result.answer, /خلاصة للمراجعة/);
   assert.equal(result.missingPages, 1);
   assert.equal(result.failedPages, 1);
-  assert.equal(harness.requests.length, 3);
-  await harness.summarize(sources);
   assert.equal(harness.requests.length, 4);
+  await harness.summarize(sources);
+  assert.equal(harness.requests.length, 6);
 });
 
 test("a partial model section cannot replace a different page and quota exhaustion never substitutes extracts", async () => {
@@ -320,7 +320,12 @@ test("independent audit corrects inverted classification and is required before 
   const bad = summaryHarness(() => draft, { audit: () => corrected.replace("[[verified:1]]", "") });
   const unverified = await bad.summarize(sources);
   assert.equal(unverified.verifiedPageCount, 0);
-  assert.equal(unverified.hasContent, false);
+  assert.equal(unverified.hasContent, true);
+  assert.match(unverified.answer, /مسودة أولية/);
+  assert.match(unverified.answer, /فلا يشتقان/);
+  assert.doesNotMatch(unverified.answer, /الخمسة جميعاً/);
+  await bad.summarize(sources);
+  assert.equal(bad.audits.length, 2);
 });
 
 test("failed full-page OCR retries separate regions and preserves both regions", async () => {
@@ -360,4 +365,66 @@ test("summary coverage does not count an uncertain OCR page as verified", async 
   assert.equal(result.verifiedPageCount, 0);
   assert.match(result.status, /جزئية/);
   assert.match(result.answer, /قراءة OCR غير مؤكدة/);
+});
+
+
+test("an audit timeout retains a labelled, locally admissible draft but never caches it", async () => {
+  const sources = lecture(3);
+  for (const page of sources[0].pages) page.text = page.text.slice(0, 220);
+  const harness = summaryHarness(({text}) => Array.from(text.matchAll(/— الصفحة (\d+) —/gu), m =>
+    "[[page:" + m[1] + "]]\n### فهم الموضوع\nأساسي: شرح موجز مستند إلى البيانات.").join("\n") + "\n[[MEDSTEP_END]]", {
+    audit: () => { throw new DOMException("timeout", "TimeoutError"); }
+  });
+  const result = await harness.summarize(sources);
+  assert.equal(result.verifiedPageCount, 0);
+  assert.equal(result.hasContent, true);
+  assert.equal(result.failedPages, 0);
+  assert.match(result.answer, /مسودة أولية/);
+  assert.doesNotMatch(result.answer, /خلاصة للمراجعة|محاور مترابطة/);
+  const calls = harness.requests.length;
+  await harness.summarize(sources);
+  assert.equal(harness.requests.length, calls * 2);
+});
+
+test("a single-page generation timeout recovers; fenced marker output and Arabic page numbers parse", async () => {
+  let calls = 0;
+  const harness = summaryHarness(() => {
+    if (++calls === 1) throw new DOMException("timeout", "TimeoutError");
+    return "```markdown\n[[page:١]]\n### توضيح\nأساسي: صياغة علمية جديدة للمعلومة.\n[[MEDSTEP_END]]\n```";
+  });
+  const result = await harness.summarize(lecture(1));
+  assert.equal(result.verifiedPageCount, 1);
+  assert.equal(result.failedPages, 0);
+  assert.equal(calls, 2);
+  assert.doesNotMatch(result.answer, /مسودة أولية/);
+});
+
+test("clear current chat waits for prior persistence, cancels the active request, and preserves other conversations", async () => {
+  const code = appSource.slice(appSource.indexOf("let medStepAIConversation ="), appSource.indexOf("function getMedStepAIPageContext("));
+  const deleted = [], saved = [];
+  const controls = {};
+  const store = new Map([["student:one:other", [{text:"keep"}]]]);
+  let release;
+  const pending = new Promise(r => { release = r; });
+  const context = {
+    document: { getElementById: id => controls[id] ??= {value:"", classList:{toggle(){}}} },
+    window: { MedStepAIEngine: {
+      saveChatConversation: async (key, value) => { await pending; saved.push(key); store.set(key, value); },
+      deleteChatConversation: async key => { deleted.push(key); store.delete(key); }
+    }},
+    medStepConfirm: async () => true,
+    medStepAlert: async () => assert.fail("unexpected alert"),
+    medStepAIRenderConversation(){}, medStepAISetThinkingState(){}, console, AbortController
+  };
+  const run = new Script(code + "\nmedStepAIStudentUid='one'; medStepAICurrentLectureId='current'; medStepAIConversation=[{text:'test'}]; medStepAIActiveAbortController=new AbortController(); medStepAIConversationsByLecture.other=[{text:'keep'}]; medStepAISaveConversation(); medStepAIClearConversation();").runInNewContext(context);
+  await Promise.resolve();
+  assert.deepEqual(deleted, []);
+  release();
+  await run;
+  assert.deepEqual(saved, ["student:one:current"]);
+  assert.deepEqual(deleted, ["student:one:current"]);
+  assert.equal(store.has("student:one:current"), false);
+  assert.equal(store.get("student:one:other")[0].text, "keep");
+  assert.equal(new Script("medStepAIConversation.length").runInNewContext(context), 0);
+  assert.equal(new Script("medStepAIActiveAbortController").runInNewContext(context), null);
 });

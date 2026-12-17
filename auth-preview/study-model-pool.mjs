@@ -33,7 +33,7 @@ function studyRoute(endpoint, body) {
   if (input.question.includes(END_MARKER) && input.context) {
     if (input.question.includes("هذا جزء من صفحة واحدة")) {
       route.rewriteNumbers = numbersIn(input.context.replace(/^— الصفحة \d+ —\n/u, ""));
-    } else if (input.question.includes("لكل صفحة متاحة ابدأ بسطر مستقل")) {
+    } else if (input.structuredSummary || input.question.includes("لكل صفحة متاحة ابدأ بسطر مستقل")) {
       const pages = [...input.context.matchAll(/^— الصفحة (\d+) —$/gm)].map(match => match[1]);
       route.summaryPages = new Set(pages);
     }
@@ -75,8 +75,11 @@ function numbersIn(text) {
 }
 
 function summaryCoverage(content, pages) {
-  if (!content.endsWith("\n" + END_MARKER)) return 0;
-  const answer = content.slice(0, -END_MARKER.length).trim();
+  const normalized = content.trim().replace(/^```(?:markdown|md|text)?[ \t]*\r?\n/i, "").replace(/\n```[ \t]*$/, "").trim()
+    .replace(/(\[\[(?:page|verified):)([٠-٩۰-۹]+)(\]\])/g, (_, head, digits, tail) =>
+      head + digits.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660)) + tail);
+  if (!normalized.endsWith("\n" + END_MARKER)) return 0;
+  const answer = normalized.slice(0, -END_MARKER.length).trim();
   const tags = [...answer.matchAll(/^\[\[page:(\d+)\]\][ \t]*$/gm)];
   const uniquePages = new Set(tags.map(match => match[1]));
   if (uniquePages.size !== tags.length || tags.some(match => !pages.has(match[1]))) return 0;
@@ -216,3 +219,4 @@ export async function runStudyGenerator(endpoint, body, env) {
   if (usedModel) headers.set("X-MedStep-AI-Model", usedModel);
   return new Response(result.body, { status: result.status, headers });
 }
+
