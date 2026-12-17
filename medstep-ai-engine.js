@@ -1228,6 +1228,7 @@
           visionPages: Number(metadata?.visionPages) || 0,
           regionRecoveredPages: Number(metadata?.regionRecoveredPages) || 0,
           visionAttempted: Boolean(metadata?.visionAttempted),
+          manuallyReviewed: Boolean(metadata?.manuallyReviewed),
           failedVisionPages: metadata?.failedVisionPages ?? [],
           indexedAt: new Date().toISOString(),
           engineVersion: EXTRACTION_VERSION
@@ -1250,7 +1251,7 @@
   }
 
   async function indexReviewedPages(lectureId, pages, metadata) {
-    return indexExtractedPages(lectureId, pages, metadata, 0);
+    return indexExtractedPages(lectureId, pages, { ...metadata, manuallyReviewed: true }, 0);
   }
 
   async function indexPdf(lectureId, source, metadata, options) {
@@ -1392,7 +1393,11 @@
             pageNumber: pageNumber,
             text: metadata?.pageTexts?.[pageNumber - 1] ?? mergeChunkSequence(pageChunks),
             chunkCount: pageChunks.length,
-            extractionUncertain: Boolean(metadata?.uncertainPages?.includes(pageNumber) || metadata?.failedOcrPages?.includes(pageNumber))
+            // Legacy reviewed indexes did not preserve OCR uncertainty.
+            // They are still usable as partial material, but cannot prove coverage.
+            extractionUncertain: Boolean(metadata?.uncertainPages?.includes(pageNumber) ||
+              metadata?.failedOcrPages?.includes(pageNumber) ||
+              (metadata?.sourceSize === 0 && metadata?.manuallyReviewed === undefined))
           });
         }
 

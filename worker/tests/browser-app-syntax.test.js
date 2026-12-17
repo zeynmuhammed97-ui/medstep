@@ -439,3 +439,31 @@ test("Nuwa renders emphasized labels, list-only cards, and repeated flow arrows 
   for (const bit of ["is-definition","<p>نص علمي واضح</p>","is-detail","is-review","<ul><li>قيمة أ</li><li>قيمة ب</li></ul>","<li>بداية</li><li>وسط</li><li>نهاية</li>"]) assert.ok(html.includes(bit), bit);
   assert.doesNotMatch(html, /\* تعريف|← ←/);
 });
+
+test("isolated broken glyphs preserve readable portions without falsely verifying the page", async () => {
+  const sources = lecture(2);
+  sources[0].pages[0].text = "عنوان غير واضح: د. أ\uFFFDن. شرح علمي طويل ومقروء عن وظائف الخلايا وخصائصها المميزة وطرق التمييز بينها وتطبيقاتها.";
+  sources[0].pages[1].text = "\u0000".repeat(130);
+  const harness = summaryHarness(({text}) => {
+    assert.doesNotMatch(text, /\uFFFD|\u0000/);
+    assert.match(text, /موضع غير مقروء/);
+    assert.match(text, /وظائف الخلايا/);
+    return "[[page:1]]\n### خصائص الخلايا\nأساسي: يوضح المصدر وظائف الخلايا والصفات المستخدمة في تمييزها.\n[[MEDSTEP_END]]";
+  });
+  const result = await harness.summarize(sources);
+  assert.equal(result.verifiedPageCount, 0);
+  assert.equal(result.textPageCount, 1);
+  assert.equal(result.missingPages, 1);
+  assert.equal(result.hasContent, true);
+  assert.match(result.answer, /ملخص للجزء المقروء من الصفحة فقط/);
+  assert.doesNotMatch(result.answer, /\[\[page:2\]\]|خلاصة للمراجعة|محاور مترابطة/);
+});
+
+test("manual review preserves uncertainty and avoids automatic overwriting during summary", () => {
+  const engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  assert.match(appSource,/extractionUncertain: Boolean\(medStepAIReviewPages\[index\]\?\.extractionUncertain\)/);
+  assert.match(appSource,/indexReviewedPages\(id, reviewedPages,/);
+  assert.match(appSource,/!\(record\?\.manuallyReviewed \|\| record\?\.sourceSize === 0\) && \(stale \|\| incomplete \|\| needsVision\)/);
+  assert.match(engine,/manuallyReviewed: Boolean\(metadata\?\.manuallyReviewed\)/);
+  assert.match(engine,/indexExtractedPages\(lectureId, pages, \{ \.\.\.metadata, manuallyReviewed: true \}, 0\)/);
+});
