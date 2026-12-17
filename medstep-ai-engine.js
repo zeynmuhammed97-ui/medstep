@@ -5,7 +5,8 @@
 
   const DB_NAME = "medstep_ai_local";
   const DB_VERSION = 4;
-  const EXTRACTION_VERSION = 42;
+  const EXTRACTION_VERSION = 43;
+  const COMPATIBLE_EXTRACTION_VERSION = 42;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
   const SOURCE_STORE = "lecture_sources";
@@ -112,6 +113,116 @@
       }
       return best;
     } catch (_) { return Math.round(height / 2); }
+  }
+
+  // Keep each crop's full reading order, and only trim obvious white margins.
+  // The overlapping gutter makes lines crossing a seam visible in both crops.
+  function visionRegionBounds(canvas, context) {
+    const w = canvas.width, h = canvas.height;
+    const split = ocrSplitY(canvas, context);
+    const overlap = Math.max(2, Math.round(h * .025));
+    return [[0, Math.min(h, split + overlap)], [Math.max(0, split - overlap), h]].map(([top, bottom]) => {
+      let left = 0, right = w, y0 = top, y1 = bottom;
+      if (context?.getImageData) {
+        try {
+          const { data } = context.getImageData(0, top, w, bottom - top);
+          let minX = w, maxX = -1, minY = bottom - top, maxY = -1;
+          // Do not crop small, low-contrast text: count any visible ink.
+          for (let y = 0; y < bottom - top; y += 3) {
+            for (let x = 0; x < w; x += 3) {
+              const i = (y * w + x) * 4;
+              if (data[i + 3] > 20 && Math.min(data[i], data[i + 1], data[i + 2]) < 232) {
+                minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+                minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+              }
+            }
+          }
+          if (maxX >= minX && maxY >= minY) {
+            const pad = Math.max(10, Math.round(w * .025));
+            // Bound the trim so even isolated punctuation is not discarded.
+            left = Math.max(0, Math.min(Math.floor(w * .18), minX - pad));
+            right = Math.min(w, Math.max(Math.ceil(w * .82), maxX + pad + 1));
+            y0 = Math.max(top, Math.min(top + Math.floor((bottom - top) * .18), top + minY - pad));
+            y1 = Math.min(bottom, Math.max(bottom - Math.floor((bottom - top) * .18), top + maxY + pad + 1));
+          }
+        } catch (_) { /* use the full band on unsupported browsers */ }
+      }
+      return { x: left, y: y0, width: right - left, height: y1 - y0 };
+    });
+  }
+
+  function encodeVisionCanvas(canvas) {
+    let image = canvas.toDataURL("image/jpeg", .88);
+    if (image.length > 1900000) image = canvas.toDataURL("image/jpeg", .65);
+    if (image.length > 1900000) throw new Error("صورة الصفحة كبيرة جدًا.");
+    return image;
+  }
+
+  function joinVisionRegions(regions) {
+    // Remove only exact long line overlaps at the seam. A fuzzy match can
+    // silently delete a similar but scientifically different statement.
+    let output = [];
+    for (const value of regions) {
+      const lines = String(value || "").trim().split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
+      let duplicate = 0;
+      for (let count = Math.min(output.length, lines.length, 5); count >= 1; count--) {
+        const a = output.slice(-count).join("\n"), b = lines.slice(0, count).join("\n");
+        if (a.length >= 24 && a === b) { duplicate = count; break; }
+      }
+      output.push(...lines.slice(duplicate));
+    }
+    return output.join("\n");
+  }
+
+  async function readVisionRegions(page, pageNumber, visionReader, signal, onProgress, registerCall) {
+    let sourceCanvas;
+    try {
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(4, 3200 / Math.max(base.width, base.height)) });
+      sourceCanvas = document.createElement("canvas");
+      sourceCanvas.width = Math.ceil(viewport.width);
+      sourceCanvas.height = Math.ceil(viewport.height);
+      const context = sourceCanvas.getContext("2d", { alpha: false, willReadFrequently: true });
+      if (!context) throw new Error("تعذّر تجهيز مناطق الصفحة.");
+      await page.render({ canvasContext: context, viewport, intent: "print", background: "#ffffff" }).promise;
+      signal?.throwIfAborted();
+      const bands = visionRegionBounds(sourceCanvas, context);
+      const images = bands.map(rect => {
+        const crop = document.createElement("canvas");
+        try {
+          crop.width = rect.width; crop.height = rect.height;
+          const target = crop.getContext("2d", { alpha: false });
+          if (!target) throw new Error("تعذّر تجهيز المنطقة.");
+          target.drawImage(sourceCanvas, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
+          return encodeVisionCanvas(crop);
+        } finally { crop.width = 0; crop.height = 0; }
+      });
+      // Two bounded requests in parallel; never retry an entire lecture merely
+      // because one region failed. Each response carries its own page/region ID.
+      const results = await Promise.allSettled(images.map(async (image, index) => {
+        signal?.throwIfAborted();
+        registerCall();
+        const region = { index: index + 1, total: images.length };
+        const result = await visionReader({ page: pageNumber, image, region, signal });
+        signal?.throwIfAborted();
+        if (result?.page !== pageNumber || result?.region?.index !== region.index ||
+            result?.region?.total !== region.total || !["complete", "partial", "image_only"].includes(result?.status)) {
+          throw new Error("تعذّر مطابقة المنطقة مع الصفحة.");
+        }
+        const text = String(result.text || "").trim();
+        const usable = result.status !== "image_only" && /\p{L}/u.test(text) && countBrokenGlyphs(text) === 0;
+        return { text: usable ? text : "", complete: usable && result.status === "complete" && !result.warnings?.length };
+      }));
+      signal?.throwIfAborted();
+      const values = results.map(result => result.status === "fulfilled" ? result.value : { text: "", complete: false });
+      return {
+        text: joinVisionRegions(values.map(value => value.text)),
+        complete: values.every(value => value.complete),
+        errors: results.filter(result => result.status === "rejected").map(result => result.reason)
+      };
+    } finally {
+      if (sourceCanvas) { sourceCanvas.width = 0; sourceCanvas.height = 0; }
+    }
   }
 
   function scientificNumbers(value) {
@@ -379,8 +490,8 @@
     return new Promise((resolve, reject) => {
       const request = database.transaction(PREPARATION_STORE).objectStore(PREPARATION_STORE).getAll(preparationRange(id));
       request.onsuccess = () => resolve(new Map(request.result.filter(page =>
-        page.fingerprint === fingerprint && page.extractionVersion === EXTRACTION_VERSION &&
-        isReadablePageText(page.text))
+        page.fingerprint === fingerprint && page.extractionVersion >= COMPATIBLE_EXTRACTION_VERSION &&
+        page.extractionVersion <= EXTRACTION_VERSION && !page.extractionUncertain && isReadablePageText(page.text))
         .map(page => [page.pageNumber, page])));
       request.onerror = () => reject(request.error);
     });
@@ -662,10 +773,15 @@
     let ocrPages = 0;
     let visionPages = 0;
     let visionCalls = 0;
+    let regionCalls = 0;
+    let regionRecoveredPages = 0;
+    const regionPreferredPages = new Set(settings.regionPreferredPages || []);
+    const priorVisionAttempted = Boolean(settings.priorVisionAttempted);
     let visionDisabled = false;
     const failedVisionPages = [];
     const visionReader = typeof settings.visionReader === "function" ? settings.visionReader : null;
     const visionLimit = Math.min(36, Math.max(1, Number(settings.visionLimit) || 36));
+    const regionLimit = Math.min(12, visionLimit, Math.max(0, Number(settings.regionLimit ?? 12)));
     let workerInitError;
     let firstOcrError;
     const failedOcrPages = [];
@@ -677,11 +793,13 @@
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
         settings.signal?.throwIfAborted();
         const savedPage = saved.get(pageNumber);
-        if (savedPage && (!visionReader || savedPage.extractionMethod === "vision" || !savedPage.needsImageReading)) {
+        if (savedPage && (!regionPreferredPages.has(pageNumber) || savedPage.extractionVersion === EXTRACTION_VERSION) &&
+            (!visionReader || priorVisionAttempted || savedPage.extractionMethod === "vision" || !savedPage.needsImageReading)) {
           pages.push(savedPage);
           characterCount += savedPage.text.length;
           if (savedPage.extractionMethod === "ocr") ocrPages++;
           if (savedPage.extractionMethod === "vision") visionPages++;
+          if (savedPage.regionRecovered) regionRecoveredPages++;
           onProgress({ stage: "extract", page: pageNumber, pageCount, resumed: true });
           continue;
         }
@@ -716,9 +834,63 @@
           let usedOcr = false;
           let usedVision = false;
           let partialVision = "";
+          let attemptedRegions = false;
+          let regionRecovered = false;
+          const nativeText = text;
+          const nativeNumbers = hasDamagedText ? [] : scientificNumbers(nativeText);
+          const adequateRegionalText = candidate => {
+            if (!isReadablePageText(candidate)) return false;
+            const numbers = new Set(scientificNumbers(candidate));
+            if (!nativeNumbers.every(number => numbers.has(number))) return false;
+            const nativeLetters = (nativeText.match(/\p{L}/gu) || []).length;
+            const candidateLetters = (candidate.match(/\p{L}/gu) || []).length;
+            if (!hasDamagedText && candidateLetters < nativeLetters * .85) return false;
+            // Preserve distinct native words (not just total length) when
+            // the PDF has reliable selectable headings/labels.
+            if (!hasDamagedText && isReadablePageText(nativeText)) {
+              const words = [...new Set(normalizeText(nativeText).split(" ").filter(word => word.length >= 4))];
+              const found = new Set(normalizeText(candidate).split(" "));
+              if (words.length >= 3 && words.filter(word => found.has(word)).length < Math.ceil(words.length * .70)) return false;
+            }
+            return true;
+          };
+          const tryRegions = async () => {
+            if (attemptedRegions || !visionReader || visionDisabled ||
+                regionCalls + 2 > regionLimit || visionCalls + 2 > visionLimit) return;
+            attemptedRegions = true;
+            onProgress({ stage: "vision-regions", page: pageNumber, pageCount,
+              message: "يعيد قراءة مناطق الصفحة " + pageNumber + " من " + pageCount + " بدقة أعلى…" });
+            try {
+              const candidate = await readVisionRegions(page, pageNumber, visionReader, settings.signal, onProgress, () => {
+                regionCalls++; visionCalls++;
+              });
+              if (candidate.errors.some(error => ["daily_quota", "vision_unavailable", "account_required"].includes(error?.code))) visionDisabled = true;
+              if (candidate.complete && adequateRegionalText(candidate.text)) {
+                text = candidate.text;
+                usedVision = true;
+                regionRecovered = true;
+                visionPages++;
+                regionRecoveredPages++;
+                if (usedOcr) { usedOcr = false; ocrPages--; }
+                // A successful read replaces the failed attempts on this page only.
+                for (const failures of [failedOcrPages, failedVisionPages]) {
+                  let i;
+                  while ((i = failures.indexOf(pageNumber)) >= 0) failures.splice(i, 1);
+                }
+              } else if (adequateRegionalText(candidate.text) && candidate.text.length > partialVision.length) {
+                partialVision = candidate.text;
+              }
+            } catch (error) {
+              settings.signal?.throwIfAborted();
+              if (["daily_quota", "vision_unavailable", "account_required"].includes(error?.code)) visionDisabled = true;
+            }
+          };
+          // A page that failed in the previous hybrid pass goes straight to
+          // crop recovery, rather than paying to repeat the same failed full read.
+          if (visionReader && regionPreferredPages.has(pageNumber)) await tryRegions();
           // Use vision first on defective or image-heavy pages, not on sound digital text.
           // A page is sent only by an explicit caller providing a visionReader.
-          if (needsOcr && visionReader && !visionDisabled && visionCalls < visionLimit) {
+          if (needsOcr && !usedVision && !attemptedRegions && visionReader && !visionDisabled && visionCalls < visionLimit) {
             let imageCanvas;
             try {
               onProgress({ stage: "vision", page: pageNumber, pageCount, message: "يقرأ نُوى صورة الصفحة " + pageNumber + " من " + pageCount + "…" });
@@ -732,9 +904,7 @@
               if (!context) throw new Error("تعذّر تجهيز صورة الصفحة.");
               await page.render({ canvasContext: context, viewport, intent: "print", background: "#ffffff" }).promise;
               settings.signal?.throwIfAborted();
-              let image = imageCanvas.toDataURL("image/jpeg", .88);
-              if (image.length > 1900000) image = imageCanvas.toDataURL("image/jpeg", .65);
-              if (image.length > 1900000) throw new Error("صورة الصفحة كبيرة جدًا.");
+              const image = encodeVisionCanvas(imageCanvas);
               visionCalls++;
               const candidate = await visionReader({ page: pageNumber, image, signal: settings.signal });
               settings.signal?.throwIfAborted();
@@ -852,11 +1022,16 @@
             }
           }
           settings.signal?.throwIfAborted();
+          // For new files, retry in regions only after the normal vision/OCR
+          // path is insufficient. This limits extra inference to the hard pages.
+          if (needsOcr && !usedVision && (failedOcrPages.includes(pageNumber) || !isReadablePageText(text))) await tryRegions();
+          settings.signal?.throwIfAborted();
           // Keep a legible partial image reading only if local OCR could not recover the page.
-          if (!usedVision && partialVision && (!usedOcr || failedOcrPages.includes(pageNumber))) {
+          if (!usedVision && partialVision && (!isReadablePageText(text) || (failedOcrPages.includes(pageNumber) && partialVision.length >= text.length))) {
             text = partialVision;
             usedVision = true;
             visionPages++;
+            if (usedOcr) { usedOcr = false; ocrPages--; }
             if (!failedOcrPages.includes(pageNumber)) failedOcrPages.push(pageNumber);
           }
           characterCount += text.length;
@@ -864,6 +1039,7 @@
             pageNumber: pageNumber,
             text: text,
             extractionMethod: usedVision ? "vision" : usedOcr ? "ocr" : "text",
+            regionRecovered,
             needsImageReading: needsOcr,
             extractionVersion: EXTRACTION_VERSION,
             extractionUncertain: failedOcrPages.includes(pageNumber) || !isReadablePageText(text),
@@ -899,6 +1075,7 @@
       ocrPages: ocrPages,
       failedOcrPages,
       visionPages,
+      regionRecoveredPages,
       visionAttempted: Boolean(visionReader),
       failedVisionPages,
       sourceSize: bytes.byteLength
@@ -1049,6 +1226,7 @@
           ocrPages: Number(metadata?.ocrPages) || 0,
           failedOcrPages: metadata?.failedOcrPages ?? [],
           visionPages: Number(metadata?.visionPages) || 0,
+          regionRecoveredPages: Number(metadata?.regionRecoveredPages) || 0,
           visionAttempted: Boolean(metadata?.visionAttempted),
           failedVisionPages: metadata?.failedVisionPages ?? [],
           indexedAt: new Date().toISOString(),
@@ -1079,15 +1257,21 @@
     const id = String(lectureId || "").trim();
     if (!id) throw new Error("معرّف المحاضرة غير صالح.");
     const preparationId = options?.resume ? id : "";
-    const extraction = await extractPdfPages(source, { ...options, preparationId });
+    const previous = preparationId && typeof options?.visionReader === "function"
+      ? await getLectureStatus(id).catch(() => null) : null;
+    const priorVisionAttempted = Boolean(previous?.visionAttempted && previous?.engineVersion >= COMPATIBLE_EXTRACTION_VERSION);
+    const regionPreferredPages = priorVisionAttempted
+      ? [...new Set([...(previous.uncertainPages || []), ...(previous.failedOcrPages || [])])] : [];
+    const extraction = await extractPdfPages(source, { ...options, preparationId, priorVisionAttempted, regionPreferredPages });
     options?.signal?.throwIfAborted();
     const result = await indexExtractedPages(id, extraction.pages, {
       ...metadata, ocrPages: extraction.ocrPages, failedOcrPages: extraction.failedOcrPages,
-      visionPages: extraction.visionPages, visionAttempted: extraction.visionAttempted, failedVisionPages: extraction.failedVisionPages
+      visionPages: extraction.visionPages, regionRecoveredPages: extraction.regionRecoveredPages, visionAttempted: extraction.visionAttempted, failedVisionPages: extraction.failedVisionPages
     }, extraction.sourceSize);
     result.ocrPages = extraction.ocrPages;
     result.failedOcrPages = extraction.failedOcrPages;
     result.visionPages = extraction.visionPages;
+    result.regionRecoveredPages = extraction.regionRecoveredPages;
     result.visionAttempted = extraction.visionAttempted;
     result.failedVisionPages = extraction.failedVisionPages;
     return result;
@@ -1868,6 +2052,7 @@
     normalizeText: normalizeText,
     countBrokenGlyphs: countBrokenGlyphs,
     extractionVersion: EXTRACTION_VERSION,
+    compatibleExtractionVersion: COMPATIBLE_EXTRACTION_VERSION,
     isReadablePageText: isReadablePageText,
     parsePageRange: parsePageRange,
     summaryPageScope: summaryPageScope,

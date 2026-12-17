@@ -2746,7 +2746,7 @@ async function medStepAIRunAutoIndexLecture(lecture, signal, vision = false) {
       if (!signal.aborted && progress?.page) {
         if (vision) medStepAISetThinkingState(progress.message || "يجهّز نص المحاضرة…");
         setLecturePreparation(id, "processing",
-          (progress.stage === "vision" ? "قراءة ذكية للصورة" : progress.stage === "ocr" ? "قراءة OCR" : "تجهيز النص") + " · " + progress.page + " من " + progress.pageCount);
+          (progress.stage === "vision-regions" ? "قراءة المناطق عالية الدقة" : progress.stage === "vision" ? "قراءة ذكية للصورة" : progress.stage === "ocr" ? "قراءة OCR" : "تجهيز النص") + " · " + progress.page + " من " + progress.pageCount);
       }
     }
   });
@@ -4610,17 +4610,17 @@ async function medStepFetchStudentTool(tool, legacyUrl, options) {
   });
 }
 
-async function medStepAIReadPageImage({ page, image, signal }) {
+async function medStepAIReadPageImage({ page, image, region, signal }) {
   signal?.throwIfAborted();
   const controller = new AbortController();
   const cancel = () => controller.abort();
   signal?.addEventListener("abort", cancel, { once: true });
-  const timeout = setTimeout(cancel, 45000);
+  const timeout = setTimeout(cancel, region ? 40000 : 45000);
   try {
   const response = await medStepFetchStudentTool("vision", null, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ page, image }),
+    body: JSON.stringify({ page, image, ...(region ? { region } : {}) }),
     signal: controller.signal
   });
   const result = await response.json().catch(() => null);
@@ -4964,7 +4964,7 @@ async function medStepAIRefreshLectureStatus(lectureId) {
     const question = document.getElementById("medstepAIQuestion");
     if (record && Number(record.engineVersion || 1) >= 32) {
       if (status) status.textContent = "مفهرسة";
-      if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع" + (record.visionAttempted ? " · قراءة الصورة: " + (record.visionPages || 0) + " · OCR: " + (record.ocrPages || 0) : "") + " · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
+      if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع" + (record.visionAttempted ? " · قراءة الصورة: " + (record.visionPages || 0) + " · OCR: " + (record.ocrPages || 0) + (record.regionRecoveredPages ? " · مستعادة بالمناطق: " + record.regionRecoveredPages : "") : "") + " · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
       medStepAISyncSendButton();
       if (question) question.disabled = false;
     } else if (record) {
@@ -6614,7 +6614,7 @@ async function medStepAISearchLecture(lectureId) {
               if (selectedIds.length && !selectedIds.includes(String(lecture.id))) continue;
               const record = await window.MedStepAIEngine.getLectureStatus(lecture.id);
               if (visionAttemptedHere.has(String(lecture.id))) continue;
-              const stale = Number(record?.engineVersion) < window.MedStepAIEngine.extractionVersion;
+              const stale = Number(record?.engineVersion) < (window.MedStepAIEngine.compatibleExtractionVersion || window.MedStepAIEngine.extractionVersion);
               const incomplete = record?.failedOcrPages?.length || record?.readablePages < record?.pageCount;
               const needsVision = useVision && !record?.visionAttempted;
               if (stale || incomplete || needsVision) {
@@ -6670,7 +6670,7 @@ async function medStepAISearchLecture(lectureId) {
                       name: rangeLecture.name || "المحاضرة المحددة",
                       subject: resolveLectureSubject(rangeLecture.subject),
                       pageCount: to - from + 1,
-                      staleExtraction: Number(full.engineVersion) < window.MedStepAIEngine.extractionVersion,
+                      staleExtraction: Number(full.engineVersion) < (window.MedStepAIEngine.compatibleExtractionVersion || window.MedStepAIEngine.extractionVersion),
                       pages: textPages,
                       emptyPages
                     });
@@ -6786,7 +6786,7 @@ async function medStepAISearchLecture(lectureId) {
                 name: source.name || full.name || "محاضرة بلا عنوان",
                 subject: resolveLectureSubject(source.subject || full.subject),
                 pageCount: expectedPageCount,
-                staleExtraction: Number(full.engineVersion) < window.MedStepAIEngine.extractionVersion,
+                staleExtraction: Number(full.engineVersion) < (window.MedStepAIEngine.compatibleExtractionVersion || window.MedStepAIEngine.extractionVersion),
                 pages,
                 emptyPages
               });

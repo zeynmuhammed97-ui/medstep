@@ -39,7 +39,8 @@ test("vision rejects mismatched or truncated page, downgrades warnings, and neve
 });
 const engineSource = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
 function makeEngine(nativeTexts, ocrText) {
-  const canvas = () => ({ getContext: () => ({}), toDataURL: () => image });
+  const crops = [];
+  const canvas = () => ({ getContext: () => ({ drawImage: (...args) => crops.push(args.slice(1, 5)) }), toDataURL: () => image });
   const pdf = { numPages: nativeTexts.length, getPage: async n => ({
     getTextContent: async () => ({ items: [{ str: nativeTexts[n - 1] }] }),
     getViewport: () => ({ width: 600, height: 800 }),
@@ -52,7 +53,7 @@ function makeEngine(nativeTexts, ocrText) {
       terminate: async () => {}
     }) } };
   new Script(engineSource).runInNewContext({ window, Uint8Array, document: { createElement: canvas } });
-  return { extract: options => window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]), options), ocrCalls: () => ocrCalls };
+  return { extract: options => window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]), options), ocrCalls: () => ocrCalls, crops };
 }
 test("good digital text stays local; damaged page uses vision without doing OCR first", async () => {
   const native = "النص الرقمي الواضح يشرح الأصبغة بشكل منظم ويحافظ على كامل المعنى العلمي.";
@@ -69,7 +70,7 @@ test("good digital text stays local; damaged page uses vision without doing OCR 
 test("partial image reading stays uncertain, and provider quota degrades to local OCR", async () => {
   let calls = 0;
   const engine = makeEngine(["\u0000".repeat(200), "\u0000".repeat(100)], "");
-  const result = await engine.extract({ visionReader: async ({ page }) => {
+  const result = await engine.extract({ regionLimit: 0, visionReader: async ({ page }) => {
     calls++;
     return { ...good, page, status: "partial", warnings: ["غير واضح"] };
   } });
@@ -86,8 +87,94 @@ test("partial image reading stays uncertain, and provider quota degrades to loca
 });
 test("vision may not silently change numbers in readable native text", async () => {
   const engine = makeEngine(["12.5%"], "");
-  const result = await engine.extract({ visionReader: async ({ page }) => ({ ...good, page, text: good.text + " 15.2%" }) });
+  const result = await engine.extract({ visionReader: async ({ page, region }) => ({ ...good, page, region, text: good.text + " 15.2%" }) });
   assert.equal(result.visionPages, 0);
   assert.equal(result.pages[0].text, "12.5%");
   assert.equal(result.pages[0].extractionUncertain, true);
+});
+
+test("region requests validate the two crop identifiers before model inference", async () => {
+  const crop = { page: 6, image, region: { index: 2, total: 2 } };
+  let calls = 0;
+  const env = { AI: { run: async (_model, payload) => {
+    calls++;
+    assert.equal(payload.max_completion_tokens, 3000);
+    assert.match(payload.messages[0].content[0].text, /المنطقة 2 من 2/);
+    return { response: JSON.stringify({ ...good, page: 6, region: 2 }) };
+  } } };
+  assert.equal((await runLectureVision(JSON.stringify({ ...crop, region: { index: 3, total: 2 } }), env)).status, 400);
+  assert.equal(calls, 0);
+  const ok = await runLectureVision(JSON.stringify(crop), env);
+  assert.equal(ok.status, 200);
+  assert.deepEqual((await ok.json()).region, crop.region);
+  assert.equal(calls, 1);
+  const wrong = await runLectureVision(JSON.stringify(crop), { AI: { run: async () =>
+    ({ response: JSON.stringify({ ...good, page: 6, region: 1 }) }) } });
+  assert.equal(wrong.status, 502);
+});
+
+const topText = "اضطراب استقلاب السكريات\nالغليكوجين والغالاكتوز\nيؤدي تراكم الغليكوجين إلى ازدياد حجم الخلايا وتغير لونها.";
+const bottomText = "يؤدي تراكم الغليكوجين إلى ازدياد حجم الخلايا وتغير لونها.\nGlycogen Accumulation (Glycogen Storage Disease)\nنلاحظ خلايا الكبد المنتفخة ذات السيتوبلاسما الباهتة.";
+test("a previously failed page is divided before repeating full-page vision or OCR", async () => {
+  const engine = makeEngine(["Glycogen Accumulation (Glycogen Storage Disease)"], "");
+  const calls = [];
+  const result = await engine.extract({ regionPreferredPages: [1], visionReader: async ({ page, region }) => {
+    calls.push(region.index);
+    return { page, region, status: "complete", text: region.index === 1 ? topText : bottomText, warnings: [] };
+  }});
+  assert.deepEqual(calls, [1, 2]);
+  assert.equal(engine.ocrCalls(), 0);
+  assert.equal(engine.crops.length, 2);
+  // Overlap around the seam is mandatory; together the two crops cover the page.
+  assert.equal(engine.crops[0][1], 0);
+  assert.ok(engine.crops[0][3] > engine.crops[1][1]);
+  assert.ok(engine.crops[1][1] + engine.crops[1][3] >= 800);
+  assert.equal(result.regionRecoveredPages, 1);
+  assert.equal(result.visionPages, 1);
+  assert.equal(result.failedOcrPages.length, 0);
+  assert.equal(result.pages[0].extractionUncertain, false);
+  assert.equal(result.pages[0].text.match(/ازدياد حجم الخلايا/g).length, 1);
+  assert.match(result.pages[0].text, /الغالاكتوز[\s\S]*السيتوبلاسما الباهتة/);
+});
+test("new page attempts crop recovery only after full-page vision and OCR prove insufficient", async () => {
+  const engine = makeEngine(["\u0000".repeat(100)], "");
+  const calls = [];
+  const result = await engine.extract({ visionReader: async ({ page, region }) => {
+    calls.push(region?.index ?? 0);
+    if (!region) return { page, status: "partial", text: "نص جزئي غير كامل يحتاج إلى مراجعة", warnings: ["ناقص"] };
+    return { page, region, status: "complete", text: region.index === 1 ? topText : bottomText, warnings: [] };
+  } });
+  assert.deepEqual(calls, [0, 1, 2]);
+  assert.ok(engine.ocrCalls() > 0);
+  assert.equal(result.regionRecoveredPages, 1);
+  assert.equal(result.failedOcrPages.length, 0);
+  assert.equal(result.failedVisionPages.length, 0);
+  assert.equal(result.pages[0].extractionUncertain, false);
+});
+test("missing or mismatched crop never marks a page fully recovered", async () => {
+  for (const problem of ["image_only", "wrong_region", "failed"]) {
+    const engine = makeEngine(["\u0000".repeat(100)], "");
+    const result = await engine.extract({ regionPreferredPages: [1], visionReader: async ({ page, region }) => {
+      if (region.index === 1) return { page, region, status: "complete", text: topText, warnings: [] };
+      if (problem === "failed") throw new Error("region timeout");
+      if (problem === "wrong_region") return { page, region: { index: 1, total: 2 }, status: "complete", text: bottomText, warnings: [] };
+      return { page, region, status: "image_only", text: "", warnings: [] };
+    } });
+    assert.equal(result.regionRecoveredPages, 0);
+    assert.equal(result.pages[0].extractionUncertain, true);
+    assert.match(result.pages[0].text, /اضطراب استقلاب السكريات/);
+  }
+});
+test("region budget is bounded and does not rerun vision on a healthy page", async () => {
+  const engine = makeEngine(["\u0000".repeat(100), "\u0000".repeat(100), "نص رقمي طويل وصالح وواضح ومكتمل لا يحتاج إلى أي معالجة بصرية."], good.text);
+  const calls = [];
+  const result = await engine.extract({ regionPreferredPages: [1, 2], regionLimit: 2, visionLimit: 2,
+    visionReader: async ({ page, region }) => {
+      calls.push([page, region.index]);
+      return { page, region, status: "complete", text: region.index === 1 ? topText : bottomText, warnings: [] };
+    } });
+  assert.deepEqual(calls, [[1, 1], [1, 2]]);
+  assert.equal(result.regionRecoveredPages, 1);
+  assert.equal(result.pages[1].extractionMethod, "ocr");
+  assert.equal(result.pages[2].extractionMethod, "text");
 });
