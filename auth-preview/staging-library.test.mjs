@@ -267,6 +267,19 @@ test("the staging model pool routes verified study requests and retries only whe
 
   assert.equal((await send("assistant", short, () => assert.fail("AI ran without authentication"), false)).status, 401);
   assert.deepEqual(calls, []);
+  const visionInput = { page: 6, image: "data:image/jpeg;base64,/9j/AAAA" };
+  assert.equal((await send("vision", visionInput, () => assert.fail("vision ran without authentication"), false)).status, 401);
+  assert.deepEqual(calls, []);
+  const vision = await send("vision", visionInput, (model, input) => {
+    assert.equal(model, DEFAULT_AI_MODEL);
+    assert.equal(input.messages[0].content[1].image_url.url, visionInput.image);
+    return { response: JSON.stringify({ page: 6, status: "complete", text: "نص المحاضرة المقروء.", warnings: [] }) };
+  });
+  assert.deepEqual(calls, [DEFAULT_AI_MODEL]);
+  assert.equal(vision.status, 200);
+  assert.equal((await vision.json()).text, "نص المحاضرة المقروء.");
+  assert.equal((await send("vision", { ...visionInput, image: "https://invalid/image" }, () => assert.fail("invalid image reached model"))).status, 400);
+  assert.deepEqual(calls, []);
   const definition = await send("assistant", short, (model, input) => {
     assert.equal(input.max_completion_tokens, 500);
     assert.match(input.messages.at(-1).content, /تعريفًا دقيقًا في جملتين أو ثلاث/);
@@ -401,3 +414,4 @@ test("OpenRouter is opt-in, free-only, and receives only the standalone prompt a
     assert.deepEqual(calls.map(call => call.host), ["api.groq.com"]);
   }
 });
+

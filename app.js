@@ -2651,14 +2651,25 @@ function readyLecturePreparation(id, result) {
       "جاهزة لنُوى · " + result.pageCount + " صفحة");
 }
 
-function medStepAIAutoIndexLecture(lecture, { retry = false } = {}) {
+function medStepAIAutoIndexLecture(lecture, { retry = false, vision = false, requestSignal } = {}) {
   const id = String(lecture?.id || "");
   if (!id || !isLecturePdf(lecture)) return Promise.resolve({ skipped: true });
   const pending = medStepAIIndexingByLecture.get(id);
-  if (pending) return pending.indexing;
+  if (pending) {
+    if (vision && !pending.vision) return pending.indexing.then(() => {
+      requestSignal?.throwIfAborted();
+      return medStepAIAutoIndexLecture(lecture, { retry: true, vision, requestSignal });
+    });
+    return pending.indexing;
+  }
   setLecturePreparation(id, "queued", "بانتظار تجهيز النص");
   const controller = new AbortController();
   const { signal } = controller;
+  const abortFromRequest = () => controller.abort(requestSignal.reason);
+  if (vision && requestSignal) {
+    if (requestSignal.aborted) abortFromRequest();
+    else requestSignal.addEventListener("abort", abortFromRequest, { once: true });
+  }
   const prepare = async () => {
     signal.throwIfAborted();
     if (!retry) {
@@ -2669,16 +2680,19 @@ function medStepAIAutoIndexLecture(lecture, { retry = false } = {}) {
         return { ...existing, reused: true };
       }
     }
-    return medStepAIRunAutoIndexLecture(lecture, signal);
+    return medStepAIRunAutoIndexLecture(lecture, signal, vision);
   };
   const indexing = lecturePreparationQueue.then(() => navigator.locks
     ? navigator.locks.request("medstep-pdf-" + id, { signal }, prepare) : prepare())
     .catch(error => {
       if (!signal.aborted) setLecturePreparation(id, "error", "تعذّر تجهيز النص · أعد المحاولة");
       return { error: true, message: error?.message };
-    }).finally(() => medStepAIIndexingByLecture.delete(id));
+    }).finally(() => {
+      requestSignal?.removeEventListener("abort", abortFromRequest);
+      medStepAIIndexingByLecture.delete(id);
+    });
   lecturePreparationQueue = indexing;
-  medStepAIIndexingByLecture.set(id, { indexing, controller });
+  medStepAIIndexingByLecture.set(id, { indexing, controller, vision });
   return indexing;
 }
 
@@ -2705,7 +2719,7 @@ async function restoreLecturePreparation() {
   }
 }
 
-async function medStepAIRunAutoIndexLecture(lecture, signal) {
+async function medStepAIRunAutoIndexLecture(lecture, signal, vision = false) {
   const id = String(lecture.id);
   const savedSource = await window.MedStepAIEngine?.getLectureSource(id);
   const source = lecture._sourceFile || savedSource?.blob || lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl ||
@@ -2727,10 +2741,12 @@ async function medStepAIRunAutoIndexLecture(lecture, signal) {
   }, {
     resume: true,
     signal,
+    visionReader: vision && document.documentElement.hasAttribute("data-student-tools") ? medStepAIReadPageImage : undefined,
     onProgress: progress => {
       if (!signal.aborted && progress?.page) {
+        if (vision) medStepAISetThinkingState(progress.message || "يجهّز نص المحاضرة…");
         setLecturePreparation(id, "processing",
-          (progress.stage === "ocr" ? "قراءة الصورة" : "تجهيز النص") + " · " + progress.page + " من " + progress.pageCount);
+          (progress.stage === "vision" ? "قراءة ذكية للصورة" : progress.stage === "ocr" ? "قراءة OCR" : "تجهيز النص") + " · " + progress.page + " من " + progress.pageCount);
       }
     }
   });
@@ -4591,6 +4607,33 @@ async function medStepFetchStudentTool(tool, legacyUrl, options) {
   });
 }
 
+async function medStepAIReadPageImage({ page, image, signal }) {
+  signal?.throwIfAborted();
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal?.addEventListener("abort", cancel, { once: true });
+  const timeout = setTimeout(cancel, 45000);
+  try {
+  const response = await medStepFetchStudentTool("vision", null, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ page, image }),
+    signal: controller.signal
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.success) {
+    const error = new Error(result?.error || "تعذّرت قراءة الصورة.");
+    error.code = response.status === 401 || response.status === 403 ? "account_required" :
+      response.status === 429 ? "daily_quota" : result?.code || (response.status >= 500 ? "vision_unavailable" : "");
+    throw error;
+  }
+  return result;
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener("abort", cancel);
+  }
+}
+
 window.addEventListener("medstep-student-locked", () => {
   medStepAICancelActiveRequest();
   closeMedStepAI();
@@ -6295,7 +6338,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     (quotaBlocked ? " نفدت الحصة مؤقتًا. أعد الطلب بعد تجددها." : " أعد الطلب للمحاولة مجددًا."));
   const failedPages = Array.from(gaps.values()).reduce((count, pages) => count + pages.size, 0);
   const unclear = sources.filter(source => source.pages.some(page => page.extractionUncertain));
-  if (unclear.length) notes.push("قراءة OCR غير مؤكدة في الصفحات: " + unclear.map(source =>
+  if (unclear.length) notes.push("قراءة OCR غير مؤكدة (ومنها الصفحات التي تعذّر التحقق من صورتها) في الصفحات: " + unclear.map(source =>
     formatPages(source, source.pages.filter(page => page.extractionUncertain).map(page => page.pageNumber))
   ).join("؛ ") + ". راجع الأصل أو أعد القراءة عبر OCR.");
   const unverifiedExtraction = sources.filter(source => source.staleExtraction);
@@ -6346,6 +6389,12 @@ async function medStepAISearchLecture(lectureId) {
   const historyScope = JSON.stringify([selectedIds.slice().sort(), request.pageRange || null]);
   timing.historyScope = historyScope;
   const localOrganize = Boolean(id && id === medStepAICurrentLectureId && request.organize && request.tasks.length === 1 && window.MedStepAIEngine);
+  const fullSummaryIntent = !request.verbatim && (request.memorize || (request.tasks.length === 1 &&
+    (request.tasks.includes("summarize") || request.tasks.includes("explain")) &&
+    (request.scope === "whole_lecture" || request.scope === "page_range")));
+  const useVision = document.documentElement.hasAttribute("data-student-tools") &&
+    (fullSummaryIntent || request.verbatim || request.reindex || request.tasks.includes("extract"));
+  const visionAttemptedHere = new Set();
   input.value = "";
   medStepAISyncSendButton();
   medStepAISetThinkingState(localOrganize ? "يرتّب محتوى المحاضرة" : "يراجع سؤالك");
@@ -6410,7 +6459,8 @@ async function medStepAISearchLecture(lectureId) {
         if (needsIndex) {
           medStepAISetThinkingState("يفهرس المحاضرة تلقائياً قبل تنفيذ الأمر");
           const indexingStartedAt = medStepAINow();
-          const indexed = await medStepAIAutoIndexLecture(targetLecture, { retry: true });
+          const indexed = await medStepAIAutoIndexLecture(targetLecture, { retry: true, vision: useVision, requestSignal: requestController.signal });
+          if (useVision) visionAttemptedHere.add(String(targetLecture.id));
           timing.indexingMs += medStepAINow() - indexingStartedAt;
           if (!isCurrentRequest()) return;
           if (indexed?.error || indexed?.skipped || Number(indexed?.chunkCount || 0) < 1) {
@@ -6437,7 +6487,7 @@ async function medStepAISearchLecture(lectureId) {
       }
       medStepAISetThinkingState("يعيد استخراج وفهرسة صفحات ملف PDF الأصلي");
       const reindexStartedAt = medStepAINow();
-      const reindexResult = await medStepAIAutoIndexLecture(lectureToReindex);
+      const reindexResult = await medStepAIAutoIndexLecture(lectureToReindex, { retry: true, vision: useVision, requestSignal: requestController.signal });
       timing.indexingMs += medStepAINow() - reindexStartedAt;
       if (!isCurrentRequest()) return;
       if (reindexResult?.error || reindexResult?.skipped) {
@@ -6521,6 +6571,7 @@ async function medStepAISearchLecture(lectureId) {
           // Only the student's explicit selections are eligible for remote context.
           const searchLectures = lectures.filter(item => selectedIds.includes(String(item.id)));
           const eligibleLectures = [];
+          wantsFullSummary = fullSummaryIntent;
           const lectureStatusRows = await Promise.all(searchLectures.map(async item => ({
             item,
             record: await window.MedStepAIEngine.getLectureStatus(item.id)
@@ -6530,7 +6581,7 @@ async function medStepAISearchLecture(lectureId) {
             const item = row.item;
             let record = row.record;
             // Repair missing/empty local indexes automatically when the PDF is still available.
-            if ((!record || Number(record.chunkCount || 0) < 1) && typeof medStepAIAutoIndexLecture === "function") {
+            if ((!record || Number(record.chunkCount || 0) < 1) && !visionAttemptedHere.has(String(item.id)) && typeof medStepAIAutoIndexLecture === "function") {
               let savedSource = null;
               try {
                 if (window.MedStepAIEngine.getLectureSource) {
@@ -6543,7 +6594,8 @@ async function medStepAISearchLecture(lectureId) {
                 sessionLectureUrls.get(String(item.id)) || item.dataUrl || item.hasPrivatePdf;
               if (source) {
                 const indexingStartedAt = medStepAINow();
-                const indexed = await medStepAIAutoIndexLecture(item);
+                const indexed = await medStepAIAutoIndexLecture(item, { vision: useVision, requestSignal: requestController.signal });
+                if (useVision) visionAttemptedHere.add(String(item.id));
                 timing.indexingMs += medStepAINow() - indexingStartedAt;
                 if (!isCurrentRequest()) return;
                 if (!indexed?.error && !indexed?.skipped) record = await window.MedStepAIEngine.getLectureStatus(item.id);
@@ -6554,18 +6606,18 @@ async function medStepAISearchLecture(lectureId) {
           }
           // Whole-lecture simplification uses the same source-grounded chunk pipeline as summarization.
           // This prevents a long lecture from being truncated into one ordinary assistant request.
-          wantsFullSummary = !request.verbatim && (request.memorize || (request.tasks.length === 1 &&
-            (request.tasks.includes("summarize") || request.tasks.includes("explain")) &&
-            (request.scope === "whole_lecture" || request.scope === "page_range")));
-          if (wantsFullSummary) {
+          if (wantsFullSummary || useVision) {
             for (const lecture of eligibleLectures) {
               if (selectedIds.length && !selectedIds.includes(String(lecture.id))) continue;
               const record = await window.MedStepAIEngine.getLectureStatus(lecture.id);
-              if (Number(record?.engineVersion) < window.MedStepAIEngine.extractionVersion ||
-                  record?.failedOcrPages?.length || record?.readablePages < record?.pageCount) {
+              if (visionAttemptedHere.has(String(lecture.id))) continue;
+              const stale = Number(record?.engineVersion) < window.MedStepAIEngine.extractionVersion;
+              const incomplete = record?.failedOcrPages?.length || record?.readablePages < record?.pageCount;
+              const needsVision = useVision && !record?.visionAttempted;
+              if (stale || incomplete || needsVision) {
                 medStepAISetThinkingState("يعيد فحص الصفحات غير المؤكدة من الملف الأصلي…");
                 const started = medStepAINow();
-                await medStepAIAutoIndexLecture(lecture, { retry: true });
+                await medStepAIAutoIndexLecture(lecture, { retry: true, vision: useVision, requestSignal: requestController.signal });
                 timing.indexingMs += medStepAINow() - started;
                 if (!isCurrentRequest()) return;
               }

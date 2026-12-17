@@ -1,9 +1,11 @@
 import { RequestError } from "./library-http.mjs";
 import { runStudyGenerator } from "./study-model-pool.mjs";
+import { runLectureVision, VISION_MAX_BYTES } from "./lecture-vision.mjs";
 
 const tools = new Map([
   ["/api/student/assistant", { endpoint: "assistant", maxBytes: 24000 }],
-  ["/api/student/quiz", { endpoint: "generate", maxBytes: 190000 }]
+  ["/api/student/quiz", { endpoint: "generate", maxBytes: 190000 }],
+  ["/api/student/vision", { endpoint: "vision", maxBytes: VISION_MAX_BYTES }]
 ]);
 const upstreamOrigin = "https://medstep-quiz.zeynmuhammed97.workers.dev";
 const responseHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
@@ -54,6 +56,7 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
     await verifyStudent(request, env, remote);
     const body = await readBody("application/json", tool.maxBytes);
     upstream = true;
+    if (tool.endpoint === "vision") return await runLectureVision(body, env);
     const result = typeof env.AI?.run === "function"
       ? await runStudyGenerator(tool.endpoint, body, env)
       : await remote(new URL(tool.endpoint, upstreamOrigin + "/"), {
@@ -93,3 +96,4 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
     { status: timedOut ? 504 : 503, headers: responseHeaders });
   }
 }
+

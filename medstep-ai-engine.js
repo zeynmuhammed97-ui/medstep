@@ -1,11 +1,11 @@
 /* MedStep AI local lecture index and retrieval engine.
-   No external AI APIs, paid services, analytics, or network requests. */
+   Local extraction by default; optional explicit, authenticated vision callback. */
 (function () {
   "use strict";
 
   const DB_NAME = "medstep_ai_local";
   const DB_VERSION = 4;
-  const EXTRACTION_VERSION = 41;
+  const EXTRACTION_VERSION = 42;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
   const SOURCE_STORE = "lecture_sources";
@@ -660,6 +660,12 @@
     let characterCount = 0;
     let ocrWorker = null;
     let ocrPages = 0;
+    let visionPages = 0;
+    let visionCalls = 0;
+    let visionDisabled = false;
+    const failedVisionPages = [];
+    const visionReader = typeof settings.visionReader === "function" ? settings.visionReader : null;
+    const visionLimit = Math.min(36, Math.max(1, Number(settings.visionLimit) || 36));
     let workerInitError;
     let firstOcrError;
     const failedOcrPages = [];
@@ -671,10 +677,11 @@
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
         settings.signal?.throwIfAborted();
         const savedPage = saved.get(pageNumber);
-        if (savedPage) {
+        if (savedPage && (!visionReader || savedPage.extractionMethod === "vision" || !savedPage.needsImageReading)) {
           pages.push(savedPage);
           characterCount += savedPage.text.length;
           if (savedPage.extractionMethod === "ocr") ocrPages++;
+          if (savedPage.extractionMethod === "vision") visionPages++;
           onProgress({ stage: "extract", page: pageNumber, pageCount, resumed: true });
           continue;
         }
@@ -698,17 +705,68 @@
           // Scanned slides often contain a few selectable captions but most of
           // their content is raster text. Check the actual PDF image footprint.
           let mixedRaster = false;
-          if (textLength < 600 && page.getOperatorList && window.MedStepAILectureView?.figureBounds && window.pdfjsLib.OPS) {
+          if (page.getOperatorList && window.MedStepAILectureView?.figureBounds && window.pdfjsLib.OPS) {
             try {
               const vp = page.getViewport({ scale: 1 });
               const bounds = window.MedStepAILectureView.figureBounds(await page.getOperatorList(), window.pdfjsLib.OPS, vp, window.pdfjsLib.Util.transform);
-              mixedRaster = bounds.some(box => box.width * box.height > vp.width * vp.height * .06);
+              mixedRaster = bounds.some(box => box.width * box.height > vp.width * vp.height * (textLength < 600 ? .06 : .25));
             } catch (_) {}
           }
           const needsOcr = settings.forceOcr === true || textLength < 40 || hasDamagedText || mixedRaster;
           let usedOcr = false;
+          let usedVision = false;
+          let partialVision = "";
+          // Use vision first on defective or image-heavy pages, not on sound digital text.
+          // A page is sent only by an explicit caller providing a visionReader.
+          if (needsOcr && visionReader && !visionDisabled && visionCalls < visionLimit) {
+            let imageCanvas;
+            try {
+              onProgress({ stage: "vision", page: pageNumber, pageCount, message: "يقرأ نُوى صورة الصفحة " + pageNumber + " من " + pageCount + "…" });
+              const base = page.getViewport({ scale: 1 });
+              const scale = Math.min(3, 2200 / Math.max(base.width, base.height));
+              const viewport = page.getViewport({ scale });
+              imageCanvas = document.createElement("canvas");
+              imageCanvas.width = Math.ceil(viewport.width);
+              imageCanvas.height = Math.ceil(viewport.height);
+              const context = imageCanvas.getContext("2d", { alpha: false });
+              if (!context) throw new Error("تعذّر تجهيز صورة الصفحة.");
+              await page.render({ canvasContext: context, viewport, intent: "print", background: "#ffffff" }).promise;
+              settings.signal?.throwIfAborted();
+              let image = imageCanvas.toDataURL("image/jpeg", .88);
+              if (image.length > 1900000) image = imageCanvas.toDataURL("image/jpeg", .65);
+              if (image.length > 1900000) throw new Error("صورة الصفحة كبيرة جدًا.");
+              visionCalls++;
+              const candidate = await visionReader({ page: pageNumber, image, signal: settings.signal });
+              settings.signal?.throwIfAborted();
+              const candidateText = String(candidate?.text || "").trim();
+              const nativeNumbers = hasDamagedText ? [] : scientificNumbers(text);
+              const candidateNumbers = new Set(scientificNumbers(candidateText));
+              const keepsNativeNumbers = nativeNumbers.every(number => candidateNumbers.has(number));
+              const readable = candidate?.page === pageNumber &&
+                isReadablePageText(candidateText) && countBrokenGlyphs(candidateText) === 0 &&
+                keepsNativeNumbers;
+              const nativeLetters = (text.match(/\p{L}/gu) || []).length;
+              const candidateLetters = (candidateText.match(/\p{L}/gu) || []).length;
+              const adequate = hasDamagedText || candidateLetters >= nativeLetters * .85;
+              if (readable && adequate && candidate.status === "complete" && !candidate.warnings?.length) {
+                text = candidateText;
+                usedVision = true;
+                visionPages++;
+              } else {
+                if (readable && adequate && ["complete", "partial"].includes(candidate?.status)) partialVision = candidateText;
+                failedVisionPages.push(pageNumber);
+              }
+            } catch (error) {
+              settings.signal?.throwIfAborted();
+              failedVisionPages.push(pageNumber);
+              if (["daily_quota", "vision_unavailable", "account_required"].includes(error?.code)) visionDisabled = true;
+            } finally {
+              if (imageCanvas) { imageCanvas.width = 0; imageCanvas.height = 0; }
+            }
+          }
+          if (needsOcr && !usedVision && visionReader && !failedVisionPages.includes(pageNumber)) failedVisionPages.push(pageNumber);
 
-          if (needsOcr) {
+          if (needsOcr && !usedVision) {
             let canvas;
             try {
               if (workerInitError) throw workerInitError;
@@ -793,11 +851,20 @@
               }
             }
           }
+          settings.signal?.throwIfAborted();
+          // Keep a legible partial image reading only if local OCR could not recover the page.
+          if (!usedVision && partialVision && (!usedOcr || failedOcrPages.includes(pageNumber))) {
+            text = partialVision;
+            usedVision = true;
+            visionPages++;
+            if (!failedOcrPages.includes(pageNumber)) failedOcrPages.push(pageNumber);
+          }
           characterCount += text.length;
           const prepared = {
             pageNumber: pageNumber,
             text: text,
-            extractionMethod: usedOcr ? "ocr" : "text",
+            extractionMethod: usedVision ? "vision" : usedOcr ? "ocr" : "text",
+            needsImageReading: needsOcr,
             extractionVersion: EXTRACTION_VERSION,
             extractionUncertain: failedOcrPages.includes(pageNumber) || !isReadablePageText(text),
             headingCount: Number(layout && layout.stats && layout.stats.headingCount) || 0,
@@ -831,6 +898,9 @@
       characterCount: characterCount,
       ocrPages: ocrPages,
       failedOcrPages,
+      visionPages,
+      visionAttempted: Boolean(visionReader),
+      failedVisionPages,
       sourceSize: bytes.byteLength
     };
   }
@@ -978,6 +1048,9 @@
           readablePages: safePages.filter(page => !page.extractionUncertain && !metadata?.failedOcrPages?.includes(page.pageNumber)).length,
           ocrPages: Number(metadata?.ocrPages) || 0,
           failedOcrPages: metadata?.failedOcrPages ?? [],
+          visionPages: Number(metadata?.visionPages) || 0,
+          visionAttempted: Boolean(metadata?.visionAttempted),
+          failedVisionPages: metadata?.failedVisionPages ?? [],
           indexedAt: new Date().toISOString(),
           engineVersion: EXTRACTION_VERSION
         });
@@ -1009,10 +1082,14 @@
     const extraction = await extractPdfPages(source, { ...options, preparationId });
     options?.signal?.throwIfAborted();
     const result = await indexExtractedPages(id, extraction.pages, {
-      ...metadata, ocrPages: extraction.ocrPages, failedOcrPages: extraction.failedOcrPages
+      ...metadata, ocrPages: extraction.ocrPages, failedOcrPages: extraction.failedOcrPages,
+      visionPages: extraction.visionPages, visionAttempted: extraction.visionAttempted, failedVisionPages: extraction.failedVisionPages
     }, extraction.sourceSize);
     result.ocrPages = extraction.ocrPages;
     result.failedOcrPages = extraction.failedOcrPages;
+    result.visionPages = extraction.visionPages;
+    result.visionAttempted = extraction.visionAttempted;
+    result.failedVisionPages = extraction.failedVisionPages;
     return result;
   }
 
