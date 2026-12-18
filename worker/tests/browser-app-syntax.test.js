@@ -716,3 +716,10 @@ test("organization accepts legible legacy OCR as uncertain without processing un
   assert.equal(units[1].uncertain,false);
   assert.equal(units[1].originalPage,3);
 });
+
+test("review extraction uses authenticated hybrid vision and offers targeted retry", () => {
+  const review = appSource.slice(appSource.indexOf("function medStepAIStartReviewJob("), appSource.indexOf("async function medStepAIApproveReview("));
+  assert.match(review, /visionReader: document\.documentElement\.hasAttribute\("data-student-tools"\) \? medStepAIReadPageImage/);
+  assert.match(review, /recoveryPreparationId: job\.recoveryCheckpoint/);
+  assert.match(review, /retryIncomplete \? \{ recoveryCheckpoint: medStepAIReadingCheckpoint\(saved\)/);
+});

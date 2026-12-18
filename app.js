@@ -2814,6 +2814,7 @@ function medStepAIStoreReading(job, state = job.state) {
   job.state = state;
   const record = { id: job.id, scope: job.scope, kind: job.kind, token: job.token,
     forceOcr: Boolean(job.forceOcr), vision: Boolean(job.vision), retry: Boolean(job.retry), state,
+    ...(job.kind === "review" && job.recoveryCheckpoint ? { recoveryCheckpoint: job.recoveryCheckpoint } : {}),
     ...(job.kind === "organize" ? { label: String(job.label || "").slice(0, 250), skippedPages: Number(job.skippedPages) || 0 } : {}) };
   try { localStorage.setItem(medStepAIReadingKey(job.scope, job.id, job.kind), JSON.stringify(record)); }
   catch (_) { job.localSaveUnavailable = true; }
@@ -5284,8 +5285,13 @@ function medStepAIRenderReviewJob(id) {
   if (job.result) {
     medStepAIReviewPages = job.result.pages;
     if (panel.hidden) document.getElementById("medstepAIReviewText").value = job.draft ?? medStepAIFormatReviewPages(job.result.pages);
-    document.getElementById("medstepAIReviewMeta").textContent = job.result.pageCount + " صفحة · OCR: " + job.result.ocrPages +
-      (job.result.failedOcrPages.length ? " · تعذّر OCR للصفحات " + job.result.failedOcrPages.join("، ") : "") +
+    const failures = [...new Set(job.result.failedOcrPages || [])];
+    const imageOnly = job.result.imageOnlyPages || [];
+    force.textContent = failures.length ? "إعادة قراءة الصفحات الناقصة فقط" : "إعادة قراءة المحاضرة";
+    document.getElementById("medstepAIReviewMeta").textContent = job.result.pageCount + " صفحة · قراءة ذكية: " + (job.result.visionPages || 0) + " · OCR: " + job.result.ocrPages +
+      (failures.length ? " · تحتاج إعادة قراءة: " + failures.join("، ") : "") +
+      (imageOnly.length ? " · صور دون نص دراسي (راجع الأصل): " + imageOnly.join("، ") : "") +
+      (job.result.ocrErrors?.length ? " · " + job.result.ocrErrors[0].reason : "") +
       " · راجع النص وعدّله قبل الفهرسة.";
     panel.hidden = false;
     status.textContent = "بانتظار مراجعتك";
@@ -5319,7 +5325,10 @@ function medStepAIStartReviewJob(lecture, job) {
       window.pdfjsLib ||= pdf;
     }
     const result = await window.MedStepAIEngine.extractPdfPages(source, {
-      forceOcr: job.forceOcr, preparationId: medStepAIReadingCheckpoint(job), checkpointAll: true, signal,
+      forceOcr: job.forceOcr, preparationId: medStepAIReadingCheckpoint(job),
+      recoveryPreparationId: job.recoveryCheckpoint?.startsWith("reading:" + job.scope + ":review:" + job.id + ":") ? job.recoveryCheckpoint : undefined,
+      checkpointAll: true, signal,
+      visionReader: document.documentElement.hasAttribute("data-student-tools") ? medStepAIReadPageImage : undefined,
       onProgress: progress => {
         if (!medStepAIReadingCurrent(job)) return;
         job.progress = progress.message || "قراءة الصفحة " + progress.page + " من " + progress.pageCount;
@@ -5329,8 +5338,14 @@ function medStepAIStartReviewJob(lecture, job) {
     });
     if (!medStepAIReadingCurrent(job)) return;
     job.result = result;
+    if (job.recoveryCheckpoint) {
+      void window.MedStepAIEngine.clearPreparationPages(job.recoveryCheckpoint).catch(() => {});
+      job.recoveryCheckpoint = "";
+    }
     medStepAIStoreReading(job, "review");
-    setLecturePreparation(id, "ready", "اكتملت القراءة · " + result.pageCount + " صفحة بانتظار المراجعة");
+    const incomplete = result.failedOcrPages.length;
+    setLecturePreparation(id, incomplete ? "partial" : "ready", "اكتملت القراءة · " + result.pageCount + " صفحة بانتظار المراجعة" +
+      (incomplete ? " · " + incomplete + " تحتاج إعادة قراءة" : ""));
     medStepAIRenderReviewJob(id);
   }).catch(error => {
     if (!medStepAIReadingCurrent(job)) return;
@@ -5352,9 +5367,18 @@ async function medStepAIExtractForReview(lectureId, forceOcr = false) {
   if (existing?.state === "review" && !forceOcr) return medStepAIRenderReviewJob(id);
   if (existing?.state === "pending" || existing?.state === "approving") return existing.promise;
   const saved = medStepAISavedReading(scope, id, "review");
+  // A retry of a partial review reuses the matching PDF's good checkpoint
+  // pages, not the failed pages; the new extraction has its own checkpoint.
+  const retryIncomplete = forceOcr && existing?.result?.failedOcrPages?.length > 0 && saved;
+  if (forceOcr && existing?.result) {
+    const field = document.getElementById("medstepAIReviewText");
+    if (field && field.value !== medStepAIFormatReviewPages(existing.result.pages) &&
+        !await medStepConfirm("إعادة القراءة تستبدل المسودة الحالية. هل تريد المتابعة؟", "إعادة قراءة المحاضرة")) return;
+  }
   const job = saved && ["pending", "review"].includes(saved.state) && !forceOcr ? saved :
-    medStepAINewReading(scope, id, "review", { forceOcr });
-  if (saved && saved.token !== job.token) medStepAIForgetReading(saved);
+    medStepAINewReading(scope, id, "review", { forceOcr: Boolean(forceOcr && !retryIncomplete),
+      ...(retryIncomplete ? { recoveryCheckpoint: medStepAIReadingCheckpoint(saved) } : {}) });
+  if (saved && saved.token !== job.token && !retryIncomplete) medStepAIForgetReading(saved);
   medStepAIReviewJobs.delete(id);
   medStepAIResetReviewView();
   return medStepAIStartReviewJob(lecture, job);
@@ -5395,7 +5419,9 @@ async function medStepAIApproveReview() {
       ...page,
       // A confirmation saves the text; it is not proof that all OCR failures
       // have been corrected, particularly for images and missing labels.
-      extractionUncertain: Boolean(originalPages[index]?.extractionUncertain)
+      extractionUncertain: Boolean(originalPages[index]?.extractionUncertain),
+      imageOnly: Boolean(originalPages[index]?.imageOnly) && !page.text.trim(),
+      extractionMethod: originalPages[index]?.extractionMethod || "text"
     }));
     const signal = job?.controller.signal || new AbortController().signal;
     const approval = medStepAIQueueReading(id, signal, async () => {

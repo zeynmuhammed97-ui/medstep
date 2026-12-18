@@ -42,7 +42,7 @@ function makeEngine(nativeTexts, ocrText) {
   const crops = [];
   const canvas = () => ({ getContext: () => ({ drawImage: (...args) => crops.push(args.slice(1, 5)) }), toDataURL: () => image });
   const pdf = { numPages: nativeTexts.length, getPage: async n => ({
-    getTextContent: async () => ({ items: [{ str: nativeTexts[n - 1] }] }),
+    getTextContent: async () => ({ items: (Array.isArray(nativeTexts[n - 1]) ? nativeTexts[n - 1] : [nativeTexts[n - 1]]).map(str => ({ str })) }),
     getViewport: () => ({ width: 600, height: 800 }),
     render: () => ({ promise: Promise.resolve() })
   }), destroy: async () => {} };
@@ -177,4 +177,45 @@ test("region budget is bounded and does not rerun vision on a healthy page", asy
   assert.equal(result.regionRecoveredPages, 1);
   assert.equal(result.pages[1].extractionMethod, "ocr");
   assert.equal(result.pages[2].extractionMethod, "text");
+});
+
+test("a confirmed no-text image page is labeled separately and never generates scientific text", async () => {
+  const engine = makeEngine([""], "");
+  const result = await engine.extract({visionReader: async ({page}) => ({ page, status:"image_only", text:"", warnings:[] })});
+  assert.equal(result.pages[0].text, "");
+  assert.equal(result.pages[0].imageOnly, true);
+  assert.equal(result.pages[0].extractionUncertain, true);
+  assert.deepEqual([...result.imageOnlyPages], [1]);
+  assert.equal(result.failedOcrPages.length, 0);
+  assert.equal(engine.ocrCalls(), 0);
+});
+
+test("broken-font numeric codes are not compared as science when an intact English heading survives", async () => {
+  const broken = "Glycogen Accumulation";
+  const engine = makeEngine([[broken, "\u0001\u0002\u0003 57\u0004\u0005 88\u0006\u0007".repeat(8)]], "");
+  const correct = broken + "\nنص دراسي عربي واضح من صورة المحاضرة مع التفاصيل الأصلية.";
+  const result = await engine.extract({visionReader:async ({page})=>({page,status:"complete",text:correct,warnings:[]})});
+  assert.equal(result.pages[0].text, correct);
+  assert.equal(result.pages[0].extractionMethod, "vision");
+  assert.equal(result.failedOcrPages.length, 0);
+});
+
+test("OCR timeout discards the stalled worker and proceeds to the following page", async () => {
+  let workers = 0, terminated = 0;
+  const native = "\u0001\u0002".repeat(60);
+  const page = { getTextContent: async () => ({ items:[{str:native}] }),
+    getViewport: () => ({ width: 100, height: 100 }), render: () => ({ promise: Promise.resolve() }) };
+  const pdf = { numPages:2, getPage:async()=>page, destroy:async()=>{} };
+  const window = { pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf)})},
+    Tesseract:{ createWorker:async()=>{ const n=++workers; return {
+      recognize:()=>n===1 ? new Promise(()=>{}) : Promise.resolve({data:{text:good.text,confidence:95}}),
+      terminate:async()=>{terminated++;}
+    }; } } };
+  new Script(engineSource).runInNewContext({window, Uint8Array, setTimeout, clearTimeout, document:{createElement:()=>({getContext:()=>({})})}});
+  const result = await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{ocrTimeoutMs:20});
+  assert.equal(result.ocrErrors[0].page, 1);
+  assert.match(result.ocrErrors[0].reason, /مهلة/);
+  assert.equal(result.pages[0].extractionUncertain,true);
+  assert.equal(result.pages[1].extractionUncertain,false);
+  assert.equal(terminated,2);
 });
