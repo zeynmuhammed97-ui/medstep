@@ -5,7 +5,7 @@
 
   const DB_NAME = "medstep_ai_local";
   const DB_VERSION = 4;
-  const EXTRACTION_VERSION = 45;
+  const EXTRACTION_VERSION = 46;
   const COMPATIBLE_EXTRACTION_VERSION = 42;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
@@ -295,6 +295,50 @@
       sourceWords[i] = anchors[0];
     }
     return sourceWords.join("");
+  }
+
+  // For digital Arabic whose words are glued together, use OCR only to infer
+  // boundaries, not to rewrite intact letters or replace English terms.
+  // An accepted split must match the full normalized sequence exactly.
+  function reconcileArabicSpacing(native, imageText) {
+    const original = String(native || "");
+    const normalizeWord = token => normalizeText(token).replace(/\s/g, "");
+    const words = (String(imageText || "").match(/[\p{Script=Arabic}\p{M}]+/gu) || [])
+      .map(normalizeWord).filter(Boolean);
+    const wordsSet = new Set(words);
+    const reversed = { "ةمولعم": "معلومة", "هيبنت": "تنبيه", "ةظحلام": "ملاحظة", "لقنلا": "النقل" };
+    let repaired = 0;
+    const value = original.replace(/[\p{Script=Arabic}\p{M}]+/gu, token => {
+      if (Object.hasOwn(reversed, token) && wordsSet.has(normalizeWord(reversed[token]))) {
+        repaired++; return reversed[token];
+      }
+      const norm = normalizeWord(token);
+      if (norm.length < 8 || wordsSet.has(norm)) return token;
+      const solutions = new Set();
+      for (let i = 0; i < words.length; i++) {
+        if (!norm.startsWith(words[i])) continue;
+        let joined = "", cuts = [];
+        for (let j = i; j < words.length && j < i + 18; j++) {
+          joined += words[j];
+          if (!norm.startsWith(joined)) break;
+          if (joined === norm) { if (cuts.length) solutions.add(cuts.join(",")); break; }
+          cuts.push(joined.length);
+        }
+      }
+      if (solutions.size !== 1) return token;
+      const cuts = new Set([...solutions][0].split(",").map(Number));
+      // Keep every original character, including its original accents.
+      let count = 0, output = "";
+      for (const char of token) {
+        const length = normalizeWord(char).length;
+        if (length && cuts.has(count)) { output += " "; cuts.delete(count); }
+        output += char; count += length;
+      }
+      if (cuts.size || normalizeWord(output) !== norm) return token;
+      if (output !== token) repaired++;
+      return output;
+    });
+    return { text: value, repaired, complete: repaired > 0 && !hasSuspiciousArabicLayout(value) && !countBrokenGlyphs(value) };
   }
 
   function normalizeText(value) {
@@ -910,6 +954,8 @@
           let regionRecovered = false;
           const nativeText = text;
           const adequateRegionalText = candidate => preservesNativeEvidence(nativeText, candidate, severelyDamaged);
+          const canReconcile = hasLayoutDamage && !brokenGlyphs && !mixedRaster;
+          const reconcileCandidate = candidate => canReconcile ? reconcileArabicSpacing(nativeText, candidate) : null;
           const tryRegions = async () => {
             if (attemptedRegions || !visionReader || visionDisabled ||
                 regionCalls + 2 > regionLimit || visionCalls + 2 > visionLimit) return;
@@ -921,8 +967,9 @@
                 regionCalls++; visionCalls++;
               });
               if (candidate.errors.some(error => ["daily_quota", "vision_unavailable", "account_required"].includes(error?.code))) visionDisabled = true;
-              if (candidate.complete && adequateRegionalText(candidate.text)) {
-                text = candidate.text;
+              const hybrid = reconcileCandidate(candidate.text);
+              if (candidate.complete && adequateRegionalText(candidate.text) && (!canReconcile || hybrid?.complete)) {
+                text = hybrid?.complete ? hybrid.text : candidate.text;
                 usedVision = true;
                 regionRecovered = true;
                 visionPages++;
@@ -933,7 +980,9 @@
                   let i;
                   while ((i = failures.indexOf(pageNumber)) >= 0) failures.splice(i, 1);
                 }
-              } else if (adequateRegionalText(candidate.text) && candidate.text.length > partialVision.length) {
+              } else if (canReconcile && hybrid?.repaired) {
+                text = hybrid.text;
+              } else if (!canReconcile && adequateRegionalText(candidate.text) && candidate.text.length > partialVision.length) {
                 partialVision = candidate.text;
               }
             } catch (error) {
@@ -967,12 +1016,15 @@
               const candidateText = String(candidate?.text || "").trim();
               const readable = candidate?.page === pageNumber && isReadablePageText(candidateText);
               const adequate = preservesNativeEvidence(nativeText, candidateText, severelyDamaged);
-              if (readable && adequate && candidate.status === "complete" && !candidate.warnings?.length) {
-                text = candidateText;
+              const hybrid = reconcileCandidate(candidateText);
+              if (readable && adequate && candidate.status === "complete" && !candidate.warnings?.length &&
+                  (!canReconcile || hybrid?.complete)) {
+                text = hybrid?.complete ? hybrid.text : candidateText;
                 usedVision = true;
                 visionPages++;
               } else {
-                if (readable && adequate && ["complete", "partial"].includes(candidate?.status)) partialVision = candidateText;
+                if (canReconcile && hybrid?.repaired) text = hybrid.text;
+                if (!canReconcile && readable && adequate && ["complete", "partial"].includes(candidate?.status)) partialVision = candidateText;
                 failedVisionPages.push(pageNumber);
               }
             } catch (error) {
@@ -1050,7 +1102,13 @@
               const repairsBrokenEncoding = severelyDamaged && candidate.valid && candidate.letters >= 20 && preservesEvidence;
               const usableRepair = hasDamagedText && candidate.valid && preservesEvidence && candidate.confidence >= 70;
               const addsRasterText = mixedRaster && candidate.valid && preservesEvidence && candidate.letters >= nativeLetters * 1.20;
-              if (candidate.valid && preservesEvidence && (settings.forceOcr === true || usableRepair || repairsBrokenEncoding ||
+              const hybrid = reconcileCandidate(candidate.text);
+              if (canReconcile && candidate.valid && hybrid?.repaired) {
+                text = hybrid.text;
+                usedOcr = true;
+                ocrPages++;
+                if (!hybrid.complete || candidate.partial || candidate.confidence < 60) failedOcrPages.push(pageNumber);
+              } else if (!canReconcile && candidate.valid && preservesEvidence && (settings.forceOcr === true || usableRepair || repairsBrokenEncoding ||
                 addsRasterText || (textLength < 40 && candidate.letters > textLength))) {
                 text = candidate.text;
                 usedOcr = true;
@@ -2146,6 +2204,7 @@
     deleteLectureIndex: deleteLectureIndex,
     getLectureContent: getLectureContent,
     hasSuspiciousArabicLayout: hasSuspiciousArabicLayout,
+    reconcileArabicSpacing: reconcileArabicSpacing,
     organizeText: organizeText,
     diagnosePdfPage: diagnosePdfPage,
     searchLecture: searchLecture,

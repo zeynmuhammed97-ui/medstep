@@ -543,7 +543,7 @@ test("recovery skips confirmed pages only with the same PDF fingerprint", async 
   },destroy:async()=>{}};
   const window={pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf)})}};
   new Script(engine).runInNewContext({window,Uint8Array});
-  const verifiedPriorPages = new Map([[1,{pageNumber:1,text:"شرح أصلي مؤكد محفوظ من الصفحة الأولى",extractionMethod:"text",extractionVersion:45,needsImageReading:false}],[3,{pageNumber:3,text:"شرح أصلي مؤكد محفوظ من الصفحة الثالثة",extractionMethod:"text",extractionVersion:45,needsImageReading:false}]]);
+  const verifiedPriorPages = new Map([[1,{pageNumber:1,text:"شرح أصلي مؤكد محفوظ من الصفحة الأولى",extractionMethod:"text",extractionVersion:46,needsImageReading:false}],[3,{pageNumber:3,text:"شرح أصلي مؤكد محفوظ من الصفحة الثالثة",extractionMethod:"text",extractionVersion:46,needsImageReading:false}]]);
   const res=await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{priorFingerprint:"same-pdf",verifiedPriorPages});
   assert.deepEqual(reads,[2]);
   assert.equal(res.pages[0].text,verifiedPriorPages.get(1).text);
@@ -574,4 +574,20 @@ test("PDF with joined Arabic and reversed labels requires image reading even wit
   assert.equal(result.pages[0].extractionMethod,"ocr");
   assert.equal(result.pages[0].text,corrected);
   assert.equal(result.pages[0].extractionUncertain,false);
+});
+
+test("hybrid Arabic spacing retains native English terms and does not introduce OCR numbers or fabricated letters",()=>{
+  const engine=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  const window={};
+  new Script(engine).runInNewContext({window});
+  const native="ةمولعم الآغار العميق (Deep Agar) يتمالحفاظعلىبيئةعقيمة في الأنابيب. يتصلبالمستنبتعندمايبرد إلى 40 درجةمئوية. المصعنطريقالفم غير مسموح.";
+  const candidate="معلومة الآغار العميق Agar م066 يتم الحفاظ على بيئة عقيمة في الأنابيب. يتصلب المستنبت عندما يبرد إلى 40 درجة مئوية. المص عن طريق الفم غير مسموح.";
+  const repaired=window.MedStepAIEngine.reconcileArabicSpacing(native,candidate);
+  assert.match(repaired.text,/Deep Agar/);
+  assert.match(repaired.text,/يتم الحفاظ على بيئة عقيمة/);
+  assert.match(repaired.text,/يتصلب المستنبت عندما يبرد/);
+  assert.match(repaired.text,/40 درجة مئوية/);
+  assert.match(repaired.text,/المص عن طريق الفم/);
+  assert.doesNotMatch(repaired.text,/066|ةمولعم/);
+  assert.equal(repaired.complete,true);
 });
