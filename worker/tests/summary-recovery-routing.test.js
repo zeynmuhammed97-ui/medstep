@@ -90,3 +90,15 @@ test("deep summary prefers Groq 120B but independent audit still starts with GLM
   assert.equal(checked.ok,true);
   assert.deepEqual(requested,[ANALYSIS_MODEL,COMPARE_MODEL]);
 });
+
+test("source-coverage protocol falls back if the first auditor omits an evidence passage", async () => {
+  const models=[];
+  const body={question:audit.question+" لكل مقطع أعد [[evidence:1,2]].",
+    context:"النص الأصلي:\n— الصفحة 1 —\n[دليل 1] الخلايا ونشاطها.\n[دليل 2] مصدر الطاقة.\n\nمسودة تعليمية غير موثوقة للتحقق والتصحيح:\n[[page:1]]\nالخلايا."};
+  const response=await run(body,async model=>{
+    models.push(model);
+    return {response:valid.replace("[[verified:1]]", (model===COMPARE_MODEL?"[[evidence:1]]":"[[evidence:1,2]]")+"\n[[verified:1]]")};
+  });
+  assert.deepEqual(models,[COMPARE_MODEL,DEFAULT_AI_MODEL]);
+  assert.match((await response.json()).answer,/\[\[evidence:1,2\]\]/);
+});

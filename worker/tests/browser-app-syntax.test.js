@@ -93,7 +93,7 @@ const lecture = (count, emptyPages = []) => [{
   emptyPages
 }];
 
-function summaryHarness(respond, { quotaUntil = 0, audit, prepared } = {}) {
+function summaryHarness(respond, { quotaUntil = 0, audit, prepared, requireEvidence = false } = {}) {
   const requests = [];
   const audits = [];
   const cache = new Map();
@@ -127,7 +127,7 @@ function summaryHarness(respond, { quotaUntil = 0, audit, prepared } = {}) {
     context.medStepAIReadOrganization = prepared;
   }
   const generate = new Script(fullSummarySource + "\nmedStepAIGenerateFullLectureAnswer").runInNewContext(context);
-  const summarize = (sources, signal) => generate("لخّص المحاضرة المحددة كاملة", sources, "", null, null, signal);
+  const summarize = (sources, signal) => generate("لخّص المحاضرة المحددة كاملة", sources, "", null, null, signal, { requireEvidence });
   return { summarize, requests, audits };
 }
 
@@ -722,4 +722,49 @@ test("review extraction uses authenticated hybrid vision and offers targeted ret
   assert.match(review, /visionReader: document\.documentElement\.hasAttribute\("data-student-tools"\) \? medStepAIReadPageImage/);
   assert.match(review, /recoveryPreparationId: job\.recoveryCheckpoint/);
   assert.match(review, /retryIncomplete \? \{ recoveryCheckpoint: medStepAIReadingCheckpoint\(saved\)/);
+});
+
+test("strict source coverage accepts linked output, excludes classified visual page, and hides internal markers", async () => {
+  const sources = [{name:"مصدر",pageCount:2,pages:[{pageNumber:1,text:"الخلايا تتطلب الأكسجين لعملها الطبيعي. الضغط يبلغ 40 mmHg في الظروف المحددة."}],emptyPages:[2],imageOnlyPages:[2]}];
+  const draft = "[[page:1]]\n### الوظيفة والضغط\nأساسي: تعتمد الخلايا على الأكسجين، ويبلغ الضغط 40 mmHg وفق الشروط.\n[[MEDSTEP_END]]";
+  const run = summaryHarness(() => draft, {requireEvidence:true, audit:({text}) => {
+    assert.match(text,/\[دليل 1\]/);
+    return draft.replace("[[MEDSTEP_END]]","[[evidence:1]]\n[[verified:1]]\n[[MEDSTEP_END]]");
+  }});
+  const result=await run.summarize(sources);
+  assert.equal(result.verifiedPageCount,1);
+  assert.equal(result.studyPageCount,1);
+  assert.equal(result.imageOnlyPageCount,1);
+  assert.equal(result.missingPages,0);
+  assert.match(result.answer,/صفحات مصورة بلا نص دراسي/);
+  assert.doesNotMatch(result.answer,/\[\[evidence:|النتيجة جزئية/);
+  await run.summarize(sources);
+  assert.equal(run.audits.length,1);
+});
+
+test("strict audit rejects missing or invented links, unlinked text and changed measurements", () => {
+  const source=appSource.slice(appSource.indexOf("function medStepAIEvidencePassages"),appSource.indexOf("async function medStepAIGenerateFullLectureAnswer"));
+  const ctx={};
+  new Script(source).runInNewContext(ctx);
+  const unit={sourceText:"النسبة في الحالات الخاصة تبلغ 12.5%. " + "شرح تفصيلي يوضح آلية الأكسجين والارتباط بالخلايا في الظروف الطبيعية. ".repeat(7) + "\nالضغط 40 mmHg في حالات مختلفة."};
+  const passages=ctx.medStepAIEvidencePassages(unit.sourceText);
+  assert.ok(passages.length>=2);
+  const output=passages.map(p=>"أساسي: "+p.source+"\n[[evidence:"+p.id+"]]").join("\n");
+  assert.ok(ctx.medStepAICheckEvidence(unit,output));
+  assert.equal(ctx.medStepAICheckEvidence(unit,output.replace("[[evidence:1]]","")),null);
+  assert.equal(ctx.medStepAICheckEvidence(unit,output.replace("[[evidence:1]]","[[evidence:99]]")),null);
+  assert.equal(ctx.medStepAICheckEvidence(unit,output+"\nمعلومة غير مسندة"),null);
+  assert.equal(ctx.medStepAICheckEvidence(unit,output.replace("40 mmHg","40 mL")),null);
+  assert.equal(ctx.medStepAICheckEvidence(unit,output.replace("12.5%","15%")),null);
+});
+
+test("strict summary does not certify a page solely because a model writes verified", async () => {
+  const source=[{name:"مصدر",pageCount:1,pages:[{pageNumber:1,text:"الخلايا تحتوي على عناصر وظيفية خاصة تؤثر في العمليات الحيوية."}],emptyPages:[]}];
+  const draft="[[page:1]]\n### الخلايا\nأساسي: تساهم العناصر الوظيفية في العمليات الحيوية للخلايا.\n[[MEDSTEP_END]]";
+  const run=summaryHarness(()=>draft,{requireEvidence:true,audit:()=>draft.replace("[[MEDSTEP_END]]","[[verified:1]]\n[[MEDSTEP_END]]")});
+  const result=await run.summarize(source);
+  assert.equal(result.verifiedPageCount,0);
+  assert.equal(result.summarizedPageCount,1);
+  assert.match(result.answer,/مسودة أولية/);
+  assert.equal(run.audits.length,2);
 });

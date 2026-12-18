@@ -39,6 +39,15 @@ function studyRoute(endpoint, body) {
     } else if (input.structuredSummary || input.question.includes("لكل صفحة متاحة ابدأ بسطر مستقل")) {
       const pages = [...input.context.matchAll(/^— الصفحة (\d+) —$/gm)].map(match => match[1]);
       route.summaryPages = new Set(pages);
+      if (audit && input.question.includes("[[evidence:")) {
+        route.evidence = new Map();
+        const source = input.context.split("مسودة تعليمية غير موثوقة للتحقق والتصحيح:")[0];
+        const sections = [...source.matchAll(/^— الصفحة (\d+) —$/gm)];
+        sections.forEach((section, index) => {
+          const text = source.slice(section.index + section[0].length, sections[index + 1]?.index);
+          route.evidence.set(section[1], new Set([...text.matchAll(/^\[دليل ([1-9]\d*)\]/gm)].map(match => match[1])));
+        });
+      }
     }
   }
   route.deep = Boolean(!audit && (route.summaryPages || route.rewriteNumbers));
@@ -78,7 +87,7 @@ function numbersIn(text) {
   return counts;
 }
 
-function summaryCoverage(content, pages, requireAudit = false) {
+function summaryCoverage(content, pages, requireAudit = false, evidence = null) {
   const normalized = content.trim().replace(/^```(?:markdown|md|text)?[ \t]*\r?\n/i, "").replace(/\n```[ \t]*$/, "").trim()
     .replace(/(\[\[(?:page|verified):)([٠-٩۰-۹]+)(\]\])/g, (_, head, digits, tail) =>
       head + digits.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660)) + tail);
@@ -89,7 +98,18 @@ function summaryCoverage(content, pages, requireAudit = false) {
   if (uniquePages.size !== tags.length || tags.some(match => !pages.has(match[1]))) return 0;
   return tags.filter((tag, index) => {
     const section = answer.slice(tag.index + tag[0].length, tags[index + 1]?.index).trim();
-    return /\p{L}/u.test(section) && (!requireAudit || section.endsWith("[[verified:" + tag[1] + "]]"));
+    if (!/\p{L}/u.test(section) || (requireAudit && !section.endsWith("[[verified:" + tag[1] + "]]"))) return false;
+    if (requireAudit && evidence) {
+      const expected = evidence.get(tag[1]);
+      if (!expected?.size) return false;
+      const body = section.replace(/\n\[\[verified:\d+\]\]$/u, "").trim();
+      const markers = [...body.matchAll(/^\[\[evidence:([1-9]\d*(?:,[1-9]\d*)*)\]\]$/gm)];
+      const actual = new Set(markers.flatMap(match => match[1].split(",")));
+      if (!markers.length || markers.at(-1).index + markers.at(-1)[0].length !== body.length ||
+        markers.some(match => match[1].split(",").length > 4) ||
+        actual.size !== expected.size || ![...actual].every(id => expected.has(id))) return false;
+    }
+    return true;
   }).length;
 }
 
@@ -97,7 +117,7 @@ function usableAnswer(result, route) {
   const content = responseText(result);
   if (!content || result?.choices?.[0]?.finish_reason === "length") return false;
   if (route.quiz) return usableQuiz(content);
-  if (route.summaryPages) return route.summaryPages.size > 0 && summaryCoverage(content, route.summaryPages, route.audit) === route.summaryPages.size;
+  if (route.summaryPages) return route.summaryPages.size > 0 && summaryCoverage(content, route.summaryPages, route.audit, route.evidence) === route.summaryPages.size;
   if (route.rewriteNumbers) {
     if (!content.endsWith("\n" + END_MARKER)) return false;
     const answer = content.slice(0, -END_MARKER.length).trim();
@@ -285,7 +305,7 @@ export async function runStudyGenerator(endpoint, body, env) {
         if (route.summaryPages && result?.choices?.[0]?.finish_reason !== "length") {
           const response = responseText(result);
           const coverage = summaryCoverage(response, route.summaryPages) +
-            (route.audit ? summaryCoverage(response, route.summaryPages, true) * 2 : 0);
+            (route.audit ? summaryCoverage(response, route.summaryPages, true, route.evidence) * 2 : 0);
           if (coverage > (partial?.coverage || 0)) partial = { result, model, coverage };
         }
         return false;
