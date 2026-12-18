@@ -261,14 +261,27 @@
     // words, but never ignore the remaining intact words on the page.
     const intact = String(native || "").split(/\s+/u)
       .filter(word => !countBrokenGlyphs(word)).join(" ");
-    const words = [...new Set(normalizeText(intact).split(" ").filter(word => word.length >= 4 &&
+    const tokens = normalizeText(intact).split(" ");
+    const words = [...new Set(tokens.filter(word => word.length >= 4 &&
       !["همولعم", "هيبنت", "هظحلام"].includes(word)))];
     const normalizedCandidate = normalizeText(candidate);
     const found = new Set(normalizedCandidate.split(" "));
     const joined = normalizedCandidate.replace(/\s/g, "");
+    // Broken PDF fonts may split an intact Latin term (Accum ulation).
+    // Count both fragments only when adjacent native tokens recombine into
+    // one exact complete candidate word, never arbitrary substrings.
+    const repairedFragments = new Set();
+    if (severelyDamaged) {
+      for (let i = 0; i + 1 < tokens.length; i++) {
+        if (/^[a-z]{3,}$/u.test(tokens[i]) && /^[a-z]{3,}$/u.test(tokens[i + 1]) &&
+            tokens[i].length + tokens[i + 1].length >= 8 && found.has(tokens[i] + tokens[i + 1])) {
+          repairedFragments.add(tokens[i]); repairedFragments.add(tokens[i + 1]);
+        }
+      }
+    }
     // A joined Arabic native run can correspond to correctly separated
     // words in OCR; compare the ordered letters too, not just whole tokens.
-    return words.length < 3 || words.filter(word => found.has(word) ||
+    return words.length < 3 || words.filter(word => found.has(word) || repairedFragments.has(word) ||
       (word.length >= 15 && joined.includes(word))).length >= Math.ceil(words.length * .70);
   }
 
@@ -1086,10 +1099,10 @@
           };
           // A page that failed in the previous hybrid pass goes straight to
           // crop recovery, rather than paying to repeat the same failed full read.
-          if (visionReader && regionPreferredPages.has(pageNumber)) await tryRegions();
+          if (visionReader && (regionPreferredPages.has(pageNumber) || (priorPage && !priorConfirmed))) await tryRegions();
           // Use vision first on defective or image-heavy pages, not on sound digital text.
           // A page is sent only by an explicit caller providing a visionReader.
-          if (needsOcr && !usedVision && !imageOnly && !attemptedRegions && visionReader && !visionDisabled && visionCalls < visionLimit) {
+          if (needsOcr && !usedVision && !imageOnly && (!attemptedRegions || Boolean(priorPage && !priorConfirmed)) && visionReader && !visionDisabled && visionCalls < visionLimit) {
             let imageCanvas;
             try {
               onProgress({ stage: "vision", page: pageNumber, pageCount, message: "يقرأ نُوى صورة الصفحة " + pageNumber + " من " + pageCount + "…" });
@@ -1262,6 +1275,12 @@
             }
           }
           if (ocrError && !usedVision && !imageOnly) ocrErrors.push({ page: pageNumber, reason: ocrError });
+          // Preserve the original PDF, but never expose raw broken-font
+          // control bytes in an editable review or a later index.
+          if (countBrokenGlyphs(text)) {
+            if (!failedOcrPages.includes(pageNumber)) failedOcrPages.push(pageNumber);
+            text = text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]+/gu, " ").replace(/[ \t]+/g, " ").trim();
+          }
           characterCount += text.length;
           const prepared = {
             pageNumber: pageNumber,

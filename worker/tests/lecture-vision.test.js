@@ -219,3 +219,19 @@ test("OCR timeout discards the stalled worker and proceeds to the following page
   assert.equal(result.pages[1].extractionUncertain,false);
   assert.equal(terminated,2);
 });
+
+test("fragmented English heading on a severely damaged PDF cannot reject a matching continuous term", async () => {
+  const engine = makeEngine([["Glycogen Storage Disease", "Glycogen Accum ulation", "\u0000".repeat(130)]], "");
+  const correct = "Glycogen Storage Disease\nGlycogen Accumulation\nنص دراسي عربي واضح من صورة المحاضرة مع التفاصيل الأصلية.";
+  const result = await engine.extract({visionReader:async ({page})=>({page,status:"complete",text:correct,warnings:[]})});
+  assert.equal(result.pages[0].text, correct);
+  assert.equal(result.pages[0].extractionMethod, "vision");
+  assert.equal(result.failedOcrPages.length,0);
+});
+test("unreadable control bytes never appear in the editable review, and the failure remains marked", async () => {
+  const engine = makeEngine([["Glycogen Accum ulation", "\u0000".repeat(130)]], "");
+  const result = await engine.extract({visionReader:async ()=>{throw new Error("unavailable");}});
+  assert.equal(result.pages[0].text,"Glycogen Accum ulation");
+  assert.equal(result.pages[0].extractionUncertain,true);
+  assert.deepEqual([...result.failedOcrPages],[1]);
+});
