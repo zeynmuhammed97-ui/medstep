@@ -243,6 +243,7 @@ test("opt-in visual description uses a separate schema and does not return fabri
       assert.equal(model,VISION_MODEL);
       assert.equal(payload.max_completion_tokens,1600);
       assert.match(payload.messages[0].content[0].text,/لا تستنتج تشخيصًا/);
+      assert.match(payload.messages[0].content[0].text,/تجاهل الإعلانات التجارية/);
       return {response:JSON.stringify(visual)};
     }}
   });
