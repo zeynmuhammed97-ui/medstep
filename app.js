@@ -6273,27 +6273,31 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     if (memorize) return true;
     // Preserve scientifically meaningful numeric tokens, not bullets or
     // page numbers. Arabic digits and typographic minus signs are equivalent.
-    const values = raw => {
+    const values = (raw, all = false) => {
       const normalized = String(raw || "").normalize("NFKC")
         .replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660))
         .replace(/٫/g, ".").replace(/٪/g, "%").replace(/−/g, "-")
         .replace(/^\s*(?:[-*]\s*)?\d+[.)]\s+/gm, "");
-      const matches = normalized.matchAll(/((?:(?<![\d.])[+-])?\d+(?:\.\d+)?)(?!\d|\.\d)(?:\s*(%|mmHg|cmH2O|mmol(?:\/L)?|mg(?:\/dL)?|mL|µg|μg|kg|Hz|cm|mm|ml|مل(?:م)?|مليمتر|سم|كغ|درجة|وحدة|غرام)(?![\p{L}\p{N}]))?/giu);
+      const matches = normalized.matchAll(/((?:(?<![\d.])[+-])?\d+(?:\.\d+)?)(?!\d|\.\d)(?:\s*(%|mmHg|cmH2O|mmol(?:\/L)?|mg(?:\/dL)?|mL|µg|μg|kg|Hz|cm|mm|ml|مل(?:م)?|مليمتر|سم|كغ|درجة(?:\s*مئوية)?|وحدة|غرام)(?![\p{L}\p{N}]))?/giu);
       const result = new Set();
       for (const [, number, unit] of matches) {
-        if (number.includes(".") || unit) result.add(number + (unit === "%" ? "%" : ""));
+        if (all || number.includes(".") || unit) result.add(number + (unit === "%" ? "%" : ""));
       }
       return result;
     };
     const expected = values(unit.sourceText), actual = values(text);
-    return expected.size === actual.size && [...expected].every(n => actual.has(n));
+    // A glued or garbled unit may be recognized only after rewriting. Accept
+    // the same source number when the output restores spacing; never accept a
+    // changed sign, decimal, or an invented percentage/measurement.
+    const allSourceValues = values(unit.sourceText, true);
+    return [...expected].every(n => actual.has(n)) && [...actual].every(n => allSourceValues.has(n));
   }
   let aiAvailable = !quotaBlocked;
   let completed = 0;
 
   const cacheScope = typeof medStepAIStudentUid === "string" ? medStepAIStudentUid : "";
   const unitCacheKey = (source, unit) => "page:" + medStepAISummaryCacheHash(JSON.stringify({
-    v: 9, account: cacheScope, name: source.name, subject: source.subject || subject,
+    v: 10, account: cacheScope, name: source.name, subject: source.subject || subject,
     page: unit.pageNumber, text: unit.sourceText, question, memorize, outputPages
   }));
   function oneUnitChunk(source, unit) {
@@ -6315,7 +6319,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       return { source: chunk.source, parts, serviceFailed: false };
     }
     const prompt = [
-      "نفّذ طلب الطالب باستخدام نص المحاضرة المرفق فقط. اكتب لكل صفحة أهم أفكارها وتعريفاتها والأسباب والنتائج والتفاصيل اللازمة للمذاكرة، مع المصطلحات العلمية والأرقام والشروط المهمة. حافظ على ترتيب المصدر؛ عند ظهور [موضع غير مقروء] اترك الجزء المفقود دون تخمين ولخّص المعنى المقروء فقط.",
+      "نفّذ طلب الطالب باستخدام نص المحاضرة المرفق فقط. اكتب لكل صفحة أهم أفكارها وتعريفاتها والأسباب والنتائج والتفاصيل اللازمة للمذاكرة، مع المصطلحات العلمية والأرقام والشروط المهمة. حافظ على ترتيب المصدر؛ عند ظهور [موضع غير مقروء] اترك الجزء المفقود دون تخمين ولخّص المعنى المقروء فقط. إن وجدت كلمات عربية ملتصقة بسبب PDF فافصلها إذا كان معناها واضحًا دون تخمين أي حقيقة أو رمز.",
       "لكل صفحة متاحة ابدأ بسطر مستقل بالصيغة [[page:N]] حيث N رقمها في النص، ثم عنوان موضوعي بصيغة ### وفقرة أو نقاط قصيرة. لا تكرر المقدمة أو الخلاصة لكل صفحة. بعد آخر صفحة اختم بسطر مستقل " + endMarker + ".",
       !memorize ? "أعد بناء المعنى بأسلوبك، لا تنسخ جملاً ولا تكتفِ بالعناوين. اختصر التكرار فقط. راجع كل فقرة وجدول قبل الإنهاء واحفظ كل فكرة مستقلة والنفي والاستثناءات والقيم والوحدات. اكتب الفكرة المركزية بسطر «أساسي:» ثم نقاط قصيرة. استخدم «تعريف:» للمفهوم و«تفصيل:» للتوضيح و«للحفظ:» لقيمة مهمة و«استثناء:» للقيود. مثّل السببية الصريحة بسطر «مخطط: السبب ← الآلية ← النتيجة». لا تفرض تصنيفاً أو علاقة غير موجودة. عند وجود أعمدة موسومة [يمين] و[يسار]، اعتبرها مواضع مرئية لا قائمة واحدة؛ حافظ على عنوان كل عمود وعناصره والنفي في التصنيفات. تجاهل الإعلانات والشعارات. لا تخمّن محتوى صورة غير موصوفة." : "",
       retry ? "أعد صياغة هذا الجزء وحده بدقة. استوعب كل معلومة؛ حافظ على الأرقام والإشارات والوحدات كما وردت. اكتب وسم الصفحة والنهاية حرفياً." : "",
@@ -6324,7 +6328,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       requestedPages ? "الحجم التقريبي المطلوب لهذا الجزء " + Math.max(0.2, requestedPages * chunk.text.length / totalChars).toFixed(1) + " صفحة." : "",
       "طلب الطالب: " + medStepAITruncateUtf8Bytes(question, 1350)
     ].filter(Boolean).join("\n\n");
-    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 9, account: cacheScope, prompt, subject: lectureSubject, text: chunk.text }));
+    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 10, account: cacheScope, prompt, subject: lectureSubject, text: chunk.text }));
     let pageAnswers = parseSections(medStepAIGetCachedSummaryChunk(cacheKey), chunk.pages, !memorize);
     let drafts = new Map();
     let serviceFailed = false;

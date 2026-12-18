@@ -5,7 +5,7 @@
 
   const DB_NAME = "medstep_ai_local";
   const DB_VERSION = 4;
-  const EXTRACTION_VERSION = 44;
+  const EXTRACTION_VERSION = 45;
   const COMPATIBLE_EXTRACTION_VERSION = 42;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
@@ -51,10 +51,19 @@
     return (String(value || "").match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/gu) || []).length;
   }
 
+  // Broken Arabic PDF fonts can concatenate entire sentences or reverse
+  // common visual labels without emitting a replacement character.
+  function hasSuspiciousArabicLayout(value) {
+    const text = String(value || "");
+    const words = text.match(/\p{Script=Arabic}{15,}/gu) || [];
+    return words.some(word => word.length >= 24) || words.length >= 3 ||
+      /(?:^|\n)\s*(?:[>#*•-]+\s*)?(?:ةمولعم|هيبنت|ةظحلام)(?=\s|[:：])/mu.test(text);
+  }
+
   // A nonempty string is not evidence of a readable page.
   function isReadablePageText(value) {
     const text = String(value || "").trim();
-    return countBrokenGlyphs(text) === 0 && (text.match(/\p{L}/gu) || []).length >= 12;
+    return countBrokenGlyphs(text) === 0 && !hasSuspiciousArabicLayout(text) && (text.match(/\p{L}/gu) || []).length >= 12;
   }
 
   // Preserve spatially separated cells when the OCR engine returns geometry.
@@ -249,9 +258,15 @@
     // words, but never ignore the remaining intact words on the page.
     const intact = String(native || "").split(/\s+/u)
       .filter(word => !countBrokenGlyphs(word)).join(" ");
-    const words = [...new Set(normalizeText(intact).split(" ").filter(word => word.length >= 4))];
-    const found = new Set(normalizeText(candidate).split(" "));
-    return words.length < 3 || words.filter(word => found.has(word)).length >= Math.ceil(words.length * .70);
+    const words = [...new Set(normalizeText(intact).split(" ").filter(word => word.length >= 4 &&
+      !["همولعم", "هيبنت", "هظحلام"].includes(word)))];
+    const normalizedCandidate = normalizeText(candidate);
+    const found = new Set(normalizedCandidate.split(" "));
+    const joined = normalizedCandidate.replace(/\s/g, "");
+    // A joined Arabic native run can correspond to correctly separated
+    // words in OCR; compare the ordered letters too, not just whole tokens.
+    return words.length < 3 || words.filter(word => found.has(word) ||
+      (word.length >= 15 && joined.includes(word))).length >= Math.ceil(words.length * .70);
   }
 
   // Repair only uniquely aligned damaged tokens. Keep the original surrounding
@@ -848,7 +863,7 @@
         ? await preparationPages(settings.preparationId, fingerprint) : new Map();
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
         settings.signal?.throwIfAborted();
-        const savedPage = saved.get(pageNumber) || settings.verifiedPriorPages?.get(pageNumber);
+        const savedPage = !settings.forceOcr ? (saved.get(pageNumber) || settings.verifiedPriorPages?.get(pageNumber)) : null;
         if (savedPage && (!regionPreferredPages.has(pageNumber) || savedPage.extractionVersion === EXTRACTION_VERSION) &&
             (!visionReader || priorVisionAttempted || savedPage.extractionMethod === "vision" || !savedPage.needsImageReading)) {
           pages.push(savedPage);
@@ -873,7 +888,8 @@
           const rawPdfText = content.items.map(item => item.str || "").join(" ");
           const brokenGlyphs = Math.max(countBrokenGlyphs(text), countBrokenGlyphs(rawPdfText));
           const textLength = text.replace(/\s/g, "").length;
-          const hasDamagedText = brokenGlyphs > 0;
+          const hasLayoutDamage = hasSuspiciousArabicLayout(text);
+          const hasDamagedText = brokenGlyphs > 0 || hasLayoutDamage;
           const severelyDamaged = brokenGlyphs >= 8 &&
             brokenGlyphs / Math.max(1, rawPdfText.replace(/\s/g, "").length, textLength) >= .1;
           // Scanned slides often contain a few selectable captions but most of
@@ -1003,7 +1019,7 @@
               let candidate = await recognize();
               // A second, independent segmentation is especially important
               // on scanned slides containing tables and microscopic images.
-              if (canvas.height >= 200 && (!candidate.valid || severelyDamaged || mixedRaster)) {
+              if (canvas.height >= 200 && (!candidate.valid || severelyDamaged || hasLayoutDamage || mixedRaster)) {
                 const split = ocrSplitY(canvas, context);
                 const halves = [
                   { left: 0, top: 0, width: canvas.width, height: split },
@@ -1444,7 +1460,8 @@
             chunkCount: pageChunks.length,
             // Legacy reviewed indexes did not preserve OCR uncertainty.
             // They are still usable as partial material, but cannot prove coverage.
-            extractionUncertain: Boolean(metadata?.uncertainPages?.includes(pageNumber) ||
+            extractionUncertain: Boolean(hasSuspiciousArabicLayout(metadata?.pageTexts?.[pageNumber - 1] ?? mergeChunkSequence(pageChunks)) ||
+              metadata?.uncertainPages?.includes(pageNumber) ||
               metadata?.failedOcrPages?.includes(pageNumber) ||
               (metadata?.sourceSize === 0 && metadata?.manuallyReviewed === undefined))
           });
@@ -2128,6 +2145,7 @@
     getIndexedLectureIds: getIndexedLectureIds,
     deleteLectureIndex: deleteLectureIndex,
     getLectureContent: getLectureContent,
+    hasSuspiciousArabicLayout: hasSuspiciousArabicLayout,
     organizeText: organizeText,
     diagnosePdfPage: diagnosePdfPage,
     searchLecture: searchLecture,

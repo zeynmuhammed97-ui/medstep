@@ -543,11 +543,35 @@ test("recovery skips confirmed pages only with the same PDF fingerprint", async 
   },destroy:async()=>{}};
   const window={pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf)})}};
   new Script(engine).runInNewContext({window,Uint8Array});
-  const verifiedPriorPages = new Map([[1,{pageNumber:1,text:"شرح أصلي مؤكد محفوظ من الصفحة الأولى",extractionMethod:"text",extractionVersion:44,needsImageReading:false}],[3,{pageNumber:3,text:"شرح أصلي مؤكد محفوظ من الصفحة الثالثة",extractionMethod:"text",extractionVersion:44,needsImageReading:false}]]);
+  const verifiedPriorPages = new Map([[1,{pageNumber:1,text:"شرح أصلي مؤكد محفوظ من الصفحة الأولى",extractionMethod:"text",extractionVersion:45,needsImageReading:false}],[3,{pageNumber:3,text:"شرح أصلي مؤكد محفوظ من الصفحة الثالثة",extractionMethod:"text",extractionVersion:45,needsImageReading:false}]]);
   const res=await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{priorFingerprint:"same-pdf",verifiedPriorPages});
   assert.deepEqual(reads,[2]);
   assert.equal(res.pages[0].text,verifiedPriorPages.get(1).text);
   reads.length=0;
   await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{priorFingerprint:"different-pdf",verifiedPriorPages});
   assert.deepEqual(reads,[1,2,3]);
+});
+
+test("glued Arabic medical units do not falsely reject the correct page summary", async()=>{
+  const sources=lecture(1);
+  sources[0].pages[0].text="يتصلبالمستنبتعندمايبردإلىالدرجة 40 درجةمئوية.";
+  const run=summaryHarness(()=> "[[page:1]]\n### التصلب\nأساسي: يتصلب الوسط الزرعي عند تبريده إلى 40 درجة مئوية.\n[[MEDSTEP_END]]");
+  const result=await run.summarize(sources);
+  assert.equal(result.failedPages,0);
+  assert.equal(result.verifiedPageCount,1);
+  assert.equal(run.requests.length,1);
+});
+test("PDF with joined Arabic and reversed labels requires image reading even without corrupt glyphs", async()=>{
+  const engine=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  const native="ةمولعم يتمالحفاظعلىبيئةعقيمةفيأنابيبالزرع من خلال السدادات القطنية.";
+  const corrected="معلومة يتم الحفاظ على بيئة عقيمة في أنابيب الزرع من خلال السدادات القطنية.";
+  const page={getTextContent:async()=>({items:[{str:native}]}),getViewport:()=>({width:100,height:100}),render:()=>({promise:Promise.resolve()})};
+  const pdf={numPages:1,getPage:async()=>page,destroy:async()=>{}};
+  const window={pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf)})},Tesseract:{createWorker:async()=>({recognize:async()=>({data:{text:corrected,confidence:95}}),terminate:async()=>{}})}};
+  new Script(engine).runInNewContext({window,Uint8Array,document:{createElement:()=>({getContext:()=>({})})}});
+  assert.equal(window.MedStepAIEngine.hasSuspiciousArabicLayout(native),true);
+  const result=await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]));
+  assert.equal(result.pages[0].extractionMethod,"ocr");
+  assert.equal(result.pages[0].text,corrected);
+  assert.equal(result.pages[0].extractionUncertain,false);
 });
