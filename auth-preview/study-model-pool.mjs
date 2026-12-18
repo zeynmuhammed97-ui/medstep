@@ -153,6 +153,23 @@ async function runOpenRouter(question, apiKey, maxTokens) {
   return result;
 }
 
+// A slow provider must not consume the browser's entire 75-second summary
+// deadline. The AI binding does not offer an abort signal; stop waiting and
+// switch to the configured alternate. Never expose provider details to users.
+export async function withModelDeadline(operation, timeoutMs) {
+  let timer;
+  try {
+    return await Promise.race([
+      Promise.resolve().then(operation),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Object.assign(new Error("Study model timeout"), { code: "MODEL_DEADLINE", status: 504 })), timeoutMs);
+      })
+    ]);
+  } finally { clearTimeout(timer); }
+}
+const summaryCoolingUntil = new Map();
+const SUMMARY_COOLDOWN_MS = 120000;
+
 export async function runStudyGenerator(endpoint, body, env) {
   const route = studyRoute(endpoint, body);
   let usedModel = "";
@@ -177,11 +194,23 @@ export async function runStudyGenerator(endpoint, body, env) {
         return false;
       };
       for (const model of route.models) {
+        // Do not repeatedly wait for an already timed-out model in a long
+        // lecture. Circuit breaking is temporary and scoped to summary calls.
+        if (route.summaryPages && (summaryCoolingUntil.get(model) || 0) > Date.now()) {
+          lastError = new Error("Study model timeout cooldown");
+          continue;
+        }
         try {
-          const result = await env.AI.run(model, modelInput(input, model, route.short));
+          const invoke = () => env.AI.run(model, modelInput(input, model, route.short));
+          const result = route.summaryPages
+            ? await withModelDeadline(invoke, model === COMPARE_MODEL ? 14000 : 30000)
+            : await invoke();
           if (accept(result, model)) return result;
           lastError = new Error("Study model returned an incomplete answer");
         } catch (error) {
+          if (route.summaryPages && error?.code === "MODEL_DEADLINE") {
+            summaryCoolingUntil.set(model, Date.now() + SUMMARY_COOLDOWN_MS);
+          }
           if (sharedLimit(error)) {
             cloudflareQuotaReached = true;
             lastError = new Error("Cloudflare daily free allocation exhausted");

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runStudyGenerator, COMPARE_MODEL } from "../../auth-preview/study-model-pool.mjs";
+import { runStudyGenerator, COMPARE_MODEL, withModelDeadline } from "../../auth-preview/study-model-pool.mjs";
 import { DEFAULT_AI_MODEL } from "../src/ai/provider.js";
 
 const audit = {
@@ -35,4 +35,9 @@ test("a retired model switches to the configured alternate rather than failing t
   });
   assert.deepEqual(models,[COMPARE_MODEL,DEFAULT_AI_MODEL]);
   assert.equal(response.ok,true);
+});
+
+test("provider deadline releases the caller when a model never finishes", async () => {
+  await assert.rejects(withModelDeadline(() => new Promise(() => {}), 20), error => error.code === "MODEL_DEADLINE");
+  assert.equal(await withModelDeadline(() => Promise.resolve("alternate result"), 100), "alternate result");
 });
