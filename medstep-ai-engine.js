@@ -596,13 +596,15 @@
     return IDBKeyRange.bound([id, 1], [id, Number.MAX_SAFE_INTEGER]);
   }
 
-  async function preparationPages(id, fingerprint) {
+  async function preparationPages(id, fingerprint, checkpointAll = false) {
     const database = await openDatabase();
     return new Promise((resolve, reject) => {
       const request = database.transaction(PREPARATION_STORE).objectStore(PREPARATION_STORE).getAll(preparationRange(id));
       request.onsuccess = () => resolve(new Map(request.result.filter(page =>
         page.fingerprint === fingerprint && page.extractionVersion >= COMPATIBLE_EXTRACTION_VERSION &&
-        page.extractionVersion <= EXTRACTION_VERSION && !page.extractionUncertain && isReadablePageText(page.text))
+        page.extractionVersion <= EXTRACTION_VERSION && (checkpointAll
+          ? page.extractionVersion === EXTRACTION_VERSION && typeof page.text === "string"
+          : !page.extractionUncertain && isReadablePageText(page.text)))
         .map(page => [page.pageNumber, page])));
       request.onerror = () => reject(request.error);
     });
@@ -612,6 +614,13 @@
     const database = await openDatabase();
     const transaction = database.transaction(PREPARATION_STORE, "readwrite");
     transaction.objectStore(PREPARATION_STORE).put({ ...page, lectureId: id, fingerprint });
+    await transactionDone(transaction);
+  }
+
+  async function clearPreparationPages(id) {
+    const database = await openDatabase();
+    const transaction = database.transaction(PREPARATION_STORE, "readwrite");
+    transaction.objectStore(PREPARATION_STORE).delete(preparationRange(id));
     await transactionDone(transaction);
   }
 
@@ -903,19 +912,26 @@
       // A previous index can supply confirmed pages even after its preparation
       // cache was cleaned. Reuse only if its PDF fingerprint is identical.
       if (!fingerprint || settings.priorFingerprint !== fingerprint) settings.verifiedPriorPages = null;
-      const saved = fingerprint && settings.preparationId && !settings.forceOcr
-        ? await preparationPages(settings.preparationId, fingerprint) : new Map();
+      const saved = fingerprint && settings.preparationId && (!settings.forceOcr || settings.checkpointAll)
+        ? await preparationPages(settings.preparationId, fingerprint, settings.checkpointAll) : new Map();
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
         settings.signal?.throwIfAborted();
-        const savedPage = !settings.forceOcr ? (saved.get(pageNumber) || settings.verifiedPriorPages?.get(pageNumber)) : null;
-        if (savedPage && (!regionPreferredPages.has(pageNumber) || savedPage.extractionVersion === EXTRACTION_VERSION) &&
-            (!visionReader || priorVisionAttempted || savedPage.extractionMethod === "vision" || !savedPage.needsImageReading)) {
+        const checkpoint = settings.checkpointAll && saved.get(pageNumber);
+        const savedPage = checkpoint || (!settings.forceOcr ? (saved.get(pageNumber) || settings.verifiedPriorPages?.get(pageNumber)) : null);
+        if (savedPage && (checkpoint || ((!regionPreferredPages.has(pageNumber) || savedPage.extractionVersion === EXTRACTION_VERSION) &&
+            (!visionReader || priorVisionAttempted || savedPage.extractionMethod === "vision" || !savedPage.needsImageReading)))) {
           pages.push(savedPage);
           characterCount += savedPage.text.length;
           if (savedPage.extractionMethod === "ocr") ocrPages++;
           if (savedPage.extractionMethod === "vision") visionPages++;
           if (savedPage.regionRecovered) regionRecoveredPages++;
-          onProgress({ stage: "extract", page: pageNumber, pageCount, resumed: true });
+          if (savedPage.failedOcr) failedOcrPages.push(pageNumber);
+          if (savedPage.failedVision) failedVisionPages.push(pageNumber);
+          if (settings.checkpointAll && fingerprint && settings.preparationId && !checkpoint) {
+            await rememberPreparationPage(settings.preparationId, fingerprint, savedPage);
+          }
+          onProgress({ stage: "extract", page: pageNumber, pageCount, resumed: true,
+            message: "استئناف القراءة · الصفحة المحفوظة " + pageNumber + " من " + pageCount });
           continue;
         }
         const page = await pdf.getPage(pageNumber);
@@ -1151,13 +1167,15 @@
             needsImageReading: needsOcr,
             extractionVersion: EXTRACTION_VERSION,
             extractionUncertain: failedOcrPages.includes(pageNumber) || !isReadablePageText(text),
+            failedOcr: failedOcrPages.includes(pageNumber),
+            failedVision: failedVisionPages.includes(pageNumber),
             headingCount: Number(layout && layout.stats && layout.stats.headingCount) || 0,
             bulletCount: Number(layout && layout.stats && layout.stats.bulletCount) || 0,
             paragraphCount: Number(layout && layout.stats && layout.stats.paragraphCount) || 0
           };
           pages.push(prepared);
           settings.signal?.throwIfAborted();
-          if (fingerprint && settings.preparationId && text && !failedOcrPages.includes(pageNumber)) {
+          if (fingerprint && settings.preparationId && (settings.checkpointAll || (text && !failedOcrPages.includes(pageNumber)))) {
             await rememberPreparationPage(settings.preparationId, fingerprint, prepared);
           }
           onProgress({ stage: "extract", page: pageNumber, pageCount: pageCount, message: "تم تجهيز الصفحة " + pageNumber + " من " + pageCount + "…" });
@@ -1369,7 +1387,7 @@
   async function indexPdf(lectureId, source, metadata, options) {
     const id = String(lectureId || "").trim();
     if (!id) throw new Error("معرّف المحاضرة غير صالح.");
-    const preparationId = options?.resume ? id : "";
+    const preparationId = options?.preparationId || (options?.resume ? id : "");
     const previous = preparationId ? await getLectureStatus(id).catch(() => null) : null;
     const previousGood = new Map();
     if (previous?.fingerprint && !previous.manuallyReviewed && previous.engineVersion >= EXTRACTION_VERSION) {
@@ -2189,6 +2207,7 @@
     tokenize: tokenize,
     expandSemanticQuery: expandSemanticQuery,
     extractPdfPages: extractPdfPages,
+    clearPreparationPages: clearPreparationPages,
     readBackupStores: readBackupStores,
     mergeBackupStores: mergeBackupStores,
     saveLectureSource: saveLectureSource,

@@ -462,7 +462,7 @@ test("isolated broken glyphs preserve readable portions without falsely verifyin
 
 test("manual review preserves uncertainty and avoids automatic overwriting during summary", () => {
   const engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
-  assert.match(appSource,/extractionUncertain: Boolean\(medStepAIReviewPages\[index\]\?\.extractionUncertain\)/);
+  assert.match(appSource,/extractionUncertain: Boolean\(originalPages\[index\]\?\.extractionUncertain\)/);
   assert.match(appSource,/indexReviewedPages\(id, reviewedPages,/);
   assert.match(appSource,/!\(record\?\.manuallyReviewed \|\| record\?\.sourceSize === 0\) &&\s*\(stale \|\| needsVision \|\| \(incomplete && !record\?\.visionAttempted\) \|\| upgradedRecovery\)/);
   assert.match(engine,/manuallyReviewed: Boolean\(metadata\?\.manuallyReviewed\)/);
@@ -590,4 +590,67 @@ test("hybrid Arabic spacing retains native English terms and does not introduce 
   assert.match(repaired.text,/المص عن طريق الفم/);
   assert.doesNotMatch(repaired.text,/066|ةمولعم/);
   assert.equal(repaired.complete,true);
+});
+
+test("reading checkpoint resumes forced OCR after interruption, including uncertainty and failure state", async () => {
+  let engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  // Isolate the persistence boundary: the fake cache survives replacing the engine,
+  // exactly like IndexedDB survives a page reload.
+  const cache = new Map(), reads = [];
+  engine = engine.replace("const database = await openDatabase();\n    return new Promise((resolve, reject) => {\n      const request = database.transaction(PREPARATION_STORE)", "return checkpointLoad(id, fingerprint, checkpointAll);\n    const database = await openDatabase();\n    return new Promise((resolve, reject) => {\n      const request = database.transaction(PREPARATION_STORE)")
+    .replace("async function rememberPreparationPage(id, fingerprint, page) {", "async function rememberPreparationPage(id, fingerprint, page) {\n    return checkpointSave(id, fingerprint, page);");
+  const native = "شرح مفصل ومقروء للمصدر الدراسي ويتضمن القيمة الطبيعية 12.5% خلال فترة زمنية محددة.";
+  function freshEngine(fingerprint) {
+    const pdf = {numPages:3, fingerprints:[fingerprint],getPage:async n=>{
+      reads.push(n);
+      return {getTextContent:async()=>({items:[{str:native}]}),getViewport:()=>({width:100,height:100}),render:()=>({promise:Promise.resolve()})};
+    },destroy:async()=>{}};
+    const window={pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf)})},Tesseract:{createWorker:async()=>({recognize:async()=>({data:{text:native.replace("12.5%","5.12%"),confidence:95}}),terminate:async()=>{}})}};
+    new Script(engine).runInNewContext({window, Uint8Array, document:{createElement:()=>({getContext:()=>({})})},
+      checkpointLoad:(id,fp)=>cache.get(id+":"+fp)||new Map(),
+      checkpointSave:(id,fp,page)=>{const key=id+":"+fp; if(!cache.has(key))cache.set(key,new Map());cache.get(key).set(page.pageNumber,page);}});
+    return window.MedStepAIEngine;
+  }
+  const controller=new AbortController();
+  await assert.rejects(freshEngine("same").extractPdfPages(new Uint8Array([1]),{
+    forceOcr:true,checkpointAll:true,preparationId:"reading:account:review:id:token",signal:controller.signal,
+    onProgress:p=>{if(p.stage==="extract"&&p.page===1)controller.abort();}
+  }));
+  assert.deepEqual(reads,[1]);
+  const progress=[];
+  const result=await freshEngine("same").extractPdfPages(new Uint8Array([1]),{
+    forceOcr:true,checkpointAll:true,preparationId:"reading:account:review:id:token",onProgress:p=>progress.push(p)
+  });
+  assert.deepEqual(reads,[1,2,3]);
+  assert.equal(result.pages[0].extractionUncertain,true);
+  assert.ok(result.failedOcrPages.includes(1));
+  assert.ok(progress.some(p=>p.page===1&&p.resumed&&p.message.includes("المحفوظة")));
+  reads.length=0;
+  await freshEngine("different").extractPdfPages(new Uint8Array([1]),{forceOcr:true,checkpointAll:true,preparationId:"reading:account:review:id:token"});
+  assert.deepEqual(reads,[1,2,3]);
+});
+
+test("background reading jobs persist by account and ignore closing the conversation", () => {
+  const code=appSource.slice(appSource.indexOf("const medStepAIReviewJobs ="),appSource.indexOf("function isLecturePdf"));
+  const storage=new Map();
+  let uid="studentA", token=0;
+  const ctx={Map,window:{MedStepStudentAccess:{userId:()=>uid}},medStepStudyPreview:{active:true},
+    localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
+    crypto:{randomUUID:()=>"token"+(++token)}};
+  new Script(code).runInNewContext(ctx);
+  const record=ctx.medStepAINewReading("studentA","same-pdf","review",{forceOcr:true});
+  assert.equal(ctx.medStepAISavedReading("studentA","same-pdf","review").token,record.token);
+  uid="studentB";
+  assert.equal(ctx.medStepAIReadingCurrent(record),false);
+  assert.equal(ctx.medStepAISavedReading("studentB","same-pdf","review"),null);
+  uid="studentA";
+  const restored=new Script(code+"\nmedStepAISavedReading(medStepAIReadingScope(),'same-pdf','review')").runInNewContext({...ctx});
+  assert.equal(restored.forceOcr,true);
+  assert.equal(restored.token,record.token);
+  const close=appSource.slice(appSource.indexOf("function closeMedStepAI()"),appSource.indexOf("async function toggleMedStepAIFullscreen"));
+  assert.doesNotMatch(close,/medStepAICancelReview|abort\(/);
+  assert.match(close,/medStepAISaveReviewDraft/);
+  const index=appSource.slice(appSource.indexOf("function medStepAIAutoIndexLecture"),appSource.indexOf("function retryLecturePreparation"));
+  assert.doesNotMatch(index,/requestSignal\.addEventListener/);
+  assert.match(appSource,/void restoreLecturePreparation\(\);\n    } else \{/);
 });
