@@ -624,6 +624,28 @@
     await transactionDone(transaction);
   }
 
+  // The study draft store is logically separate from the extraction checkpoint
+  // and the original index. Re-indexing changes the revision, invalidating drafts.
+  async function loadOrganizedStudyUnits(namespace, revision) {
+    const database = await openDatabase();
+    return new Promise((resolve, reject) => {
+      const request = database.transaction(PREPARATION_STORE).objectStore(PREPARATION_STORE).getAll(preparationRange(namespace));
+      request.onsuccess = () => resolve(request.result.filter(record =>
+        record.kind === "organized-study-v1" && record.revision === revision));
+      request.onerror = () => reject(request.error);
+    });
+  }
+  async function saveOrganizedStudyUnits(namespace, revision, units) {
+    const database = await openDatabase();
+    const transaction = database.transaction(PREPARATION_STORE, "readwrite");
+    const store = transaction.objectStore(PREPARATION_STORE);
+    for (const item of units) {
+      store.put({ ...item, kind: "organized-study-v1", lectureId: namespace,
+        pageNumber: item.id, revision });
+    }
+    await transactionDone(transaction);
+  }
+
   function transactionDone(transaction) {
     return new Promise(function (resolve, reject) {
       transaction.oncomplete = function () { resolve(); };
@@ -1553,6 +1575,7 @@
           subject: String((metadata && metadata.subject) || ""),
           pageCount: pageCount,
           engineVersion: Number(metadata?.engineVersion) || 0,
+          indexedAt: String(metadata?.indexedAt || ""),
           failedOcrPages: metadata?.failedOcrPages || [],
           chunkCount: (chunks || []).length,
           characterCount: fullText.length,
@@ -2208,6 +2231,8 @@
     expandSemanticQuery: expandSemanticQuery,
     extractPdfPages: extractPdfPages,
     clearPreparationPages: clearPreparationPages,
+    loadOrganizedStudyUnits,
+    saveOrganizedStudyUnits,
     readBackupStores: readBackupStores,
     mergeBackupStores: mergeBackupStores,
     saveLectureSource: saveLectureSource,

@@ -41,3 +41,52 @@ test("provider deadline releases the caller when a model never finishes", async 
   await assert.rejects(withModelDeadline(() => new Promise(() => {}), 20), error => error.code === "MODEL_DEADLINE");
   assert.equal(await withModelDeadline(() => Promise.resolve("alternate result"), 100), "alternate result");
 });
+
+import { runLecturePreparation, PREPARATION_MODEL, ANALYSIS_MODEL } from "../../auth-preview/study-model-pool.mjs";
+const prepPayload = {lecturePreparation:1, units:[{id:1,text:"تبلغ النسبة المعتادة 12.5% عند بعض الحالات، ولا تشمل جميع الحالات."}]};
+const validPreparation = {units:[{id:1,heading:"النسبة المعتادة",category:"للحفظ",terms:["النسبة","مصطلح مستحدث"],draft:"للحفظ: في حالات محددة تصل القيمة إلى 12.5%، وليست قاعدة عامة."}]};
+const providerResult = data => ({choices:[{message:{content:JSON.stringify(data)}}]});
+
+test("dedicated Groq 20B prepares one grounded draft and excludes invented terms", async t => {
+  const models=[];
+  t.mock.method(globalThis,"fetch",async (url,options)=>{
+    assert.equal(new URL(url).hostname,"api.groq.com");
+    models.push(JSON.parse(options.body).model);
+    return Response.json(providerResult(validPreparation));
+  });
+  const response=await runLecturePreparation(prepPayload,{GROQ_API_KEY:"test",AI:{run:()=>assert.fail("unexpected fallback")}});
+  assert.equal(response.ok,true);
+  assert.deepEqual(models,[PREPARATION_MODEL]);
+  assert.equal(response.headers.get("X-MedStep-AI-Model"), PREPARATION_MODEL);
+  assert.deepEqual((await response.json()).units[0].terms,["النسبة"]);
+});
+
+test("invalid preparation number switches to GLM, and missing unit is never accepted", async t => {
+  const models=[];
+  t.mock.method(globalThis,"fetch",async()=>Response.json(providerResult({units:[{...validPreparation.units[0],draft:"للحفظ: القيمة 5.12%."}]})));
+  const response=await runLecturePreparation(prepPayload,{GROQ_API_KEY:"test",AI:{async run(model){models.push(model);return providerResult(validPreparation)}}});
+  assert.equal(response.ok,true);
+  assert.deepEqual(models,[COMPARE_MODEL]);
+  const missing=await runLecturePreparation({...prepPayload,units:[...prepPayload.units,{id:2,text:"شرح إضافي"}]},
+    {AI:{run:async()=>providerResult(validPreparation)}});
+  assert.equal(missing.ok,false);
+  const badId=await runLecturePreparation({units:[{id:0,text:"مصدر"}]},{});
+  assert.equal(badId.status,400);
+});
+
+test("deep summary prefers Groq 120B but independent audit still starts with GLM", async t => {
+  const requested=[];
+  const completed="[[page:1]]\nأساسي: شرح الخلايا ونشاطها.\n[[MEDSTEP_END]]";
+  t.mock.method(globalThis,"fetch",async (url,options)=>{
+    requested.push(JSON.parse(options.body).model);
+    return Response.json({choices:[{message:{content:completed}}]});
+  });
+  const env={GROQ_API_KEY:"test",AI:{run:async model=>{requested.push(model);return {response:valid}}}};
+  const body={...audit,question:"لخّص المصدر. لكل صفحة متاحة ابدأ بسطر مستقل [[page:N]] واختم بـ [[MEDSTEP_END]]."};
+  const response=await runStudyGenerator("assistant",new TextEncoder().encode(JSON.stringify(body)),env);
+  assert.equal(response.ok,true);
+  assert.deepEqual(requested,[ANALYSIS_MODEL]);
+  const checked=await runStudyGenerator("assistant",new TextEncoder().encode(JSON.stringify(audit)),env);
+  assert.equal(checked.ok,true);
+  assert.deepEqual(requested,[ANALYSIS_MODEL,COMPARE_MODEL]);
+});

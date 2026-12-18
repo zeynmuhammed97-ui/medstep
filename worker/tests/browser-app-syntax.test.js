@@ -93,7 +93,7 @@ const lecture = (count, emptyPages = []) => [{
   emptyPages
 }];
 
-function summaryHarness(respond, { quotaUntil = 0, audit } = {}) {
+function summaryHarness(respond, { quotaUntil = 0, audit, prepared } = {}) {
   const requests = [];
   const audits = [];
   const cache = new Map();
@@ -122,6 +122,10 @@ function summaryHarness(respond, { quotaUntil = 0, audit } = {}) {
       return respond(requests.at(-1));
     }
   };
+  if (prepared) {
+    context.medStepAIOrganizationSignature = (page, text) => page + ":" + text;
+    context.medStepAIReadOrganization = prepared;
+  }
   const generate = new Script(fullSummarySource + "\nmedStepAIGenerateFullLectureAnswer").runInNewContext(context);
   const summarize = (sources, signal) => generate("لخّص المحاضرة المحددة كاملة", sources, "", null, null, signal);
   return { summarize, requests, audits };
@@ -653,4 +657,47 @@ test("background reading jobs persist by account and ignore closing the conversa
   const index=appSource.slice(appSource.indexOf("function medStepAIAutoIndexLecture"),appSource.indexOf("function retryLecturePreparation"));
   assert.doesNotMatch(index,/requestSignal\.addEventListener/);
   assert.match(appSource,/void restoreLecturePreparation\(\);\n    } else \{/);
+});
+
+test("prepared drafts skip generation but always send the original to an independent audit", async () => {
+  const source = lecture(1);
+  source[0].lectureId = "test-lecture";
+  source[0].indexedAt = "revision-1";
+  const original = "يشرح المصدر مفهومًا سريريًا ويمثل النطاق المعتاد 12.5% من الحالات ضمن شروط محددة.";
+  source[0].pages[0].text = original;
+  const draft = "أساسي: يشمل المفهوم السريري نسبة 12.5% ضمن الشروط المذكورة.";
+  const run = summaryHarness(() => assert.fail("prepared source must not regenerate its draft"), {
+    prepared: async (id, revision) => {
+      assert.equal(id, "test-lecture"); assert.equal(revision, "revision-1");
+      return [{ signature: "1:" + original, draft }];
+    },
+    audit: ({text}) => {
+      assert.ok(text.includes(original));
+      assert.ok(text.includes(draft));
+      return "[[page:1]]\n### المفهوم\n" + draft + "\n[[verified:1]]\n[[MEDSTEP_END]]";
+    }
+  });
+  const result = await run.summarize(source);
+  assert.equal(result.verifiedPageCount, 1);
+  assert.equal(run.requests.length, 0);
+  assert.equal(run.audits.length, 1);
+});
+
+test("a prepared draft with changed numeric values is not reused", async () => {
+  const source = lecture(1);
+  source[0].pages[0].text = "المجال التعليمي يتضمن قيمة 12.5% ضمن ظروف محددة.";
+  const run = summaryHarness(() => "[[page:1]]\n### القيمة\nأساسي: القيمة المقررة 12.5% ضمن ظروفها.\n[[MEDSTEP_END]]", {
+    prepared: async () => [{ signature: "1:" + source[0].pages[0].text, draft: "للحفظ: القيمة 15%." }]
+  });
+  assert.equal((await run.summarize(source)).verifiedPageCount, 1);
+  assert.equal(run.requests.length, 1);
+});
+
+test("organization cache binds to the original lecture revision and student scope", () => {
+  const engine=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  assert.match(engine,/record\.kind === "organized-study-v1" && record\.revision === revision/);
+  assert.match(engine,/lectureId: namespace,\s*pageNumber: item\.id, revision/);
+  assert.match(appSource,/encodeURIComponent\(scope\) \+ ":" \+ encodeURIComponent\(id\)/);
+  assert.match(appSource,/await window\.MedStepAIEngine\.saveOrganizedStudyUnits/);
+  assert.match(appSource,/String\(actual\?\.indexedAt \|\| ""\) !== revision/);
 });

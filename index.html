@@ -38,6 +38,8 @@
             <span id="medstepAILectureSubject"></span>
           </div>
           <button id="medstepAIIndexButton" class="btn btn-ghost medstep-ai-ocr-button" type="button" hidden onclick="medStepAIExtractForReview(medStepAICurrentLectureId)">استخراج PDF / OCR</button>
+          <button type="button" id="medstepAIOrganizeButton" class="btn btn-ghost medstep-ai-ocr-button" hidden onclick="medStepAIOrganizeSelectedLecture()">تجهيز ذكي للمحاضرة</button>
+          <p id="medstepAIOrganizeStatus" class="medstep-ai-index-meta medstep-ai-ocr-status" role="status" hidden></p>
           <p id="medstepAIIndexMeta" class="medstep-ai-index-meta medstep-ai-ocr-status" role="status"></p>
           <p id="medstepAIAutoIndexStatus" class="medstep-ai-index-meta" aria-live="polite" hidden></p>
         </section>
@@ -953,8 +955,8 @@
   </dialog>
   <script src="/medstep-subjects.js"></script>
   <script src="medstep-ai-lecture-view.js?v=20261218-nuwa-cards3"></script>
-  <script src="app.js?v=20261218-nuwa-background52"></script>
-  <script src="medstep-ai-engine.js?v=20261218-nuwa-background52"></script>
+  <script src="app.js?v=20261218-nuwa-specialized53"></script>
+  <script src="medstep-ai-engine.js?v=20261218-nuwa-specialized53"></script>
   <script src="medstep-backup.js?v=study-reliability"></script>
   <script src="medstep-ai-layout-engine.js?v=20261216-caption-positions"></script>
   <script src="smart-planner.js?v=20261215-study-access"></script>

@@ -57,7 +57,11 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
     const body = await readBody("application/json", tool.maxBytes);
     upstream = true;
     if (tool.endpoint === "vision") return await runLectureVision(body, env);
-    const result = typeof env.AI?.run === "function"
+    let preparation = false;
+    if (tool.endpoint === "assistant") {
+      try { preparation = JSON.parse(new TextDecoder().decode(body))?.lecturePreparation === 1; } catch {}
+    }
+    const result = preparation || typeof env.AI?.run === "function"
       ? await runStudyGenerator(tool.endpoint, body, env)
       : await remote(new URL(tool.endpoint, upstreamOrigin + "/"), {
         method: "POST",
