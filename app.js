@@ -7260,6 +7260,99 @@ function medStepAITextCoverageNotice(coverage) {
     (coverage.uncertainPages?.length ? "\nتنبيه: قراءة النص غير مؤكدة في الصفحات " + coverage.uncertainPages.join("، ") + "؛ راجع الأصل." : "");
 }
 
+// A common source-grounded catalog for Nuwa and Smart Quiz. The original index
+// remains the authority. Organized drafts are optional hints, never facts.
+// No new model call, extraction, storage schema or summary cache is needed.
+function medStepAIContainsSourceTerm(source, term) {
+  const normalize = value => String(value || "").normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
+  const text = normalize(source), query = normalize(term);
+  if (query.length < 2 || query.length > 160) return false;
+  let position = text.indexOf(query);
+  while (position !== -1) {
+    const before = Array.from(text.slice(Math.max(0, position - 2), position)).at(-1) || "";
+    const after = Array.from(text.slice(position + query.length, position + query.length + 2))[0] || "";
+    if (!/[\p{L}\p{N}\p{M}]/u.test(before) && !/[\p{L}\p{N}\p{M}]/u.test(after)) return true;
+    position = text.indexOf(query, position + query.length);
+  }
+  return false;
+}
+
+function medStepAIBuildSharedKnowledge(full, organized = []) {
+  const pages = (full.pages || []).map(page => ({
+    ...page, evidence: medStepAIEvidencePassages(page.text), studyTerms: []
+  }));
+  const pagesByNumber = new Map(pages.map(page => [Number(page.pageNumber), page]));
+  if (Array.isArray(organized) && organized.length) {
+    const currentUnits = new Map(medStepAIOrganizationUnits(full).map(unit => [unit.id, unit]));
+    for (const saved of organized) {
+      const unit = currentUnits.get(saved?.id);
+      const page = unit && pagesByNumber.get(unit.originalPage);
+      // Even same-revision drafts must match the exact original unit and page.
+      if (!unit || !page || unit.signature !== saved.signature || unit.originalPage !== saved.originalPage ||
+          unit.uncertain || page.extractionUncertain || !Array.isArray(saved.terms)) continue;
+      for (const raw of saved.terms) {
+        const term = typeof raw === "string" ? raw.trim() : "";
+        if (page.studyTerms.length >= 16) break;
+        if (term && !page.studyTerms.includes(term) && medStepAIContainsSourceTerm(unit.text, term) &&
+            medStepAIContainsSourceTerm(page.text, term)) page.studyTerms.push(term);
+      }
+    }
+  }
+  return { ...full, pages, coverage: medStepAITextCoverage(pages, 1, Number(full.pageCount) || pages.length) };
+}
+
+async function medStepAIReadSharedKnowledge(lectureId, { includeTerms = true } = {}) {
+  const scope = medStepAIReadingScope(), id = String(lectureId || "");
+  const engine = window.MedStepAIEngine;
+  if (!scope || !id || !engine) throw new Error("لا توجد جلسة أو محاضرة متاحة.");
+  const full = await engine.getLectureContent(id);
+  if (scope !== medStepAIReadingScope()) throw new Error("تغيّرت جلسة الدخول.");
+  const organized = includeTerms ? await medStepAIReadOrganization(id, full.indexedAt, scope) : [];
+  const actual = await engine.getLectureStatus(id);
+  if (scope !== medStepAIReadingScope() || !actual || String(actual.indexedAt || "") !== String(full.indexedAt || "")) {
+    throw new Error("تغيّر مصدر المحاضرة أثناء القراءة؛ أعد المحاولة.");
+  }
+  return medStepAIBuildSharedKnowledge(full, organized);
+}
+
+// Keep retrieval and source annotations on one lecture revision even if a
+// background OCR repair finishes while the question is being prepared.
+async function medStepAISearchSharedKnowledge(lectureId, question) {
+  const scope = medStepAIReadingScope(), id = String(lectureId);
+  const engine = window.MedStepAIEngine;
+  const search = engine.searchLectureByParts || engine.searchLecture;
+  if (!scope) throw new Error("لا توجد جلسة متاحة.");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const before = await engine.getLectureStatus(id);
+    if (scope !== medStepAIReadingScope() || !before) throw new Error("تغيّر مصدر المحاضرة.");
+    const matches = await search(id, question, { limit: 10 });
+    // A missing optional catalog must not prevent the original index search.
+    const knowledge = await medStepAIReadSharedKnowledge(id).catch(() => null);
+    if (scope !== medStepAIReadingScope()) throw new Error("تغيّرت جلسة الدخول.");
+    const after = await engine.getLectureStatus(id);
+    if (scope !== medStepAIReadingScope()) throw new Error("تغيّرت جلسة الدخول.");
+    if (after && String(before.indexedAt || "") === String(after.indexedAt || "") &&
+        (!knowledge || knowledge.indexedAt === String(after.indexedAt || ""))) {
+      return { matches, knowledge, uncertainPages: knowledge?.coverage.uncertainPages ||
+        [...new Set([...(after.uncertainPages || []), ...(after.failedOcrPages || [])])] };
+    }
+  }
+  throw new Error("تغيّر نص المحاضرة أثناء البحث؛ أعد المحاولة.");
+}
+
+function medStepAISharedReadingNotice(matches) {
+  const labels = new Set((matches || []).filter(match => match.extractionUncertain)
+    .map(match => (match.lectureName || "المحاضرة") + "، ص " + match.pageNumber));
+  return labels.size ? "تنبيه: بعض النصوص المستخدمة تحتاج مراجعة الأصل (" + [...labels].join("؛ ") + ")." : "";
+}
+
+function medStepAISharedMatchText(match, knowledge) {
+  const source = String(match.text || "");
+  const page = knowledge?.pages.find(item => Number(item.pageNumber) === Number(match.pageNumber));
+  const terms = (page?.studyTerms || []).filter(term => medStepAIContainsSourceTerm(source, term)).slice(0, 5);
+  return source + (terms.length ? "\nمصطلحات مأخوذة من النص أعلاه: " + terms.join("، ") : "");
+}
+
 async function medStepAISearchLecture(lectureId) {
   if (!medStepRequireStudent(() => void medStepAISearchLecture(lectureId))) return;
   const selectedIds = medStepAISelectedLectureIds.filter(id => lectures.some(item => String(item.id) === String(id)));
@@ -7478,6 +7571,7 @@ async function medStepAISearchLecture(lectureId) {
       let sourcePages = [];
       let subject = "";
       let evidenceCoverage = null;
+      let retrievalNotice = "";
       let wantsFullSummary = false;
       let fullSummarySources = [];
       let pageRangeResult = null;
@@ -7558,7 +7652,9 @@ async function medStepAISearchLecture(lectureId) {
               if (!rangeLecture) {
                 pageRangeError = "لم أجد فهرساً جاهزاً للمحاضرة المحددة. أعد فهرستها ثم حاول مجدداً.";
               } else {
-                const full = await window.MedStepAIEngine.getLectureContent(rangeLecture.id);
+                const full = wantsFullSummary
+                  ? await window.MedStepAIEngine.getLectureContent(rangeLecture.id)
+                  : await medStepAIReadSharedKnowledge(rangeLecture.id, { includeTerms: false });
                 if (!isCurrentRequest()) return;
                 const from = request.pageRange.from;
                 const to = request.pageRange.to;
@@ -7612,7 +7708,7 @@ async function medStepAISearchLecture(lectureId) {
               if (!fullLecture) {
                 fullLectureTaskError = "لم أجد فهرساً جاهزاً للمحاضرة المحددة. أعد فهرستها ثم حاول مجدداً.";
               } else {
-                const full = await window.MedStepAIEngine.getLectureContent(fullLecture.id);
+                const full = await medStepAIReadSharedKnowledge(fullLecture.id, { includeTerms: false });
                 if (!isCurrentRequest()) return;
                 const pages = Array.isArray(full.pages) ? full.pages : [];
                 const expectedPageCount = Number(full.pageCount) || pages.length;
@@ -7724,27 +7820,16 @@ async function medStepAISearchLecture(lectureId) {
             }
           }
           if (!wantsFullSummary && !request.pageRange && !wantsFullLectureTasks && !context && eligibleLectures.length) {
-            const searchFn = window.MedStepAIEngine.searchLectureByParts || window.MedStepAIEngine.searchLecture;
             const perLectureResults = await Promise.all(eligibleLectures.map(async item => {
-              const matches = await searchFn(String(item.id), question, { limit: 10 });
-              const record = await window.MedStepAIEngine.getLectureStatus(String(item.id));
-              const organized = await medStepAIReadOrganization(String(item.id), String(record?.indexedAt || ""));
-              const studyTermsByPage = new Map();
-              for (const part of organized) {
-                studyTermsByPage.set(part.originalPage, [...new Set([...(studyTermsByPage.get(part.originalPage) || []), ...(part.terms || [])])]);
-              }
+              const { matches, knowledge, uncertainPages } = await medStepAISearchSharedKnowledge(item.id, question);
               const relevant = window.MedStepAIEngine.filterRelevantResults
                 ? window.MedStepAIEngine.filterRelevantResults(matches, { limit: id ? 6 : 4 })
                 : (matches || []).filter(match => Number(match.queryCoverage) >= 0.2).slice(0, id ? 6 : 4);
               return relevant.map(match => Object.assign({}, match, {
                 lectureId: String(item.id),
                 lectureName: item.name || "محاضرة بلا عنوان",
-                text: "المحاضرة: " + (item.name || "محاضرة بلا عنوان") + "\n" + String(match.text || "") +
-                  (() => {
-                    const terms = (studyTermsByPage.get(Number(match.pageNumber)) || []).filter(term =>
-                      String(match.text || "").toLowerCase().includes(term.toLowerCase())).slice(0, 5);
-                    return terms.length ? "\nمصطلحات تنظيمية مأخوذة من النص أعلاه: " + terms.join("، ") : "";
-                  })()
+                text: "المحاضرة: " + (item.name || "محاضرة بلا عنوان") + "\n" + medStepAISharedMatchText(match, knowledge),
+                extractionUncertain: uncertainPages.includes(Number(match.pageNumber))
               }));
             }));
             if (!isCurrentRequest()) return;
@@ -7757,6 +7842,7 @@ async function medStepAISearchLecture(lectureId) {
               });
               context = assembled.context;
               sourcePages = assembled.sourcePages;
+              retrievalNotice = medStepAISharedReadingNotice(assembled.selected);
               if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
                 evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, assembled.selected);
               }
@@ -7764,6 +7850,7 @@ async function medStepAISearchLecture(lectureId) {
               const selected = relevantMatches.slice().sort((a, b) => a.pageNumber - b.pageNumber);
               context = selected.map(item => "— الصفحة " + Number(item.pageNumber || 1) + " —\n" + String(item.text || "")).join("\n\n").slice(0, 10500);
               sourcePages = Array.from(new Set(selected.map(item => Number(item.pageNumber)).filter(Boolean)));
+              retrievalNotice = medStepAISharedReadingNotice(selected);
               if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
                 evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, selected);
               }
@@ -7775,9 +7862,9 @@ async function medStepAISearchLecture(lectureId) {
             const perLectureBudget = Math.max(900, Math.floor(10500 / eligibleLectures.length));
             const fallbackParts = [];
             for (const item of eligibleLectures) {
-              const full = await window.MedStepAIEngine.getLectureContent(item.id);
+              const full = await medStepAIReadSharedKnowledge(item.id, { includeTerms: false });
               if (!isCurrentRequest()) return;
-              const pages = Array.isArray(full?.pages) ? full.pages.filter(page => String(page.text || "").trim()) : [];
+              const pages = full.coverage.textPages;
               if (!pages.length) continue;
               const pageText = pages.map(page => "— الصفحة " + page.pageNumber + " —\n" + page.text).join("\n\n");
               const excerpt = pageText.slice(0, perLectureBudget);
@@ -7785,6 +7872,10 @@ async function medStepAISearchLecture(lectureId) {
                 fallbackParts.push("المحاضرة: " + (item.name || "محاضرة بلا عنوان") + "\n" + excerpt);
                 const pageNumbers = pages.filter(page => excerpt.includes("— الصفحة " + page.pageNumber + " —")).map(page => Number(page.pageNumber)).filter(Boolean);
                 sourcePages = sourcePages.concat(pageNumbers);
+                const notice = medStepAISharedReadingNotice(pageNumbers.map(pageNumber => ({
+                  lectureName: item.name, pageNumber, extractionUncertain: full.coverage.uncertainPages.includes(pageNumber)
+                })));
+                if (notice) retrievalNotice += (retrievalNotice ? "\n" : "") + notice;
               }
             }
             if (fallbackParts.length) {
@@ -7919,7 +8010,7 @@ async function medStepAISearchLecture(lectureId) {
       }
       if (!isCurrentRequest()) return;
       await medStepAIAddAssistantMessage({
-        text: [medStepAITextCoverageNotice(pageRangeResult || fullLectureTaskResult), answer].filter(Boolean).join("\n\n"), sourcePages, aiGenerated: true,
+        text: [medStepAITextCoverageNotice(pageRangeResult || fullLectureTaskResult), retrievalNotice, answer].filter(Boolean).join("\n\n"), sourcePages, aiGenerated: true,
         studySheet: Boolean(context) || medStepAIMode === "study", sourceLectureId: id,
         pageCount: fullLectureTaskResult ? fullLectureTaskResult.pageCount : 0,
         sourceNote: pageRangeResult
@@ -9824,22 +9915,20 @@ let smartQuizMeta = null;
 async function prepareSmartQuizSource(lecture, refreshOcr) {
   if (!isLecturePdf(lecture)) throw new Error("توليد الاختبارات يدعم حاليًا ملفات PDF فقط.");
   let prepared = await medStepAIAutoIndexLecture(lecture, { retry: refreshOcr });
-  let indexed = await window.MedStepAIEngine.getLectureContent(lecture.id);
-  if (prepared.reused && (refreshOcr || prepared.failedOcrPages?.length || indexed.pages.some(page => !page.text.trim()))) {
+  let indexed = await medStepAIReadSharedKnowledge(lecture.id);
+  const needsRepair = indexed.coverage.missingPages.length ||
+    (prepared.failedOcrPages || []).some(page => !indexed.coverage.imageOnlyPages.includes(page));
+  if (prepared.reused && (refreshOcr || needsRepair)) {
     prepared = await medStepAIAutoIndexLecture(lecture, { retry: true });
-    indexed = await window.MedStepAIEngine.getLectureContent(lecture.id);
+    indexed = await medStepAIReadSharedKnowledge(lecture.id);
   }
-  const organized = await medStepAIReadOrganization(String(lecture.id), indexed.indexedAt);
-  const termsByPage = new Map();
-  for (const unit of organized) {
-    const list = termsByPage.get(unit.originalPage) || [];
-    termsByPage.set(unit.originalPage, [...new Set([...list, ...(unit.terms || [])])].slice(0, 16));
-  }
-  const pages = indexed.pages.filter(page => page.text.trim()).map(page => ({ ...page, studyTerms: termsByPage.get(page.pageNumber) || [] }));
+  const pages = indexed.coverage.textPages;
   if (pages.reduce((length, page) => length + page.text.length, 0) < 100) {
     throw new Error("ما توفر نص كافٍ بعد محاولة OCR. جرّب إعادة قراءة الصفحات المصوّرة أو استخدم نسخة أوضح من الملف.");
   }
-  return { pages, partial: Boolean(prepared.error || prepared.failedOcrPages?.length || pages.length < indexed.pageCount) };
+  return { pages, coverage: indexed.coverage,
+    partial: Boolean(prepared.error || indexed.coverage.missingPages.length || indexed.coverage.imageOnlyPages.length ||
+      indexed.coverage.uncertainPages.length || pages.length < indexed.pageCount) };
 }
 
 function buildSmartQuizBatches(pages, count) {
@@ -9856,8 +9945,8 @@ function buildSmartQuizBatches(pages, count) {
       let excerpt = page.text.trim();
       if (excerpt.length > pageBudget) {
         const terms = page.studyTerms || [];
-        const lines = excerpt.split(/\n+/u).map(line => line.trim()).filter(Boolean);
-        const relevant = terms.length ? lines.filter(line => terms.some(term => line.toLowerCase().includes(term.toLowerCase()))) : [];
+        const passages = (page.evidence || medStepAIEvidencePassages(excerpt)).map(passage => passage.source);
+        const relevant = terms.length ? passages.filter(passage => terms.some(term => medStepAIContainsSourceTerm(passage, term))) : [];
         const broad = medStepAIExtractSummaryPoints(excerpt, 6);
         const points = [...new Set([...broad.slice(0, 3), ...relevant.slice(0, 3), ...broad.slice(3)])];
         excerpt = (points.length ? points.join("\n") : excerpt).slice(0, pageBudget);
@@ -10015,7 +10104,10 @@ async function generateSmartQuiz(){
       (local.length ? " منها " + local.length + " تمرين إكمال من النص بسبب تعذّر خدمة التوليد." : "") +
       (questions.length < count ? " لم يتوفر عدد كافٍ من الأسئلة المختلفة والمكتملة." : "") +
       (!local.length && covered.size < source.pages.length ? " استُخدم محتوى من " + covered.size + " من " + source.pages.length + " صفحة متاحة." : "") +
-      (source.partial ? " الأسئلة مبنيّة على الصفحات المقروءة." : "");
+      (source.partial ? " الأسئلة مبنيّة على النص المتاح." : "") +
+      (source.coverage.imageOnlyPages.length ? " صفحات مصوّرة غير مشمولة: " + source.coverage.imageOnlyPages.join("، ") + "." : "") +
+      (source.coverage.missingPages.length ? " صفحات لم تُقرأ: " + source.coverage.missingPages.join("، ") + "." : "") +
+      (source.coverage.uncertainPages.length ? " راجع دقة النص في الصفحات " + source.coverage.uncertainPages.join("، ") + "." : "");
     status.className = "quiz-settings-status " + (questions.length < count || source.partial || local.length ||
       covered.size < source.pages.length ? "is-warning" : "is-success");
   }catch(error){status.textContent=error.message||"حدث خطأ أثناء توليد الاختبار.";status.className="quiz-settings-status is-warning";}
