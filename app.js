@@ -2643,8 +2643,8 @@ function setLecturePreparation(id, state, label) {
 }
 
 function readyLecturePreparation(id, result) {
-  const readable = Math.max(0, Math.min(result.readablePages ?? result.pageCount,
-    result.pageCount - (result.failedOcrPages?.length || 0)));
+  const readable = Math.max(0, Math.min(result.pageCount,
+    result.readablePages ?? (result.pageCount - (result.failedOcrPages?.length || 0))));
   const incomplete = readable < result.pageCount || result.failedOcrPages?.length;
   setLecturePreparation(id, incomplete ? "partial" : "ready",
     incomplete ? "جاهزة جزئيًا · " + readable + " من " + result.pageCount + " صفحة مقروءة" :
@@ -5398,7 +5398,7 @@ function medStepAIClassifyRequest(question) {
   }
   const summaryScope = tasks.includes("summarize") ? window.MedStepAIEngine?.summaryPageScope?.(value) : null;
   const pageRange = (summaryScope ? summaryScope.range : window.MedStepAIEngine?.parsePageRange?.(value)) || null;
-  const reindex = /(?:اعد\s+فهرس(?:ه|ة)?|اعاده\s+فهرس(?:ه|ة)?|قم\s+ب(?:اعاده\s+)?فهرس(?:ه|ة)?|فهرس(?:ه|ة)?\s+من\s+جديد|^فهرس(?:ه|ة)?\s+(?:المحاضره|الملف)(?:\s|$))/.test(normalized);
+  const reindex = /(?:اصلح\s+(?:الصفحات|القراءه|الاستخراج)|اصلاح\s+(?:الصفحات|القراءه|الاستخراج)|اعد\s+فهرس(?:ه|ة)?|اعاده\s+فهرس(?:ه|ة)?|قم\s+ب(?:اعاده\s+)?فهرس(?:ه|ة)?|فهرس(?:ه|ة)?\s+من\s+جديد|^فهرس(?:ه|ة)?\s+(?:المحاضره|الملف)(?:\s|$))/.test(normalized);
   const memorize = /مفاتيح الحفظ|(?:جمل|عبارات) (?:جاهزه |مخصصه )?للحفظ|(?:لازم|يجب|المطلوب)\s+(?:ينحفظ|حفظه)|قالب الحفظ|(?:رتب|لخص|جهز|اعمل).{0,20}للحفظ/u.test(normalized);
   const organize = !memorize && !verbatim && tasks.includes("organize");
   const explicitPageSelection = /(?:الصفحه|صفحه|الصفحات|صفحات)\s*(?:رقم\s*)?(?:[0-9٠-٩۰-۹]+|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الاخيره|المحدده|المعينه)/.test(normalized);
@@ -6101,7 +6101,7 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
 }
 // Keep successful lecture-summary chunks in this browser so a later attempt
 // can resume without paying the inference cost for already completed parts.
-const MEDSTEP_SUMMARY_CACHE_KEY = "medstep_summary_chunk_cache_v2";
+const MEDSTEP_SUMMARY_CACHE_KEY = "medstep_summary_chunk_cache_v3";
 const MEDSTEP_SUMMARY_CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
 const MEDSTEP_SUMMARY_CACHE_MAX_ENTRIES = 80;
 const MEDSTEP_SUMMARY_CACHE_MAX_BYTES = 450000;
@@ -6271,28 +6271,60 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     const lines = body.split("\n").map(line => clean(line.replace(/^[-*•\s]*(?:أساسي|تعريف|للحفظ|تنبيه|مخطط|تفصيل|استثناء)\s*:/u, ""))).filter(line => line.length >= 45);
     if (!memorize && lines.length >= 2 && lines.every(line => source.includes(line))) return false;
     if (memorize) return true;
-    // Reject missing or invented decimal values and percentages, tolerating Arabic digits.
-    const values = raw => new Set((raw.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660))
-      .replace(/٫/g, ".").replace(/٪/g, "%").match(/\d+(?:\.\d+)?\s*%|\d+\.\d+/g) || []).map(n => n.replace(/\s/g, "")));
+    // Preserve scientifically meaningful numeric tokens, not bullets or
+    // page numbers. Arabic digits and typographic minus signs are equivalent.
+    const values = raw => {
+      const normalized = String(raw || "").normalize("NFKC")
+        .replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660))
+        .replace(/٫/g, ".").replace(/٪/g, "%").replace(/−/g, "-")
+        .replace(/^\s*(?:[-*]\s*)?\d+[.)]\s+/gm, "");
+      const matches = normalized.matchAll(/((?:(?<![\d.])[+-])?\d+(?:\.\d+)?)(?!\d|\.\d)(?:\s*(%|mmHg|cmH2O|mmol(?:\/L)?|mg(?:\/dL)?|mL|µg|μg|kg|Hz|cm|mm|ml|مل(?:م)?|مليمتر|سم|كغ|درجة|وحدة|غرام)(?![\p{L}\p{N}]))?/giu);
+      const result = new Set();
+      for (const [, number, unit] of matches) {
+        if (number.includes(".") || unit) result.add(number + (unit === "%" ? "%" : ""));
+      }
+      return result;
+    };
     const expected = values(unit.sourceText), actual = values(text);
     return expected.size === actual.size && [...expected].every(n => actual.has(n));
   }
   let aiAvailable = !quotaBlocked;
   let completed = 0;
 
-  async function summarizeChunk(chunk, retry = false) {
+  const cacheScope = typeof medStepAIStudentUid === "string" ? medStepAIStudentUid : "";
+  const unitCacheKey = (source, unit) => "page:" + medStepAISummaryCacheHash(JSON.stringify({
+    v: 9, account: cacheScope, name: source.name, subject: source.subject || subject,
+    page: unit.pageNumber, text: unit.sourceText, question, memorize, outputPages
+  }));
+  function oneUnitChunk(source, unit) {
+    return { source, units: [unit], pages: [unit.pageNumber], text: "المحاضرة: " + source.name + "\n" + unit.text };
+  }
+
+  async function summarizeChunk(chunk, retry = false, fineRetry = false) {
     const lectureSubject = chunk.source.subject || subject;
+    const cached = chunk.units.map(unit => ({ unit, text: medStepAIGetCachedSummaryChunk(unitCacheKey(chunk.source, unit)) }));
+    const remaining = cached.filter(item => !usable(item.unit, item.text));
+    if (remaining.length < cached.length) {
+      // Every accepted segment is checkpointed separately. If one page in a
+      // two-page request failed, never regenerate its successful neighbour.
+      const parts = [];
+      for (const item of cached) {
+        if (usable(item.unit, item.text)) parts.push({page: item.unit.pageNumber, text: item.text, verified: true});
+        else parts.push(...(await summarizeChunk(oneUnitChunk(chunk.source, item.unit), retry, fineRetry)).parts);
+      }
+      return { source: chunk.source, parts, serviceFailed: false };
+    }
     const prompt = [
       "نفّذ طلب الطالب باستخدام نص المحاضرة المرفق فقط. اكتب لكل صفحة أهم أفكارها وتعريفاتها والأسباب والنتائج والتفاصيل اللازمة للمذاكرة، مع المصطلحات العلمية والأرقام والشروط المهمة. حافظ على ترتيب المصدر؛ عند ظهور [موضع غير مقروء] اترك الجزء المفقود دون تخمين ولخّص المعنى المقروء فقط.",
       "لكل صفحة متاحة ابدأ بسطر مستقل بالصيغة [[page:N]] حيث N رقمها في النص، ثم عنوان موضوعي بصيغة ### وفقرة أو نقاط قصيرة. لا تكرر المقدمة أو الخلاصة لكل صفحة. بعد آخر صفحة اختم بسطر مستقل " + endMarker + ".",
       !memorize ? "أعد بناء المعنى بأسلوبك، لا تنسخ جملاً ولا تكتفِ بالعناوين. اختصر التكرار فقط. راجع كل فقرة وجدول قبل الإنهاء واحفظ كل فكرة مستقلة والنفي والاستثناءات والقيم والوحدات. اكتب الفكرة المركزية بسطر «أساسي:» ثم نقاط قصيرة. استخدم «تعريف:» للمفهوم و«تفصيل:» للتوضيح و«للحفظ:» لقيمة مهمة و«استثناء:» للقيود. مثّل السببية الصريحة بسطر «مخطط: السبب ← الآلية ← النتيجة». لا تفرض تصنيفاً أو علاقة غير موجودة. عند وجود أعمدة موسومة [يمين] و[يسار]، اعتبرها مواضع مرئية لا قائمة واحدة؛ حافظ على عنوان كل عمود وعناصره والنفي في التصنيفات. تجاهل الإعلانات والشعارات. لا تخمّن محتوى صورة غير موصوفة." : "",
-      retry ? "أعد صياغة هذا الجزء وحده بدقة. تحقق من القيم العددية واكتب وسم الصفحة والنهاية حرفياً." : "",
+      retry ? "أعد صياغة هذا الجزء وحده بدقة. استوعب كل معلومة؛ حافظ على الأرقام والإشارات والوحدات كما وردت. اكتب وسم الصفحة والنهاية حرفياً." : "",
       memorize ? "جهّز مفاتيح الحفظ. اختر ١–٣ جمل قصيرة مستقلة لكل صفحة تركز على التعريفات أو الشروط أو الأرقام التي تستحق الحفظ. ابدأ كل جملة بـ «للحفظ:». إذا ذكر النص تسلسلاً واضحاً فاعرضه في سطر «مخطط: خطوة ← خطوة». لا تحول قائمة غير مترابطة إلى علاقة سببية. استخدم **التأكيد** للمصطلح الحاسم فقط." : "",
       "الصفحات الموجودة في هذا الجزء: " + chunk.pages.join("، ") + ".",
       requestedPages ? "الحجم التقريبي المطلوب لهذا الجزء " + Math.max(0.2, requestedPages * chunk.text.length / totalChars).toFixed(1) + " صفحة." : "",
       "طلب الطالب: " + medStepAITruncateUtf8Bytes(question, 1350)
     ].filter(Boolean).join("\n\n");
-    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 8, prompt, subject: lectureSubject, text: chunk.text }));
+    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 9, account: cacheScope, prompt, subject: lectureSubject, text: chunk.text }));
     let pageAnswers = parseSections(medStepAIGetCachedSummaryChunk(cacheKey), chunk.pages, !memorize);
     let drafts = new Map();
     let serviceFailed = false;
@@ -6367,6 +6399,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       const text = pageAnswers.get(page);
       if (usable(unit, text)) {
         parts.push({ page, text, verified: true });
+        medStepAISaveSummaryChunk(unitCacheKey(chunk.source, unit), text);
       } else if (!memorize && !chunk.source.staleExtraction &&
         (!chunk.source.pages.find(item => item.pageNumber === page)?.extractionUncertain ||
           chunk.source.pages.find(item => item.pageNumber === page)?.partialReadable) &&
@@ -6376,12 +6409,19 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
         parts.push({ page, text: drafts.get(page), verified: false });
       } else if (!retry && aiAvailable) {
         if (!serviceFailed) problems.add("validation");
-        const recovered = await summarizeChunk({
-          source: chunk.source, units: [unit], pages: [page],
-          text: "المحاضرة: " + chunk.source.name + "\n" + unit.text
-        }, true);
+        const recovered = await summarizeChunk(oneUnitChunk(chunk.source, unit), true);
         parts.push(...recovered.parts);
         if (recovered.parts.length) serviceFailed = false;
+      } else if (retry && !fineRetry && !serviceFailed && aiAvailable && unit.sourceText.length > 1800 && !memorize) {
+        // When even the isolated page failed its coverage check, reduce only
+        // that page to smaller sections. Never repeat this unboundedly.
+        const smaller = medStepAISplitLongText(unit.sourceText, 1300).map(part => ({
+          pageNumber: page, sourceText: part.trim(), text: "— الصفحة " + page + " —\n" + part.trim()
+        })).filter(part => part.sourceText);
+        for (const part of smaller) {
+          const recovered = await summarizeChunk(oneUnitChunk(chunk.source, part), true, true);
+          parts.push(...recovered.parts);
+        }
       } else {
         if (!gaps.has(chunk.source)) gaps.set(chunk.source, new Set());
         gaps.get(chunk.source).add(page);
@@ -6486,7 +6526,8 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   const status = !details.length ? "تعذّر توليد الرد من المحاضرة." :
     incomplete ? "النتيجة جزئية. راجع الصفحات المحددة في التنبيه." :
     memorize ? "مفاتيح الحفظ جاهزة." : "تمت معالجة جميع الأجزاء المفهرسة.";
-  const warning = notes.length ? "تنبيه: " + notes.join(" ") : "";
+  const warning = notes.length ? "تنبيه: " + notes.join(" ") +
+    (unclear.length ? " لإعادة قراءة الملف الأصلي اكتب «أصلح الصفحات غير المقروءة» بعد اختيار محاضرة واحدة." : "") : "";
   const answer = !details.length ? warning : [
     warning,
     memorize ? "## مفاتيح الحفظ" : overview.length ? "## الفكرة العامة\n\n" +
@@ -6627,6 +6668,13 @@ async function medStepAISearchLecture(lectureId) {
         await medStepAIAddAssistantMessage({ text: "لم أتمكن من تحديد المحاضرة المطلوبة لإعادة فهرستها." });
         return;
       }
+      const existingIndex = await window.MedStepAIEngine.getLectureStatus(lectureToReindex.id);
+      if ((existingIndex?.manuallyReviewed || existingIndex?.sourceSize === 0) &&
+          !await medStepConfirm("إعادة الاستخراج من PDF ستستبدل النص الذي اعتمدته سابقًا. هل تريد المتابعة؟")) {
+        await medStepAIAddAssistantMessage({ text: "أبقيت النص الذي اعتمدته سابقًا دون تغيير." }, timing);
+        return;
+      }
+      if (!isCurrentRequest()) return;
       medStepAISetThinkingState("يعيد استخراج وفهرسة صفحات ملف PDF الأصلي");
       const reindexStartedAt = medStepAINow();
       const reindexResult = await medStepAIAutoIndexLecture(lectureToReindex, { retry: true, vision: useVision, requestSignal: requestController.signal });
@@ -6650,19 +6698,22 @@ async function medStepAISearchLecture(lectureId) {
         ? Array.from({ length: requestedRange.to - requestedRange.from + 1 }, (_, index) => requestedRange.from + index)
             .filter(pageNumber => !requestedPages.some(page => Number(page.pageNumber) === pageNumber))
         : [];
+      const uncertainRequestedPages = requestedPages.filter(page => page.extractionUncertain).map(page => page.pageNumber);
       const rangeExceedsPdf = Boolean(requestedRange && requestedRange.to > Number(verifiedContent.pageCount || 0));
       const coverageComplete = !rangeExceedsPdf && !missingRequestedPages.length &&
-        !emptyRequestedPages.length &&
+        !emptyRequestedPages.length && !uncertainRequestedPages.length &&
         (!requestedRange || requestedPages.length === requestedRange.to - requestedRange.from + 1);
       await medStepAIAddAssistantMessage({
         text: "نتيجة إعادة فهرسة «" + (lectureToReindex.name || "المحاضرة") + "» من ملف PDF الأصلي:\n\n" +
           "• صفحات الملف المسجلة: " + verifiedContent.pageCount + "\n" +
           "• الصفحات المطلوبة: " + (requestedRange ? requestedRange.from + "–" + requestedRange.to : "كامل المحاضرة") + "\n" +
           "• الصفحات التي تحتوي نصاً: " + requestedPages.filter(page => String(page.text || "").trim()).length + " من " + requestedPages.length + "\n" +
+          "• الصفحات التي اجتازت فحص القراءة: " + requestedPages.filter(page => String(page.text || "").trim() && !page.extractionUncertain).length + " من " + requestedPages.length + "\n" +
           "• المقاطع المحفوظة: " + verifiedContent.chunkCount +
           (rangeExceedsPdf ? "\n• النطاق يتجاوز آخر صفحة في الملف." : "") +
           (missingRequestedPages.length ? "\n• صفحات غير موجودة في الفهرس: " + missingRequestedPages.join("، ") + "." : "") +
           (emptyRequestedPages.length ? "\n• صفحات بلا نص مستخرج: " + emptyRequestedPages.join("، ") + "." : "") +
+          (uncertainRequestedPages.length ? "\n• صفحات تحتاج مراجعة القراءة: " + uncertainRequestedPages.join("، ") + "." : "") +
           "\n\n" + (coverageComplete ? "اكتملت إعادة الفهرسة والتحقق من الصفحات المطلوبة." : "أُعيدت الفهرسة، لكن لا يمكن اعتماد النطاق على أنه مكتمل.")
       }, timing);
       return;
@@ -6756,10 +6807,11 @@ async function medStepAISearchLecture(lectureId) {
               const stale = Number(record?.engineVersion) < (window.MedStepAIEngine.compatibleExtractionVersion || window.MedStepAIEngine.extractionVersion);
               const incomplete = record?.failedOcrPages?.length || record?.readablePages < record?.pageCount;
               const needsVision = useVision && !record?.visionAttempted;
+              const upgradedRecovery = Boolean(incomplete && Number(record?.engineVersion) < window.MedStepAIEngine.extractionVersion);
               // Never silently replace text that the student explicitly reviewed
               // and approved. A fresh extraction remains available on demand.
               if (!(record?.manuallyReviewed || record?.sourceSize === 0) &&
-                  (stale || needsVision || (incomplete && !record?.visionAttempted))) {
+                  (stale || needsVision || (incomplete && !record?.visionAttempted) || upgradedRecovery)) {
                 medStepAISetThinkingState("يعيد فحص الصفحات غير المؤكدة من الملف الأصلي…");
                 const started = medStepAINow();
                 await medStepAIAutoIndexLecture(lecture, { retry: true, vision: useVision, requestSignal: requestController.signal });

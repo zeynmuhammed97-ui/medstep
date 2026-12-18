@@ -464,7 +464,7 @@ test("manual review preserves uncertainty and avoids automatic overwriting durin
   const engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
   assert.match(appSource,/extractionUncertain: Boolean\(medStepAIReviewPages\[index\]\?\.extractionUncertain\)/);
   assert.match(appSource,/indexReviewedPages\(id, reviewedPages,/);
-  assert.match(appSource,/!\(record\?\.manuallyReviewed \|\| record\?\.sourceSize === 0\) &&\s*\(stale \|\| needsVision \|\| \(incomplete && !record\?\.visionAttempted\)\)/);
+  assert.match(appSource,/!\(record\?\.manuallyReviewed \|\| record\?\.sourceSize === 0\) &&\s*\(stale \|\| needsVision \|\| \(incomplete && !record\?\.visionAttempted\) \|\| upgradedRecovery\)/);
   assert.match(engine,/manuallyReviewed: Boolean\(metadata\?\.manuallyReviewed\)/);
   assert.match(engine,/indexExtractedPages\(lectureId, pages, \{ \.\.\.metadata, manuallyReviewed: true \}, 0\)/);
 });
@@ -473,4 +473,81 @@ test("summary preflight does not restart OCR merely because a reviewed or partia
   assert.match(appSource,/const reviewedIndex = currentIndex.manuallyReviewed \|\| currentIndex.sourceSize === 0/);
   assert.match(appSource,/needsIndex = !hasAnyText \|\| \(!reviewedIndex && \(pageCountMismatch \|\|/);
   assert.match(appSource,/!fullSummaryIntent && storedPages.some/);
+});
+
+test("verified neighbour is checkpointed even when another page in the same batch fails", async () => {
+  const sources = lecture(2);
+  for (const page of sources[0].pages) page.text = page.text.slice(0, 220);
+  let recover = false;
+  const run = summaryHarness(({text}) => [...text.matchAll(/— الصفحة (\d+) —/g)]
+    .filter(m => m[1] === "1" || recover).map(m => "[[page:" + m[1] + "]]\n### وظيفة\nأساسي: يشرح المصدر آلية الوظيفة.").join("\n") + "\n[[MEDSTEP_END]]");
+  const first = await run.summarize(sources);
+  assert.equal(first.verifiedPageCount, 1);
+  const before = run.requests.length;
+  recover = true;
+  const second = await run.summarize(sources);
+  assert.equal(second.verifiedPageCount, 2);
+  assert.ok(run.requests.slice(before).length > 0);
+  assert.ok(run.requests.slice(before).every(r => !r.text.includes("— الصفحة 1 —")));
+});
+
+test("dense unresolved page is split into smaller parts only after its isolated retry fails", async () => {
+  const sources = lecture(1);
+  sources[0].pages[0].text = "شرح سريري في ظروف مدروسة. ".repeat(89) + "بلغ الضغط -12.5% والقياس 40 mmHg.";
+  const sizes = [];
+  const run = summaryHarness(({ text }) => {
+    sizes.push(text.length);
+    if (text.length > 1800) return "[[page:1]]\n### ضغط\nأساسي: انخفضت القيمة إلى 13%.\n[[MEDSTEP_END]]";
+    const numbers = text.includes("-12.5%") ? "القيمة -12.5% والضغط 40 mmHg." : "يوضح المصدر الظروف السريرية والتفاصيل.";
+    return "[[page:1]]\n### ضغط\nأساسي: " + numbers + "\n[[MEDSTEP_END]]";
+  });
+  const result = await run.summarize(sources);
+  assert.equal(result.verifiedPageCount, 1);
+  assert.match(result.answer, /-12\.5%/);
+  assert.ok(sizes.filter(n => n > 1800).length === 2);
+  assert.ok(sizes.filter(n => n < 1500).length >= 2);
+});
+
+test("measurement guard rejects changed signed values and integer measurements", async () => {
+  const sources = lecture(1);
+  sources[0].pages[0].text = "تحت ظروف معينة تغيرت القيمة إلى −12.5% وبلغ الضغط 40 mmHg.";
+  let calls = 0;
+  const run = summaryHarness(() => "[[page:1]]\n### القياس\nأساسي: " +
+    (++calls === 1 ? "ارتفعت القيمة إلى 12.5% والضغط 41 mmHg." : "كانت القيمة −12.5% وقياس الضغط 40 mmHg.") + "\n[[MEDSTEP_END]]");
+  const result = await run.summarize(sources);
+  assert.equal(calls, 2);
+  assert.equal(result.verifiedPageCount, 1);
+  assert.doesNotMatch(result.answer, /41 mmHg/);
+});
+
+test("OCR must preserve a decimal value as a whole even in forced mode", async () => {
+  const engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  const native = "تذكر المحاضرة أن القيمة الطبيعية 12.5% ويتم قياسها خلال فترة زمنية محددة.";
+  const page = {getTextContent: async () => ({items:[{str:native}]}),
+    getViewport: () => ({width:100,height:100}), render: () => ({promise:Promise.resolve()})};
+  const pdf = {numPages:1,getPage:async()=>page,destroy:async()=>{}};
+  const window = {pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf)})},
+    Tesseract:{createWorker:async()=>({recognize:async()=>({data:{text:native.replace("12.5%","5.12%"),confidence:95}}),terminate:async()=>{}})}};
+  new Script(engine).runInNewContext({window,Uint8Array,document:{createElement:()=>({getContext:()=>({})})}});
+  const res=await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]), {forceOcr:true});
+  assert.equal(res.pages[0].text,native);
+  assert.equal(res.pages[0].extractionUncertain,true);
+});
+
+test("recovery skips confirmed pages only with the same PDF fingerprint", async () => {
+  const engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  const reads = [];
+  const pdf = {numPages:3,fingerprints:["same-pdf"],getPage:async n=>{
+    reads.push(n);
+    return {getTextContent: async()=>({items:[{str:"المصدر الدراسي يحتوي شرحًا لموضوع الصفحة "+n}]}),getViewport:()=>({width:100,height:100})};
+  },destroy:async()=>{}};
+  const window={pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf)})}};
+  new Script(engine).runInNewContext({window,Uint8Array});
+  const verifiedPriorPages = new Map([[1,{pageNumber:1,text:"شرح أصلي مؤكد محفوظ من الصفحة الأولى",extractionMethod:"text",extractionVersion:44,needsImageReading:false}],[3,{pageNumber:3,text:"شرح أصلي مؤكد محفوظ من الصفحة الثالثة",extractionMethod:"text",extractionVersion:44,needsImageReading:false}]]);
+  const res=await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{priorFingerprint:"same-pdf",verifiedPriorPages});
+  assert.deepEqual(reads,[2]);
+  assert.equal(res.pages[0].text,verifiedPriorPages.get(1).text);
+  reads.length=0;
+  await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{priorFingerprint:"different-pdf",verifiedPriorPages});
+  assert.deepEqual(reads,[1,2,3]);
 });

@@ -28,7 +28,10 @@ function studyRoute(endpoint, body) {
     /^(?:عرف|ما هو|ما هي|شو يعني|ماذا يعني|ما معنى|ما المقصود ب)\s/.test(question) &&
     !/(?:بالتفصيل|بشكل مفصل|مع امثل|وكيف|ولماذا|خطوات)/.test(question);
   const comparison = tasks.length === 1 && tasks[0] === "compare" && input.context.length < 6000;
-  const route = { models: comparison ? [COMPARE_MODEL, DEFAULT_AI_MODEL] : [DEFAULT_AI_MODEL, COMPARE_MODEL], short };
+  // A second pass should use a different model first, not ask the first
+  // generator to certify its own response. Retain the configured fallbacks.
+  const audit = input.structuredSummary && input.question.startsWith("مراجعة علمية مستقلة:");
+  const route = { models: comparison || audit ? [COMPARE_MODEL, DEFAULT_AI_MODEL] : [DEFAULT_AI_MODEL, COMPARE_MODEL], short, audit };
   if (standalone) route.openRouterQuestion = input.question;
   if (input.question.includes(END_MARKER) && input.context) {
     if (input.question.includes("هذا جزء من صفحة واحدة")) {
@@ -74,7 +77,7 @@ function numbersIn(text) {
   return counts;
 }
 
-function summaryCoverage(content, pages) {
+function summaryCoverage(content, pages, requireAudit = false) {
   const normalized = content.trim().replace(/^```(?:markdown|md|text)?[ \t]*\r?\n/i, "").replace(/\n```[ \t]*$/, "").trim()
     .replace(/(\[\[(?:page|verified):)([٠-٩۰-۹]+)(\]\])/g, (_, head, digits, tail) =>
       head + digits.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660)) + tail);
@@ -83,14 +86,17 @@ function summaryCoverage(content, pages) {
   const tags = [...answer.matchAll(/^\[\[page:(\d+)\]\][ \t]*$/gm)];
   const uniquePages = new Set(tags.map(match => match[1]));
   if (uniquePages.size !== tags.length || tags.some(match => !pages.has(match[1]))) return 0;
-  return tags.filter((tag, index) => /\p{L}/u.test(answer.slice(tag.index + tag[0].length, tags[index + 1]?.index))).length;
+  return tags.filter((tag, index) => {
+    const section = answer.slice(tag.index + tag[0].length, tags[index + 1]?.index).trim();
+    return /\p{L}/u.test(section) && (!requireAudit || section.endsWith("[[verified:" + tag[1] + "]]"));
+  }).length;
 }
 
 function usableAnswer(result, route) {
   const content = responseText(result);
   if (!content || result?.choices?.[0]?.finish_reason === "length") return false;
   if (route.quiz) return usableQuiz(content);
-  if (route.summaryPages) return route.summaryPages.size > 0 && summaryCoverage(content, route.summaryPages) === route.summaryPages.size;
+  if (route.summaryPages) return route.summaryPages.size > 0 && summaryCoverage(content, route.summaryPages, route.audit) === route.summaryPages.size;
   if (route.rewriteNumbers) {
     if (!content.endsWith("\n" + END_MARKER)) return false;
     const answer = content.slice(0, -END_MARKER.length).trim();
@@ -163,7 +169,9 @@ export async function runStudyGenerator(endpoint, body, env) {
           return true;
         }
         if (route.summaryPages && result?.choices?.[0]?.finish_reason !== "length") {
-          const coverage = summaryCoverage(responseText(result), route.summaryPages);
+          const response = responseText(result);
+          const coverage = summaryCoverage(response, route.summaryPages) +
+            (route.audit ? summaryCoverage(response, route.summaryPages, true) * 2 : 0);
           if (coverage > (partial?.coverage || 0)) partial = { result, model, coverage };
         }
         return false;
@@ -179,7 +187,8 @@ export async function runStudyGenerator(endpoint, body, env) {
             lastError = new Error("Cloudflare daily free allocation exhausted");
             break;
           }
-          if (!shouldUseFallback(error)) throw error;
+          const modelUnavailable = /model.{0,65}(?:not found|unavailable|deprecated|unsupported|does not exist|not supported)|(?:unknown|invalid|unsupported) model/i.test(String(error?.message || error));
+          if (!shouldUseFallback(error) && !modelUnavailable) throw error;
           lastError = error;
         }
       }

@@ -5,7 +5,7 @@
 
   const DB_NAME = "medstep_ai_local";
   const DB_VERSION = 4;
-  const EXTRACTION_VERSION = 43;
+  const EXTRACTION_VERSION = 44;
   const COMPATIBLE_EXTRACTION_VERSION = 42;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
@@ -226,8 +226,60 @@
   }
 
   function scientificNumbers(value) {
-    return String(value || "").normalize("NFKC").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660))
-      .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0)).match(/\d+/g) || [];
+    // Preserve whole signed values, decimals and percent signs; matching
+    // separate digits would accept 12.5% as 5.12% or -12 as +12.
+    return (String(value || "").normalize("NFKC").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660))
+      .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0))
+      .replace(/٫/g, ".").replace(/٪/g, "%").replace(/−/g, "-")
+      .match(/[+-]?\d+(?:\.\d+)?(?:\s*%)?/g) || []).map(n => n.replace(/\s/g, ""));
+  }
+
+  // A clean-looking OCR transcript can still omit a paragraph or reverse a
+  // value. Compare the reliable digital evidence before replacing it.
+  function preservesNativeEvidence(native, candidate, severelyDamaged = false) {
+    if (!isReadablePageText(candidate)) return false;
+    const nativeClean = String(native || "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/gu, " ");
+    const nativeLetters = (nativeClean.match(/\p{L}/gu) || []).length;
+    if (severelyDamaged && nativeLetters < 12) return true;
+    const values = new Set(scientificNumbers(candidate));
+    if (!scientificNumbers(nativeClean).every(number => values.has(number))) return false;
+    const candidateLetters = (candidate.match(/\p{L}/gu) || []).length;
+    if (candidateLetters < nativeLetters * .85) return false;
+    // Ignore fragments immediately adjacent to damaged glyphs when comparing
+    // words, but never ignore the remaining intact words on the page.
+    const intact = String(native || "").split(/\s+/u)
+      .filter(word => !countBrokenGlyphs(word)).join(" ");
+    const words = [...new Set(normalizeText(intact).split(" ").filter(word => word.length >= 4))];
+    const found = new Set(normalizeText(candidate).split(" "));
+    return words.length < 3 || words.filter(word => found.has(word)).length >= Math.ceil(words.length * .70);
+  }
+
+  // Repair only uniquely aligned damaged tokens. Keep the original surrounding
+  // digital text and mark the result uncertain unless a complete read passed.
+  function repairNativeGlyphs(native, candidate) {
+    const original = String(native || "");
+    if (!countBrokenGlyphs(original) || !isReadablePageText(candidate)) return original;
+    const sourceWords = original.split(/(\s+)/u);
+    const candidateWords = String(candidate).split(/\s+/u);
+    const norm = word => normalizeText(word).replace(/\s/g, "");
+    for (let i = 2; i + 2 < sourceWords.length; i += 2) {
+      const token = sourceWords[i];
+      if (!countBrokenGlyphs(token) || /\p{N}/u.test(token)) continue;
+      const before = norm(sourceWords[i - 2]), after = norm(sourceWords[i + 2]);
+      if (before.length < 2 || after.length < 2) continue;
+      const anchors = [];
+      for (let j = 1; j + 1 < candidateWords.length; j++) {
+        if (norm(candidateWords[j - 1]) === before && norm(candidateWords[j + 1]) === after &&
+            /^\p{L}+[،؛:.)]?$/u.test(candidateWords[j])) anchors.push(candidateWords[j]);
+      }
+      if (anchors.length !== 1) continue;
+      const pieces = token.split(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]+/gu);
+      const proposed = norm(anchors[0]);
+      if (pieces[0] && !proposed.startsWith(norm(pieces[0]))) continue;
+      if (pieces.at(-1) && !proposed.endsWith(norm(pieces.at(-1)))) continue;
+      sourceWords[i] = anchors[0];
+    }
+    return sourceWords.join("");
   }
 
   function normalizeText(value) {
@@ -767,6 +819,7 @@
     const loadingTask = window.pdfjsLib.getDocument({ data: bytes, isEvalSupported: false });
     const pdf = await loadingTask.promise;
     const pageCount = pdf.numPages;
+    const documentFingerprint = pdf.fingerprints?.[0] || "";
     const pages = [];
     let characterCount = 0;
     let ocrWorker = null;
@@ -788,11 +841,14 @@
 
     try {
       const fingerprint = pdf.fingerprints?.[0];
+      // A previous index can supply confirmed pages even after its preparation
+      // cache was cleaned. Reuse only if its PDF fingerprint is identical.
+      if (!fingerprint || settings.priorFingerprint !== fingerprint) settings.verifiedPriorPages = null;
       const saved = fingerprint && settings.preparationId && !settings.forceOcr
         ? await preparationPages(settings.preparationId, fingerprint) : new Map();
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
         settings.signal?.throwIfAborted();
-        const savedPage = saved.get(pageNumber);
+        const savedPage = saved.get(pageNumber) || settings.verifiedPriorPages?.get(pageNumber);
         if (savedPage && (!regionPreferredPages.has(pageNumber) || savedPage.extractionVersion === EXTRACTION_VERSION) &&
             (!visionReader || priorVisionAttempted || savedPage.extractionMethod === "vision" || !savedPage.needsImageReading)) {
           pages.push(savedPage);
@@ -837,23 +893,7 @@
           let attemptedRegions = false;
           let regionRecovered = false;
           const nativeText = text;
-          const nativeNumbers = hasDamagedText ? [] : scientificNumbers(nativeText);
-          const adequateRegionalText = candidate => {
-            if (!isReadablePageText(candidate)) return false;
-            const numbers = new Set(scientificNumbers(candidate));
-            if (!nativeNumbers.every(number => numbers.has(number))) return false;
-            const nativeLetters = (nativeText.match(/\p{L}/gu) || []).length;
-            const candidateLetters = (candidate.match(/\p{L}/gu) || []).length;
-            if (!hasDamagedText && candidateLetters < nativeLetters * .85) return false;
-            // Preserve distinct native words (not just total length) when
-            // the PDF has reliable selectable headings/labels.
-            if (!hasDamagedText && isReadablePageText(nativeText)) {
-              const words = [...new Set(normalizeText(nativeText).split(" ").filter(word => word.length >= 4))];
-              const found = new Set(normalizeText(candidate).split(" "));
-              if (words.length >= 3 && words.filter(word => found.has(word)).length < Math.ceil(words.length * .70)) return false;
-            }
-            return true;
-          };
+          const adequateRegionalText = candidate => preservesNativeEvidence(nativeText, candidate, severelyDamaged);
           const tryRegions = async () => {
             if (attemptedRegions || !visionReader || visionDisabled ||
                 regionCalls + 2 > regionLimit || visionCalls + 2 > visionLimit) return;
@@ -909,15 +949,8 @@
               const candidate = await visionReader({ page: pageNumber, image, signal: settings.signal });
               settings.signal?.throwIfAborted();
               const candidateText = String(candidate?.text || "").trim();
-              const nativeNumbers = hasDamagedText ? [] : scientificNumbers(text);
-              const candidateNumbers = new Set(scientificNumbers(candidateText));
-              const keepsNativeNumbers = nativeNumbers.every(number => candidateNumbers.has(number));
-              const readable = candidate?.page === pageNumber &&
-                isReadablePageText(candidateText) && countBrokenGlyphs(candidateText) === 0 &&
-                keepsNativeNumbers;
-              const nativeLetters = (text.match(/\p{L}/gu) || []).length;
-              const candidateLetters = (candidateText.match(/\p{L}/gu) || []).length;
-              const adequate = hasDamagedText || candidateLetters >= nativeLetters * .85;
+              const readable = candidate?.page === pageNumber && isReadablePageText(candidateText);
+              const adequate = preservesNativeEvidence(nativeText, candidateText, severelyDamaged);
               if (readable && adequate && candidate.status === "complete" && !candidate.warnings?.length) {
                 text = candidateText;
                 usedVision = true;
@@ -952,7 +985,8 @@
                   throw error;
                 }
               }
-              const viewport = page.getViewport({ scale: 3 });
+              const base = page.getViewport({ scale: 1 });
+              const viewport = page.getViewport({ scale: Math.min(4, 3000 / Math.max(base.width, base.height)) });
               canvas = document.createElement("canvas");
               const context = canvas.getContext("2d", { willReadFrequently: false });
               if (!context) throw new Error("تعذّر تجهيز الصفحة لمعالجة OCR.");
@@ -995,22 +1029,22 @@
                   candidate = { text: readable.map(region => region.text).join("\n\n"), letters, confidence, valid: true, partial: true };
                 }
               }
-              const referenceNumbers = scientificNumbers(text);
-              const ocrNumbers = new Set(scientificNumbers(candidate.text));
-              const keepsNumbers = referenceNumbers.every(number => ocrNumbers.has(number));
-              const repairsBrokenEncoding = severelyDamaged && candidate.valid && candidate.letters >= 20;
-              const usableRepair = hasDamagedText && candidate.valid &&
-                candidate.letters >= (text.match(/\p{L}/gu) || []).length * .85 && keepsNumbers && candidate.confidence >= 70;
-              const addsRasterText = mixedRaster && candidate.valid && keepsNumbers &&
-                candidate.letters >= (text.match(/\p{L}/gu) || []).length * 1.20;
-              if (candidate.valid && (settings.forceOcr === true || usableRepair || repairsBrokenEncoding ||
+              const preservesEvidence = preservesNativeEvidence(nativeText, candidate.text, severelyDamaged);
+              const nativeLetters = (nativeText.match(/\p{L}/gu) || []).length;
+              const repairsBrokenEncoding = severelyDamaged && candidate.valid && candidate.letters >= 20 && preservesEvidence;
+              const usableRepair = hasDamagedText && candidate.valid && preservesEvidence && candidate.confidence >= 70;
+              const addsRasterText = mixedRaster && candidate.valid && preservesEvidence && candidate.letters >= nativeLetters * 1.20;
+              if (candidate.valid && preservesEvidence && (settings.forceOcr === true || usableRepair || repairsBrokenEncoding ||
                 addsRasterText || (textLength < 40 && candidate.letters > textLength))) {
                 text = candidate.text;
                 usedOcr = true;
                 ocrPages++;
                 if (candidate.partial || candidate.confidence < 60 || countBrokenGlyphs(text) > 0) failedOcrPages.push(pageNumber);
               }
-              if (!usedOcr && (textLength < 40 || hasDamagedText || mixedRaster)) failedOcrPages.push(pageNumber);
+              if (!usedOcr && candidate.valid && candidate.confidence >= 75 && hasDamagedText) {
+                text = repairNativeGlyphs(nativeText, candidate.text);
+              }
+              if (!usedOcr && (textLength < 40 || hasDamagedText || mixedRaster || settings.forceOcr)) failedOcrPages.push(pageNumber);
             } catch (error) {
               failedOcrPages.push(pageNumber);
               firstOcrError ||= error;
@@ -1078,7 +1112,8 @@
       regionRecoveredPages,
       visionAttempted: Boolean(visionReader),
       failedVisionPages,
-      sourceSize: bytes.byteLength
+      sourceSize: bytes.byteLength,
+      fingerprint: documentFingerprint
     };
   }
 
@@ -1222,6 +1257,9 @@
           characterCount: characterCount,
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: Number(sourceSize) || 0,
+          fingerprint: String(metadata?.fingerprint || ""),
+          pageMethods: (Array.isArray(pages) ? pages : []).map(page => page.extractionMethod || "text"),
+          recoveryPassAt: metadata?.recoveryPassAt || null,
           readablePages: safePages.filter(page => !page.extractionUncertain && !metadata?.failedOcrPages?.includes(page.pageNumber)).length,
           ocrPages: Number(metadata?.ocrPages) || 0,
           failedOcrPages: metadata?.failedOcrPages ?? [],
@@ -1258,15 +1296,26 @@
     const id = String(lectureId || "").trim();
     if (!id) throw new Error("معرّف المحاضرة غير صالح.");
     const preparationId = options?.resume ? id : "";
-    const previous = preparationId && typeof options?.visionReader === "function"
-      ? await getLectureStatus(id).catch(() => null) : null;
+    const previous = preparationId ? await getLectureStatus(id).catch(() => null) : null;
+    const previousGood = new Map();
+    if (previous?.fingerprint && !previous.manuallyReviewed && previous.engineVersion >= EXTRACTION_VERSION) {
+      for (let index = 0; index < previous.pageCount; index++) {
+        const pageNumber = index + 1, text = previous.pageTexts?.[index];
+        if (!previous.uncertainPages?.includes(pageNumber) && !previous.failedOcrPages?.includes(pageNumber) && isReadablePageText(text)) {
+          previousGood.set(pageNumber, { pageNumber, text, extractionVersion: EXTRACTION_VERSION,
+            extractionMethod: previous.pageMethods?.[index] || "text", extractionUncertain: false, needsImageReading: false });
+        }
+      }
+    }
     const priorVisionAttempted = Boolean(previous?.visionAttempted && previous?.engineVersion >= COMPATIBLE_EXTRACTION_VERSION);
     const regionPreferredPages = priorVisionAttempted
       ? [...new Set([...(previous.uncertainPages || []), ...(previous.failedOcrPages || [])])] : [];
-    const extraction = await extractPdfPages(source, { ...options, preparationId, priorVisionAttempted, regionPreferredPages });
+    const extraction = await extractPdfPages(source, { ...options, preparationId, priorVisionAttempted, regionPreferredPages,
+      verifiedPriorPages: previousGood, priorFingerprint: previous?.fingerprint });
     options?.signal?.throwIfAborted();
     const result = await indexExtractedPages(id, extraction.pages, {
-      ...metadata, ocrPages: extraction.ocrPages, failedOcrPages: extraction.failedOcrPages,
+      ...metadata, fingerprint: extraction.fingerprint, recoveryPassAt: new Date().toISOString(),
+      ocrPages: extraction.ocrPages, failedOcrPages: extraction.failedOcrPages,
       visionPages: extraction.visionPages, regionRecoveredPages: extraction.regionRecoveredPages, visionAttempted: extraction.visionAttempted, failedVisionPages: extraction.failedVisionPages
     }, extraction.sourceSize);
     result.ocrPages = extraction.ocrPages;
