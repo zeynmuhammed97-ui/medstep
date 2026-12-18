@@ -2,6 +2,7 @@ import { MAX_PDF_BYTES, validLibraryPdf } from "./library-common.mjs";
 import { RequestError } from "./library-http.mjs";
 import { isLectureId } from "./study-plans.mjs";
 import { verifyStudent } from "./student-tools-worker.mjs";
+import { deleteStudentPreparation } from "./student-preparation-worker.mjs";
 
 const path = /^\/api\/student\/files\/([A-Za-z0-9_.:~-]{1,256})$/;
 const privateHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
@@ -85,6 +86,7 @@ export async function studentFileOperation(request, storage, readBody) {
         sql.exec("INSERT INTO student_pdf_deletions (id, token, deleted) VALUES (?, ?, 1) ON CONFLICT(id) DO UPDATE SET token = excluded.token, deleted = 1", id, token);
         sql.exec("DELETE FROM student_pdf_parts WHERE id = ?", id);
         sql.exec("DELETE FROM student_pdfs WHERE id = ?", id);
+        deleteStudentPreparation(storage, id);
       });
       return Response.json({ deleted: true }, { headers: privateHeaders });
     }

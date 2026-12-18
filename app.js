@@ -2653,9 +2653,10 @@ function medStepAIUpdateOrganizationView(id) {
   button.hidden = !lecture || !isLecturePdf(lecture) || !medStepAIOrganizationSupported();
   const job = medStepAIOrganizationJobs.get(id);
   const stored = medStepAISavedReading(medStepAIReadingScope(), id, "organize");
-  const label = job?.label || (stored?.state === "error" ? stored.label || "التجهيز متوقف · استأنفه دون إعادة الأجزاء المحفوظة."  : "");
+  const label = job?.label || (stored?.state === "error" ? stored.label || "التجهيز متوقف · استأنفه دون إعادة الأجزاء المحفوظة." :
+    stored?.state === "pending" ? stored.label || "بانتظار استئناف التجهيز" : "");
   button.disabled = Boolean(job);
-  button.textContent = job ? "جارٍ التجهيز الذكي…" : stored?.state === "error" ? "استئناف التجهيز الذكي" : "تجهيز ذكي للمحاضرة";
+  button.textContent = job ? "جارٍ التجهيز الذكي…" : ["error","pending"].includes(stored?.state) ? "استئناف التجهيز الذكي" : "تجهيز ذكي للمحاضرة";
   status.hidden = !label || button.hidden;
   status.textContent = label;
   if (!job && !button.hidden && stored?.state === "done") {
@@ -2709,6 +2710,108 @@ async function medStepAIRequestOrganization(units, signal) {
     signal.removeEventListener("abort", cancel);
   }
 }
+// The server only receives the same extracted parts that the existing
+// organization model would receive. The PDF/OCR index stays unchanged.
+function medStepAIOrganizationDelay(ms, signal) {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { signal.removeEventListener("abort", cancel); resolve(); }, ms);
+    function cancel() { clearTimeout(timer); reject(signal.reason); }
+    signal.addEventListener("abort", cancel, { once: true });
+  });
+}
+
+async function medStepAICloudOrganizationRequest(path, method, body, signal) {
+  signal.throwIfAborted();
+  const connection = AbortSignal.any([signal, AbortSignal.timeout(25000)]);
+  const response = await medStepFetchStudentTool(path, null, {
+    method, signal: connection, cache: "no-store",
+    ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {})
+  });
+  const data = await response.json().catch(() => null);
+  signal.throwIfAborted();
+  return { response, data };
+}
+
+async function medStepAICloudOrganization(job, revision, units, pending, completed, update, explicit) {
+  const { signal } = job.controller;
+  const path = "preparation/" + encodeURIComponent(job.id) + "?revision=" + encodeURIComponent(revision);
+  const source = new Map(units.map(unit => [unit.id, unit]));
+  const assertCurrent = async () => {
+    signal.throwIfAborted();
+    if (!medStepAIReadingCurrent(job)) throw new Error("تغيّرت جلسة الحساب.");
+    const current = await window.MedStepAIEngine.getLectureStatus(job.id);
+    if (!medStepAIReadingCurrent(job) || String(current?.indexedAt || "") !== revision)
+      throw new Error("تغيّر النص؛ أعد التجهيز للنسخة الجديدة.");
+  };
+  await assertCurrent();
+  job.serverRevision = revision;
+  medStepAIStoreReading(job, "pending");
+  let { response, data } = await medStepAICloudOrganizationRequest(path, "POST", {
+    units: pending.map(({id, originalPage, signature, text, uncertain}) => ({id, originalPage, signature, text, uncertain})),
+    retry: explicit
+  }, signal);
+  // Deliberately fall back only for a definitive rejection, never a lost
+  // response: in that case the durable job may already have been accepted.
+  if (!response.ok && [400, 404, 405, 409, 413, 422].includes(response.status)) {
+    delete job.serverRevision;
+    medStepAIStoreReading(job, "pending");
+    return false;
+  }
+  if (!response.ok || !data?.success) throw medStepAIServiceError(response, data, "تعذّر إرسال التجهيز إلى الخادم.");
+  let networkFailures = 0;
+  while (true) {
+    await assertCurrent();
+    if (data.revision !== revision || !Array.isArray(data.results) || !["queued","done","error"].includes(data.state))
+      throw new Error("تعذّر التحقق من نسخة التجهيز المحفوظة.");
+    const fresh = [];
+    for (const answer of data.results) {
+      const unit = source.get(answer.id);
+      if (!unit || answer.signature !== unit.signature || answer.originalPage !== unit.originalPage ||
+          answer.uncertain !== unit.uncertain || typeof answer.draft !== "string" || !answer.draft.trim())
+        throw new Error("تغيّر أحد أجزاء التجهيز؛ لم يتم اعتماده.");
+      if (completed.get(unit.id)?.signature === unit.signature) continue;
+      fresh.push({ id: unit.id, originalPage: unit.originalPage, signature: unit.signature, uncertain: unit.uncertain,
+        model: String(answer.model || ""), heading: answer.heading, category: answer.category, terms: answer.terms,
+        draft: answer.draft, evidenceVersion: 1, evidence: medStepAIEvidencePassages(unit.text) });
+    }
+    if (fresh.length) {
+      await assertCurrent();
+      await window.MedStepAIEngine.saveOrganizedStudyUnits(medStepAIOrganizationNamespace(job.scope, job.id), revision, fresh);
+      fresh.forEach(unit => completed.set(unit.id, unit));
+    }
+    const count = units.filter(unit => completed.get(unit.id)?.signature === unit.signature).length;
+    if (data.state === "done") {
+      if (count !== units.length) throw new Error("لم تصل جميع أجزاء التجهيز المحفوظة.");
+      delete job.serverRevision;
+      return true;
+    }
+    if (data.state === "error") {
+      job.serverTerminal = true;
+      throw new Error(data.message || "توقّف التجهيز على الخادم؛ أعد المحاولة.");
+    }
+    update("التجهيز على الخادم · " + count + " من " + units.length + " جزء · يمكنك إغلاق التطبيق" +
+      (data.message ? " · " + data.message : ""));
+    medStepAIStoreReading(job, "pending");
+    // When the server is waiting for a retry or quota reset, poll less often.
+    const wait = Math.max(5000, Math.min(30000, Number(data.retryAt || 0) - Date.now()));
+    await medStepAIOrganizationDelay(wait, signal);
+    for (;;) {
+      try {
+        ({ response, data } = await medStepAICloudOrganizationRequest(path, "GET", null, signal));
+        if (!response.ok || !data?.success) throw medStepAIServiceError(response, data, "تعذّرت متابعة التجهيز.");
+        networkFailures = 0;
+        break;
+      } catch (error) {
+        signal.throwIfAborted();
+        if (++networkFailures >= 4 || navigator.onLine === false) throw error;
+        update("التجهيز مستمر على الخادم · بانتظار الاتصال لمتابعة النتيجة");
+        await medStepAIOrganizationDelay(10000, signal);
+      }
+    }
+  }
+}
+
 function medStepAIStartOrganization(lecture, { explicit = false, restoreJob } = {}) {
   const scope = medStepAIReadingScope(), id = String(lecture?.id || "");
   if (!id || lecture.deletingPdf || lectureDeleteRequests.has(id) || !isLecturePdf(lecture) || !medStepAIOrganizationSupported()) return Promise.resolve({ skipped: true });
@@ -2730,9 +2833,11 @@ function medStepAIStartOrganization(lecture, { explicit = false, restoreJob } = 
     if (!medStepAIReadingCurrent(job)) return;
     const activeRecord = medStepAISavedReading(scope, id, "organize");
     if (!job.localSaveUnavailable && activeRecord?.token !== job.token) return;
-    let full = await window.MedStepAIEngine.getLectureContent(id);
-    if (!full.pageCount && explicit) {
-      update("يستخرج النص أولًا…");
+    let full;
+    try { full = await window.MedStepAIEngine.getLectureContent(id); }
+    catch (error) { if (!explicit) throw error; }
+    if (!full?.pageCount && explicit) {
+      update("يستخرج النص أولًا على جهازك؛ اترك التطبيق مفتوحًا حتى ينتهي…");
       await medStepAIAutoIndexLecture(lecture, { vision: true });
       full = await window.MedStepAIEngine.getLectureContent(id);
     }
@@ -2756,8 +2861,12 @@ function medStepAIStartOrganization(lecture, { explicit = false, restoreJob } = 
     let done = units.filter(unit => completed.get(unit.id)?.signature === unit.signature).length;
     const pending = units.filter(unit => completed.get(unit.id)?.signature !== unit.signature);
     update("التجهيز الذكي · " + done + " من " + units.length + " جزء");
-    // Sequential requests conserve the free plan and never delay ordinary chat.
-    while (pending.length) {
+    const onServer = pending.length && await medStepAICloudOrganization(job, revision, units, pending, completed, update, explicit);
+    if (onServer) done = units.length;
+    // Keep the original local path as a fallback for an unsynced/oversize PDF
+    // or an unavailable route. Only local model calls are globally serialized.
+    const localWork = async () => {
+    while (!onServer && pending.length) {
       signal.throwIfAborted();
       if (!medStepAIReadingCurrent(job)) return;
       const batch = [pending.shift()];
@@ -2771,17 +2880,28 @@ function medStepAIStartOrganization(lecture, { explicit = false, restoreJob } = 
       done += batch.length;
       update("التجهيز الذكي · " + done + " من " + units.length + " جزء");
     }
+    };
+    if (!onServer && pending.length) {
+      const local = medStepAIOrganizationQueue.then(localWork);
+      medStepAIOrganizationQueue = local.catch(() => {});
+      await local;
+    }
     if (!medStepAIReadingCurrent(job)) return;
     update("اكتمل تجهيز " + done + " جزء" + (skippedPages ? " · " + skippedPages + " صفحة غير قابلة للتجهيز" : ""));
+    delete job.serverRevision;
     medStepAIStoreReading(job, "done");
     return { done, skippedPages };
   };
-  const scheduled = medStepAIOrganizationQueue.then(() => navigator.locks
+  // Each private lecture can submit its durable job independently; closing the
+  // app after several accepted jobs will not strand the later ones.
+  const scheduled = Promise.resolve().then(() => navigator.locks
     ? navigator.locks.request("medstep-organize-" + medStepAIOrganizationNamespace(scope, id), { signal }, work) : work());
   const promise = scheduled.catch(error => {
     if (medStepAIReadingCurrent(job)) {
-      const state = medStepAIReadingFailureState();
-      update(state === "pending" ? "بانتظار الاتصال · الأجزاء المنجزة محفوظة" : error?.message || "تعذّر التجهيز · أعد المحاولة.");
+      const state = job.serverRevision && !job.serverTerminal ? "pending" : medStepAIReadingFailureState();
+      update(state === "pending" ? (job.serverRevision ?
+        "التجهيز على الخادم أو بانتظار تأكيد الإرسال · استأنف عند الاتصال" : "بانتظار الاتصال · الأجزاء المنجزة محفوظة") :
+        error?.message || "تعذّر التجهيز · أعد المحاولة.");
       medStepAIStoreReading(job, state);
     }
     return { error: true };
@@ -2792,7 +2912,6 @@ function medStepAIStartOrganization(lecture, { explicit = false, restoreJob } = 
       medStepAIUpdateOrganizationView(id);
     }
   });
-  medStepAIOrganizationQueue = promise.catch(() => {});
   job.promise = promise;
   medStepAIOrganizationJobs.set(id, job);
   refreshLecturePreparationIndicator();
@@ -2823,7 +2942,8 @@ function medStepAIStoreReading(job, state = job.state) {
   const record = { id: job.id, scope: job.scope, kind: job.kind, token: job.token,
     forceOcr: Boolean(job.forceOcr), vision: Boolean(job.vision), retry: Boolean(job.retry), state,
     ...(job.kind === "review" && job.recoveryCheckpoint ? { recoveryCheckpoint: job.recoveryCheckpoint } : {}),
-    ...(job.kind === "organize" ? { label: String(job.label || "").slice(0, 250), skippedPages: Number(job.skippedPages) || 0 } : {}) };
+    ...(job.kind === "organize" ? { label: String(job.label || "").slice(0, 250), skippedPages: Number(job.skippedPages) || 0,
+      ...(job.serverRevision ? { serverRevision: String(job.serverRevision) } : {}) } : {}) };
   try { localStorage.setItem(medStepAIReadingKey(job.scope, job.id, job.kind), JSON.stringify(record)); }
   catch (_) { job.localSaveUnavailable = true; }
 }
