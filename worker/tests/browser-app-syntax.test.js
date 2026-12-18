@@ -768,3 +768,41 @@ test("strict summary does not certify a page solely because a model writes verif
   assert.match(result.answer,/مسودة أولية/);
   assert.equal(run.audits.length,2);
 });
+
+test("image-only coverage does not block text tasks and never hides a truly missing page", () => {
+  const source = appSource.slice(appSource.indexOf("function medStepAITextCoverage("), appSource.indexOf("async function medStepAISearchLecture("));
+  const { coverage, notice } = new Script(source+"\n({coverage:medStepAITextCoverage,notice:medStepAITextCoverageNotice})").runInNewContext({});
+  const pages = [{pageNumber:1,text:"النص الأول"},{pageNumber:2,text:"",imageOnly:true,extractionUncertain:true},
+    {pageNumber:3,text:"",imageOnly:false},{pageNumber:5,text:"النص الخامس",extractionUncertain:true}];
+  const result = coverage(pages,1,5);
+  assert.deepEqual([...result.textPages.map(p=>p.pageNumber)],[1,5]);
+  assert.deepEqual([...result.imageOnlyPages],[2]);
+  assert.deepEqual([...result.missingPages],[3,4]);
+  assert.deepEqual([...result.uncertainPages],[5]);
+  assert.match(notice(result),/صف الصورة في الصفحة 2/);
+  assert.match(notice(result),/غير مؤكدة في الصفحات 5/);
+  assert.match(appSource,/coverage\.missingPages\.length && !wantsFullSummary/);
+  assert.match(appSource,/context = textPages\.map/);
+});
+test("visual requests are explicit single-page commands, isolated from the ordinary text route", () => {
+  const norm = appSource.slice(appSource.indexOf("function medStepAINormalizeTaskText("),appSource.indexOf("function medStepAIGetTaskDirective("));
+  const visual = appSource.slice(appSource.indexOf("function medStepAIVisualPageRequest("),appSource.indexOf("async function medStepAIDescribeLecturePage("));
+  const parse = new Script(norm+"\n"+visual+"\nmedStepAIVisualPageRequest").runInNewContext({});
+  assert.equal(parse("صف الصورة في الصفحة ٨"),8);
+  assert.equal(parse("اشرح الجدول في الصفحة ٤"),4);
+  assert.equal(parse("لخص المحاضرة كاملة"),null);
+  assert.equal(parse("صف الصورة في الصفحة ٨ إلى ٩"),null);
+  assert.equal(parse("صف الصورة في الصفحة 0"),null);
+  assert.match(appSource,/visualPage \? \["visual-only"\]/);
+  assert.match(appSource,/purpose: "describe", signal/);
+});
+test("offline work keeps its existing checkpoint and allows the same job to resume on reconnection", () => {
+  const source = appSource.slice(appSource.indexOf("function medStepAIReadingFailureState("),appSource.indexOf("function medStepAIReadingCurrent("));
+  const navigator={onLine:false};
+  const state = new Script(source+"\nmedStepAIReadingFailureState").runInNewContext({navigator});
+  assert.equal(state(),"pending");
+  navigator.onLine=true;
+  assert.equal(state(),"error");
+  assert.match(appSource,/interruptedReview\?\.waitingForNetwork/);
+  assert.match(appSource,/window\.addEventListener\("online", \(\) => \{ void restoreLecturePreparation\(\)/);
+});

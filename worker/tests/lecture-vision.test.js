@@ -38,7 +38,7 @@ test("vision rejects mismatched or truncated page, downgrades warnings, and neve
   assert.equal((await runLectureVision(body, { AI: { run: async () => ({ choices: [{ finish_reason: "length", message: { content: JSON.stringify(good) } }] }) } })).status, 502);
 });
 const engineSource = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
-function makeEngine(nativeTexts, ocrText) {
+function makeEngine(nativeTexts, ocrText, navigator = undefined) {
   const crops = [];
   const canvas = () => ({ getContext: () => ({ drawImage: (...args) => crops.push(args.slice(1, 5)) }), toDataURL: () => image });
   const pdf = { numPages: nativeTexts.length, getPage: async n => ({
@@ -52,7 +52,7 @@ function makeEngine(nativeTexts, ocrText) {
       recognize: async () => { ocrCalls++; return { data: { text: ocrText, confidence: 85 } }; },
       terminate: async () => {}
     }) } };
-  new Script(engineSource).runInNewContext({ window, Uint8Array, document: { createElement: canvas } });
+  new Script(engineSource).runInNewContext({ window, Uint8Array, navigator, document: { createElement: canvas } });
   return { extract: options => window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]), options), ocrCalls: () => ocrCalls, crops };
 }
 test("good digital text stays local; damaged page uses vision without doing OCR first", async () => {
@@ -234,4 +234,37 @@ test("unreadable control bytes never appear in the editable review, and the fail
   assert.equal(result.pages[0].text,"Glycogen Accum ulation");
   assert.equal(result.pages[0].extractionUncertain,true);
   assert.deepEqual([...result.failedOcrPages],[1]);
+});
+
+test("opt-in visual description uses a separate schema and does not return fabricated OCR text", async () => {
+  const visual = { page: 8, observations: ["مناطق بنفسجية متفاوتة الكثافة"], labels: ["H&E"], limitations: ["لا يمكن إثبات التشخيص من الصورة"] };
+  const response = await runLectureVision(JSON.stringify({page:8,image,purpose:"describe"}), {
+    AI: { run: async (model, payload) => {
+      assert.equal(model,VISION_MODEL);
+      assert.equal(payload.max_completion_tokens,1600);
+      assert.match(payload.messages[0].content[0].text,/لا تستنتج تشخيصًا/);
+      return {response:JSON.stringify(visual)};
+    }}
+  });
+  assert.equal(response.ok,true);
+  assert.deepEqual(await response.json(),{success:true,purpose:"describe",...visual});
+});
+test("visual analysis rejects mismatched pages, wrong schemas, malformed lists and region requests", async () => {
+  const body = JSON.stringify({page:8,image,purpose:"describe"});
+  const read = data => runLectureVision(body,{AI:{run:async()=>({response:JSON.stringify(data)})}});
+  assert.equal((await read(good)).status,502);
+  assert.equal((await read({page:7,observations:["صورة"],labels:[],limitations:[]})).status,502);
+  assert.equal((await read({page:8,observations:["\uFFFD"],labels:[],limitations:[]})).status,502);
+  assert.equal((await read({page:8,observations:[],labels:[],limitations:[]})).status,502);
+  assert.equal((await runLectureVision(JSON.stringify({page:8,image,purpose:"describe",region:{index:1,total:2}}),{})).status,400);
+  assert.equal((await runLectureVision(JSON.stringify({page:8,image,purpose:"unknown"}),{})).status,400);
+});
+
+test("offline failed reading pauses instead of committing an incomplete new index", async () => {
+  const native = "النص الرقمي الواضح يشرح الأصبغة بشكل منظم ويحافظ على كامل المعنى العلمي.";
+  const offline = makeEngine([native,""],"",{onLine:false});
+  await assert.rejects(offline.extract({checkpointAll:true}), /انقطع الاتصال قبل اكتمال قراءة الصفحة 2/);
+  const good = makeEngine([native],"",{onLine:false});
+  const result = await good.extract({checkpointAll:true});
+  assert.equal(result.pages[0].text,native);
 });

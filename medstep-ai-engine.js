@@ -1298,6 +1298,12 @@
             bulletCount: Number(layout && layout.stats && layout.stats.bulletCount) || 0,
             paragraphCount: Number(layout && layout.stats && layout.stats.paragraphCount) || 0
           };
+          // Do not checkpoint or replace the existing index with a failed
+          // reading while offline. Previously completed pages remain resumable.
+          if (settings.checkpointAll && typeof navigator !== "undefined" && navigator.onLine === false &&
+              !imageOnly && prepared.extractionUncertain) {
+            throw new Error("انقطع الاتصال قبل اكتمال قراءة الصفحة " + pageNumber + ".");
+          }
           pages.push(prepared);
           settings.signal?.throwIfAborted();
           if (fingerprint && settings.preparationId && (settings.checkpointAll || (text && !failedOcrPages.includes(pageNumber)))) {
