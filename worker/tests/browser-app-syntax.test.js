@@ -701,3 +701,18 @@ test("organization cache binds to the original lecture revision and student scop
   assert.match(appSource,/await window\.MedStepAIEngine\.saveOrganizedStudyUnits/);
   assert.match(appSource,/String\(actual\?\.indexedAt \|\| ""\) !== revision/);
 });
+
+test("organization accepts legible legacy OCR as uncertain without processing unreadable pages", () => {
+  const source=appSource.slice(appSource.indexOf("function medStepAIOrganizationSignature"),appSource.indexOf("async function medStepAIReadOrganization"));
+  const context={medStepAISummaryCacheHash:s=>s, medStepAIBuildLectureSummaryChunks:(lecture,pages)=>pages.map(page=>({units:[{pageNumber:page.pageNumber,sourceText:page.text}]}))};
+  new Script(source).runInNewContext(context);
+  const units=context.medStepAIOrganizationUnits({pages:[
+    {pageNumber:1,text:"النص الدراسي المقروء يحتوي الشروط والأرقام المهمة.",extractionUncertain:true},
+    {pageNumber:2,text:"\uFFFD".repeat(200),extractionUncertain:true},
+    {pageNumber:3,text:"يشرح النص العلمي المفاهيم الأساسية بوضوح.",extractionUncertain:false}
+  ]});
+  assert.equal(units.length,2);
+  assert.equal(units[0].uncertain,true);
+  assert.equal(units[1].uncertain,false);
+  assert.equal(units[1].originalPage,3);
+});
