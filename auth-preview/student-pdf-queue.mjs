@@ -26,6 +26,7 @@ export function createStudentPdfQueue({ uid, signal, upload, onChange }) {
   let database;
   const pending = new Map();
   const completed = new Map();
+  const removing = new Set();
   let loading;
   let running;
   let attempt;
@@ -61,14 +62,18 @@ export function createStudentPdfQueue({ uid, signal, upload, onChange }) {
     const uploadSignal = AbortSignal.any([signal, controller.signal]);
     running = (async () => {
       await readQueue();
-      const items = [...pending.values()].filter(item => !item.blocked);
+      const items = [...pending.values()].filter(item => !item.blocked && !removing.has(item.id));
       for (const item of items) {
         uploadSignal.throwIfAborted();
         try {
           await upload(item, item.file, uploadSignal);
+          uploadSignal.throwIfAborted();
+          if (removing.has(item.id)) continue;
           const db = await store();
           await useStore(db, "readwrite", source => source.delete([uid, item.id]));
           requireActive();
+          uploadSignal.throwIfAborted();
+          if (removing.has(item.id)) continue;
           pending.delete(item.id);
           // Keep the confirmed lecture visible while the Firestore listener catches up.
           completed.set(item.id, { id: item.id, name: item.name, subject: item.subject });
@@ -128,12 +133,26 @@ export function createStudentPdfQueue({ uid, signal, upload, onChange }) {
     async add(lecture, file) {
       await readQueue();
       const db = await store();
-      const item = { uid, id: lecture.id, name: lecture.name, subject: lecture.subject, file };
+      if (removing.has(lecture.id)) throw new Error("جارٍ حذف المحاضرة.");
+      const item = { uid, id: lecture.id, name: lecture.name, subject: lecture.subject, file,
+        ...(lecture.restoreToken ? { restoreToken: lecture.restoreToken } : {}) };
       await useStore(db, "readwrite", source => source.put(item));
       requireActive();
       pending.set(item.id, item);
       changed();
       flush();
+    },
+    async remove(id) {
+      removing.add(id);
+      attempt?.abort();
+      try {
+        await readQueue();
+        await useStore(await store(), "readwrite", source => source.delete([uid, id]));
+        requireActive();
+        pending.delete(id);
+        completed.delete(id);
+        changed();
+      } finally { removing.delete(id); flush(); }
     },
     async retry(id) {
       const item = pending.get(id);
@@ -142,15 +161,17 @@ export function createStudentPdfQueue({ uid, signal, upload, onChange }) {
     file(id) {
       return pending.get(id)?.file;
     },
-    project(lectures) {
+    project(lectures, deleted = new Set()) {
       const byId = new Map(lectures.map(lecture => [lecture.id, lecture]));
       for (const note of completed.values()) {
+        if (deleted.has(note.id) || removing.has(note.id) || byId.get(note.id)?.deletingPdf) continue;
         if (byId.get(note.id)?.hasPrivatePdf) completed.delete(note.id);
         else byId.set(note.id, { ...note, type: "application/pdf", hasPrivatePdf: true });
       }
       for (const item of pending.values()) {
+        if (removing.has(item.id) || (deleted.has(item.id) && !item.restoreToken)) continue;
         const existing = byId.get(item.id);
-        if (existing?.hasPrivatePdf) continue;
+        if (existing?.hasPrivatePdf || existing?.deletingPdf) continue;
         byId.set(item.id, { ...existing, id: item.id, name: item.name, subject: item.subject, type: "application/pdf",
           pdfSync: item.blocked ? "blocked" : "pending" });
       }

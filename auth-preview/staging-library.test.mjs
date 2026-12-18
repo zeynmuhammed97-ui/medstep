@@ -211,6 +211,21 @@ test("account PDFs sync across sessions and are isolated by the verified student
   const phone = await send("student-laptop");
   assert.equal(phone.headers.get("Cache-Control"), "private, no-store");
   assert.deepEqual(new Uint8Array(await phone.arrayBuffer()), pdf);
+
+  const deletionToken = crypto.randomUUID();
+  const fileAction = (user, method, body, operationToken = deletionToken) => routeStudentFile(new Request(origin + "/api/student/files/same-file-id", {
+    method, headers: { ...(user ? { Authorization: "Bearer " + token(user) } : {}),
+      "Content-Type": "application/pdf", "X-MedStep-PDF-Operation": operationToken }, body
+  }), env, remote);
+  assert.equal((await fileAction(null, "DELETE")).status, 401);
+  assert.equal((await fileAction("unverified", "DELETE")).status, 403);
+  assert.equal((await fileAction("student-laptop", "DELETE")).status, 200);
+  assert.equal((await send("student-laptop")).status, 404);
+  assert.equal((await send("other-student")).status, 200);
+  assert.equal((await send("student-laptop", pdf)).status, 409, "stale queue cannot restore a deleted PDF");
+  assert.equal((await fileAction("student-laptop", "PUT", pdf)).status, 201, "explicit reupload can restore");
+  assert.equal((await fileAction("student-laptop", "DELETE")).status, 200, "retried previous delete is idempotent");
+  assert.equal((await send("student-laptop")).status, 200);
 });
 
 test("staging reports quota only when the provider confirms it and distinguishes account service failures", async () => {

@@ -2710,7 +2710,7 @@ async function medStepAIRequestOrganization(units, signal) {
 }
 function medStepAIStartOrganization(lecture, { explicit = false, restoreJob } = {}) {
   const scope = medStepAIReadingScope(), id = String(lecture?.id || "");
-  if (!id || !isLecturePdf(lecture) || !medStepAIOrganizationSupported()) return Promise.resolve({ skipped: true });
+  if (!id || lecture.deletingPdf || lectureDeleteRequests.has(id) || !isLecturePdf(lecture) || !medStepAIOrganizationSupported()) return Promise.resolve({ skipped: true });
   if (medStepAIOrganizationJobs.has(id)) return medStepAIOrganizationJobs.get(id).promise;
   const saved = medStepAISavedReading(scope, id, "organize");
   if (!explicit && saved?.state === "error" && !restoreJob) return Promise.resolve({ skipped: true });
@@ -2898,7 +2898,7 @@ function readyLecturePreparation(id, result) {
 function medStepAIAutoIndexLecture(lecture, { retry = false, vision = false, requestSignal, restoreJob } = {}) {
   const id = String(lecture?.id || "");
   const scope = medStepAIReadingScope();
-  if (!scope || !id || !isLecturePdf(lecture)) return Promise.resolve({ skipped: true });
+  if (!scope || !id || lecture.deletingPdf || lectureDeleteRequests.has(id) || !isLecturePdf(lecture)) return Promise.resolve({ skipped: true });
   requestSignal?.throwIfAborted();
   const pending = medStepAIIndexingByLecture.get(id);
   if (pending) {
@@ -2965,7 +2965,7 @@ function retryLecturePreparation(event, id) {
 async function restoreLecturePreparation() {
   const scope = medStepAIReadingScope();
   if (!scope || !window.MedStepAIEngine) return;
-  for (const lecture of lectures.filter(isLecturePdf)) {
+  for (const lecture of lectures.filter(item => isLecturePdf(item) && !item.deletingPdf && !lectureDeleteRequests.has(String(item.id)))) {
     if (scope !== medStepAIReadingScope()) return;
     const id = String(lecture.id);
     const organized = medStepAISavedReading(scope, id, "organize");
@@ -3042,25 +3042,25 @@ async function medStepAIRunAutoIndexLecture(lecture, signal, vision = false, job
 async function deletePreparedLecture(id) {
   id = String(id);
   const scope = medStepAIReadingScope();
+  const fileUrl = sessionLectureUrls.get(id);
+  if (fileUrl) { URL.revokeObjectURL(fileUrl); sessionLectureUrls.delete(id); }
   const organization = medStepAIOrganizationJobs.get(id);
-  organization?.controller.abort();
-  if (organization) await organization.promise;
-  medStepAIOrganizationJobs.delete(id);
-  if (scope) await window.MedStepAIEngine?.clearPreparationPages(medStepAIOrganizationNamespace(scope, id)).catch(() => {});
   const review = medStepAIReviewJobs.get(id);
-  review?.controller.abort();
-  if (review) await review.promise;
-  medStepAIReviewJobs.delete(id);
-  if (medStepAICurrentLectureId === id) medStepAIResetReviewView();
   const running = medStepAIIndexingByLecture.get(id);
-  running?.controller.abort();
-  if (running) await running.indexing;
+  for (const job of [organization, review, running]) job?.controller.abort();
   for (const kind of ["index", "review", "organize"]) {
     const saved = medStepAISavedReading(scope, id, kind);
     if (saved) medStepAIForgetReading(saved);
   }
   lecturePreparation.delete(id);
   refreshLecturePreparationIndicator();
+  if (medStepAICurrentLectureId === id) medStepAIResetReviewView();
+  // Only background cleanup waits for canceled tasks; deletion of the account
+  // file and its UI never waits for the shared AI processing queue.
+  await Promise.allSettled([organization?.promise, review?.promise, running?.indexing]);
+  if (scope !== medStepAIReadingScope() ||
+      lectures.some(item => String(item.id) === id && !item.deletingPdf)) return;
+  if (scope) await window.MedStepAIEngine?.clearPreparationPages(medStepAIOrganizationNamespace(scope, id)).catch(() => {});
   await window.MedStepAIEngine?.deleteLectureSource(id);
   await window.MedStepAIEngine?.deleteLectureIndex(id);
 }
@@ -3182,44 +3182,75 @@ async function handleLectureUpload(event) {
   }
 }
 
+const lectureSourceRequests = new Map();
+const lectureOpenRequests = new Map();
+const lectureDeleteRequests = new Set();
+
+function lectureSourceSession() { return medStepStudyPreview ? medStepAIReadingScope() : "local"; }
+
 async function getLectureSourceUrl(lecture) {
   const id = String(lecture.id);
+  if (lecture.deletingPdf || lectureDeleteRequests.has(id)) throw new Error("جارٍ حذف المحاضرة.");
+  const scope = lectureSourceSession();
+  if (!scope) throw new Error("سجّل دخولك لفتح المحاضرة.");
   const source = lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl;
   if (source) return source;
-  const file = medStepStudyPreview
-    ? (lecture.hasPrivatePdf || lecture.pdfSync) && await medStepStudyPreview.getPdf?.(id)
-    : (await window.MedStepAIEngine?.getLectureSource(id))?.blob;
-  if (!file) return "";
-  if (sessionLectureUrls.has(id)) return sessionLectureUrls.get(id);
-  const url = URL.createObjectURL(file);
-  sessionLectureUrls.set(id, url);
-  return url;
+  const key = JSON.stringify([scope, id]);
+  if (lectureSourceRequests.has(key)) return lectureSourceRequests.get(key);
+  const request = (async () => {
+    const file = medStepStudyPreview
+      ? (lecture.hasPrivatePdf || lecture.pdfSync) && await medStepStudyPreview.getPdf?.(id)
+      : (await window.MedStepAIEngine?.getLectureSource(id))?.blob;
+    if (scope !== lectureSourceSession() || lectureDeleteRequests.has(id) ||
+        !lectures.some(item => String(item.id) === id && !item.deletingPdf)) {
+      throw new Error("لم تعد المحاضرة متاحة في الجلسة الحالية.");
+    }
+    if (!file) return "";
+    if (sessionLectureUrls.has(id)) return sessionLectureUrls.get(id);
+    const url = URL.createObjectURL(file);
+    sessionLectureUrls.set(id, url);
+    return url;
+  })();
+  lectureSourceRequests.set(key, request);
+  try { return await request; }
+  finally { if (lectureSourceRequests.get(key) === request) lectureSourceRequests.delete(key); }
 }
 
 async function openLecture(id) {
-  const lecture = lectures.find(item => String(item.id) === String(id));
-  if (!lecture) return;
-  let targetUrl;
+  id = String(id);
+  const lecture = lectures.find(item => String(item.id) === id);
+  if (!lecture || lecture.deletingPdf || lectureDeleteRequests.has(id) || lectureOpenRequests.has(id)) return;
+  const scope = lectureSourceSession();
+  const button = activeLectureDetailsId === id
+    ? document.querySelector("#studyPreviewOpenSyncedPdf, .lecture-open-file-button") : null;
+  const label = button?.textContent;
+  const token = {};
+  lectureOpenRequests.set(id, token);
+  if (button) { button.disabled = true; button.textContent = "جارٍ فتح المحاضرة…"; button.setAttribute("aria-busy", "true"); }
   try {
-    targetUrl = await getLectureSourceUrl(lecture);
+    const targetUrl = await getLectureSourceUrl(lecture);
+    if (lectureOpenRequests.get(id) !== token || scope !== lectureSourceSession() ||
+        lectureDeleteRequests.has(id) || !lectures.some(item => String(item.id) === id && !item.deletingPdf) ||
+        (button && activeLectureDetailsId !== id)) return;
+    if (!targetUrl) {
+      throw new Error("لم نعثر على نسخة محفوظة من الملف. اختر ملف PDF من جهازك وحاول مجددًا.");
+    }
+    if (!isLecturePdf(lecture)) openLectureFilePreview(lecture, targetUrl);
+    else openLectureReader(lecture, targetUrl);
   } catch (error) {
     console.error("MedStep lecture restore failed:", error);
-    await medStepAlert("تعذّر استرجاع المحاضرة من التخزين المحلي: " + (error?.message || error));
-    return;
+    if (scope === lectureSourceSession() && !lectureDeleteRequests.has(id) &&
+        (!button || activeLectureDetailsId === id)) {
+      void medStepAlert(error?.message || "تعذّر فتح المحاضرة، أعد المحاولة.");
+    }
+  } finally {
+    if (lectureOpenRequests.get(id) === token) lectureOpenRequests.delete(id);
+    if (button?.isConnected) {
+      button.disabled = false;
+      button.textContent = label;
+      button.removeAttribute("aria-busy");
+    }
   }
-
-  if (!targetUrl) {
-    const reason = lecture.openError ? "\nسبب الخطأ: " + lecture.openError : "";
-    await medStepAlert("تعذّر العثور على نسخة محفوظة من الملف." + reason +
-      "\nقد تكون بيانات المتصفح قد مُسحت؛ أعد اختيار الملف من جهازك.");
-    return;
-  }
-
-  if (!String(lecture.type || "").includes("pdf") && !/\.pdf($|[?#])/i.test(lecture.name || "")) {
-    openLectureFilePreview(lecture, targetUrl);
-    return;
-  }
-  openLectureReader(lecture, targetUrl);
 }
 // =====================================
 // قارئ PDF الداخلي للمحاضرات
@@ -3313,10 +3344,8 @@ function togglePdfReaderNotes(force) {
 
 function openLectureReader(lecture, source, initialPage) {
   const modal = document.getElementById("pdfReaderModal");
-  if (!modal || !window.pdfjsLib) {
-    medStepAlert("تعذّر تشغيل قارئ PDF. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
-    return;
-  }
+  if (!modal) { void medStepAlert("تعذّر تشغيل قارئ PDF."); return; }
+  if (activePdfReader) closeLectureReader();
   closeLectureDetails();
   activePdfReader = {
     lectureId: String(lecture.id), lectureName: lecture.name, pdf: null,
@@ -3339,18 +3368,37 @@ function openLectureReader(lecture, source, initialPage) {
   document.getElementById("pdfReaderTextBoxes").innerHTML = "";
   setupPdfReaderAnnotationTools();
   setPdfReaderTool("off");
+  document.getElementById("pdfReaderStatus").textContent = "جارٍ تحميل المحاضرة…";
   modal.hidden = false;
   modal.setAttribute("aria-hidden", "false");
   document.body.classList.add("pdf-reader-open");
 
-  let loadingTask;
-  try { loadingTask = window.pdfjsLib.getDocument({ url: source, ...(medStepStudyPreview ? { isEvalSupported: false } : {}) }); }
-  catch (error) {
-    document.getElementById("pdfReaderStatus").textContent = "تعذّر بدء تحميل الملف: " + (error?.message || error);
-    return;
-  }
-
-  loadingTask.promise.then(async pdf => {
+  let loadingTask, timeout;
+  const loadPdf = async () => {
+    if (!window.pdfjsLib && medStepStudyPreview) {
+      const pdf = await import("/study/pdf.mjs");
+      pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";
+      window.pdfjsLib ||= pdf;
+    }
+    if (!window.pdfjsLib) throw new Error("قارئ PDF غير متاح. أعد فتح المحاضرة.");
+    if (activePdfReader !== readerState) throw new Error("تم إغلاق القارئ.");
+    loadingTask = window.pdfjsLib.getDocument({ url: source, ...(medStepStudyPreview ? { isEvalSupported: false } : {}) });
+    readerState.loadingTask = loadingTask;
+    loadingTask.onProgress = ({ loaded, total }) => {
+      if (activePdfReader === readerState && readerState.loading && total > 0) {
+        document.getElementById("pdfReaderStatus").textContent = "جارٍ تحميل المحاضرة… " + Math.min(100, Math.round(loaded / total * 100)) + "%";
+      }
+    };
+    return loadingTask.promise;
+  };
+  const deadline = new Promise((_, reject) => {
+    timeout = setTimeout(() => {
+      if (loadingTask) void Promise.resolve(loadingTask.destroy()).catch(() => {});
+      reject(new Error("انتهت مهلة تحميل المحاضرة. أغلق القارئ وأعد الفتح."));
+    }, 45000);
+  });
+  Promise.race([loadPdf(), deadline]).then(async pdf => {
+    clearTimeout(timeout);
     if (activePdfReader !== readerState) {
       try { pdf.destroy(); } catch (error) {}
       return;
@@ -3362,7 +3410,7 @@ function openLectureReader(lecture, source, initialPage) {
     if (medStepStudyPreview) {
       document.getElementById("pdfReaderStatus").textContent = "تم تحميل الملف من هذا الجهاز.";
       togglePdfReaderNotes(true);
-      renderPdfReaderPage();
+      await renderPdfReaderPage();
       return;
     }
     document.getElementById("pdfReaderStatus").textContent = "جارٍ تهيئة محرك العرض التجريبي…";
@@ -3391,10 +3439,13 @@ function openLectureReader(lecture, source, initialPage) {
       document.getElementById("pdfReaderStatus").textContent = "تعذّر تشغيل المحرك التجريبي؛ يعمل العارض الاحتياطي حالياً";
     }
 
-    if (activePdfReader === readerState) renderPdfReaderPage();
+    if (activePdfReader === readerState) await renderPdfReaderPage();
   }).catch(error => {
+    clearTimeout(timeout);
+    if (activePdfReader !== readerState) return;
+    readerState.loading = false;
     console.error("MedStep PDF reader error:", error);
-    document.getElementById("pdfReaderStatus").textContent = "تعذّر عرض الملف. تأكد أنه ملف PDF صالح، ثم أعد رفعه إذا استمرت المشكلة.";
+    document.getElementById("pdfReaderStatus").textContent = "تعذّر عرض المحاضرة: " + (error?.message || "أعد فتح الملف.");
   });
 }
 // Rebuild PDF.js visual-order Arabic glyphs into logical text lines while
@@ -3500,6 +3551,14 @@ function rebuildPdfReaderTextContent(textContent) {
 async function renderPdfReaderPage() {
   if (!activePdfReader?.pdf) return;
   const state = activePdfReader;
+  const revision = (state.renderRevision || 0) + 1;
+  state.renderRevision = revision;
+  if (state.pageRenderTask) {
+    const previous = state.pageRenderTask;
+    previous.cancel();
+    await previous.promise.catch(() => {});
+    if (activePdfReader !== state || state.renderRevision !== revision) return;
+  }
   const pageNumber = Math.max(1, Math.min(state.page, state.pdf.numPages));
   state.page = pageNumber;
   const pageInput = document.getElementById("pdfReaderPage");
@@ -3547,7 +3606,7 @@ async function renderPdfReaderPage() {
     }
   } else {
     const page = await state.pdf.getPage(pageNumber);
-    if (!activePdfReader || activePdfReader !== state) return;
+    if (!activePdfReader || activePdfReader !== state || state.renderRevision !== revision) return;
     const viewport = page.getViewport({ scale: state.scale });
     cssWidth = Math.floor(viewport.width);
     cssHeight = Math.floor(viewport.height);
@@ -3556,13 +3615,21 @@ async function renderPdfReaderPage() {
     canvas.style.width = cssWidth + "px";
     canvas.style.height = cssHeight + "px";
     canvas.hidden = false;
-    await page.render({
+    const task = page.render({
       canvasContext: context, viewport,
       transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null
-    }).promise;
+    });
+    state.pageRenderTask = task;
+    try { await task.promise; }
+    catch (error) {
+      if (activePdfReader === state && state.renderRevision === revision && error?.name !== "RenderingCancelledException") {
+        document.getElementById("pdfReaderStatus").textContent = "تعذّر عرض الصفحة. جرّب إعادة فتح المحاضرة.";
+      }
+      return;
+    } finally { if (state.pageRenderTask === task) state.pageRenderTask = null; }
   }
 
-  if (!activePdfReader || activePdfReader !== state) return;
+  if (!activePdfReader || activePdfReader !== state || state.renderRevision !== revision) return;
   const wrap = document.querySelector(".pdf-reader-page-wrap");
   const annotationCanvas = document.getElementById("pdfReaderAnnotationCanvas");
   const textBoxes = document.getElementById("pdfReaderTextBoxes");
@@ -4067,11 +4134,11 @@ function closeLectureReader() {
   if (activePdfReader?.pdfiumDocument) {
     try { activePdfReader.pdfiumDocument.destroy(); } catch (error) {}
   }
-  if (medStepStudyPreview && activePdfReader) {
-    const source = sessionLectureUrls.get(activePdfReader.lectureId);
-    if (source) URL.revokeObjectURL(source);
-    sessionLectureUrls.delete(activePdfReader.lectureId);
+  if (!activePdfReader?.pdf && activePdfReader?.loadingTask) {
+    void Promise.resolve(activePdfReader.loadingTask.destroy()).catch(() => {});
   }
+  // Keep the session URL valid for concurrent indexing and subsequent opens.
+  // It is revoked on deletion or account sign-out instead.
   activePdfReader = null;
 }
 function updatePdfReaderBookmarkButton() {
@@ -4593,8 +4660,9 @@ function renderLectureDetails() {
       '<section class="lecture-details-hero lecture-details-hero-compact"><div class="lecture-details-title"><h3>' + escapeHTML(lecture.name) +
       '</h3><p>' + (lecture.hasPrivatePdf ? "محفوظة في حسابك" : lecturePdfSyncLabel(lecture.pdfSync) ||
         "اختر ملف PDF الخاص بهذه المحاضرة لعرض ملاحظاتها على الصفحات.") + '</p></div>' +
-      (lecture.hasPrivatePdf || lecture.pdfSync ? '<button type="button" class="btn btn-primary" id="studyPreviewOpenSyncedPdf">فتح ملف المحاضرة</button>' : "") +
-      '<button type="button" class="btn btn-ghost" id="studyPreviewChoosePdf">اختيار ملف PDF</button>' +
+      (lecture.deletingPdf ? '<p role="status">الحذف لم يكتمل. ارجع إلى المحاضرات وأعد محاولة الحذف.</p>' :
+      lecture.hasPrivatePdf || lecture.pdfSync ? '<button type="button" class="btn btn-primary" id="studyPreviewOpenSyncedPdf">فتح ملف المحاضرة</button>' : "") +
+      '<button type="button" class="btn btn-ghost" id="studyPreviewChoosePdf"' + (lecture.deletingPdf ? " disabled" : "") + '>اختيار ملف PDF</button>' +
       '<input type="file" id="studyPreviewPdf" accept=".pdf,application/pdf" hidden></section>' +
       '<section class="lecture-details-section"><h4>تقدّم المحاضرة</h4><div class="student-lecture-progress" id="studentLectureProgress">' +
       '<label><input type="checkbox" value="read">قراءة المحاضرة</label><label><input type="checkbox" value="summary">مراجعة الملخص</label>' +
@@ -4617,17 +4685,7 @@ function renderLectureDetails() {
     });
     const input = document.getElementById("studyPreviewPdf");
     document.getElementById("studyPreviewChoosePdf").onclick = () => input.click();
-    document.getElementById("studyPreviewOpenSyncedPdf")?.addEventListener("click", async event => {
-      const button = event.currentTarget;
-      button.disabled = true;
-      try {
-        const source = await getLectureSourceUrl(lecture);
-        if (!source) throw new Error("ملف المحاضرة غير متاح في حسابك.");
-        if (medStepStudyPreview.active && activeLectureDetailsId === String(lecture.id)) openLectureReader(lecture, source);
-      } catch (error) {
-        if (medStepStudyPreview.active) await medStepAlert(error.message || "تعذّر فتح الملف.");
-      } finally { button.disabled = false; }
-    });
+    document.getElementById("studyPreviewOpenSyncedPdf")?.addEventListener("click", () => void openLecture(lecture.id));
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;
@@ -7967,13 +8025,15 @@ function renderLectures() {
             <span class="lecture-folder-name" title="${escapeAttr(lec.name)}">${escapeHTML(lec.name)}</span>
             ${medStepStudyPreview ? "" : `<span class="lecture-folder-meta">${escapeHTML(lec.sizeKB)} KB</span>`}
             ${lec.pdfSync ? `<small class="lecture-preparation" role="status">${lecturePdfSyncLabel(lec.pdfSync)}</small>` : ""}
-            ${lec.pdfSync === "blocked" ? `<button type="button" class="btn-small-ghost" onclick="retryLecturePdfSync(event, &quot;${escapeAttr(lec.id)}&quot;)">إعادة المزامنة</button>` : ""}
+            ${lectureDeleteRequests.has(String(lec.id)) ? '<small role="status">جارٍ حذف المحاضرة…</small>' :
+              lec.deletingPdf ? '<small role="status">الحذف لم يكتمل · أعد محاولة الحذف من الخيارات</small>' : ""}
+            ${lec.pdfSync === "blocked" && !lec.deletingPdf ? `<button type="button" class="btn-small-ghost" onclick="retryLecturePdfSync(event, &quot;${escapeAttr(lec.id)}&quot;)">إعادة المزامنة</button>` : ""}
             ${(!medStepStudyPreview || medStepStudyPreview.savePdf) && isLecturePdf(lec) ? renderLecturePreparation(lec.id) : ""}
             <button type="button" class="lecture-folder-menu-trigger" aria-label="خيارات ${escapeAttr(lec.name)}" aria-haspopup="true" aria-expanded="false" title="خيارات المحاضرة">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="19" r="1.6" fill="currentColor"/></svg>
             </button>
             <div class="lecture-folder-context" role="group" aria-label="خيارات المحاضرة">
-              <button type="button" class="lecture-folder-delete" data-lecture-id="${escapeAttr(lec.id)}">
+              <button type="button" class="lecture-folder-delete" data-lecture-id="${escapeAttr(lec.id)}" ${lectureDeleteRequests.has(String(lec.id)) ? "disabled" : ""}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>
                 <span>حذف المحاضرة</span>
               </button>
@@ -8060,29 +8120,57 @@ function confirmDeleteLecture() {
 }
 
 async function deleteLecture(id) {
-  const lecture = lectures.find(item => String(item.id) === String(id));
-  if (!lecture) return;
+  id = String(id);
+  const lecture = lectures.find(item => String(item.id) === id);
+  if (!lecture || lectureDeleteRequests.has(id)) return;
   const accepted = await medStepConfirm(
-    "هل تريد حذف «" + (lecture.name || "هذه المحاضرة") + "» من المكتبة؟ لا يمكن التراجع عن هذا الإجراء.",
+    "هل تريد حذف «" + (lecture.name || "هذه المحاضرة") + "» من المكتبة؟ لا يمكن التراجع عن حذف الملف. ستبقى البطاقات والاختبارات والملاحظات المرتبطة.",
     "تأكيد حذف المحاضرة"
   );
-  if (!accepted) return;
-
-  const previousLectures = [...lectures];
-  lectures = lectures.filter(item => String(item.id) !== String(id));
-  if (!saveLecturesToStorage()) {
-    lectures = previousLectures;
+  if (!accepted || lectureDeleteRequests.has(id)) return;
+  const scope = lectureSourceSession();
+  lectureDeleteRequests.add(id);
+  closeLectureDeleteMenus();
+  if (medStepStudyPreview) {
+    try {
+      if (!medStepStudyPreview.deleteLecture) throw new Error("الحذف من الحساب غير متاح في هذه النسخة.");
+      // Cancel background requests immediately, but don't wait for the global AI queue.
+      for (const jobs of [medStepAIOrganizationJobs, medStepAIReviewJobs, medStepAIIndexingByLecture]) jobs.get(id)?.controller?.abort();
+      for (const node of document.querySelectorAll(".lecture-folder-tile")) {
+        if (node.querySelector(".lecture-folder-delete")?.dataset.lectureId === id) node.setAttribute("aria-busy", "true");
+      }
+      setLecturePreparation(id, "processing", "جارٍ حذف المحاضرة…");
+      await medStepStudyPreview.deleteLecture(id);
+      if (scope !== lectureSourceSession()) return;
+      if (activeLectureDetailsId === id) closeLectureDetails();
+      if (activePdfReader?.lectureId === id) closeLectureReader();
+      void deletePreparedLecture(id).catch(error => console.warn("Lecture source cleanup failed:", error));
+    } catch (error) {
+      if (scope === lectureSourceSession()) {
+        lecturePreparation.delete(id);
+        refreshLecturePreparationIndicator();
+        renderLectures();
+        void medStepAlert(error?.message || "تعذّر حذف المحاضرة من الحساب. أعد المحاولة.");
+      }
+    } finally {
+      lectureDeleteRequests.delete(id);
+      if (scope === lectureSourceSession()) renderLectures();
+    }
     return;
   }
-
-  const fileUrl = sessionLectureUrls.get(String(id));
-  if (fileUrl) {
-    URL.revokeObjectURL(fileUrl);
-    sessionLectureUrls.delete(String(id));
+  const previousLectures = [...lectures];
+  lectures = lectures.filter(item => String(item.id) !== id);
+  if (!saveLecturesToStorage()) {
+    lectures = previousLectures;
+    lectureDeleteRequests.delete(id);
+    return;
   }
-  if (activeLectureDetailsId === String(id)) closeLectureDetails();
+  const fileUrl = sessionLectureUrls.get(id);
+  if (fileUrl) { URL.revokeObjectURL(fileUrl); sessionLectureUrls.delete(id); }
+  if (activeLectureDetailsId === id) closeLectureDetails();
+  if (activePdfReader?.lectureId === id) closeLectureReader();
+  lectureDeleteRequests.delete(id);
   void deletePreparedLecture(id).catch(error => console.warn("Lecture source cleanup failed:", error));
-  closeLectureDeleteMenus();
   renderLectures();
   void renderLectureStorageInfo();
 }
@@ -9910,6 +9998,7 @@ if (medStepStudyPreview) {
     lectures = medStepStudyPreview.lectures;
     const currentLecture = lectures.find(lecture => String(lecture.id) === activeLectureDetailsId);
     if (lastLecture && currentLecture && (lastLecture.pdfSync !== currentLecture.pdfSync ||
+        lastLecture.deletingPdf !== currentLecture.deletingPdf ||
         lastLecture.hasPrivatePdf !== currentLecture.hasPrivatePdf)) renderLectureDetails();
     manualQuizzes = medStepStudyPreview.quizzes;
     refreshStudySubjectLists();
@@ -9928,7 +10017,7 @@ if (medStepStudyPreview) {
     if (medStepStudyPreview.active) {
       if (activeLectureDetailsId && !lectures.some(lecture => lecture.id === activeLectureDetailsId)) closeLectureDetails();
       updateAccountLectureSteps();
-      if (activePdfReader && !lectures.some(lecture => lecture.id === activePdfReader.lectureId)) closeLectureReader();
+      if (activePdfReader && !lectures.some(lecture => lecture.id === activePdfReader.lectureId && !lecture.deletingPdf)) closeLectureReader();
       updatePdfReaderNotesList();
       void restoreLecturePreparation();
     } else {
@@ -9949,6 +10038,8 @@ if (medStepStudyPreview) {
       }
       closeLectureDetails();
       closeLectureReader();
+      lectureOpenRequests.clear();
+      lectureSourceRequests.clear();
       for (const source of sessionLectureUrls.values()) URL.revokeObjectURL(source);
       sessionLectureUrls.clear();
       document.getElementById("pdfReaderSavedItems")?.replaceChildren();

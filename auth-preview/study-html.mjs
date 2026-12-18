@@ -149,7 +149,7 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
       '<section id="studentQuizResults" hidden aria-labelledby="studentQuizResultsTitle"><h2 id="studentQuizResultsTitle">نتائج اختباراتي</h2>' +
       '<div id="studentQuizResultRows" class="quiz-landing-list"></div></section>') : withLibrary;
   const studyHtml = homeBody.replace('<!-- student-account-header -->', accountMenu ? profileButton : previewProfileLink)
-    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=account-sync-2"></script>' : '') + '</head>');
+    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=20261218-lecture-controls55"></script>' : '') + '</head>');
   const studentStudyHtml = withLibrary
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
     .replace('<div id="smartPlansList"', '<p id="studentPlanSyncStatus" role="status"></p><div id="smartPlansList"')

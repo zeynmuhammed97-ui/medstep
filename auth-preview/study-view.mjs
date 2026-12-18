@@ -33,6 +33,7 @@ function projectStudy(lectureRecords, cards, notes, quizzes, results, planRecord
   const lectureSteps = Object.create(null);
   const plans = [];
   let subjectCatalog = [];
+  const deleted = new Set();
   function lecture(id, name, subject) {
     if (!lectures.has(id)) lectures.set(id, { id, name: "محاضرة " + id, subject: "", type: "application/pdf" });
     const entry = lectures.get(id);
@@ -98,10 +99,17 @@ function projectStudy(lectureRecords, cards, notes, quizzes, results, planRecord
     const data = snapshot.data();
     if (isLectureId(snapshot.id) && typeof data.name === "string" && data.name.trim()) {
       lecture(snapshot.id, data.name, data.subject);
-      lectures.get(snapshot.id).hasPrivatePdf = privatePdfEnabled && data.hasPrivatePdf === true;
+      const entry = lectures.get(snapshot.id);
+      if (data.deleted === true && data.deletingPdf !== true) {
+        deleted.add(snapshot.id);
+        lectures.delete(snapshot.id);
+      } else {
+        entry.hasPrivatePdf = privatePdfEnabled && data.hasPrivatePdf === true;
+        if (data.deletingPdf === true) entry.deletingPdf = true;
+      }
     }
   }
-  return { cards: accountCards, notes: readerData, lectures: [...lectures.values()], quizzes, results, plans, lectureSteps, subjectCatalog };
+  return { cards: accountCards, notes: readerData, lectures: [...lectures.values()], quizzes, results, plans, lectureSteps, subjectCatalog, deleted };
 }
 
 function loadScript(url) {
@@ -261,12 +269,25 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
 
     model.getPdf = id => {
       requireSession();
+      if (!model.lectures.some(item => item.id === id && !item.deletingPdf)) throw new Error("ملف المحاضرة غير متاح.");
       return pdfQueue.file(id) ?? studentFile(auth, user, id, fileSession.signal);
     };
-    async function syncPdf({ id, name, subject }, file, signal) {
+    // A deletion marker prevents stale upload queues or linked study records
+    // from recreating a removed lecture on another device.
+    function requireWritableLecture(snapshot, restoreToken) {
+      if (snapshot.get("deletingPdf") === true ||
+          (snapshot.get("deleted") === true && (!restoreToken || restoreToken !== snapshot.get("deletionToken")))) {
+        const error = new Error("حُذفت المحاضرة من الحساب. اختر الملف مجددًا إن أردت استعادته.");
+        error.retryable = false;
+        throw error;
+      }
+    }
+    async function syncPdf({ id, name, subject, restoreToken }, file, signal) {
       requireSession();
       const ref = doc(db, "students", user.uid, "lectures", id);
-      await studentFile(auth, user, id, signal, file);
+      await cloudTransaction(async transaction => requireWritableLecture(await transaction.get(ref), restoreToken));
+      signal.throwIfAborted();
+      await studentFile(auth, user, id, signal, file, "PUT", restoreToken);
       signal.throwIfAborted();
       await cloudTransaction(async transaction => {
         signal.throwIfAborted();
@@ -274,8 +295,11 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
         const snapshot = await transaction.get(ref);
         signal.throwIfAborted();
         requireSession();
+        requireWritableLecture(snapshot, restoreToken);
         if (snapshot.exists()) {
-          if (snapshot.get("hasPrivatePdf") !== true) transaction.update(ref, { hasPrivatePdf: true, pdfSyncedAt: serverTimestamp() });
+          if (snapshot.get("hasPrivatePdf") !== true || snapshot.get("deleted") === true) transaction.update(ref, {
+            name, subject, hasPrivatePdf: true, deleted: false, deletingPdf: false, pdfSyncedAt: serverTimestamp()
+          });
         } else {
           transaction.set(ref, { name, subject, hasPrivatePdf: true, createdAt: serverTimestamp() });
         }
@@ -285,6 +309,9 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     model.savePdf = async (lecture, file, bytes) => {
       requireSession();
       if (!validLibraryPdf(bytes)) throw new Error("اختر ملف PDF صالحًا.");
+      const existing = snapshots.get("lectures")?.find(item => item.id === lecture.id);
+      if (existing?.get("deletingPdf") === true) throw new Error("أكمل حذف المحاضرة قبل إعادة رفعها.");
+      if (existing?.get("deleted") === true) lecture = { ...lecture, restoreToken: existing.get("deletionToken") };
       try {
         await pdfQueue.add(lecture, file);
       } catch {
@@ -292,6 +319,38 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
       }
     };
     model.retryPdf = id => pdfQueue.retry(id);
+    const deleting = new Set();
+    model.deleteLecture = async id => {
+      requireSession();
+      if (!isLectureId(id)) throw new Error("المحاضرة غير متاحة.");
+      if (deleting.has(id)) return;
+      const lecture = model.lectures.find(item => item.id === id);
+      if (!lecture) return;
+      if (!navigator.onLine) throw new Error("اتصل بالإنترنت لحذف المحاضرة من الحساب.");
+      requireCloudSession(cloudSession?.signal);
+      deleting.add(id);
+      const ref = doc(db, "students", user.uid, "lectures", id);
+      try {
+        // First persist a retryable deletion state. Never permanently hide the
+        // entry until both the queued copy and cloud PDF have been removed.
+        const token = await cloudTransaction(async transaction => {
+          const snapshot = await transaction.get(ref);
+          const deletionToken = snapshot.get("deletingPdf") === true && snapshot.get("deletionToken")
+            ? snapshot.get("deletionToken") : crypto.randomUUID();
+          transaction.set(ref, { name: lecture.name, subject: lecture.subject || "", deletingPdf: true, deletionToken }, { merge: true });
+          return deletionToken;
+        });
+        requireSession();
+        await pdfQueue.remove(id);
+        await studentFile(auth, user, id, fileSession.signal, undefined, "DELETE", token);
+        requireSession();
+        await cloudTransaction(async transaction => {
+          const snapshot = await transaction.get(ref);
+          if (snapshot.get("deletionToken") !== token) throw new Error("تغيّرت المحاضرة على جهاز آخر.");
+          transaction.update(ref, { deleted: true, deletingPdf: false, hasPrivatePdf: false, deletedAt: serverTimestamp() });
+        });
+      } finally { deleting.delete(id); }
+    };
   }
 
   model.changeSubject = action => {
@@ -421,7 +480,8 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     const quizzes = readAssessments("quizzes", rows("quizzes"));
     const results = readAssessments("results", rows("results"));
     const data = projectStudy(rows("lectures"), rows("cards"), rows("notes"), quizzes, results, rows("studyPlans"));
-    if (pdfQueue) data.lectures = pdfQueue.project(data.lectures);
+    if (pdfQueue) data.lectures = pdfQueue.project(data.lectures, data.deleted);
+    delete data.deleted;
     Object.assign(model, data, { active: true });
     announce();
     if (embedded) {

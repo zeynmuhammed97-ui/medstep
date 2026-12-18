@@ -29,11 +29,11 @@ export async function routeStudentFile(request, env, remote = fetch) {
   let phase = "account_verification";
   try {
     requestLectureId(request);
-    if (!["GET", "PUT"].includes(request.method)) throw new RequestError(405, "طريقة الطلب غير مدعومة.");
+    if (!["GET", "PUT", "DELETE"].includes(request.method)) throw new RequestError(405, "طريقة الطلب غير مدعومة.");
     const uid = await verifyStudent(request, env, remote);
     phase = "file_storage";
     const headers = new Headers();
-    for (const field of ["Content-Type", "Content-Length"]) {
+    for (const field of ["Content-Type", "Content-Length", "X-MedStep-PDF-Operation"]) {
       if (request.headers.has(field)) headers.set(field, request.headers.get(field));
     }
     const object = env.MEDSTEP_LIBRARY.getByName("student-pdfs:" + uid);
@@ -52,6 +52,12 @@ export async function studentFileOperation(request, storage, readBody) {
     ) STRICT;
     CREATE TABLE IF NOT EXISTS student_pdf_parts (
       id TEXT NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (id, part)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS student_pdf_deletions (
+      id TEXT PRIMARY KEY, token TEXT NOT NULL, deleted INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS student_pdf_delete_history (
+      id TEXT NOT NULL, token TEXT NOT NULL, PRIMARY KEY (id, token)
     ) STRICT;`);
     const row = () => sql.exec("SELECT bytes, digest FROM student_pdfs WHERE id = ?", id).toArray()[0];
     if (request.method === "GET") {
@@ -65,12 +71,31 @@ export async function studentFileOperation(request, storage, readBody) {
         "Content-Disposition": "attachment; filename=lecture.pdf", "Content-Security-Policy": "sandbox"
       } });
     }
+    const token = request.headers.get("X-MedStep-PDF-Operation") || "";
+    if (token && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) {
+      throw new RequestError(400, "معرّف عملية الملف غير صالح.");
+    }
+    if (request.method === "DELETE") {
+      if (!token) throw new RequestError(400, "معرّف الحذف مطلوب.");
+      // Delete both the metadata and every part in the verified user's object.
+      // Repeated requests are safe, including after a lost network response.
+      storage.transactionSync(() => {
+        if (sql.exec("SELECT token FROM student_pdf_delete_history WHERE id = ? AND token = ?", id, token).toArray().length) return;
+        sql.exec("INSERT INTO student_pdf_delete_history (id, token) VALUES (?, ?)", id, token);
+        sql.exec("INSERT INTO student_pdf_deletions (id, token, deleted) VALUES (?, ?, 1) ON CONFLICT(id) DO UPDATE SET token = excluded.token, deleted = 1", id, token);
+        sql.exec("DELETE FROM student_pdf_parts WHERE id = ?", id);
+        sql.exec("DELETE FROM student_pdfs WHERE id = ?", id);
+      });
+      return Response.json({ deleted: true }, { headers: privateHeaders });
+    }
     if (request.method !== "PUT") throw new RequestError(405, "طريقة الطلب غير مدعومة.");
     const bytes = await readBody(request, "application/pdf", MAX_PDF_BYTES);
     if (!validLibraryPdf(bytes)) throw new RequestError(400, "اختر ملف PDF صالحًا.");
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     const digest = Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
     const created = storage.transactionSync(() => {
+      const marker = sql.exec("SELECT token, deleted FROM student_pdf_deletions WHERE id = ?", id).toArray()[0];
+      if (marker?.deleted && marker.token !== token) throw new RequestError(409, "حُذف الملف؛ أعد اختياره لاستعادته.");
       const existing = row();
       if (existing) {
         if (existing.digest !== digest) throw new RequestError(409, "يوجد ملف مختلف محفوظ لهذه المحاضرة.");
@@ -85,6 +110,7 @@ export async function studentFileOperation(request, storage, readBody) {
         sql.exec("INSERT INTO student_pdf_parts (id, part, data) VALUES (?, ?, ?)",
           id, offset / partSize, bytes.slice(offset, offset + partSize).buffer);
       }
+      if (marker?.deleted) sql.exec("UPDATE student_pdf_deletions SET deleted = 0 WHERE id = ?", id);
       return true;
     });
     return Response.json({ bytes: bytes.byteLength }, { status: created ? 201 : 200, headers: privateHeaders });
