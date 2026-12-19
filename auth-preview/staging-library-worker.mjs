@@ -7,6 +7,9 @@ import { routeStudentFile, studentFileOperation } from "./student-files-worker.m
 import { routeStudentTool } from "./student-tools-worker.mjs";
 import { routeStudentPreparation, studentPreparationOperation, runStudentPreparationAlarm } from "./student-preparation-worker.mjs";
 
+import { routeStudentOcr, studentOcrOperation, runStudentOcrAlarm } from "./student-ocr-worker.mjs";
+import { nextLectureWork, scheduleLectureAlarm } from "./student-lecture-alarm.mjs";
+
 async function readBody(request, type, limit) {
   verifyBodyHeaders(request.headers, type, limit);
   if (!request.body) return new Uint8Array();
@@ -44,12 +47,16 @@ export class StagingLibrary extends DurableObject {
   }
 
   async alarm() {
-    await runStudentPreparationAlarm(this.storage, this.preparationEnv);
+    const work = nextLectureWork(this.storage);
+    if (work?.due > Date.now()) { await scheduleLectureAlarm(this.storage); return; }
+    if (work?.table === "student_ocr_pages") await runStudentOcrAlarm(this.storage, this.preparationEnv);
+    else if (work) await runStudentPreparationAlarm(this.storage, this.preparationEnv);
   }
 
   async fetch(request) {
     const path = new URL(request.url).pathname;
     if (path.startsWith("/api/student/files/")) return studentFileOperation(request, this.storage, readBody);
+    if (path.startsWith("/api/student/ocr/")) return studentOcrOperation(request, this.storage, readBody);
     if (path.startsWith("/api/student/preparation/")) return studentPreparationOperation(request, this.storage, readBody);
     this.store ||= stagingLibraryStore(this.storage);
     if (path === ADMIN_API || path.startsWith(ADMIN_API + "/")) {
@@ -71,6 +78,7 @@ export default {
   fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (path.startsWith("/api/student/files/")) return routeStudentFile(request, env);
+    if (path.startsWith("/api/student/ocr/")) return routeStudentOcr(request, env);
     if (path.startsWith("/api/student/preparation/")) return routeStudentPreparation(request, env);
     if (path.startsWith("/api/student/")) {
       return routeStudentTool(request, env, (type, limit) => readBody(request, type, limit));

@@ -4,6 +4,7 @@ import { RequestError } from "./library-http.mjs";
 import { isLectureId } from "./study-plans.mjs";
 import { verifyStudent } from "./student-tools-worker.mjs";
 import { runLecturePreparation } from "./study-model-pool.mjs";
+import { scheduleLectureAlarm as schedule } from "./student-lecture-alarm.mjs";
 
 const prefix = "/api/student/preparation/";
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
@@ -81,14 +82,6 @@ function validatedUnits(input) {
   }
   return units.map(({id, originalPage, signature, text, uncertain}) => ({id, originalPage, signature, text, uncertain}));
 }
-async function schedule(storage, now = Date.now()) {
-  const next = storage.sql.exec("SELECT MIN(next_at) AS due FROM student_preparation_jobs WHERE state = 'queued'").toArray()[0]?.due;
-  if (next === null || next === undefined) return;
-  const desired = Math.max(now + 100, Number(next));
-  const alarm = await storage.getAlarm();
-  if (alarm === null || alarm > desired || (Number(next) > now && alarm !== desired)) await storage.setAlarm(desired);
-}
-
 export async function studentPreparationOperation(request, storage, readBody, now = Date.now) {
   try {
     const {id, revision} = requestInfo(request);

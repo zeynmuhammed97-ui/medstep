@@ -38,6 +38,7 @@
             <span id="medstepAILectureSubject"></span>
           </div>
           <button id="medstepAIIndexButton" class="btn btn-ghost medstep-ai-ocr-button" type="button" hidden onclick="medStepAIExtractForReview(medStepAICurrentLectureId)">استخراج PDF / OCR</button>
+          <button type="button" id="medstepAIOcrButton" class="btn btn-ghost medstep-ai-ocr-button" hidden onclick="medStepAICloudOcrOpen()">قراءة صفحات بالخادم (تجريبية)</button>
           <button type="button" id="medstepAIOrganizeButton" class="btn btn-ghost medstep-ai-ocr-button" hidden onclick="medStepAIOrganizeSelectedLecture()">تجهيز ذكي للمحاضرة</button>
           <p id="medstepAIOrganizeStatus" class="medstep-ai-index-meta medstep-ai-ocr-status" role="status" hidden></p>
           <p id="medstepAIIndexMeta" class="medstep-ai-index-meta medstep-ai-ocr-status" role="status"></p>
@@ -54,6 +55,20 @@
             <button id="medstepAIApproveReviewButton" class="btn btn-primary" type="button" onclick="medStepAIApproveReview()">اعتماد النص وفهرسته</button>
             <button id="medstepAIForceOcr" class="btn btn-ghost" type="button" onclick="medStepAIExtractForReview(medStepAICurrentLectureId, true)">إعادة قراءة المحاضرة</button>
           </div>
+        </section>
+        <section id="medstepAIOcrPanel" class="medstep-ai-review-panel" aria-labelledby="medstepAIOcrTitle" hidden>
+          <div class="medstep-ai-review-heading">
+            <div><strong id="medstepAIOcrTitle">قراءة صفحات بالخادم</strong><p id="medstepAIOcrStatus" role="status"></p></div>
+            <button class="medstep-close" type="button" onclick="medStepAIOcrPanelReset();document.getElementById('medstepAIOcrButton').focus()" aria-label="إغلاق القراءة الخلفية"></button>
+          </div>
+          <label for="medstepAIOcrPages">أرقام الصفحات المصوّرة أو الناقصة (حتى 8)</label>
+          <input id="medstepAIOcrPages" type="text" placeholder="2، 4، 6، 8" maxlength="48" autocomplete="off">
+          <div class="medstep-ai-review-actions">
+            <button id="medstepAIOcrStart" class="btn btn-primary" type="button" onclick="medStepAICloudOcrStart()">إرسال للقراءة</button>
+            <button class="btn btn-ghost" type="button" onclick="medStepAICloudOcrRefresh(medStepAIOcrView)">تحديث الحالة</button>
+          </div>
+          <label for="medstepAIOcrOutput">مسودة للمراجعة فقط؛ لا تغيّر النص المعتمد. يمكنك نسخها بعد مقارنتها بالأصل.</label>
+          <textarea id="medstepAIOcrOutput" readonly></textarea>
         </section>
         <main class="medstep-ai-chat-panel">
           <p id="medstepAIStatus" class="medstep-ai-status-accessible">اسألني عن وظيفة الصفحة الحالية وكيفية استخدام أدوات MedStep.</p>
@@ -955,7 +970,7 @@
   </dialog>
   <script src="/medstep-subjects.js"></script>
   <script src="medstep-ai-lecture-view.js?v=20261218-nuwa-cards3"></script>
-  <script src="app.js?v=20261219-background-organization61"></script>
+  <script src="app.js?v=20261219-background-ocr62"></script>
   <script src="medstep-ai-engine.js?v=20261219-ocr-resume59"></script>
   <script src="medstep-backup.js?v=study-reliability"></script>
   <script src="medstep-ai-layout-engine.js?v=20261216-caption-positions"></script>
