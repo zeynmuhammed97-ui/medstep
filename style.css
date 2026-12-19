@@ -12353,3 +12353,22 @@ details:not(.student-library-menu)[open] > summary:not(:has(.medstep-chevron))::
 #pdfReaderModal .pdf-reader-tools .pdf-reader-tool-menu{min-width:0}
 #pdfReaderModal .pdf-reader-utility-tools .pdf-tool-icon{width:34px;height:34px}
 }
+
+/* Contextual reader tools */
+#pdfReaderModal .pdf-reader-tool-menu{position:relative;min-width:0}
+#pdfReaderModal .pdf-reader-tool-popover[hidden]{display:none!important}
+#pdfReaderModal .pdf-reader-tool-popover{z-index:50;top:calc(100% + 5px);bottom:auto;max-width:calc(100vw - 24px);background:var(--panel-bg);color:var(--text-main);border:1px solid var(--panel-border);border-radius:12px;padding:9px;box-shadow:var(--shadow)}
+#pdfReaderModal .pdf-reader-ink-popover{width:190px;display:grid;gap:9px;inset-inline-start:0;inset-inline-end:auto}
+#pdfReaderModal .pdf-reader-ink-popover label{display:grid;gap:3px;font-size:.75rem}
+#pdfReaderModal .pdf-reader-ink-popover input[type=range]{width:100%;min-width:0}
+#pdfReaderModal .pdf-reader-colors{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#pdfReaderModal .pdf-reader-colors button{background:var(--swatch);width:30px;height:30px;border:1px solid var(--panel-border);border-radius:50%;padding:0}
+#pdfReaderModal .pdf-reader-colors button.is-active{outline:2px solid var(--accent-pink);outline-offset:2px}
+#pdfReaderModal .pdf-reader-shapes{display:flex;gap:5px;width:max-content}
+#pdfReaderModal .pdf-reader-more{display:grid;gap:4px;width:155px;inset-inline-end:0;inset-inline-start:auto}
+#pdfReaderModal .pdf-reader-more button,#pdfReaderModal .pdf-reader-more #pdfReaderBookmark{display:flex;align-items:center;gap:8px;width:100%;height:36px;min-width:0;font-size:.8rem;padding:6px;white-space:nowrap;justify-content:flex-start}
+#pdfReaderModal .pdf-reader-more svg{width:19px;height:19px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.7}
+#pdfReaderModal .pdf-reader-toolbar,#pdfReaderModal .pdf-reader-header{overflow:visible;position:relative}
+#pdfReaderModal .pdf-reader-header{z-index:12}
+#pdfReaderModal .pdf-reader-toolbar{z-index:11}
+@media(max-width:600px){#pdfReaderModal .pdf-reader-tools{display:flex;flex-wrap:nowrap;justify-content:center;gap:4px}#pdfReaderModal .pdf-reader-tools>.pdf-tool-icon,#pdfReaderModal .pdf-reader-tools>.pdf-reader-tool-menu{flex:0 1 36px;min-width:0}#pdfReaderModal .pdf-reader-tools>.pdf-tool-icon{width:36px}#pdfReaderModal .pdf-reader-tools .pdf-reader-ink-popover{position:fixed;top:auto;inset-inline-start:12px;inset-inline-end:auto}}
