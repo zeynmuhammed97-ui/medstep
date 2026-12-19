@@ -3563,23 +3563,13 @@ function openLectureReader(lecture, source, initialPage) {
     readerState.loading = false;
     readerState.page = Math.min(readerState.page, pdf.numPages);
     document.getElementById("pdfReaderTotal").textContent = pdf.numPages;
-    if (medStepStudyPreview) {
-      document.getElementById("pdfReaderStatus").textContent = "تم تحميل الملف من هذا الجهاز.";
-      await renderPdfReaderPage();
-      return;
-    }
-    document.getElementById("pdfReaderStatus").textContent = "تم تحميل المحاضرة.";
-    await renderPdfReaderPage();
-    return;
-    // Experimental renderer retained for future opt-in testing.
+    document.getElementById("pdfReaderStatus").textContent = "جارٍ تهيئة عرض المحاضرة…";
 
     try {
-      const [library, response] = await Promise.all([
+      const [library, bytes] = await Promise.all([
         getMedStepPdfiumLibrary(),
-        fetch(source)
+        pdf.getData()
       ]);
-      if (!response.ok) throw new Error("تعذّر تنزيل نسخة الملف لمحرك العرض التجريبي.");
-      const bytes = new Uint8Array(await response.arrayBuffer());
       const pdfiumDocument = await library.loadDocument(bytes);
       if (activePdfReader !== readerState) {
         pdfiumDocument.destroy();
@@ -3747,7 +3737,7 @@ async function renderPdfReaderPage() {
         scale: state.scale * outputScale,
         colorSpace: "RGBA"
       });
-      if (!activePdfReader || activePdfReader !== state) {
+      if (!activePdfReader || activePdfReader !== state || state.renderRevision !== revision) {
         page.close();
         return;
       }
