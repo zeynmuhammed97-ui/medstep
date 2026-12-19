@@ -3820,6 +3820,7 @@ function setupPdfReaderAnnotationTools() {
   canvas.addEventListener("pointercancel", finishPdfReaderDrawing);
   canvas.addEventListener("pointerleave", event => { if (activePdfReader?.drawing) finishPdfReaderDrawing(event); });
   document.addEventListener("pointerdown", event => {
+    document.querySelectorAll("#pdfReaderModal .pdf-reader-tool-popover").forEach(p => { if (!p.parentElement.contains(event.target)) p.hidden = true; });
     const menu = document.getElementById("pdfReaderEraserMenu");
     const settings = document.getElementById("pdfReaderSettingsMenu");
     if (menu && !event.target.closest(".pdf-reader-tool-menu")) menu.hidden = true;
@@ -3850,7 +3851,9 @@ function setupPdfReaderAnnotationTools() {
 }
 function setPdfReaderTool(mode) {
   if (!activePdfReader) return;
+  document.querySelectorAll("#pdfReaderModal .pdf-reader-tool-popover").forEach(p => p.hidden = true);
   activePdfReader.toolMode = mode;
+  document.getElementById("pdfReaderShapesButton")?.classList.toggle("is-active", ["line","rect","circle"].includes(mode));
   activePdfReader.selectedDrawingId = null;
   const canvas = document.getElementById("pdfReaderAnnotationCanvas");
   const cursors = {
@@ -3885,6 +3888,18 @@ function setPdfReaderEraserMode(mode) {
   setPdfReaderTool("eraser");
   const status = document.getElementById("pdfReaderToolStatus");
   if (status) status.textContent = mode === "stroke" ? "الأداة: ممحاة العناصر" : "الأداة: ممحاة القلم والتظليل";
+}
+function togglePdfReaderPopover(id) {
+  const menu = document.getElementById(id);
+  if (!menu) return;
+  const open = menu.hidden;
+  document.querySelectorAll("#pdfReaderModal .pdf-reader-tool-popover").forEach(p => p.hidden = true);
+  menu.hidden = !open;
+}
+function openPdfReaderInkMenu(mode) {
+  if (!activePdfReader) return;
+  if (activePdfReader.toolMode === mode) togglePdfReaderPopover("pdfReader-" + mode + "-menu");
+  else setPdfReaderTool(mode);
 }
 function togglePdfReaderSettings() {
   const menu = document.getElementById("pdfReaderSettingsMenu");
@@ -3978,15 +3993,17 @@ function startPdfReaderDrawing(event) {
     if(found){pdfReaderRecordSnapshot();updateCurrentPdfReaderRecord(record=>{record.drawings=(record.drawings||[]).filter(item=>item.id!==found.id)});drawPdfReaderAnnotations();updatePdfReaderUndoButton();persistPdfReaderAnnotations("تم حذف العنصر كاملاً.");}
     return;
   }
-  const color=document.getElementById("pdfReaderInkColor")?.value||"#d32f2f";
-  const width=Number(document.getElementById("pdfReaderInkWidth")?.value)||3;
+  const ink=document.getElementById("pdfReader-"+(mode==="highlighter"?"highlighter":"pen")+"-menu");
+  const color=ink?.querySelector("[data-ink-color]")?.value||"#d32f2f";
+  const width=Number(ink?.querySelector("[data-ink-width]")?.value)||3;
+  const alpha=Number(ink?.querySelector("[data-ink-alpha]")?.value||100)/100;
   const type=mode==="eraser"?"eraser":mode;
   pdfReaderRecordSnapshot();
   activePdfReader.drawing={
     id:generateUniqueId(),page:activePdfReader.page,type,
-    color:mode==="highlighter"?"#ffeb3b":color,
-    width:mode==="highlighter"?Math.max(8,width*4):mode==="eraser"?Math.max(10,width*4):width,
-    alpha:mode==="highlighter"?(Number(document.getElementById("pdfReaderHighlightOpacity")?.value||32)/100):1,
+    color,
+    width:mode==="eraser"?Math.max(10,width*4):width,
+    alpha:mode==="eraser"?1:alpha,
     points:[point]
   };
   canvas.setPointerCapture(event.pointerId);
@@ -4045,7 +4062,7 @@ function drawPdfReaderAnnotations() {
     if(pts.length>2){const last=pts[pts.length-1];ctx.lineTo(last.x*w,last.y*h)}
     ctx.strokeStyle=item.type==="eraser"?"#000":(item.color||"#d32f2f");ctx.lineWidth=item.width||3;ctx.lineCap="round";ctx.lineJoin="round";
     if(item.type==="eraser")ctx.globalCompositeOperation="destination-out";
-    if(item.type==="highlighter")ctx.globalAlpha=item.alpha??.32;
+    if(item.type!=="eraser")ctx.globalAlpha=item.alpha??(item.type==="highlighter"?.32:1);
     ctx.stroke();ctx.restore();
   });
   drawings.filter(item=>["line","rect","circle"].includes(item.type)).forEach(item=>{
@@ -4304,7 +4321,10 @@ function updatePdfReaderBookmarkButton() {
   if (!button || !activePdfReader) return;
   const record = getCurrentPdfReaderRecord();
   const saved = (record.bookmarks || []).includes(activePdfReader.page);
-  button.textContent = saved ? "★" : "☆";
+  const label = button.querySelector("span");
+  if (label) label.textContent = saved ? "إزالة العلامة" : "حفظ الصفحة";
+  const svg = button.querySelector("svg");
+  if (svg) svg.style.fill = saved ? "currentColor" : "none";
   button.title = saved ? "إزالة العلامة" : "حفظ الصفحة";
   button.setAttribute("aria-label", button.title);
   button.setAttribute("aria-pressed", String(saved));
