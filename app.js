@@ -4304,7 +4304,10 @@ function updatePdfReaderBookmarkButton() {
   if (!button || !activePdfReader) return;
   const record = getCurrentPdfReaderRecord();
   const saved = (record.bookmarks || []).includes(activePdfReader.page);
-  button.textContent = saved ? "★ إزالة العلامة" : "☆ حفظ الصفحة";
+  button.textContent = saved ? "★" : "☆";
+  button.title = saved ? "إزالة العلامة" : "حفظ الصفحة";
+  button.setAttribute("aria-label", button.title);
+  button.setAttribute("aria-pressed", String(saved));
 }
 function togglePdfReaderBookmark() {
   if (!activePdfReader) return;
