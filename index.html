@@ -617,9 +617,9 @@
         <section id="focusView" class="app-view medstep-focus-view" aria-labelledby="focusPageTitle">
           <div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H4V10Z"/><path d="M9 20v-6h6v6"/></svg><span>الرئيسية</span></button></div>
           <header class="focus-page-heading">
-            <div><span class="focus-eyebrow">MEDSTEP · FOCUS</span><h2 id="focusPageTitle">جلسة التركيز</h2><p>خصص وقتك وابدأ جلسة دراسة هادئة.</p></div>
+            <h2 id="focusPageTitle">جلسة التركيز</h2>
             <button type="button" class="focus-icon-button" data-focus-action="toggle-settings" aria-label="إعدادات المؤقت" title="إعدادات المؤقت"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 2h4l.6 2.4a7.8 7.8 0 0 1 1.7 1l2.3-.8 2 3.5-1.8 1.7a8 8 0 0 1 0 2l1.8 1.7-2 3.5-2.3-.8a7.8 7.8 0 0 1-1.7 1L14 20h-4l-.6-2.4a7.8 7.8 0 0 1-1.7-1l-2.3.8-2-3.5 1.8-1.7a8 8 0 0 1 0-2L3.4 8.5l2-3.5 2.3.8a7.8 7.8 0 0 1 1.7-1L10 2Z"/><circle cx="12" cy="11" r="2.5"/></svg></button>
-          </header>
+          <button type="button" class="focus-icon-button" aria-label="ملء الشاشة" onclick="if(document.fullscreenElement){document.exitFullscreen?.()}else{this.closest('.medstep-focus-view').requestFullscreen?.()}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></header><button class="focus-context-link" type="button" data-focus-action="toggle-settings">اختيار المادة والمحاضرة</button>
           <div class="focus-timer-layout">
             <section class="focus-clock-card" aria-label="مؤقت الجلسة">
               <div class="focus-clock-frame">
@@ -637,7 +637,7 @@
             <div id="focusStatusText" class="focus-status-text" role="status">جاهز لبدء جلسة جديدة</div>
             <div id="focusTransitionActions" class="focus-transition-actions" hidden></div>
           </div>
-          <section class="focus-stats-grid" aria-label="إحصائيات التركيز">
+          <section class="focus-goals"><h3>أهداف الجلسة</h3><div id="focusGoalList"></div><form onsubmit="event.preventDefault();const f=this.elements.goal;if(!f.value.trim())return;const l=document.getElementById('focusGoalList');const row=document.createElement('label');const c=document.createElement('input');c.type='checkbox';row.append(c,document.createTextNode(f.value.trim()));l.append(row);f.value='';"><input name="goal" maxlength="120" placeholder="أضف هدفاً للجلسة" aria-label="هدف الجلسة"><button type="submit" aria-label="إضافة هدف">+</button></form></section><section class="focus-stats-grid" aria-label="إحصائيات التركيز">
             <div class="focus-stat"><strong id="focusTodayTime">00:00</strong><span>وقت التركيز اليوم</span></div>
             <div class="focus-stat"><strong id="focusTodaySessions">0</strong><span>جلسات مكتملة اليوم</span></div>
           </section>
