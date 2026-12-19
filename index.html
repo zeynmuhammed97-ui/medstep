@@ -13,6 +13,15 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" />
   <link rel="stylesheet" href="style.css?v=20261217-nuwa-summary2" />
   <link rel="stylesheet" href="/medstep-nuwa-map.css?v=20261215-maps" />
+  <style>
+    #medstepAIDialog #medstepAIPreparationProgress {
+      grid-column: 1 / -1; flex: 1 0 100%; min-width: 0; max-width: 100%;
+      margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #medstepAIDialog #medstepAIPreparationProgress[hidden],
+    #medstepAIDialog #medstepAIPreparationStatusSources { display: none !important; }
+    #medstepAIDialog #medstepAIStatus:empty { display: none; }
+  </style>
   <script src="pwa.js" defer></script>
 </head>
 <body>
@@ -38,9 +47,13 @@
             <span id="medstepAILectureSubject"></span>
           </div>
           <button id="medstepAIIndexButton" class="btn btn-primary medstep-ai-ocr-button" type="button" hidden onclick="medStepAIUnifiedPrepareLecture()">تجهيز المحاضرة</button>
-          <p id="medstepAIOrganizeStatus" class="medstep-ai-index-meta medstep-ai-ocr-status" role="status" hidden></p>
-          <p id="medstepAIIndexMeta" class="medstep-ai-index-meta medstep-ai-ocr-status" role="status"></p>
-          <p id="medstepAIAutoIndexStatus" class="medstep-ai-index-meta" aria-live="polite" hidden></p>
+          <p id="medstepAIPreparationProgress" class="medstep-ai-index-meta" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+          <div id="medstepAIPreparationStatusSources" hidden aria-hidden="true">
+            <p id="medstepAIOrganizeStatus" hidden></p>
+            <p id="medstepAIIndexMeta"></p>
+            <p id="medstepAIAutoIndexStatus" hidden></p>
+            <p id="medstepAIUnifiedStatus"></p>
+          </div>
         </section>
         <section id="medstepAIReviewPanel" class="medstep-ai-review-panel" aria-labelledby="medstepAIReviewTitle" hidden>
           <div class="medstep-ai-review-heading">
@@ -56,11 +69,12 @@
         </section>
         <section id="medstepAIOcrPanel" class="medstep-ai-review-panel" aria-labelledby="medstepAIOcrTitle" hidden>
           <div class="medstep-ai-review-heading">
-            <div><strong id="medstepAIOcrTitle">تجهيز المحاضرة</strong><p id="medstepAIUnifiedStatus" role="status"></p><p id="medstepAIOcrStatus" role="status"></p></div>
+            <strong id="medstepAIOcrTitle">تجهيز المحاضرة</strong>
             <button class="medstep-close" type="button" onclick="medStepAIOcrPanelReset();document.getElementById('medstepAIIndexButton').focus()" aria-label="إغلاق القراءة الخلفية"></button>
           </div>
           <details>
           <summary>خيارات المراجعة والقراءة اليدوية</summary>
+          <p id="medstepAIOcrStatus"></p><p id="medstepAIVisualStatus"></p>
           <label for="medstepAIOcrPages">أرقام الصفحات المصوّرة أو الناقصة (حتى 8)</label>
           <input id="medstepAIOcrPages" type="text" placeholder="2، 4، 6، 8" maxlength="48" autocomplete="off">
           <div class="medstep-ai-review-actions">
@@ -73,7 +87,7 @@
           <label for="medstepAIOcrOutput">مسودة للمراجعة فقط؛ لا تغيّر النص المعتمد. يمكنك نسخها بعد مقارنتها بالأصل.</label>
           <textarea id="medstepAIOcrOutput" readonly></textarea>
           </details>
-          <strong>الصور التعليمية الأصلية</strong><p id="medstepAIVisualStatus" role="status"></p><div id="medstepAIVisualDrafts"></div>
+          <strong>الصور التعليمية الأصلية</strong><div id="medstepAIVisualDrafts"></div>
         </section>
         <main class="medstep-ai-chat-panel">
           <p id="medstepAIStatus" class="medstep-ai-status-accessible">اسألني عن وظيفة الصفحة الحالية وكيفية استخدام أدوات MedStep.</p>
@@ -975,7 +989,7 @@
   </dialog>
   <script src="/medstep-subjects.js"></script>
   <script src="medstep-ai-lecture-view.js?v=20261218-nuwa-cards3"></script>
-  <script src="app.js?v=20261219-unified-preparation64"></script>
+  <script src="app.js?v=20261219-preparation-progress65"></script>
   <script src="medstep-ai-engine.js?v=20261219-ocr-resume59"></script>
   <script src="medstep-backup.js?v=study-reliability"></script>
   <script src="medstep-ai-layout-engine.js?v=20261216-caption-positions"></script>
