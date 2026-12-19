@@ -45,6 +45,7 @@ const publicFiles = [
   "assets/Gemini_Generated_Image_lsyfgglsyfgglsyf.png",
   "assets/doctor-layers-preview.jpeg",
   "assets/doctor-peeking.png",
+  "assets/focus.webp.png",
   "assets/medstep-ai-avatar.svg",
   "assets/medstep-ai-avatar.webp",
   "assets/medstep-nuwa-thinking.webp",
