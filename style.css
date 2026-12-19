@@ -10958,7 +10958,7 @@ body:not(.light-mode)[data-palette] .main-navigation .main-nav-btn {
     text-decoration: none;
   }
   body:not(.main-nav-open, .student-study) .main-navigation #mainNavigationMore { display: flex !important; }
-  body:not(.main-nav-open) .main-navigation .main-nav-btn:is([data-view="focus"], [data-view="planner"], [data-view="translator"]) {
+  body:not(.main-nav-open) .main-navigation .main-nav-btn:is([data-view="stats"], [data-view="planner"], [data-view="translator"]) {
     display: none !important;
   }
   body.main-nav-open:not(.student-study) .workspace-layout > .main-navigation-backdrop {
@@ -10971,7 +10971,7 @@ body:not(.light-mode)[data-palette] .main-navigation .main-nav-btn {
     max-height: 65dvh;
     overflow-y: auto !important;
   }
-  body.main-nav-open .main-navigation .main-nav-btn:is([data-view="home"], [data-view="stats"], [data-view="lectures"], [data-view="cards"], [data-view="quizzes"], #mainNavigationMore) {
+  body.main-nav-open .main-navigation .main-nav-btn:is([data-view="home"], [data-view="focus"], [data-view="lectures"], [data-view="cards"], [data-view="quizzes"], #mainNavigationMore) {
     display: none !important;
   }
   body.main-nav-open .main-navigation .mobile-library-link { display: flex !important; }
