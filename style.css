@@ -12313,3 +12313,21 @@ details:not(.student-library-menu)[open] > summary:not(:has(.medstep-chevron))::
   background: var(--medstep-action-fill, var(--accent-purple)) !important;
   color: var(--medstep-action-ink, #102544) !important;
 }
+
+/* Account lecture details and compact mobile reader */
+#lectureDetailsPanel .lecture-details-hero:has(#studyPreviewChoosePdf){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center}
+#lectureDetailsPanel .lecture-details-hero:has(#studyPreviewChoosePdf) .lecture-details-title{grid-column:1/-1;min-width:0;width:100%;text-align:start}
+#lectureDetailsPanel .lecture-details-title h3{overflow-wrap:anywhere;word-break:normal;line-height:1.5}
+#studyPreviewOpenSyncedPdf,#studyPreviewChoosePdf{width:100%;min-width:0;white-space:normal;line-height:1.4;min-height:44px;font-size:.85rem;padding:9px}
+#studentLectureProgress{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#studentLectureProgress label{display:flex;align-items:center;gap:8px;min-width:0;font-size:.85rem;line-height:1.5}
+#studentLectureProgress input{flex:0 0 auto;width:18px;height:18px;margin:0}
+@media(max-width:600px){
+#pdfReaderModal .pdf-reader-tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;width:100%}
+#pdfReaderModal .pdf-reader-tools .pdf-tool-icon{width:100%;min-width:0;height:36px;padding:5px}
+#pdfReaderModal .pdf-reader-utility-tools{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center;width:100%}
+#pdfReaderModal .pdf-reader-utility-tools .pdf-tool-icon{width:36px;height:36px;min-width:0}
+#pdfReaderModal .pdf-reader-toolbar{gap:6px;padding:7px}
+#pdfReaderModal .pdf-reader-heading{min-width:0;overflow-wrap:anywhere}
+#pdfReaderModal .pdf-reader-document-area{padding:6px}
+}
