@@ -24,7 +24,23 @@
   </style>
   <script src="pwa.js" defer></script>
 </head>
-<body>
+<body data-palette="vibrant">
+<script>
+  // Apply the saved appearance before any visible application markup is parsed.
+  (function () {
+    var theme = "dark", palette = "vibrant";
+    try {
+      theme = localStorage.getItem("medstep_theme") === "light" ? "light" : "dark";
+      var saved = localStorage.getItem("medstep_palette");
+      if (saved === "professional") saved = "vibrant";
+      if (saved === "elegant") saved = "violet";
+      if (["violet", "vibrant", "bold"].indexOf(saved) !== -1) palette = saved;
+    } catch (e) {}
+    document.body.classList.toggle("light-mode", theme === "light");
+    document.body.dataset.palette = palette;
+    document.documentElement.style.colorScheme = theme;
+  })();
+</script>
 <div id="medstepAIModal" class="medstep-ai-modal" aria-hidden="true" onclick="if(event.target===this) closeMedStepAI()">
     <section id="medstepAIDialog" class="medstep-ai-dialog" role="dialog" aria-modal="true" aria-labelledby="medstepAITitle">
       <header class="medstep-ai-modal-header">
