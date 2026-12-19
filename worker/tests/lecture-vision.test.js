@@ -269,3 +269,18 @@ test("offline failed reading pauses instead of committing an incomplete new inde
   const result = await good.extract({checkpointAll:true});
   assert.equal(result.pages[0].text,native);
 });
+
+test("visual classifier accepts bounded educational crops only and does not alter text extraction",async()=>{
+  const classified={page:2,classification:"educational",regions:[{box:[100,120,800,720],kind:"diagram",caption:"رسم مع أسهم",observation:"ثلاثة عناصر متصلة بأسهم",relevance:"أجزاء من موضوع المحاضرة"}],limitations:[]};
+  const read=async value=>runLectureVision(JSON.stringify({page:2,image,purpose:"classify",context:"علم الأنسجة"}),{AI:{run:async()=>({response:JSON.stringify(value)})}});
+  const response=await read(classified);
+  assert.equal(response.status,200);assert.equal((await response.json()).classification,"educational");
+  for(const classification of ["irrelevant","uncertain"]) {
+    assert.equal((await read({...classified,classification})).status,502);
+    assert.equal((await read({...classified,classification,regions:[]})).status,200);
+  }
+  assert.equal((await read({...classified,regions:[{...classified.regions[0],box:[100,100,1100,800]}]})).status,502);
+  assert.equal((await read({...classified,page:3})).status,502);
+  assert.equal((await read({...classified,regions:[]})).status,502);
+  assert.equal((await runLectureVision(JSON.stringify({page:2,image,purpose:"classify",context:"x".repeat(1201)}),{})).status,400);
+});

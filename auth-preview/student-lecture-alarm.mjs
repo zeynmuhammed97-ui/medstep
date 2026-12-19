@@ -5,7 +5,7 @@ export function hasLectureTable(sql, table) {
 }
 export function nextLectureWork(storage) {
   const sql = storage.sql;
-  return ["student_preparation_jobs", "student_ocr_pages"].flatMap(table => {
+  return ["student_preparation_jobs", "student_ocr_pages", "student_ocr_visuals"].flatMap(table => {
     if (!hasLectureTable(sql, table)) return [];
     const due = sql.exec("SELECT MIN(next_at) AS due FROM " + table + " WHERE state = 'queued'").toArray()[0]?.due;
     return due == null ? [] : [{table, due: Number(due)}];

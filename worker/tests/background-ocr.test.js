@@ -26,12 +26,12 @@ function setup(t) {
     async getAlarm(){return alarm;},async setAlarm(value){alarm=value;}
   };
   db.exec("CREATE TABLE student_pdfs(id TEXT PRIMARY KEY, bytes INTEGER NOT NULL,digest TEXT NOT NULL) STRICT; INSERT INTO student_pdfs VALUES ('lecture',10,'"+digest+"')");
-  const get=()=>studentOcrOperation(new Request(url),storage,readBody,()=>time);
+  const get=(target=url)=>studentOcrOperation(new Request(target),storage,readBody,()=>time);
   const post=(page,extras={},target=url)=>studentOcrOperation(new Request(target,{method:"POST",body:JSON.stringify({page,image,pdfDigest:digest,...extras})}),storage,readBody,()=>time);
   const tick=async(read,generate)=>{assert.notEqual(alarm,null);time=alarm;alarm=null;
     const work=nextLectureWork(storage);
     assert.ok(work&&work.due<=time);
-    return work.table==="student_ocr_pages"?runStudentOcrAlarm(storage,{}, {now:()=>time,read}):
+    return ["student_ocr_pages","student_ocr_visuals"].includes(work.table)?runStudentOcrAlarm(storage,{}, {now:()=>time,read,table:work.table}):
       runStudentPreparationAlarm(storage,{}, {now:()=>time,generate});
   };
   return {storage,db,get,post,tick,now:()=>time,alarm:()=>alarm};
@@ -118,4 +118,77 @@ test("client accepts Arabic page numbers, caps batch size, and rejects ambiguous
   assert.equal(JSON.stringify(ctx.medStepAICloudOcrPageNumbers("٤، 2، ۶، ٨، ٤")),"[2,4,6,8]");
   assert.throws(()=>ctx.medStepAICloudOcrPageNumbers("2-8"));
   assert.throws(()=>ctx.medStepAICloudOcrPageNumbers("1,2,3,4,5,6,7,8,9"));
+});
+
+
+test("classification has independent durable results; text and image queues coexist without re-reading text",async t=>{
+  const h=setup(t);
+  await h.post(2);
+  await h.post(2,{context:"موضوع المحاضرة"},url+"?kind=visual");
+  await h.post(8,{context:"موضوع المحاضرة"},url+"?kind=visual");
+  const calls=[];
+  const read=b=>{
+    const input=JSON.parse(b);calls.push([input.page,input.purpose||"text"]);
+    if(!input.purpose)return answer(b);
+    return Response.json({success:true,page:input.page,purpose:"classify",
+      classification:input.page===2?"educational":"irrelevant",regions:input.page===2?[{box:[100,100,900,900],kind:"image",caption:"رسم",observation:"صورة",relevance:"موضوع"}]:[],limitations:[]});
+  };
+  for(let i=0;i<3;i++)await h.tick(read);
+  assert.deepEqual(calls,[[2,"text"],[2,"classify"],[8,"classify"]]);
+  const visuals=await (await h.get(url+"?kind=visual")).json();
+  assert.equal(visuals.pdfDigest,digest);
+  assert.equal(visuals.pages[0].result.classification,"educational");
+  assert.equal(visuals.pages[1].result.regions.length,0);
+  assert.equal((await (await h.get()).json()).pages[0].result.text,"محتوى الصفحة 2");
+  assert.equal(h.db.prepare("SELECT SUM(length(image)) AS n FROM student_ocr_visuals").get().n,0);
+});
+
+test("deleting the source also erases classified visual drafts",async t=>{
+  const h=setup(t);await h.post(8,{context:"محاضرة"},url+"?kind=visual");
+  await studentFileOperation(new Request("https://staging.example/api/student/files/lecture",{method:"DELETE",headers:{"X-MedStep-PDF-Operation":"67947a72-68fe-4a1f-8e6a-79d3a5908ce1"}}),h.storage,readBody);
+  assert.equal(h.db.prepare("SELECT COUNT(*) AS n FROM student_ocr_visuals").get().n,0);
+  assert.equal((await h.get(url+"?kind=visual")).status,404);
+});
+
+test("smart plan skips good text and prior completed work, classifies image-only pages, bounds retry",()=>{
+  const app=readFileSync(new URL("../../app.js",import.meta.url),"utf8");
+  const code=app.slice(app.indexOf("function medStepAIRecoveryPlan("),app.indexOf("function medStepAIRecoveryView("));
+  const ctx={};new Script(code).runInNewContext(ctx);
+  const record={pageCount:5,pageTexts:["good","","partial","","good"],uncertainPages:[3],imageOnlyPages:[4]};
+  const jobs=[{page:2,state:"done",result:{status:"complete"}}];
+  assert.equal(JSON.stringify(ctx.medStepAIRecoveryPlan(record,jobs,[])),JSON.stringify([{page:3,kind:"text"},{page:4,kind:"visual"}]));
+  assert.equal(ctx.medStepAIRecoveryPlan({pageCount:40,pageTexts:[]},[],[]).length,8);
+});
+
+test("draft import cannot replace any existing or image-only page; imported text stays uncertain",()=>{
+  const app=readFileSync(new URL("../../app.js",import.meta.url),"utf8");
+  const code=app.slice(app.indexOf("function medStepAIApplyRecoveredDrafts("),app.indexOf("async function medStepAIReviewRecoveredDrafts("));
+  const ctx={};new Script(code).runInNewContext(ctx);
+  const pages=[{pageNumber:1,text:"original"},{pageNumber:2,text:""},{pageNumber:3,text:"",imageOnly:true}];
+  const rows=pages.map(p=>({page:p.pageNumber,state:"done",result:{status:"complete",text:"draft"}}));
+  const merged=ctx.medStepAIApplyRecoveredDrafts(pages,rows);
+  assert.equal(merged[0],pages[0]);assert.equal(merged[2],pages[2]);assert.equal(merged[1].text,"draft");assert.equal(merged[1].extractionUncertain,true);
+});
+
+test("only educational visual crops with an exact PDF digest and safe coordinates can render",()=>{
+  const app=readFileSync(new URL("../../app.js",import.meta.url),"utf8");
+  const code=app.slice(app.indexOf("function medStepAIClassifiedRegions("),app.indexOf("async function medStepAIRenderClassifiedRegions("));
+  const ctx={};new Script(code).runInNewContext(ctx);
+  const row={page:8,state:"done",pdfDigest:digest,result:{classification:"educational",regions:[{box:[100,200,800,900],caption:"صورة",observation:"وصف",kind:"image"}]}};
+  assert.equal(ctx.medStepAIClassifiedRegions([row]).length,1);
+  assert.equal(ctx.medStepAIClassifiedRegions([{...row,result:{...row.result,classification:"irrelevant"}}]).length,0);
+  assert.equal(ctx.medStepAIClassifiedRegions([{...row,result:{...row.result,classification:"uncertain"}}]).length,0);
+  assert.equal(ctx.medStepAIClassifiedRegions([{...row,pdfDigest:"wrong"}]).length,0);
+});
+
+test("smart recovery automatically classifies an image-only result using the already uploaded image after browser departure",async t=>{
+  const h=setup(t);await h.post(8,{context:"علم الأنسجة",autoClassify:true});
+  await h.tick(body=>answer(body,"image_only"));
+  const visual=await (await h.get(url+"?kind=visual")).json();
+  assert.equal(visual.pages[0].state,"queued");
+  await h.tick(body=>{
+    const input=JSON.parse(body);assert.equal(input.image,image);assert.equal(input.context,"علم الأنسجة");assert.equal(input.purpose,"classify");
+    return Response.json({success:true,page:8,purpose:"classify",classification:"uncertain",regions:[],limitations:["غير واضح"]});
+  });
+  assert.equal((await (await h.get(url+"?kind=visual")).json()).pages[0].result.classification,"uncertain");
 });

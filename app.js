@@ -3170,6 +3170,7 @@ async function medStepAIRunAutoIndexLecture(lecture, signal, vision = false, job
   });
   if (medStepAIReadingCurrent(job)) {
     readyLecturePreparation(id, result);
+    if(medStepAICloudOcrEnabled()) void medStepAICloudOcrSmart(medStepAIRecoveryView(id),false);
     if (id === medStepAICurrentLectureId) void medStepAIRefreshLectureStatus(id);
   }
   return result;
@@ -5367,6 +5368,7 @@ function medStepAISelectLecture(lectureId, sourceIds) {
 let medStepAIOcrView = null;
 let medStepAIOcrPollTimer = null;
 const medStepAIOcrUploads = new Map();
+const medStepAIOcrPlanning = new Set();
 function medStepAICloudOcrEnabled() {
   return Boolean(medStepStudyPreview?.active && document.documentElement.hasAttribute("data-student-tools") &&
     /^medstep-staging\.[a-z0-9-]+\.workers\.dev$/.test(location.hostname));
@@ -5378,6 +5380,7 @@ function medStepAIOcrPanelReset() {
   if (panel) panel.hidden = true;
   const output = document.getElementById("medstepAIOcrOutput");
   if (output) output.value = "";
+  document.getElementById("medstepAIVisualDrafts")?.replaceChildren();
 }
 function medStepAIOcrCurrent(view) {
   return view && view.scope === medStepAIReadingScope() && !lectureDeleteRequests.has(view.id) &&
@@ -5386,11 +5389,11 @@ function medStepAIOcrCurrent(view) {
 function medStepAIOcrVisible(view) {
   return medStepAIOcrCurrent(view) && medStepAIOcrView === view && medStepAICurrentLectureId === view.id;
 }
-async function medStepAICloudOcrRequest(view, body) {
+async function medStepAICloudOcrRequest(view, body, kind="text") {
   if (!medStepAIOcrCurrent(view)) throw new Error("تغيّر الحساب أو المحاضرة.");
   const token = await window.MedStepStudentAccess?.token();
   if (!token || !medStepAIOcrCurrent(view)) throw new Error("تغيّرت جلسة الدخول.");
-  const response = await fetch("/api/student/ocr/" + encodeURIComponent(view.id), {
+  const response = await fetch("/api/student/ocr/" + encodeURIComponent(view.id) + (kind==="visual"?"?kind=visual":""), {
     method: body ? "POST" : "GET", cache: "no-store",
     headers: { Authorization: "Bearer " + token, ...(body ? {"Content-Type":"application/json"} : {}) },
     ...(body ? {body:JSON.stringify(body)} : {})
@@ -5398,7 +5401,7 @@ async function medStepAICloudOcrRequest(view, body) {
   const result = await response.json().catch(() => null);
   if (!medStepAIOcrCurrent(view)) throw new Error("تغيّر الحساب أو المحاضرة.");
   if (!response.ok || !result?.success || !Array.isArray(result.pages)) throw new Error(result?.error || "تعذّر الوصول إلى القراءة الخلفية.");
-  return result.pages;
+  return kind==="visual"?result.pages.map(p=>({...p,pdfDigest:result.pdfDigest})):result.pages;
 }
 function medStepAICloudOcrRender(view, pages) {
   if (!medStepAIOcrVisible(view)) return;
@@ -5408,7 +5411,7 @@ function medStepAICloudOcrRender(view, pages) {
   const pending = pages.filter(p => p.state === "queued").length;
   const failed = pages.filter(p => p.state === "error").length;
   const upload = medStepAIOcrUploads.get(view.key);
-  status.textContent = upload ? upload.progress : !pages.length ? "حدد أرقام الصفحات المطلوب إعادة قراءتها." :
+  status.textContent = upload ? upload.progress : medStepAIOcrPlanning.has(view.key) ? "جارٍ اكتشاف الصفحات الناقصة والصور…" : !pages.length ? "حدد أرقام الصفحات المطلوب إعادة قراءتها." :
     done + " منجزة · " + pending + " قيد الانتظار · " + failed + " متوقفة" +
     (pending ? " · الصفحات المستلمة تكمل القراءة حتى بعد إغلاق الموقع." : "") +
     (pages.find(p => p.message)?.message ? " · " + pages.find(p => p.message).message : "");
@@ -5424,9 +5427,10 @@ async function medStepAICloudOcrRefresh(view) {
   if (!medStepAIOcrVisible(view)) return;
   let shouldPoll = false;
   try {
-    const pages = await medStepAICloudOcrRequest(view);
+    const [pages,visuals] = await Promise.all([medStepAICloudOcrRequest(view),medStepAICloudOcrRequest(view,null,"visual")]);
     medStepAICloudOcrRender(view,pages);
-    shouldPoll = pages.some(p=>p.state==="queued") || medStepAIOcrUploads.has(view.key);
+    medStepAICloudVisualRender(view,visuals);
+    shouldPoll = [...pages,...visuals].some(p=>p.state==="queued") || medStepAIOcrUploads.has(view.key);
   } catch(error) {
     if (medStepAIOcrVisible(view)) document.getElementById("medstepAIOcrStatus").textContent = error.message;
   }
@@ -5441,6 +5445,7 @@ function medStepAICloudOcrOpen() {
   medStepAIOcrView = view;
   const panel = document.getElementById("medstepAIOcrPanel");
   panel.hidden = false;
+  document.getElementById("medstepAIVisualStatus").textContent="جارٍ جلب حالة الصور…";
   document.getElementById("medstepAIOcrPages").value = "";
   document.getElementById("medstepAIOcrStatus").textContent = "جارٍ جلب حالة الصفحات…";
   document.getElementById("medstepAIOcrStart").disabled = medStepAIOcrUploads.has(view.key);
@@ -5454,23 +5459,25 @@ function medStepAICloudOcrPageNumbers(value) {
   if (pages.length > 8 || pages.some(p=>p<1||p>5000)) throw new Error("اختر من صفحة واحدة إلى 8 صفحات في كل مرة.");
   return pages;
 }
-async function medStepAICloudOcrStart() {
-  const view = medStepAIOcrView;
-  if (!medStepAIOcrVisible(view) || medStepAIOcrUploads.has(view.key)) return;
+async function medStepAICloudOcrStart(options={}) {
+  const view = options.view || medStepAIOcrView;
+  if (!medStepAIOcrCurrent(view) || medStepAIOcrUploads.has(view.key)) return;
   const status = document.getElementById("medstepAIOcrStatus");
-  let selected;
-  try { selected = medStepAICloudOcrPageNumbers(document.getElementById("medstepAIOcrPages").value); }
-  catch(error) {status.textContent = error.message;return;}
+  let work=options.work;
+  try { if(!work) work=medStepAICloudOcrPageNumbers(document.getElementById("medstepAIOcrPages").value).map(page=>({page,kind:options.kind||"text"})); }
+  catch(error) {if(medStepAIOcrVisible(view))status.textContent = error.message;return;}
+  const selected=work.map(x=>x.page);
   const upload = {progress:"جارٍ تحضير صور الصفحات؛ أبقِ الموقع مفتوحًا حتى يتم استلامها."};
   medStepAIOcrUploads.set(view.key,upload);
-  document.getElementById("medstepAIOcrStart").disabled = true;
-  status.textContent = upload.progress;
+  if(medStepAIOcrVisible(view)){document.getElementById("medstepAIOcrStart").disabled = true;status.textContent = upload.progress;}
   let task, canvas, errorMessage = "";
   const check = () => {if (!medStepAIOcrCurrent(view)) throw new Error("تغيّر الحساب أو المحاضرة.");};
   const update = message => {upload.progress=message;if(medStepAIOcrVisible(medStepAIOcrView)&&medStepAIOcrView.key===view.key)
     document.getElementById("medstepAIOcrStatus").textContent=message;};
   try {
-    let current = await medStepAICloudOcrRequest(view);
+    const states={text:await medStepAICloudOcrRequest(view),visual:[]};
+    if(work.some(x=>x.kind==="visual"))states.visual=await medStepAICloudOcrRequest(view,null,"visual");
+    const record=options.record||await window.MedStepAIEngine?.getLectureStatus(view.id);
     const lecture = lectures.find(item => String(item.id) === view.id);
     const source = await getLectureSourceUrl(lecture);
     check();
@@ -5490,11 +5497,12 @@ async function medStepAICloudOcrStart() {
     const pdf = await task.promise;
     if (selected.some(p=>p>pdf.numPages)) throw new Error("المحاضرة تحتوي " + pdf.numPages + " صفحة فقط.");
     let sent = 0;
-    for (const page of selected) {
+    for (const {page,kind} of work) {
       check();
+      let current=states[kind];
       const saved = current.find(p=>p.page===page);
       update("استلم الخادم " + sent + " من " + selected.length + " · تجهيز الصفحة " + page + "…");
-      if (saved?.state === "error") current = await medStepAICloudOcrRequest(view,{page,pdfDigest,retry:true});
+      if (saved?.state === "error") current = await medStepAICloudOcrRequest(view,{page,pdfDigest,retry:true},kind);
       else if (!saved) {
         const original = await pdf.getPage(page);
         const base = original.getViewport({scale:1});
@@ -5507,13 +5515,17 @@ async function medStepAICloudOcrStart() {
         let image = canvas.toDataURL("image/jpeg",.85);
         if (image.length>1200000) image=canvas.toDataURL("image/jpeg",.65);
         if (image.length>1200000) throw new Error("صورة الصفحة "+page+" كبيرة جدًا للقراءة الخلفية؛ استخدم OCR الحالي.");
-        current = await medStepAICloudOcrRequest(view,{page,pdfDigest,image});
+        const nearby=[String(record?.pageTexts?.[page-1]||"").slice(0,400),String(record?.pageTexts?.[page-2]||"").slice(-320),String(record?.pageTexts?.[page]||"").slice(0,220)].filter(Boolean).join("\n");
+        const lectureContext=(String(lecture.name||"")+" "+String(resolveLectureSubject(lecture.subject)||"")+" "+nearby).slice(0,1200);
+        current = await medStepAICloudOcrRequest(view,{page,pdfDigest,image,...(kind==="visual"?{context:lectureContext}:options.work?{context:lectureContext,autoClassify:true}:{})},kind);
         canvas.width=canvas.height=0;canvas=null;
         original.cleanup();
       }
       sent++;
       update("استلم الخادم " + sent + " من " + selected.length + " صفحة.");
-      medStepAICloudOcrRender(medStepAIOcrView?.key===view.key?medStepAIOcrView:view,current);
+      states[kind]=current;
+      const active=medStepAIOcrView?.key===view.key?medStepAIOcrView:view;
+      if(kind==="visual")medStepAICloudVisualRender(active,current);else medStepAICloudOcrRender(active,current);
     }
   } catch(error) {errorMessage=error.message || "تعذّر إرسال بقية الصفحات.";}
   finally {
@@ -5529,6 +5541,184 @@ async function medStepAICloudOcrStart() {
       }
     }
   }
+}
+
+// Only missing/uncertain text and known image-only pages are selected. Previously
+// completed work is reused even across devices; an explicit retry is needed for errors.
+function medStepAIRecoveryPlan(record, textJobs, visualJobs, retry=false) {
+  const count=Number(record?.pageCount)||0;
+  const visual=new Set(record?.imageOnlyPages||[]);
+  const uncertain=new Set([...(record?.uncertainPages||[]),...(record?.failedOcrPages||[])]);
+  const pending=(jobs,page)=>!jobs.some(j=>j.page===page&&(j.state!=="error"||!retry));
+  const jobs=[];
+  for(let page=1;page<=count;page++) {
+    if(visual.has(page)) {
+      if(pending(visualJobs,page)) jobs.push({page,kind:"visual"});
+    } else if((uncertain.has(page)||!String(record?.pageTexts?.[page-1]||"").trim())&&pending(textJobs,page)) jobs.push({page,kind:"text"});
+  }
+  // A newly recovered image-only result also needs classification, but its
+  // uncertain text status is never silently changed in the trusted index.
+  for(const j of textJobs) if(j.state==="done"&&j.result?.status==="image_only"&&j.page<=count&&
+    pending(visualJobs,j.page)&&!jobs.some(x=>x.page===j.page&&x.kind==="visual")) jobs.push({page:j.page,kind:"visual"});
+  return jobs.slice(0,8);
+}
+function medStepAIRecoveryView(id) {
+  const scope=medStepAIReadingScope();
+  return {id:String(id),scope,key:JSON.stringify([scope,String(id)])};
+}
+async function medStepAICloudOcrSmart(view=medStepAIOcrView, explicit=true) {
+  if(!medStepAICloudOcrEnabled()||!medStepAIOcrCurrent(view)||medStepAIOcrUploads.has(view.key)||medStepAIOcrPlanning.has(view.key))return;
+  medStepAIOcrPlanning.add(view.key);
+  if(medStepAIOcrVisible(view)) document.getElementById("medstepAIOcrStatus").textContent="جارٍ اكتشاف الصفحات الناقصة والصور…";
+  try {
+    const record=await window.MedStepAIEngine?.getLectureStatus(view.id);
+    if(!record?.pageCount) {if(medStepAIOcrVisible(view)) document.getElementById("medstepAIOcrStatus").textContent="اقرأ المحاضرة أولًا ليحدد نُوى الصفحات الناقصة.";return;}
+    const [textJobs,visualJobs]=await Promise.all([medStepAICloudOcrRequest(view),medStepAICloudOcrRequest(view,null,"visual")]);
+    if(!medStepAIOcrCurrent(view))return;
+    const work=medStepAIRecoveryPlan(record,textJobs,visualJobs,explicit);
+    // For existing lectures, the explicit smart scan also detects embedded
+    // figures on text-bearing pages, without resending already classified pages.
+    if(explicit&&work.length<8) {
+      const candidates=await medStepAIScanVisualCandidates(view,record,visualJobs,work,8-work.length);
+      work.push(...candidates);
+    }
+    if(!work.length) {
+      if(medStepAIOcrVisible(view)) document.getElementById("medstepAIOcrStatus").textContent="لا توجد صفحات ناقصة جديدة؛ النتائج السابقة محفوظة.";
+      return;
+    }
+    await medStepAICloudOcrStart({view,work,record});
+  } catch(error) {
+    if(medStepAIOcrVisible(view)) document.getElementById("medstepAIOcrStatus").textContent=error.message||"تعذّر بدء الاستعادة.";
+  } finally {medStepAIOcrPlanning.delete(view.key);}
+}
+async function medStepAIScanVisualCandidates(view,record,visualJobs,work,limit) {
+  if(!limit||!window.MedStepAILectureView?.figureBounds)return [];
+  const seen=new Set([...visualJobs.filter(p=>p.state!=="error").map(p=>p.page),...work.filter(p=>p.kind==="visual").map(p=>p.page)]);
+  const found=[];let loading;
+  try {
+    const lecture=lectures.find(item=>String(item.id)===view.id);
+    const source=await getLectureSourceUrl(lecture);
+    if(!source||!medStepAIOcrCurrent(view))return [];
+    if(!window.pdfjsLib) {
+      const pdf=await import("/study/pdf.mjs");pdf.GlobalWorkerOptions.workerSrc="/study/pdf.worker.mjs";window.pdfjsLib ||= pdf;
+    }
+    loading=window.pdfjsLib.getDocument({url:source,isEvalSupported:false});
+    const pdf=await loading.promise;
+    for(let n=1;n<=Math.min(pdf.numPages,record.pageCount)&&found.length<limit;n++) {
+      if(!medStepAIOcrCurrent(view))return [];
+      if(seen.has(n))continue;
+      const page=await pdf.getPage(n);
+      try {
+        const vp=page.getViewport({scale:1});
+        const figures=window.MedStepAILectureView.figureBounds(await page.getOperatorList(),window.pdfjsLib.OPS,vp,window.pdfjsLib.Util.transform);
+        if(figures.length)found.push({page:n,kind:"visual"});
+      }finally{page.cleanup?.();}
+    }
+  }catch{}finally{await loading?.destroy().catch(()=>{});}
+  return found;
+}
+// Cloud results are bound to the original PDF digest. Noneducational or
+// uncertain results never produce a rendered image.
+function medStepAIClassifiedRegions(rows) {
+  return (rows||[]).filter(p=>p.state==="done"&&p.result?.classification==="educational"&&
+    /^[a-f0-9]{64}$/.test(p.pdfDigest||"")&&Number.isInteger(p.page)&&p.page>0).flatMap(p=>
+    (p.result.regions||[]).filter(r=>Array.isArray(r.box)&&r.box.length===4&&r.box.every(n=>Number.isInteger(n)&&n>=0&&n<=1000)&&
+      r.box[2]-r.box[0]>=50&&r.box[3]-r.box[1]>=50&&["image","diagram","table"].includes(r.kind)&&
+      typeof r.caption==="string"&&typeof r.observation==="string").map(r=>({...r,page:p.page,pdfDigest:p.pdfDigest}))).slice(0,16);
+}
+async function medStepAIRenderClassifiedRegions(container,view,regions) {
+  if(!container?.isConnected||!regions.length||!medStepAIOcrCurrent(view))return;
+  let loading,surface;
+  const current=()=>container.isConnected&&medStepAIOcrCurrent(view)&&!container.hidden;
+  try {
+    const lecture=lectures.find(item=>String(item.id)===view.id);
+    const source=await getLectureSourceUrl(lecture);
+    if(!source||!current())return;
+    const response=await fetch(source);
+    if(!response.ok)return;
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+    if(!current())return;
+    const approved=regions.filter(r=>r.pdfDigest===digest);
+    if(!approved.length)return;
+    if(!window.pdfjsLib) {
+      const pdf=await import("/study/pdf.mjs");
+      pdf.GlobalWorkerOptions.workerSrc="/study/pdf.worker.mjs";window.pdfjsLib ||= pdf;
+    }
+    loading=window.pdfjsLib.getDocument({data:bytes,isEvalSupported:false});
+    const pdf=await loading.promise;
+    for(const n of [...new Set(approved.map(r=>r.page))]) {
+      if(!current()||n>pdf.numPages)break;
+      const page=await pdf.getPage(n);
+      const base=page.getViewport({scale:1});
+      const vp=page.getViewport({scale:Math.min(3,2000/Math.max(base.width,base.height))});
+      surface=document.createElement("canvas");surface.width=Math.ceil(vp.width);surface.height=Math.ceil(vp.height);
+      await page.render({canvasContext:surface.getContext("2d",{alpha:false}),viewport:vp,intent:"print",background:"#fff"}).promise;
+      if(!current())break;
+      for(const r of approved.filter(r=>r.page===n)) {
+        const [x1,y1,x2,y2]=r.box;
+        const sx=surface.width*x1/1000,sy=surface.height*y1/1000,sw=surface.width*(x2-x1)/1000,sh=surface.height*(y2-y1)/1000;
+        const figure=document.createElement("figure");figure.className="nuwa-original-figure";
+        const button=document.createElement("button");button.type="button";button.className="nuwa-figure-zoom";button.setAttribute("aria-label","تكبير الصورة الأصلية");button.setAttribute("aria-pressed","false");
+        button.addEventListener("click",event=>{event.stopPropagation();button.setAttribute("aria-pressed",String(button.getAttribute("aria-pressed")!=="true"));});
+        const canvas=document.createElement("canvas");canvas.width=Math.ceil(sw);canvas.height=Math.ceil(sh);canvas.setAttribute("role","img");canvas.setAttribute("aria-label",r.caption);
+        canvas.getContext("2d").drawImage(surface,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
+        const caption=document.createElement("figcaption");caption.textContent="ص "+n+" · "+r.caption+" · وصف آلي غير معتمد: "+r.observation;
+        button.append(canvas);figure.append(button,caption);container.append(figure);
+      }
+      surface.width=surface.height=0;surface=null;page.cleanup?.();
+    }
+  } catch(error) {console.warn("Nuwa classified figure unavailable",error?.name);}
+  finally {if(surface)surface.width=surface.height=0;await loading?.destroy().catch(()=>{});}
+}
+function medStepAICloudVisualRender(view,rows) {
+  if(!medStepAIOcrVisible(view))return;
+  const status=document.getElementById("medstepAIVisualStatus");
+  const slot=document.getElementById("medstepAIVisualDrafts");
+  const labels={educational:"تعليمية",irrelevant:"غير تعليمية",uncertain:"غير مؤكدة"};
+  status.textContent=rows.length?rows.map(p=>"ص "+p.page+": "+(p.state==="done"?labels[p.result?.classification]||"غير مؤكدة":p.message||"بانتظار التحليل")).join(" · "):"لم تُحلّل صور بعد.";
+  const regions=medStepAIClassifiedRegions(rows),signature=JSON.stringify(regions);
+  if(view.visualSignature===signature)return;
+  view.visualSignature=signature;
+  slot.replaceChildren();
+  const figures=document.createElement("div");slot.append(figures);
+  void medStepAIRenderClassifiedRegions(figures,view,regions);
+}
+// Import only empty pages into the existing editable review. Existing wording
+// and uncertainty flags stay intact; the user still explicitly approves indexing.
+function medStepAIApplyRecoveredDrafts(pages,rows) {
+  const recovered=new Map(rows.filter(p=>p.state==="done"&&["complete","partial"].includes(p.result?.status)&&
+    typeof p.result.text==="string"&&p.result.text.trim()).map(p=>[p.page,p.result.text]));
+  return pages.map(p=>!String(p.text||"").trim()&&!p.imageOnly&&recovered.has(p.pageNumber)?
+    {...p,text:recovered.get(p.pageNumber),extractionUncertain:true,extractionMethod:"vision",failedOcr:true}:p);
+}
+async function medStepAIReviewRecoveredDrafts() {
+  const view=medStepAIOcrView;
+  if(!medStepAIOcrVisible(view)||medStepAIReviewBusy)return;
+  const id=view.id;
+  try {
+    const [record,rows]=await Promise.all([window.MedStepAIEngine.getLectureStatus(id),medStepAICloudOcrRequest(view)]);
+    if(!medStepAIOcrVisible(view)||!record?.pageCount)return;
+    // Do not overwrite any open or saved user-edited review.
+    if(medStepAIReviewJobs.has(id)||medStepAISavedReading(view.scope,id,"review")) {
+      document.getElementById("medstepAIOcrStatus").textContent="توجد مراجعة سابقة؛ انسخ المسودة إلى الصفحات الناقصة يدويًا حفاظًا على تعديلاتك.";return;
+    }
+    const oldPages=Array.from({length:record.pageCount},(_,i)=>({pageNumber:i+1,text:record.pageTexts?.[i]||"",
+      imageOnly:record.imageOnlyPages?.includes(i+1)||false,extractionUncertain:record.uncertainPages?.includes(i+1)||record.failedOcrPages?.includes(i+1)||!record.pageTexts?.[i],
+      extractionMethod:record.pageMethods?.[i]||"text"}));
+    const pages=medStepAIApplyRecoveredDrafts(oldPages,rows);
+    if(!pages.some((p,i)=>p!==oldPages[i])) {
+      document.getElementById("medstepAIOcrStatus").textContent="لا توجد صفحة فارغة يمكن ملؤها دون استبدال النص الحالي. قارن المسودات بالنص الموجود يدويًا.";return;
+    }
+    const job={id,scope:view.scope,kind:"review",token:crypto.randomUUID(),controller:new AbortController(),state:"review",result:{pages,pageCount:pages.length,
+      ocrPages:record.ocrPages||0,visionPages:record.visionPages||0,failedOcrPages:pages.filter(p=>p.extractionUncertain&&!p.imageOnly).map(p=>p.pageNumber),imageOnlyPages:record.imageOnlyPages||[],ocrErrors:[]}};
+    // Keep the review only in this session; the cloud drafts themselves remain
+    // durable. No previous saved review or index is overwritten.
+    job.localSaveUnavailable=true;
+    job.recoveryIndexRevision=record.indexedAt;
+    medStepAIReviewJobs.set(id,job);
+    medStepAIOcrPanelReset();medStepAIResetReviewView();medStepAIRenderReviewJob(id);
+  }catch(error){if(medStepAIOcrVisible(view))document.getElementById("medstepAIOcrStatus").textContent=error.message;}
 }
 
 function medStepAIHideReview() {
@@ -5739,6 +5929,8 @@ async function medStepAIApproveReview() {
     const approval = medStepAIQueueReading(id, signal, async () => {
       signal.throwIfAborted();
       if (scope !== medStepAIReadingScope()) throw new Error("تغيّر الحساب.");
+      if(job?.recoveryIndexRevision && (await window.MedStepAIEngine.getLectureStatus(id))?.indexedAt!==job.recoveryIndexRevision) throw new Error("تغير النص المعتمد؛ أعد فتح مسودة الاستعادة.");
+      signal.throwIfAborted();
       return window.MedStepAIEngine.indexReviewedPages(id, reviewedPages, {
         name: lecture.name || "", subject: resolveLectureSubject(lecture.subject), sourceName: lecture.name || ""
       });
@@ -5752,6 +5944,7 @@ async function medStepAIApproveReview() {
     if (scope === medStepAIReadingScope()) {
       readyLecturePreparation(id, result);
       if (result?.chunkCount) void medStepAIStartOrganization(lecture);
+      if(medStepAICloudOcrEnabled()) void medStepAICloudOcrSmart(medStepAIRecoveryView(id),false);
     }
     if (!current()) {
       if (id === medStepAICurrentLectureId && scope === medStepAIReadingScope()) {
@@ -6008,7 +6201,19 @@ function medStepAIRenderConversation() {
   }, { root: box, rootMargin: "140px 0px" }) : null;
   box.medStepAIFigureObserver = observer;
   box.querySelectorAll(".medstep-ai-chat-row").forEach((row, index) => {
-    const lectureId = medStepAIConversation[index].sourceLectureId;
+    const message=medStepAIConversation[index];
+    const lectureId = message.sourceLectureId;
+    if(lectureId&&medStepAICloudOcrEnabled()&&Array.isArray(message.visualRegions)&&message.visualRegions.length) {
+      const sheet=row.querySelector(".nuwa-reading-sheet")||row.querySelector(".medstep-ai-chat-content");
+      if(sheet) {
+        const section=document.createElement("section");
+        const heading=document.createElement("h4");heading.textContent="صور تعليمية من المحاضرة · مراجعة بصرية";
+        const figures=document.createElement("div");section.append(heading,figures);sheet.append(section);
+        // Revalidate persisted data as well as the original file digest.
+        const rows=message.visualRegions.map(r=>({page:r.page,pdfDigest:r.pdfDigest,state:"done",result:{classification:"educational",regions:[r]}}));
+        void medStepAIRenderClassifiedRegions(figures,medStepAIRecoveryView(lectureId),medStepAIClassifiedRegions(rows));
+      }
+    }
     row.querySelectorAll("[data-nuwa-pdf-page]").forEach(button => {
       button.addEventListener("click", () => void openNuwaSourcePage(lectureId, button.dataset.nuwaPdfPage, button));
     });
@@ -8245,8 +8450,14 @@ async function medStepAISearchLecture(lectureId) {
           { memorize: request.memorize, outputPages: request.outputPages, requireEvidence: true }
         );
         if (!isCurrentRequest()) return;
+        let visualRegions=[];
+        if(id&&medStepAICloudOcrEnabled()) {
+          try {visualRegions=medStepAIClassifiedRegions(await medStepAICloudOcrRequest(medStepAIRecoveryView(id),null,"visual"));}catch{}
+        }
+        if (!isCurrentRequest()) return;
         await medStepAIAddAssistantMessage({
           text: summary.answer,
+          ...(visualRegions.length?{visualRegions}:{}),
           pageCount: summary.pageCount,
           sourceLectureId: id,
           sourcePages: summary.hasContent && fullSummarySources.length === 1 ? fullSummarySources[0].pages.map(page => page.pageNumber) : [],

@@ -7,6 +7,7 @@ import { runLectureVision } from "./lecture-vision.mjs";
 import { hasLectureTable, scheduleLectureAlarm } from "./student-lecture-alarm.mjs";
 
 const prefix = "/api/student/ocr/";
+const OCR_TABLES = ["student_ocr_pages", "student_ocr_visuals"];
 const MAX_IMAGE = 1200000, MAX_ACTIVE = 8, MAX_STORED = 80, MAX_ATTEMPTS = 3;
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const reply = (data,status=200) => Response.json(data,{status,headers});
@@ -32,19 +33,19 @@ export async function routeStudentOcr(request, env, remote=fetch) {
 function digest(sql,id) {
   return hasLectureTable(sql,"student_pdfs") && sql.exec("SELECT digest FROM student_pdfs WHERE id = ?",id).toArray()[0]?.digest;
 }
-function ensure(storage) {
-  storage.sql.exec(`CREATE TABLE IF NOT EXISTS student_ocr_pages (
+function ensure(storage, table) {
+  storage.sql.exec(`CREATE TABLE IF NOT EXISTS ${table} (
     id TEXT NOT NULL, page INTEGER NOT NULL, digest TEXT NOT NULL, job TEXT NOT NULL,
     state TEXT NOT NULL, image TEXT NOT NULL, result TEXT NOT NULL, attempts INTEGER NOT NULL,
     next_at INTEGER NOT NULL, message TEXT NOT NULL, PRIMARY KEY(id,page)
   ) STRICT`);
 }
 export function deleteStudentOcr(storage,id) {
-  if (hasLectureTable(storage.sql,"student_ocr_pages")) storage.sql.exec("DELETE FROM student_ocr_pages WHERE id = ?",id);
+  for (const table of OCR_TABLES) if (hasLectureTable(storage.sql,table)) storage.sql.exec("DELETE FROM " + table + " WHERE id = ?",id);
 }
-function snapshot(sql,id,version) {
-  const rows=sql.exec("SELECT page,state,result,message,next_at FROM student_ocr_pages WHERE id = ? AND digest = ? ORDER BY page",id,version).toArray();
-  return {success:true,pages:rows.map(row=>({page:row.page,state:row.state,
+function snapshot(sql,id,version,table) {
+  const rows=sql.exec("SELECT page,state,result,message,next_at FROM " + table + " WHERE id = ? AND digest = ? ORDER BY page",id,version).toArray();
+  return {success:true,pdfDigest:version,pages:rows.map(row=>({page:row.page,state:row.state,
     result:row.result ? JSON.parse(row.result) : null,message:row.message,
     retryAt:row.state==="queued" ? row.next_at : null}))};
 }
@@ -52,75 +53,97 @@ export async function studentOcrOperation(request,storage,readBody,now=Date.now)
   try {
     const id=info(request),sql=storage.sql,version=digest(sql,id);
     if (!version) throw new RequestError(404,"احفظ ملف المحاضرة في حسابك أولًا.");
-    ensure(storage);
+    const kind=new URL(request.url).searchParams.get("kind");
+    if(kind!==null && kind!=="visual") throw new RequestError(400,"نوع القراءة غير صالح.");
+    const visual=kind==="visual",table=OCR_TABLES[visual?1:0];
+    ensure(storage,table);
+    const tables=OCR_TABLES.filter(name=>hasLectureTable(sql,name));
     if (request.method==="GET") {
-      const result=snapshot(sql,id,version);
+      const result=snapshot(sql,id,version,table);
       if (result.pages.some(p=>p.state==="queued")) await scheduleLectureAlarm(storage,now());
       return reply(result);
     }
     let data;
-    try { data=JSON.parse(new TextDecoder().decode(await readBody(request,"application/json",MAX_IMAGE+2000))); }
+    try { data=JSON.parse(new TextDecoder().decode(await readBody(request,"application/json",MAX_IMAGE+12000))); }
     catch(error) {if(error instanceof RequestError) throw error;throw new RequestError(400,"بيانات الصفحة غير صالحة.");}
-    const {page,image,pdfDigest,retry}=data||{};
+    const {page,image,pdfDigest,retry,context,autoClassify}=data||{};
+    if ((visual||autoClassify===true) && retry!==true && (typeof context!=="string" || context.length>1200)) throw new RequestError(422,"سياق الصورة غير صالح.");
     if (!Number.isInteger(page)||page<1||page>5000||pdfDigest!==version||
        (retry!==true&&(typeof image!=="string"||image.length>MAX_IMAGE||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(image))))
       throw new RequestError(422,"صورة الصفحة أو نسخة الملف غير صالحة.");
     storage.transactionSync(()=>{
       if (digest(sql,id)!==version) throw new RequestError(404,"تغير الملف أو حُذف.");
-      const existing=sql.exec("SELECT state,digest FROM student_ocr_pages WHERE id = ? AND page = ?",id,page).toArray()[0];
+      const existing=sql.exec("SELECT state,digest FROM " + table + " WHERE id = ? AND page = ?",id,page).toArray()[0];
       if(existing?.digest===version && (existing.state!=="error"||retry!==true)) return;
       if(retry===true&&existing?.state!=="error") throw new RequestError(409,"لا توجد صفحة متوقفة لإعادة قراءتها.");
-      const active=sql.exec("SELECT COUNT(*) AS count FROM student_ocr_pages WHERE state = 'queued'").toArray()[0].count;
+      const active=tables.reduce((n,name)=>n+sql.exec("SELECT COUNT(*) AS count FROM "+name+" WHERE state = 'queued'").toArray()[0].count,0);
       if(active>=MAX_ACTIVE) throw new RequestError(422,"حد القراءة الخلفية هو 8 صفحات قيد الانتظار؛ انتظر اكتمالها.");
-      const quotaDue=sql.exec("SELECT MAX(next_at) AS due FROM student_ocr_pages WHERE state='queued' AND message=?", "بانتظار تجدد الحصة المجانية.").toArray()[0]?.due;
+      const quotaDue=Math.max(0,...tables.map(name=>Number(sql.exec("SELECT MAX(next_at) AS due FROM "+name+" WHERE state='queued' AND message=?", "بانتظار تجدد الحصة المجانية.").toArray()[0]?.due)||0));
       const startAt=Math.max(now(),Number(quotaDue)||0);
       if(retry===true) {
-        sql.exec("UPDATE student_ocr_pages SET state='queued',attempts=0,next_at=?,message='',job=? WHERE id=? AND page=?",startAt,crypto.randomUUID(),id,page);
+        sql.exec("UPDATE " + table + " SET state='queued',attempts=0,next_at=?,message='',job=? WHERE id=? AND page=?",startAt,crypto.randomUUID(),id,page);
       } else {
-        const count=sql.exec("SELECT COUNT(*) AS count FROM student_ocr_pages").toArray()[0].count;
+        const count=sql.exec("SELECT COUNT(*) AS count FROM "+table).toArray()[0].count;
         if(count>=MAX_STORED) throw new RequestError(422,"وصلت إلى حد مسودات القراءة التجريبية في الحساب.");
-        sql.exec("INSERT INTO student_ocr_pages VALUES (?,?,?,?, 'queued', ?, '', 0, ?, '')",id,page,version,crypto.randomUUID(),image,startAt);
+        sql.exec("INSERT INTO " + table + " VALUES (?,?,?,?, 'queued', ?, '', 0, ?, '')",id,page,version,crypto.randomUUID(),visual||autoClassify===true?JSON.stringify({image,context}):image,startAt);
       }
     });
     await scheduleLectureAlarm(storage,now());
-    return reply(snapshot(sql,id,version),202);
+    return reply(snapshot(sql,id,version,table),202);
   } catch(error) {return failure(error);}
 }
-export async function runStudentOcrAlarm(storage,env,{now=Date.now,read=runLectureVision}={}) {
+export async function runStudentOcrAlarm(storage,env,{now=Date.now,read=runLectureVision,table=OCR_TABLES[0]}={}) {
   const sql=storage.sql;
-  if(!hasLectureTable(sql,"student_ocr_pages")) return;
-  const row=sql.exec("SELECT * FROM student_ocr_pages WHERE state='queued' AND next_at<=? ORDER BY next_at,id,page LIMIT 1",now()).toArray()[0];
+  if(!OCR_TABLES.includes(table)||!hasLectureTable(sql,table)) return;
+  const visual=table===OCR_TABLES[1];
+  const row=sql.exec("SELECT * FROM " + table + " WHERE state='queued' AND next_at<=? ORDER BY next_at,id,page LIMIT 1",now()).toArray()[0];
   if(!row) {await scheduleLectureAlarm(storage,now());return;}
   if(digest(sql,row.id)!==row.digest) {deleteStudentOcr(storage,row.id);await scheduleLectureAlarm(storage,now());return;}
   if(row.attempts>=MAX_ATTEMPTS) {
-    sql.exec("UPDATE student_ocr_pages SET state='error',message=? WHERE id=? AND page=? AND job=?","توقفت القراءة بعد عدة محاولات.",row.id,row.page,row.job);
+    sql.exec("UPDATE " + table + " SET state='error',message=? WHERE id=? AND page=? AND job=?","توقفت القراءة بعد عدة محاولات.",row.id,row.page,row.job);
     await scheduleLectureAlarm(storage,now());return;
   }
-  sql.exec("UPDATE student_ocr_pages SET attempts=attempts+1,next_at=? WHERE id=? AND page=? AND job=?",now()+120000,row.id,row.page,row.job);
+  sql.exec("UPDATE " + table + " SET attempts=attempts+1,next_at=? WHERE id=? AND page=? AND job=?",now()+120000,row.id,row.page,row.job);
   await scheduleLectureAlarm(storage,now());
-  let result,quota=false;
+  let result,quota=false,material;
   try {
-    const response=await read(JSON.stringify({page:row.page,image:row.image}),env);
+    material=row.image.startsWith("{")?JSON.parse(row.image):{image:row.image};
+    const input=visual?{page:row.page,purpose:"classify",...material}:{page:row.page,image:material.image};
+    const response=await read(JSON.stringify(input),env);
     quota=response.status===429;
     const value=await response.json();
-    if(response.ok&&value.success&&value.page===row.page&&["complete","partial","image_only"].includes(value.status)&&
+    if(visual && response.ok&&value.success&&value.page===row.page&&value.purpose==="classify"&&
+      ["educational","irrelevant","uncertain"].includes(value.classification)&&Array.isArray(value.regions)&&Array.isArray(value.limitations)) {
+      result={page:row.page,classification:value.classification,regions:value.regions,limitations:value.limitations,extractionUncertain:true};
+    }
+    if(!visual&&response.ok&&value.success&&value.page===row.page&&["complete","partial","image_only"].includes(value.status)&&
        typeof value.text==="string"&&Array.isArray(value.warnings)) {
       result={page:row.page,status:value.status,text:value.text,warnings:value.warnings,extractionUncertain:true};
     }
   } catch {}
   storage.transactionSync(()=>{
-    const latest=sql.exec("SELECT job,attempts FROM student_ocr_pages WHERE id=? AND page=?",row.id,row.page).toArray()[0];
+    const latest=sql.exec("SELECT job,attempts FROM " + table + " WHERE id=? AND page=?",row.id,row.page).toArray()[0];
     if(latest?.job!==row.job||latest.attempts!==row.attempts+1||digest(sql,row.id)!==row.digest)return;
     if(result) {
-      sql.exec("UPDATE student_ocr_pages SET state='done',image='',result=?,message='',next_at=0 WHERE id=? AND page=? AND job=?",JSON.stringify(result),row.id,row.page,row.job);
+      sql.exec("UPDATE " + table + " SET state='done',image='',result=?,message='',next_at=0 WHERE id=? AND page=? AND job=?",JSON.stringify(result),row.id,row.page,row.job);
+      // Smart text recovery carries the lecture context. If the model finds a
+      // visual-only page, reuse its already-uploaded image and schedule visual
+      // classification without any browser or extra upload.
+      if(!visual&&result.status==="image_only"&&typeof material?.context==="string") {
+        const target=OCR_TABLES[1];ensure(storage,target);
+        const existing=sql.exec("SELECT page FROM "+target+" WHERE id=? AND page=?",row.id,row.page).toArray()[0];
+        const count=sql.exec("SELECT COUNT(*) AS count FROM "+target).toArray()[0].count;
+        if(!existing&&count<MAX_STORED)
+          sql.exec("INSERT INTO "+target+" VALUES (?,?,?,?, 'queued', ?, '', 0, ?, '')",row.id,row.page,row.digest,crypto.randomUUID(),JSON.stringify(material),now()+1000);
+      }
     } else {
       const stopped=latest.attempts>=MAX_ATTEMPTS;
       const date=new Date(now());date.setUTCHours(24,1,0,0);
       const next=quota?date.getTime():now()+30000*latest.attempts;
       const message=stopped?"تعذّرت القراءة؛ يمكنك إعادة المحاولة.":quota?"بانتظار تجدد الحصة المجانية.":"تعذرت قراءة الصفحة؛ ستتم إعادة المحاولة.";
-      sql.exec("UPDATE student_ocr_pages SET state=?,next_at=?,message=? WHERE id=? AND page=? AND job=?",stopped?"error":"queued",next,message,row.id,row.page,row.job);
+      sql.exec("UPDATE " + table + " SET state=?,next_at=?,message=? WHERE id=? AND page=? AND job=?",stopped?"error":"queued",next,message,row.id,row.page,row.job);
       // A known exhausted daily quota applies to all pending OCR pages.
-      if(quota) sql.exec("UPDATE student_ocr_pages SET next_at=?,message=? WHERE state='queued' AND next_at<?",next,"بانتظار تجدد الحصة المجانية.",next);
+      if(quota) for(const name of OCR_TABLES) if(hasLectureTable(sql,name)) sql.exec("UPDATE "+name+" SET next_at=?,message=? WHERE state='queued' AND next_at<?",next,"بانتظار تجدد الحصة المجانية.",next);
     }
   });
   await scheduleLectureAlarm(storage,now());
