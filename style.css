@@ -12422,3 +12422,6 @@ details:not(.student-library-menu)[open] > summary:not(:has(.medstep-chevron))::
 /* Focus landscape photograph */
 #focusView,#focusView:fullscreen{background:linear-gradient(180deg,rgba(10,25,32,.26),rgba(10,25,32,.42)),url("/assets/1025061565212290333.jpeg") center center / cover no-repeat;background-color:#354e53}
 #focusView:before{background:none;opacity:0}
+
+/* Preserve portrait landscape composition on wide fullscreen displays. */
+@media (min-aspect-ratio: 5/4){#focusView:fullscreen{background-size:cover,contain;background-position:center;background-repeat:no-repeat;background-color:#263d43;border-radius:0}}
