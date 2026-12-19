@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101A2C">
+  <meta name="description" content="تعرّف على MedStep، مساحة الدراسة التي تجمع محاضراتك وبطاقاتك واختباراتك.">
+  <title>MedStep | تطبيق الدراسة الطبية</title>
+  <link rel="manifest" href="../manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="icon" href="../assets/medstep-app-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/medstep-app-192.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400..800&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script src="../pwa.js" defer></script>
+  <script src="install.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="#top" aria-label="MedStep، بداية الصفحة">
+        <img src="../assets/medstep-app-192.png" alt="" width="42" height="42">
+        <bdi>Med<span>Step</span></bdi>
+      </a>
+      <a class="gallery-link" href="#screens">جولة داخل التطبيق</a>
+    </div>
+  </header>
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="shell hero-inner">
+        <div class="hero-copy">
+          <h1 id="hero-title">دراستك الطبية<br><span>في مكان واحد.</span></h1>
+          <p class="hero-summary">نظّم محاضراتك، راجع بطاقاتك، واختبر فهمك قبل الامتحان.</p>
+          <div class="install-actions">
+            <button class="button button-primary" type="button" data-install="phone" aria-haspopup="dialog">
+              <span class="platform-icon phone-icon" aria-hidden="true"></span><span>تثبيت للهاتف</span>
+            </button>
+            <button class="button button-secondary" type="button" data-install="windows" aria-haspopup="dialog">
+              <span class="platform-icon desktop-icon" aria-hidden="true"></span><span>تثبيت لويندوز</span>
+            </button>
+          </div>
+          <p id="install-status" class="install-status" role="status" aria-atomic="true"></p>
+        </div>
+        <figure class="device">
+          <div class="device-frame">
+            <img src="screens/home.jpg" alt="الواجهة الرئيسية لتطبيق MedStep على الهاتف، وتظهر فيها أدوات الدراسة وملخص الخطط." width="780" height="1640" fetchpriority="high">
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="shell gallery" id="screens" aria-labelledby="gallery-title">
+      <h2 id="gallery-title">جولة داخل التطبيق</h2>
+      <div class="gallery-grid">
+        <figure class="screen-card">
+          <button class="screen-zoom" type="button" data-screenshot aria-label="كبّر لقطة المحاضرات" aria-haspopup="dialog">
+            <img src="screens/lectures.jpg" alt="مكتبة المحاضرات في MedStep، تظهر فيها مواد الفيزيولوجيا والتشريح والنسج." width="1056" height="680" loading="lazy">
+            <span class="zoom-symbol" aria-hidden="true">＋</span>
+          </button>
+          <figcaption><h3>المحاضرات</h3><p>ملفاتك مرتبة حسب المادة.</p></figcaption>
+        </figure>
+        <figure class="screen-card">
+          <button class="screen-zoom" type="button" data-screenshot aria-label="كبّر لقطة البطاقات" aria-haspopup="dialog">
+            <img src="screens/cards.jpg" alt="بطاقات المراجعة في MedStep، تظهر فيها أسئلة الفيزيولوجيا." width="1056" height="680" loading="lazy">
+            <span class="zoom-symbol" aria-hidden="true">＋</span>
+          </button>
+          <figcaption><h3>البطاقات</h3><p>راجع أهم الأفكار بسؤال وجواب.</p></figcaption>
+        </figure>
+        <figure class="screen-card">
+          <button class="screen-zoom" type="button" data-screenshot aria-label="كبّر لقطة الاختبارات" aria-haspopup="dialog">
+            <img src="screens/quizzes.jpg" alt="واجهة الاختبارات في MedStep وخيارات إنشاء اختبار والاختبارات المحفوظة." width="1056" height="680" loading="lazy">
+            <span class="zoom-symbol" aria-hidden="true">＋</span>
+          </button>
+          <figcaption><h3>الاختبارات</h3><p>تدرّب على الأسئلة قبل الامتحان.</p></figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="modal" id="install-guide" aria-labelledby="guide-title">
+    <form method="dialog" class="modal-head">
+      <h2 id="guide-title"></h2>
+      <button class="close-button" type="submit" aria-label="إغلاق">×</button>
+    </form>
+    <div id="guide-content" class="guide-content"></div>
+  </dialog>
+  <dialog class="modal screenshot-modal" id="screenshot-preview" aria-labelledby="screenshot-title">
+    <form method="dialog" class="modal-head">
+      <h2 id="screenshot-title"></h2>
+      <button class="close-button" type="submit" aria-label="إغلاق">×</button>
+    </form>
+    <img id="enlarged-screenshot" alt="">
+  </dialog>
+
+  <template id="phone-guide">
+    <div class="platform-choices">
+      <button class="button button-secondary" type="button" data-platform="iphone"><bdi>iPhone</bdi></button>
+      <button class="button button-secondary" type="button" data-platform="android"><bdi>Android</bdi></button>
+    </div>
+  </template>
+  <template id="windows-guide">
+    <ol>
+      <li>افتح الصفحة في <bdi>Chrome</bdi> أو <bdi>Microsoft Edge</bdi>.</li>
+      <li>اختر تثبيت <bdi>MedStep</bdi> إذا ظهر الخيار في شريط العنوان.</li>
+      <li>يمكنك أيضًا اختيار التثبيت من قائمة المتصفح.</li>
+    </ol>
+  </template>
+  <template id="iphone-guide">
+    <ol>
+      <li><a href="../">افتح MedStep</a> في <bdi>Safari</bdi> واضغط على زر المشاركة.</li>
+      <li>اختر <strong>إضافة إلى الشاشة الرئيسية</strong>.</li>
+      <li>فعّل <strong>فتح كتطبيق ويب</strong> إذا ظهر الخيار، ثم اضغط <strong>إضافة</strong>.</li>
+    </ol>
+    <button class="text-button" type="button" data-platform="phone">العودة إلى خيارات الهاتف</button>
+  </template>
+  <template id="android-guide">
+    <ol>
+      <li>افتح الصفحة في <bdi>Chrome</bdi>.</li>
+      <li>افتح قائمة النقاط الثلاث وابحث عن <strong>تثبيت التطبيق</strong>، أو خيار التثبيت ضمن إنشاء اختصار.</li>
+      <li>اضغط <strong>تثبيت</strong> لتظهر أيقونة <bdi>MedStep</bdi> على هاتفك.</li>
+    </ol>
+    <button class="text-button" type="button" data-platform="phone">العودة إلى خيارات الهاتف</button>
+  </template>
+</body>
+</html>

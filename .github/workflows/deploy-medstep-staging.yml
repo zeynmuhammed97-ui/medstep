@@ -1,0 +1,37 @@
+name: Deploy MedStep staging
+
+on:
+  push:
+    branches:
+      - staging/medstep-sync
+
+permissions:
+  contents: read
+
+concurrency:
+  group: medstep-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/staging/medstep-sync'
+    runs-on: ubuntu-latest
+    environment: medstep-staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --prefix auth-preview --include=dev
+      - name: Deploy the staging Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: d31e8754972b7ddf0f08f60f398ee9a4
+          CLOUDFLARE_API_TOKEN: ${{ secrets.MEDSTEP_STAGING_CLOUDFLARE_TOKEN }}
+          MEDSTEP_STAGING_CONFIG: ${{ secrets.MEDSTEP_STAGING_CONFIG }}
+          WORKERS_CI_COMMIT_SHA: ${{ github.sha }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$MEDSTEP_STAGING_CONFIG" ||
+            { echo "::error::Configure the MedStep staging deployment secrets."; exit 1; }
+          node scripts/deploy-staging.mjs

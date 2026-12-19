@@ -290,3 +290,22 @@ test("keeps evidence limits and medical safety guidance in ordinary answers", ()
   assert.match(messages[0].content, /لا تشخّص حالة شخصية/);
   assert.match(messages[0].content, /لا تعرض خطوات التفكير الداخلية/);
 });
+
+
+test("structured summary and audit do not turn format instructions into multiple study tasks", () => {
+  for (const prefix of ["نفّذ طلب الطالب باستخدام نص المحاضرة المرفق فقط.", "مراجعة علمية مستقلة:"]) {
+    const input = normalizeAssistantRequest({
+      question: prefix + " استخرج المصطلحات، اكتب ملخصاً، أعد صياغة المعلومات ورتبها. [[page:N]] [[MEDSTEP_END]]",
+      context: "— الصفحة 1 —\nشرح من المحاضرة"
+    });
+    assert.equal(input.structuredSummary, true);
+    assert.deepEqual(input.taskIntent.tasks, ["summarize"]);
+    const messages = buildAssistantMessages(input);
+    assert.match(messages[0].content, /لا تضف مقدمة أو خاتمة أو أقساماً خارج الوسوم/);
+    assert.doesNotMatch(messages[0].content, /اختم بـ"نقاط للمراجعة"/);
+    assert.doesNotMatch(messages.at(-1).content, /المهام المطلوبة:/);
+  }
+  const ordinary = normalizeAssistantRequest({question:"قارن بين مفهومين ثم استخرج المصطلحات",context:"نص"});
+  assert.equal(ordinary.structuredSummary,false);
+  assert.deepEqual(ordinary.taskIntent.tasks,["compare","extract"]);
+});

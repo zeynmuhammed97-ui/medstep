@@ -39,7 +39,8 @@
   }
 
   function backupKey(key) {
-    return /^medstep_[a-zA-Z0-9_]+$/.test(key) && !TRANSIENT_KEYS.has(key);
+    return /^medstep_[a-zA-Z0-9_]+$/.test(key) && !TRANSIENT_KEYS.has(key) &&
+      key !== "medstep_device_study_migration" && !key.startsWith("medstep_device_study_paused_");
   }
 
   function snapshotLocal(storage) {
@@ -211,7 +212,23 @@
       if (currentLectures.has(id) && JSON.stringify(currentLectures.get(id)) !== JSON.stringify(lecture)) conflicts.add(id);
     }
 
+    const subjectRegistry = window.MedStepSubjects;
+    if (subjectRegistry) {
+      const key = subjectRegistry.key;
+      const current = subjectRegistry.fromStorage(name => storage.getItem(name));
+      const imported = subjectRegistry.fromStorage(name => backup.local[name]);
+      const merged = new Map(current);
+      for (const [id, label] of imported) {
+        if (!current.has(id)) merged.set(id, label);
+        else if (current.get(id) !== label) skipped.local++;
+      }
+      if (merged.size > current.size) {
+        local.push({ key, previous: storage.getItem(key), next: JSON.stringify([...merged]) });
+      }
+    }
+
     for (const [key, imported] of Object.entries(backup.local)) {
+      if (key === subjectRegistry?.key) continue;
       let value = imported;
       if (MAP_KEYS.has(key)) {
         value = Object.fromEntries(Object.entries(imported).filter(([id]) => {
@@ -347,6 +364,45 @@
       if (button) button.disabled = busy;
     }
   }
+
+  function studyRecords(local) {
+    const registry = window.MedStepSubjects;
+    const entries = registry?.fromStorage(key => local[key]);
+    const portable = items => (items ?? []).map(item => entries?.has(item.subject)
+      ? { ...item, subject: registry.resolve(item.subject, entries) } : item);
+    return {
+      cards: portable(local.medstep_cards),
+      lectureNotes: local.medstep_pdf_reader_data ?? {},
+      quizzes: portable(local.medstep_manual_quizzes),
+      results: portable(local.medstep_lecture_quiz_results),
+      smartPlans: portable(local.medstep_smart_planner_v1),
+      legacyTasks: portable(local.medstep_study_plan),
+      lectureSteps: local.medstep_lecture_steps ?? {},
+      lectures: portable(local.medstep_lectures).map(({ id, name, subject }) => ({ id: String(id), name, subject }))
+    };
+  }
+
+  window.MedStepBackupFile = Object.freeze({
+    async readStudyRecords(file) {
+      const { local } = await readArchive(file);
+      return studyRecords(local);
+    },
+    readDeviceStudyRecords() {
+      return studyRecords(normalizeLocal(snapshotLocal(localStorage)));
+    },
+    async readDeviceLecturePdf(id) {
+      const stored = await window.MedStepAIEngine?.getLectureSource(id);
+      if (stored?.blob) return stored.blob;
+      const local = localStorage.getItem("medstep_lectures");
+      const old = local && parseDataset("medstep_lectures", local).find(item => String(item.id) === id);
+      const prefix = /^data:application\/pdf;base64,/i.exec(old?.dataUrl || "");
+      if (!prefix) return null;
+      const decoded = atob(old.dataUrl.slice(prefix[0].length));
+      const bytes = new Uint8Array(decoded.length);
+      for (let index = 0; index < bytes.length; index++) bytes[index] = decoded.charCodeAt(index);
+      return new Blob([bytes], { type: "application/pdf" });
+    }
+  });
 
   window.exportFullMedStepBackup = async function () {
     if (operating) return;

@@ -6,8 +6,9 @@
   const trigger = document.getElementById("startStudySessionButton");
   const list = document.getElementById("studySessionTasks");
   const start = document.getElementById("studySessionStart");
-  const estimate = document.getElementById("studySessionEstimate");
-  if (!dialog || !trigger || !list || !start || !estimate) return;
+  const reason = document.getElementById("studySessionReason");
+  const alternatives = document.getElementById("studySessionAlternatives");
+  if (!dialog || !trigger || !list || !start || !reason || !alternatives) return;
 
   function getScheduledTasks(today) {
     const smart = safeLoadArray("medstep_smart_planner_v1")
@@ -28,7 +29,7 @@
       .map(task => ({
         type: "planner",
         title: task.title || "مهمة دراسية",
-        reason: task.subject || "مهام اليوم",
+        reason: task.subject ? resolveLectureSubject(task.subject) : "مهام اليوم",
         minutes: Math.max(0, Number(task.duration) || 0),
         lectureId: String(task.lectureId || ""),
         taskId: task.id
@@ -79,11 +80,11 @@
   }
 
   function getQuietSubject(now, due) {
-    const overdueSubjects = new Set(due.map(card => String(card.subject || "عام")));
+    const overdueSubjects = new Set(due.map(card => resolveLectureSubject(card.subject)));
     const lastReviews = new Map();
     for (const card of cards) {
       const timestamp = Date.parse(card.fsrs?.lastReviewAt);
-      const subject = String(card.subject || "عام");
+      const subject = resolveLectureSubject(card.subject);
       if (Number.isFinite(timestamp)) lastReviews.set(subject, Math.max(timestamp, lastReviews.get(subject) || 0));
     }
     const threshold = 14;
@@ -203,9 +204,13 @@
 
   function openSession() {
     if (dialog.open) return;
-    const suggestions = getSuggestions();
+    const [primary, ...more] = getSuggestions();
+    start.textContent = primary.minutes ? `${primary.title} · ${primary.minutes} د` : primary.title;
+    reason.textContent = primary.reason;
+    start.onclick = () => runSuggestion(primary);
+    alternatives.hidden = more.length === 0;
     list.replaceChildren();
-    suggestions.forEach((task, index) => {
+    for (const task of more) {
       const item = document.createElement("li");
       const action = document.createElement("button");
       action.type = "button";
@@ -213,22 +218,17 @@
       const copy = document.createElement("span");
       const title = document.createElement("strong");
       title.textContent = task.title;
-      const reason = document.createElement("small");
-      reason.textContent = task.reason;
-      copy.append(title, reason);
+      const explanation = document.createElement("small");
+      explanation.textContent = task.reason;
+      copy.append(title, explanation);
       const duration = document.createElement("span");
       duration.className = "study-session-duration";
       duration.textContent = task.minutes ? task.minutes + " د" : "";
       action.append(copy, duration);
-      action.addEventListener("click", () => runSuggestion(suggestions[index]));
+      action.addEventListener("click", () => runSuggestion(task));
       item.append(action);
       list.append(item);
-    });
-    const total = suggestions.reduce((sum, task) => sum + (task.minutes || 0), 0);
-    const hasUntimed = suggestions.some(task => !task.minutes);
-    estimate.textContent = total ? (hasUntimed ? "مدة المهام المحسوبة: " : "الوقت المقدّر: ") + total + " دقيقة" : "";
-    start.textContent = total ? "ابدأ الجلسة" : suggestions[0].title;
-    start.onclick = () => runSuggestion(suggestions[0]);
+    }
     dialog.showModal();
   }
 

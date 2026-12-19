@@ -1,0 +1,67 @@
+.student-study-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 auto 16px;
+  max-width: 1240px;
+}
+
+html:not(.student-study-ready) .student-study-tabs,
+html:not(.student-study-ready) .app-container,
+html:not(.student-study-ready) .pdf-reader-modal,
+html:not(.student-study-ready) .quiz-focus-overlay,
+html:not([data-account-pdfs]) .student-study .quiz-choice-smart,
+.student-study .manual-quiz-mode-picker,
+.student-study .subject-action-buttons,
+.student-study #statsSection > :not(#studentQuizResults):not(.stats-appendix),
+.student-study .top-header,
+.student-study #mainNavigation,
+.student-study #mainNavigationBackdrop,
+.student-study #medstepGuideWidget,
+.student-study #medstepGuideToggle,
+.student-study .focus-fab,
+.student-study .page-home-return,
+html:not([data-account-pdfs]) .student-study #openCardAddButton,
+html:not([data-account-pdfs]) .student-study .upload-dropzone,
+.student-study #lectureStorageInfo,
+.student-study #lecturesView .stats-subtitle,
+.student-study .lecture-folder-menu-trigger,
+.student-study .pdf-reader-tools,
+.student-study #pdfReaderBookmark,
+.student-study #pdfReaderSidebar > p,
+.student-study #pdfReaderNoteInput,
+.student-study .pdf-reader-note-actions,
+.student-study .pdf-reader-delete-note {
+  display: none !important;
+}
+
+.student-study #studentStudyStatus:empty {
+  display: none;
+}
+
+.student-study #studentPlanSyncStatus:empty,
+.student-study #spwTaskStatus:empty {
+  display: none;
+}
+
+.student-lecture-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.student-lecture-progress input {
+  width: auto;
+  margin-inline-end: 6px;
+}
+
+.student-study .workspace-layout {
+  display: block;
+}
+
+.student-quiz-mode {
+  margin-block: 16px;
+  max-width: 260px;
+}

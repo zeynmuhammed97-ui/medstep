@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>إدارة المحاضرات | MedStep</title>
+  <link rel="stylesheet" href="/library/medstep.css">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script type="module" src="/admin/admin.js"></script>
+</head>
+<body class="publisher-page">
+  <header class="publisher-header">
+    <h1>إدارة المحاضرات</h1>
+    <nav aria-label="التنقل">
+      <a href="/account/" class="btn btn-ghost">الحساب</a>
+      <a href="/library/" class="btn btn-ghost">المكتبة العامة</a>
+    </nav>
+  </header>
+  <main class="publisher-main">
+    <p id="publisherStatus" role="status">جارٍ التحقق من صلاحية النشر…</p>
+    <div id="publisherPanel" class="publisher-grid" hidden>
+      <section class="card-panel publisher-list" aria-labelledby="publisherListTitle">
+        <h2 id="publisherListTitle">المحاضرات</h2>
+        <div class="publisher-actions">
+          <button id="publisherNew" type="button" class="btn btn-primary">مسودّة جديدة</button>
+          <button id="publisherRefresh" type="button" class="btn btn-ghost">تحديث القائمة</button>
+        </div>
+        <ul id="publisherEntries"></ul>
+      </section>
+      <section class="card-panel publisher-editor" aria-labelledby="publisherEditorTitle">
+        <h2 id="publisherEditorTitle">مسودّة جديدة</h2>
+        <form id="publisherMetadata">
+          <label for="publisherTitle">عنوان المحاضرة</label>
+          <input id="publisherTitle" required maxlength="120">
+          <label for="publisherSubject">المادة</label>
+          <input id="publisherSubject" required maxlength="80">
+          <label for="publisherDescription">الوصف</label>
+          <textarea id="publisherDescription" required maxlength="600" rows="3"></textarea>
+          <div class="publisher-actions">
+            <button id="publisherSave" type="submit" class="btn btn-primary">حفظ المسودّة</button>
+            <button id="publisherReset" type="button" class="btn btn-ghost" hidden>إلغاء التعديلات غير المحفوظة</button>
+          </div>
+        </form>
+        <section id="publisherFiles" aria-labelledby="publisherFileTitle" hidden>
+          <h3 id="publisherFileTitle">ملف المحاضرة</h3>
+          <p id="publisherFileStatus"></p>
+          <form id="publisherUpload">
+            <label for="publisherPdf">اختر ملف PDF يصل حجمه إلى 20 ميغابايت</label>
+            <input id="publisherPdf" type="file" accept=".pdf,application/pdf" required>
+            <button type="submit" class="btn btn-ghost">حفظ الملف</button>
+          </form>
+          <div class="publisher-actions">
+            <button id="publisherDownload" type="button" class="btn btn-ghost">تنزيل الملف للمراجعة</button>
+            <button id="publisherPublish" type="button" class="btn btn-primary">نشر المحاضرة</button>
+            <button id="publisherUnpublish" type="button" class="btn btn-ghost">إرجاع إلى المسودّات</button>
+          </div>
+        </section>
+      </section>
+      <details class="card-panel publisher-diagnostics">
+        <summary>تشخيص استخراج PDF</summary>
+        <form id="publisherDiagnosticForm">
+          <label for="publisherDiagnosticFile">ملف PDF من جهازك</label>
+          <input id="publisherDiagnosticFile" type="file" accept=".pdf,application/pdf" required>
+          <label for="publisherDiagnosticPage">رقم الصفحة</label>
+          <input id="publisherDiagnosticPage" type="number" min="1" step="1" value="1" required>
+          <button id="publisherDiagnosticRun" class="btn btn-primary" type="submit">استخراج التشخيص</button>
+        </form>
+        <p id="publisherDiagnosticStatus" role="status"></p>
+        <button id="publisherDiagnosticDownload" class="btn btn-ghost" type="button" hidden>تنزيل تقرير التشخيص</button>
+        <details id="publisherDiagnosticDelivery" hidden>
+          <summary>إرسال نسخة من التقرير</summary>
+          <p>يتضمّن التقرير مقتطفات من نص الصفحة. عند إرساله بمفتاح التشخيص، يُحفظ لمدة ١٠ دقائق.</p>
+          <form id="publisherDiagnosticSendForm">
+            <label for="publisherDiagnosticKey">مفتاح التشخيص</label>
+            <input id="publisherDiagnosticKey" type="password" autocomplete="off" required>
+            <button id="publisherDiagnosticSend" class="btn btn-ghost" type="submit">إرسال التقرير</button>
+          </form>
+        </details>
+      </details>
+    </div>
+  </main>
+  <dialog id="publisherConfirm" class="card-panel publisher-confirm" aria-labelledby="publisherConfirmTitle">
+    <h2 id="publisherConfirmTitle"></h2>
+    <p id="publisherConfirmMessage"></p>
+    <form method="dialog" class="publisher-actions">
+      <button class="btn btn-ghost" value="cancel" autofocus>إلغاء</button>
+      <button id="publisherConfirmAction" class="btn btn-primary" value="apply"></button>
+    </form>
+  </dialog>
+</body>
+</html>

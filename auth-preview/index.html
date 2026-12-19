@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#101a2c">
+  <title>حساب الطالب | MedStep</title>
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="icon" href="/assets/medstep-app-192.png?v=20261215-ring" type="image/png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/account/account.css">
+  <script src="/medstep-subjects.js" defer></script>
+  <script src="/medstep-backup.js?v=20261215-subjects" defer></script>
+  <script type="module" src="/account/account.js"></script>
+</head>
+<body class="account-page" data-palette="vibrant">
+  <header class="account-header">
+    <a class="account-back" href="/" aria-label="العودة إلى الصفحة الرئيسية" title="العودة إلى الصفحة الرئيسية">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+    </a>
+  </header>
+  <main class="account-card" aria-labelledby="accountTitle">
+    <div class="account-surface">
+      <h1 id="accountTitle" tabindex="-1">حساب الطالب</h1>
+      <p id="accountPreviewNote" class="account-preview-note">تجربة محلية. استخدم عنوانًا مثل <bdi>student@example.test</bdi> وكلمة مرور تجريبية.</p>
+
+      <section id="loadingPanel">
+        <p>جارٍ تهيئة الحساب…</p>
+      </section>
+
+      <!-- account-credential-panels -->
+
+      <section id="verifiedPanel" class="account-stack" hidden>
+        <div class="account-profile-summary">
+          <div class="account-profile-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg>
+          </div>
+          <div class="account-profile-identity">
+            <h2 id="profileName" dir="auto">طالب MedStep</h2>
+            <p><bdi id="verifiedEmail"></bdi></p>
+            <span class="account-profile-verified">✓ البريد مؤكّد</span>
+          </div>
+        </div>
+        <nav class="account-links account-profile-actions" aria-label="روابط الملف الشخصي">
+          <a id="openStudentStudy" class="btn btn-primary" href="/study/" hidden>فتح مكتبة الدراسة</a>
+          <a id="openLibraryAdmin" class="btn btn-ghost" href="/admin/" hidden>إدارة المحاضرات</a>
+          <button class="btn btn-ghost" data-sign-out type="button">تسجيل الخروج</button>
+        </nav>
+        <form id="profileForm" class="account-stack private-study-panel" method="post" aria-labelledby="profileDetailsTitle">
+          <h2 id="profileDetailsTitle">المعلومات الشخصية</h2>
+          <div class="account-field field-group">
+            <label for="profileDisplayName">الاسم الذي يظهر لك</label>
+            <input id="profileDisplayName" name="displayName" type="text" autocomplete="nickname" maxlength="80" dir="auto" aria-describedby="profileNameHint">
+            <p id="profileNameHint" class="account-field-hint">اسم اختياري. يظهر داخل نافذة حسابك.</p>
+          </div>
+          <div class="account-links"><button class="btn btn-ghost" type="submit">حفظ الاسم</button></div>
+          <p id="profileStatus" role="status" aria-atomic="true"></p>
+        </form>
+        <section id="accountSecurity" class="account-stack private-study-panel" aria-labelledby="accountSecurityTitle">
+          <h2 id="accountSecurityTitle">أمان الحساب</h2>
+          <p class="account-field-hint">يمكنك طلب رابط تغيير كلمة المرور على بريدك المسجّل.</p>
+          <div class="account-links"><button id="accountPasswordReset" class="btn btn-ghost" type="button">إرسال رابط تغيير كلمة المرور</button></div>
+          <p id="accountSecurityStatus" role="status" aria-atomic="true"></p>
+        </section>
+        <section id="privateNotesPanel" class="account-stack private-study-panel" data-study-collection="notes" data-empty-message="لا توجد ملاحظات محفوظة." aria-labelledby="privateNotesTitle" hidden>
+          <h2 id="privateNotesTitle">ملاحظاتي التجريبية</h2>
+          <form id="privateNoteForm" class="account-stack" method="post">
+            <div class="account-field field-group">
+              <label for="privateNote">الملاحظة</label>
+              <textarea id="privateNote" name="text" rows="3" maxlength="500" required dir="auto"></textarea>
+            </div>
+            <div class="account-links">
+              <button class="btn btn-primary" type="submit">حفظ الملاحظة</button>
+              <button class="btn btn-ghost" data-study-cancel type="button" hidden>إلغاء التعديل</button>
+            </div>
+          </form>
+          <p id="privateNotesStatus" data-study-state role="status" aria-atomic="true"></p>
+          <p data-study-feedback role="status" aria-atomic="true"></p>
+          <ul id="privateNotesList" data-study-list></ul>
+        </section>
+        <section id="privateCardsPanel" class="account-stack private-study-panel" data-study-collection="cards" data-empty-message="لا توجد بطاقات محفوظة." aria-labelledby="privateCardsTitle" hidden>
+          <h2 id="privateCardsTitle">بطاقاتي التجريبية</h2>
+          <form class="account-stack" method="post">
+            <div class="account-field field-group">
+              <label for="privateCardQuestion">السؤال</label>
+              <textarea id="privateCardQuestion" name="question" rows="2" maxlength="500" required dir="auto"></textarea>
+            </div>
+            <div class="account-field field-group">
+              <label for="privateCardAnswer">الجواب</label>
+              <textarea id="privateCardAnswer" name="answer" rows="2" maxlength="500" required dir="auto"></textarea>
+            </div>
+            <div class="account-links">
+              <button class="btn btn-primary" type="submit">حفظ البطاقة</button>
+              <button class="btn btn-ghost" data-study-cancel type="button" hidden>إلغاء التعديل</button>
+            </div>
+          </form>
+          <p id="privateCardsStatus" data-study-state role="status" aria-atomic="true"></p>
+          <p data-study-feedback role="status" aria-atomic="true"></p>
+          <ul id="privateCardsList" data-study-list></ul>
+        </section>
+        <section id="backupImportPanel" class="account-stack private-study-panel" aria-labelledby="backupImportTitle" hidden>
+          <h2 id="backupImportTitle">استيراد بيانات الدراسة</h2>
+          <p class="account-field-hint">تُنقل عناوين المحاضرات وسجلات الدراسة إلى حسابك. احتفظ بالنسخة الاحتياطية لإعادة فتح ملفات PDF الشخصية من جهازك.</p>
+          <div class="account-field field-group">
+            <label for="backupImportFile">اختر نسخة MedStep احتياطية</label>
+            <input id="backupImportFile" type="file" accept=".medstep,.json,application/json">
+          </div>
+          <p id="backupImportStatus" role="status" aria-atomic="true"></p>
+          <div id="backupImportPreview" class="account-stack" hidden>
+            <p id="backupImportSummary" aria-live="polite"></p>
+            <div class="account-links">
+              <button id="backupImportConfirm" class="btn btn-primary" type="button">تأكيد الاستيراد</button>
+              <button id="backupImportCancel" class="btn btn-ghost" type="button">إلغاء المعاينة</button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section id="verifyLinkPanel" class="account-stack" hidden>
+        <p id="verifyLinkDescription">أكّد رغبتك في تفعيل البريد المرتبط بهذا الرابط.</p>
+        <button id="applyVerification" class="btn btn-primary" type="button">تأكيد البريد الإلكتروني</button>
+        <a class="btn btn-ghost" href="/account/">العودة إلى الحساب</a>
+      </section>
+
+      <form id="resetPasswordPanel" class="account-stack" method="post" hidden>
+        <div class="account-field field-group">
+          <label for="newPassword">كلمة المرور الجديدة</label>
+          <div class="account-password-row">
+            <input id="newPassword" name="password" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" minlength="12" aria-describedby="newPasswordHint" required>
+            <button id="newPasswordToggle" class="account-password-toggle" type="button" aria-controls="newPassword" aria-label="إظهار كلمة المرور" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="account-password-slash" d="m4 4 16 16"/></svg></button>
+          </div>
+          <p id="newPasswordHint" class="account-field-hint">استخدم 12 حرفًا أو رمزًا على الأقل.</p>
+        </div>
+        <button class="btn btn-primary" type="submit">حفظ كلمة المرور</button>
+        <a class="btn btn-ghost" href="/account/">العودة إلى الحساب</a>
+      </form>
+
+      <section id="linkResultPanel" class="account-stack" hidden>
+        <a class="btn btn-primary" href="/account/">العودة إلى الحساب</a>
+      </section>
+
+      <p id="accountStatus" class="account-status" role="status" aria-atomic="true"></p>
+    </div>
+  </main>
+</body>
+</html>

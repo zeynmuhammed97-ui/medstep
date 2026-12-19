@@ -1,0 +1,110 @@
+.publisher-page {
+  padding: clamp(16px, 4vw, 40px);
+}
+
+.publisher-header, .publisher-main {
+  max-inline-size: 1080px;
+  margin-inline: auto;
+}
+
+.publisher-header, .publisher-header nav, .publisher-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.publisher-header {
+  justify-content: space-between;
+  margin-block-end: 16px;
+}
+
+.publisher-header h1 {
+  font-size: clamp(1.3rem, 3vw, 1.85rem);
+}
+
+.publisher-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.publisher-list ul {
+  display: grid;
+  list-style: none;
+  gap: 8px;
+  margin-block-start: 14px;
+}
+
+.publisher-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--medstep-control-radius);
+  overflow-wrap: anywhere;
+}
+
+.publisher-list li [aria-current="true"] {
+  border-color: var(--accent-purple);
+}
+
+.publisher-editor form:not([hidden]), #publisherFiles {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 14px;
+}
+
+.publisher-editor input, .publisher-editor textarea {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--medstep-control-radius);
+  background: var(--panel-bg);
+  color: var(--text-main);
+  font-size: 1rem;
+}
+
+#publisherStatus, #publisherFileStatus {
+  margin-block: 8px 12px;
+  color: var(--text-muted);
+}
+
+#publisherStatus:empty {
+  display: none;
+}
+
+.publisher-page .btn {
+  min-block-size: 44px;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.publisher-page [hidden] {
+  display: none !important;
+}
+
+.publisher-confirm {
+  margin: auto;
+  max-inline-size: min(460px, calc(100% - 24px));
+  color: var(--text-main);
+}
+
+.publisher-confirm::backdrop {
+  background: rgba(17, 28, 30, .72);
+}
+
+@media (max-width: 700px) {
+  .publisher-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.publisher-diagnostics { grid-column: 1 / -1; }
+.publisher-diagnostics summary { cursor: pointer; font-weight: 700; }
+.publisher-diagnostics form { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin-block: .8rem; }
+#publisherDiagnosticPage { width: 5rem; }
+.publisher-diagnostics input { max-inline-size: 100%; }

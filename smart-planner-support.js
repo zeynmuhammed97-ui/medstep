@@ -98,7 +98,7 @@
     let toast=$("spsToast");if(!toast){toast=document.createElement("div");toast.id="spsToast";toast.className="sps-toast";toast.setAttribute("role","status");document.body.appendChild(toast);}
     toast.textContent=lastNotice;toast.classList.add("is-visible");setTimeout(()=>toast.classList.remove("is-visible"),7000);
     if(cfg.sound)playTone();
-    if(cfg.browser&&"Notification"in window&&Notification.permission==="granted")try{new Notification(title,{body,tag:"medstep-"+key})}catch(_){}
+    if(cfg.browser&&"Notification"in window&&Notification.permission==="granted")void showMedStepNotification(title,{body,tag:"medstep-"+key}).catch(()=>{});
   }
   function checkReminders(force){
     const cfg=prefs();if(!cfg.enabled)return;

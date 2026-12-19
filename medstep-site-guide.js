@@ -52,20 +52,16 @@
   }
   function openPageGuide(){
     hideHint();
-    const pageId=activePageId();
     if(typeof window.openMedStepAI!=="function")return;
     window.openMedStepAI();
-
   }
   function init(){
     const mascot=document.getElementById("medstepGuideToggle");
-    const hint=document.getElementById("medstepNuwaHint");
     const close=document.getElementById("medstepNuwaHintClose");
     if(!mascot)return;
     startBlinking(mascot);
     mascot.addEventListener("click",openPageGuide);
     close?.addEventListener("click",event=>{event.stopPropagation();hideHint();});
-    hint?.addEventListener("click",event=>{if(event.target!==close)openPageGuide();});
     window.medStepNuwaOnPageChange=function(viewName){
       const pageId=(viewName||"home")+"View";
       window.setTimeout(()=>showHintForPage(pageId),650);

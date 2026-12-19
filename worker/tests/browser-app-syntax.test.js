@@ -19,29 +19,159 @@ test("page-range retrieval path bypasses semantic top-k retrieval and uses chunk
   assert.match(appSource, /Boolean\(fullLectureTaskResult\)/);
   assert.match(appSource, /splitLectureContextByPages/);
   assert.match(appSource, /اربط كل معلومة برقم صفحتها/);
-  assert.match(appSource, /const sourceNote = message\.sourceNote/);
+  assert.match(appSource, /let noteText = String\(message\.sourceNote/);
   assert.match(appSource, /pageCount: fullLectureTaskResult/);
 });
 
 
 test("plain multi-page lecture summary uses whole-lecture scope and one summary task", () => {
-  assert.match(appSource, /const explicitPageSelection = \/\(\?:الصفحه\|صفحه\|الصفحات\|صفحات\)/);
-  assert.ok(appSource.includes('const scope = wholeLecture ? "whole_lecture" : pageRange ? "page_range"'));
-  assert.ok(appSource.includes("المحدده|المعينه"));
-  assert.match(appSource, /const targetedScope = \/\(\?:الفقره\|المقطع\|الجزء/);
-  assert.match(appSource, /tasks\.splice\(0, tasks\.length, "summarize"\)/);
-  assert.match(appSource, /if \(wantsFullSummary\)/);
-  assert.match(appSource, /let mergeItems = notes\s*\n\s*\.map\(note => String\(note\.note \|\| ""\)\.trim\(\)\)/);
-  assert.match(appSource, /mergeItems = mergedGroups\.flatMap\(item => splitNoteForMerge\(item\)\)/);
-  assert.match(appSource, /let answer = await mergeNoteGroup\(mergeItems, mergeRound, true\)/);
-  assert.doesNotMatch(appSource, /let currentNotes = notes/);
+  const engineSource = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  const declaration = appSource.slice(appSource.indexOf("function medStepAIClassifyRequest("),
+    appSource.indexOf("async function medStepAIAddAssistantMessage("));
+  const classify = new Script(engineSource + "\n" + declaration + "\nmedStepAIClassifyRequest").runInNewContext({ window: {} });
+  const requested = classify("لخّص لي المحاضرة كاملة واذكر أهم الأفكار");
+  assert.equal(classify("لخّص المحاضرة المحددة كلها").scope, "whole_lecture");
+  assert.equal(requested.tasks[0], "summarize");
+  const first = classify("لخّص لي عشر صفحات من المحاضرة بالتفصيل");
+  assert.equal(first.scope, "page_range");
+  assert.deepEqual({ ...first.pageRange }, { from: 1, to: 10, count: 10 });
+  assert.equal(first.outputPages, null);
+  const length = classify("لخّص المحاضرة في عشر صفحات");
+  assert.equal(length.scope, "whole_lecture");
+  assert.equal(length.pageRange, null);
+  assert.equal(length.outputPages, 10);
+  assert.deepEqual({ ...classify("لخص الصفحات ٣ إلى ١٢").pageRange }, { from: 3, to: 12, count: 10 });
+  const both = classify("لخّص أول عشر صفحات في صفحتين");
+  assert.deepEqual({ ...both.pageRange }, { from: 1, to: 10, count: 10 });
+  assert.equal(both.outputPages, 2);
+  const exact = classify("استخرج النص حرفيًا من الصفحات ٢ إلى ٤ بدون تلخيص");
+  assert.equal(exact.verbatim, true);
+  assert.deepEqual([...exact.tasks], ["extract"]);
+  assert.deepEqual({ ...exact.pageRange }, { from: 2, to: 4, count: 3 });
+  assert.equal(classify("رتّب المحاضرة كاملة بدون تلخيص أو تغيير").verbatim, true);
+  assert.equal(classify("أعد صياغة المحاضرة كاملة بدون تلخيص").verbatim, false);
 });
 
-test("single-chunk full lecture summaries use original source text without a lossy intermediate summary", () => {
-  assert.match(appSource, /if \(chunks\.length === 1\)/);
-  assert.match(appSource, /أنشئ الإجابة النهائية مباشرة من النص الأصلي/);
-  assert.match(appSource, /لا تحذف أي عنصر من تعداد أو قائمة/);
-  assert.match(appSource, /sourceNote: "نص مستخرج في " \+ summary\.textPageCount/);
+test("damaged PDF text stays marked for review when OCR cannot reliably repair it", async () => {
+  const engineSource = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  const original = "نص دراسي يتضمن قياس 17 وحدة قبل التجربة وأحد الرموز لا يظهر بصورة صحيحة \uFFFD.";
+  const page = {
+    getTextContent: async () => ({ items: [{ str: original }] }),
+    getViewport: () => ({ width: 100, height: 100 }),
+    render: () => ({ promise: Promise.resolve() })
+  };
+  const pdf = { numPages: 1, getPage: async () => page, destroy: async () => {} };
+  const window = {
+    pdfjsLib: { getDocument: () => ({ promise: Promise.resolve(pdf) }) },
+    Tesseract: { createWorker: async () => ({
+      recognize: async () => ({ data: { text: original.replace("17", "71").replace("\uFFFD", "؟"), confidence: 42 } }),
+      terminate: async () => {}
+    }) }
+  };
+  new Script(engineSource).runInNewContext({
+    window, Uint8Array, document: { createElement: () => ({ getContext: () => ({}) }) }
+  });
+  const result = await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]));
+  assert.deepEqual([...result.failedOcrPages], [1]);
+  assert.equal(result.pages[0].extractionMethod, "text");
+  assert.match(result.pages[0].text, /17/);
+  assert.doesNotMatch(result.pages[0].text, /71/);
+});
+
+const fullSummarySource = [
+  appSource.slice(appSource.indexOf("function medStepAISplitLongText("), appSource.indexOf("const MEDSTEP_AI_QUOTA_COOLDOWN_KEY")),
+  appSource.slice(appSource.indexOf("function medStepAIExtractSummaryPoints("), appSource.indexOf("async function medStepAISearchLecture("))
+].join("\n");
+const lecture = (count, emptyPages = []) => [{
+  name: "محاضرة تجريبية",
+  pageCount: count + emptyPages.length,
+  pages: Array.from({ length: count }, (_, index) => ({
+    pageNumber: index + 1,
+    text: "## موضوع الصفحة " + (index + 1) + "\nمعلومة مرجعية خاصة بالصفحة " + (index + 1) +
+      " تذكر العامل الأصلي وتفاصيله. " + "وصف مرجعي إضافي للموضوع وظروفه. ".repeat(85)
+  })),
+  emptyPages
+}];
+
+function summaryHarness(respond, { quotaUntil = 0, audit, prepared, requireEvidence = false } = {}) {
+  const requests = [];
+  const audits = [];
+  const cache = new Map();
+  const context = {
+    DOMException,
+    medStepAITruncateUtf8Bytes: text => text,
+    medStepAINormalizeTaskText: text => text,
+    medStepAISetThinkingState() {},
+    medStepAIQuotaUntil: () => quotaUntil,
+    medStepAIIsQuotaError: error => error.message === "quota",
+    medStepAIStartQuotaCooldown() {},
+    medStepAISummaryCacheHash: text => text,
+    medStepAIGetCachedSummaryChunk: key => cache.get(key) || "",
+    medStepAISaveSummaryChunk: (key, text) => cache.set(key, text),
+    medStepAICallAssistant: async (prompt, text, subject, options) => {
+      if (prompt.startsWith("مراجعة علمية مستقلة")) {
+        const request = { prompt, text, subject, options };
+        audits.push(request);
+        if (audit) return audit(request);
+        const draft = text.split("مسودة تعليمية غير موثوقة للتحقق والتصحيح:\n")[1] || "";
+        const tags = [...draft.matchAll(/^\[\[page:(\d+)\]\]$/gm)];
+        return tags.map((tag, index) => draft.slice(tag.index, tags[index + 1]?.index).trim() +
+          "\n[[verified:" + tag[1] + "]]").join("\n") + "\n[[MEDSTEP_END]]";
+      }
+      requests.push({ prompt, text, subject, options });
+      return respond(requests.at(-1));
+    }
+  };
+  if (prepared) {
+    context.medStepAIOrganizationSignature = (page, text) => page + ":" + text;
+    context.medStepAIReadOrganization = prepared;
+  }
+  const generate = new Script(fullSummarySource + "\nmedStepAIGenerateFullLectureAnswer").runInNewContext(context);
+  const summarize = (sources, signal) => generate("لخّص المحاضرة المحددة كاملة", sources, "", null, null, signal, { requireEvidence });
+  return { summarize, requests, audits };
+}
+
+test("long summaries retain completed pages when another request times out and reuse the successful results", async () => {
+  const harness = summaryHarness(({ text, options }) => {
+    assert.equal(options.timeoutMs, 75000);
+    assert.equal(options.maxAttempts, 1);
+    const page = Number(text.match(/— الصفحة (\d+) —/u)[1]);
+    if (page === 2) throw Error("timeout");
+    return "[[page:" + page + "]]\n### عنوان المصدر\nنص موجز محكوم بالصفحة " + page + "\n[[MEDSTEP_END]]";
+  });
+  const sources = lecture(3, [4]);
+  const result = await harness.summarize(sources);
+  assert.deepEqual(Array.from(result.answer.matchAll(/^\[\[page:(\d+)\]\]$/gm), match => Number(match[1])), [1, 3]);
+  assert.match(result.answer, /نص موجز محكوم بالصفحة 3/);
+  assert.doesNotMatch(result.answer, /معلومة مرجعية خاصة بالصفحة 2/);
+  assert.match(result.answer, /تعذّر تلخيص/);
+  assert.match(result.answer, /خلاصة للمراجعة/);
+  assert.equal(result.missingPages, 1);
+  assert.equal(result.failedPages, 1);
+  assert.equal(harness.requests.length, 4);
+  await harness.summarize(sources);
+  assert.equal(harness.requests.length, 6);
+});
+
+test("a partial model section cannot replace a different page and quota exhaustion never substitutes extracts", async () => {
+  const sources = lecture(2);
+  for (const page of sources[0].pages) page.text = page.text.slice(0, 250);
+  const partial = summaryHarness(() =>
+    "[[page:1]]\nهذه فقرة ملخصة من الصفحة الأولى بالتأكيد.\n[[page:99]]\nرقم صفحة مختلق.\n[[MEDSTEP_END]]");
+  const result = await partial.summarize(sources);
+  assert.match(result.answer, /هذه فقرة ملخصة/);
+  assert.doesNotMatch(result.answer, /معلومة مرجعية خاصة بالصفحة 2/);
+  assert.match(result.answer, /تعذّر تلخيص/);
+  assert.doesNotMatch(result.answer, /رقم صفحة مختلق/);
+  assert.equal(result.failedPages, 1);
+
+  const offline = summaryHarness(() => assert.fail("inference during quota cooldown"), { quotaUntil: 1 });
+  const local = await offline.summarize(sources);
+  assert.equal(local.failedPages, 2);
+  assert.equal(local.textPageCount, 2);
+  assert.doesNotMatch(local.answer, /الفكرة العامة|معلومة مرجعية|مقتطفات/);
+  assert.match(local.answer, /نفدت الحصة/);
+  assert.equal(local.hasContent, false);
 });
 
 test("Nuwa assistant preserves LaTeX expressions for safe KaTeX rendering", () => {
@@ -52,17 +182,627 @@ test("Nuwa assistant preserves LaTeX expressions for safe KaTeX rendering", () =
 });
 
 
-test("full lecture summaries process smaller chunks sequentially and expose failed chunk reasons", () => {
-  assert.match(appSource, /medStepAIBuildLectureSummaryChunks\(source, source\.pages, 5200\)/);
-  assert.match(appSource, /for \(let batchStart = 0; batchStart < chunks\.length; batchStart \+= 1\)/);
-  assert.match(appSource, /const batch = chunks\.slice\(batchStart, batchStart \+ 1\)/);
-  assert.match(appSource, /timeoutMs: 90000, maxAttempts: 2/);
-  assert.match(appSource, /item\.error \? "؛ السبب: " \+ item\.error/);
-  assert.match(appSource, /completedChunks \+= results\.filter\(result => result\.note\)\.length/);
-});
-
 test("full lecture coverage treats absent page records as missing pages", () => {
   assert.match(appSource, /const recordedPageNumbers = new Set\(allPages/);
   assert.match(appSource, /const missingPageNumbers = Array\.from\(/);
   assert.match(appSource, /\[\.\.\.emptyPageNumbers, \.\.\.missingPageNumbers\]/);
+});
+
+test("Nuwa matches a PDF illustration by its caption and preserves quoted topic text", () => {
+  const source = readFileSync(new URL("../../medstep-ai-lecture-view.js", import.meta.url), "utf8");
+  const context = { window: {} };
+  new Script(source).runInNewContext(context);
+  const view = context.window.MedStepAILectureView;
+  const html = view.render('[[page:1]]\n### Chemical synapse "review"\nText', {
+    inline: String, escape: String, title: "", messageIndex: 0, sourcePages: [1], withFigures: true
+  });
+  const encodedTopics = html.match(/data-nuwa-topics="([^"]+)"/)[1];
+  assert.deepEqual(JSON.parse(decodeURIComponent(encodedTopics)), ['Chemical synapse "review"']);
+  assert.doesNotMatch(html, /<canvas|<img|data-inline-preview/);
+
+  const coded = { convertToViewportPoint: (x, y) => [x, y] };
+  const boxes = [{ left: 90, top: 100, width: 190, height: 130 }];
+  const lines = [{ text: "Figure 1. University logo", left: 100, right: 220, y: 242, fontSize: 12 },
+    { text: "Figure 2. Chemical synapse", left: 100, right: 220, y: 242, fontSize: 12 }];
+  assert.equal(view.matchSourceFigure(boxes, lines, coded, ["Chemical synapse"]).caption, "Chemical synapse");
+  assert.equal(view.matchSourceFigure(boxes, lines, coded, ["Action potential"]), null);
+  assert.match(view.externalFigure(["Action potential"], String), /action-potential\.png.*Wikimedia|action-potential\.png.*commons\.wikimedia\.org/);
+});
+
+test("Nuwa groups summary topics, keeps page links and labels comparison values on mobile", () => {
+  const context = { window: {} };
+  new Script(readFileSync(new URL("../../medstep-ai-lecture-view.js", import.meta.url), "utf8")).runInNewContext(context);
+  const html = context.window.MedStepAILectureView.render([
+    "## الفكرة العامة", "فكرة", "## محاور مترابطة", "### الأول", "نص", "[[refs:2]]",
+    "### الثاني", "نص آخر", "[[refs:3]]", "## أهم النقاط والتفاصيل", "[[page:2]]",
+    "| الصفة | القيمة |", "| --- | --- |", "| A | 125 mg |", "[[page:3]]", "45%"
+  ].join("\n"), { inline: String, escape: String, sourcePages: [2, 3], messageIndex: 1, withFigures: true });
+  assert.equal(html.split('class="nuwa-topic-card"').length - 1, 2);
+  assert.ok(html.includes('</section></div><h4'));
+  for (const value of ["nuwa-overview-lead", "nuwa-topic-grid", "nuwa-responsive-table", "nuwa-mobile-cell-label", "125 mg", "45%", 'data-reading-target="nuwa-reading-1-page-', 'data-nuwa-pdf-page="2"']) assert.ok(html.includes(value), value);
+});
+
+test("copying, corrupt characters and changed measurements trigger targeted recovery", async () => {
+  const sources = lecture(1);
+  const original = "توضيح طويل يربط الملاحظة بالمثال ويحافظ على الترتيب وعلى الاستثناءات المهمة كما وردت في المثال الأصلي بنسبة ١٢٫٥٪.";
+  sources[0].pages[0].text = original;
+  for (const invalid of [original, "نص � 12.5%", "بيانات تجريبية 12.7%", "قيمة محذوفة"]) {
+    let n = 0;
+    const run = summaryHarness(() => "[[page:1]]\n### موضوع\n" + (++n === 1 ? invalid : "أساسي: تستثنى حالات تمثل 12.5% من المثال.") + "\n[[MEDSTEP_END]]");
+    const result = await run.summarize(sources);
+    assert.equal(n, 2);
+    assert.equal(result.failedPages, 0);
+    assert.ok(result.answer.includes("تستثنى"));
+    assert.ok(!result.answer.includes(invalid));
+  }
+});
+
+test("study categories preserve emphasis, neighboring lists and arrow order", () => {
+  const ctx = { window: {} };
+  new Script(readFileSync(new URL("../../medstep-ai-lecture-view.js", import.meta.url), "utf8")).runInNewContext(ctx);
+  const html = ctx.window.MedStepAILectureView.render("- قائمة\n- **أساسي:** مثال\nتفصيل: نص\nللحفظ: **قيمة**\nاستثناء: شرط\nمخطط: بداية ← وسط ← نهاية", {inline:String,escape:String});
+  for (const part of ["is-core", "is-detail", "is-review", "is-warning", "**قيمة**", "<li>بداية</li><li>وسط</li><li>نهاية</li>"]) assert.ok(html.includes(part),part);
+});
+
+test("34 pages with an unavailable page and a recovered page", async()=>{
+  const sources=lecture(34);
+  for(const page of sources[0].pages) page.text=page.text.slice(0,320);
+  const run=summaryHarness(({text})=>{
+    const ids=Array.from(text.matchAll(/— الصفحة (\d+) —/gu),m=>+m[1]);
+    return ids.filter(n=>n!==26&&(n!==12||ids.length===1)).map(n=>"[[page:"+n+"]]\n### مفهوم "+n+"\nأساسي: أعاد النموذج صياغة موضوع الصفحة رقم "+n).join("\n")+"\n[[MEDSTEP_END]]";
+  });
+  const r=await run.summarize(sources);
+  assert.equal(r.failedPages,1);
+  assert.equal(r.answer.match(/^\[\[page:/gm).length,33);
+  assert.ok(r.answer.includes("[[page:12]]"));
+  assert.doesNotMatch(r.answer,/معلومة مرجعية|مقتطفات|\[\[page:26\]\]/);
+  assert.match(r.status,/جزئية/);
+});
+
+
+
+test("PDF control characters from broken Arabic fonts activate OCR, even on long pages", async () => {
+  const engineSource = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  const broken = "\u0000".repeat(120) + " 1 2";
+  const correct = "هذا مثال اختباري لنص عربي واضح يمكن قراءته من صورة الصفحة.";
+  const page = {
+    getTextContent: async () => ({ items: [{ str: broken }] }),
+    getViewport: () => ({ width: 100, height: 100 }),
+    render: () => ({ promise: Promise.resolve() })
+  };
+  const pdf = { numPages: 1, getPage: async () => page, destroy: async () => {} };
+  let recognized = 0;
+  const window = {
+    pdfjsLib: { getDocument: () => ({ promise: Promise.resolve(pdf) }) },
+    Tesseract: { createWorker: async () => ({
+      recognize: async () => { recognized++; return { data: { text: correct, confidence: 85 } }; },
+      terminate: async () => {}
+    }) }
+  };
+  new Script(engineSource).runInNewContext({
+    window, Uint8Array, document: { createElement: () => ({ getContext: () => ({}) }) }
+  });
+  const result = await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]));
+  assert.equal(recognized, 1);
+  assert.equal(result.pages[0].extractionMethod, "ocr");
+  assert.equal(result.pages[0].text, correct);
+  assert.equal(result.failedOcrPages.length, 0);
+  assert.equal(window.MedStepAIEngine.countBrokenGlyphs("عربي\n\tEnglish\u200F"), 0);
+});
+
+test("summary skips broken control glyphs and reports affected pages", async () => {
+  const sources = lecture(2);
+  sources[0].pages[0].text = "\u0000".repeat(125);
+  const harness = summaryHarness(({ text }) => {
+    assert.doesNotMatch(text, /\u0000/u);
+    return "[[page:2]]\n### موضوع واضح\nأساسي: توضيح المعنى العلمي للفقرة.\n[[MEDSTEP_END]]";
+  });
+  const result = await harness.summarize(sources);
+  assert.equal(result.missingPages, 1);
+  assert.equal(result.pageCount, 2);
+  assert.equal(result.textPageCount, 1);
+  assert.match(result.answer, /صفحات لم يتوفر لها نص صالح/);
+  assert.doesNotMatch(result.answer, /\[\[page:1\]\]/);
+});
+
+test("independent audit corrects inverted classification and is required before caching", async () => {
+  const sources = lecture(1);
+  sources[0].pages[0].text = "[يمين] تشتق من الهيموغلوبين: الهيموزيدرين والهيماتين والبيليروبين | [يسار] لا تشتق: الليبوفوشين والميلانين.";
+  const draft = "[[page:1]]\n### تصنيف الأصبغة\nأساسي: تشتق الأصبغة الخمسة جميعاً من الهيموغلوبين.\n[[MEDSTEP_END]]";
+  const corrected = "[[page:1]]\n### تصنيف الأصبغة\nتعريف: ثلاث أصبغة مشتقة من الهيموغلوبين وهي الهيموزيدرين والهيماتين والبيليروبين؛ أما الليبوفوشين والميلانين فلا يشتقان منه.\n[[verified:1]]\n[[MEDSTEP_END]]";
+  const harness = summaryHarness(() => draft, { audit: ({text}) => {
+    assert.match(text, /لا تشتق: الليبوفوشين والميلانين/);
+    assert.match(text, /تشتق الأصبغة الخمسة جميعاً/);
+    return corrected;
+  }});
+  const result = await harness.summarize(sources);
+  assert.equal(result.verifiedPageCount, 1);
+  assert.doesNotMatch(result.answer, /الخمسة جميعاً|\[\[verified:/);
+  assert.match(result.answer, /فلا يشتقان/);
+  await harness.summarize(sources);
+  assert.equal(harness.audits.length, 1);
+  const bad = summaryHarness(() => draft, { audit: () => corrected.replace("[[verified:1]]", "") });
+  const unverified = await bad.summarize(sources);
+  assert.equal(unverified.verifiedPageCount, 0);
+  assert.equal(unverified.hasContent, true);
+  assert.match(unverified.answer, /مسودة أولية/);
+  assert.match(unverified.answer, /فلا يشتقان/);
+  assert.doesNotMatch(unverified.answer, /الخمسة جميعاً/);
+  await bad.summarize(sources);
+  assert.equal(bad.audits.length, 2);
+});
+
+test("failed full-page OCR retries separate regions and preserves both regions", async () => {
+  const engineSource = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  const resultTexts = ["", "النصف الأول يشرح الأصبغة الخارجية وتراكم غبار الفحم.", "النصف الثاني يصف الصورة المجهرية وتراكم الصبغة."];
+  const calls = [];
+  const page = {
+    getTextContent: async () => ({ items: [{ str: "\u0000".repeat(200) }] }),
+    getViewport: () => ({ width: 600, height: 800 }),
+    render: () => ({ promise: Promise.resolve() })
+  };
+  const pdf = { numPages: 1, getPage: async () => page, destroy: async () => {} };
+  const window = { pdfjsLib: { getDocument: () => ({ promise: Promise.resolve(pdf) }) },
+    Tesseract: { createWorker: async () => ({
+      recognize: async (_canvas, options) => {
+        calls.push(options); return { data: { text: resultTexts[calls.length - 1], confidence: calls.length === 1 ? 12 : 85 } };
+      }, terminate: async () => {}
+    }) }
+  };
+  new Script(engineSource).runInNewContext({ window, Uint8Array,
+    document: { createElement: () => ({ getContext: () => ({}) }) }
+  });
+  const result = await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]));
+  assert.equal(calls.length, 3);
+  assert.equal(result.failedOcrPages.length, 0);
+  assert.match(result.pages[0].text, /النصف الأول/);
+  assert.match(result.pages[0].text, /النصف الثاني/);
+  assert.equal(result.pages[0].extractionUncertain, false);
+});
+
+test("summary coverage does not count an uncertain OCR page as verified", async () => {
+  const sources = lecture(1);
+  sources[0].pages[0].text = "شرح علمي واضح جزئياً من صفحة تعذرت قراءة بعض مناطقها.";
+  sources[0].pages[0].extractionUncertain = true;
+  const run = summaryHarness(() => "[[page:1]]\n### موضوع\nأساسي: فكرة مستخرجة من المحتوى المقروء.\n[[MEDSTEP_END]]");
+  const result = await run.summarize(sources);
+  assert.equal(result.verifiedPageCount, 0);
+  assert.match(result.status, /جزئية/);
+  assert.match(result.answer, /قراءة OCR غير مؤكدة/);
+});
+
+
+test("an audit timeout retains a labelled, locally admissible draft but never caches it", async () => {
+  const sources = lecture(3);
+  for (const page of sources[0].pages) page.text = page.text.slice(0, 220);
+  const harness = summaryHarness(({text}) => Array.from(text.matchAll(/— الصفحة (\d+) —/gu), m =>
+    "[[page:" + m[1] + "]]\n### فهم الموضوع\nأساسي: شرح موجز مستند إلى البيانات.").join("\n") + "\n[[MEDSTEP_END]]", {
+    audit: () => { throw new DOMException("timeout", "TimeoutError"); }
+  });
+  const result = await harness.summarize(sources);
+  assert.equal(result.verifiedPageCount, 0);
+  assert.equal(result.hasContent, true);
+  assert.equal(result.failedPages, 0);
+  assert.match(result.answer, /مسودة أولية/);
+  assert.doesNotMatch(result.answer, /خلاصة للمراجعة|محاور مترابطة/);
+  const calls = harness.requests.length;
+  await harness.summarize(sources);
+  assert.equal(harness.requests.length, calls * 2);
+});
+
+test("a single-page generation timeout recovers; fenced marker output and Arabic page numbers parse", async () => {
+  let calls = 0;
+  const harness = summaryHarness(() => {
+    if (++calls === 1) throw new DOMException("timeout", "TimeoutError");
+    return "```markdown\n[[page:١]]\n### توضيح\nأساسي: صياغة علمية جديدة للمعلومة.\n[[MEDSTEP_END]]\n```";
+  });
+  const result = await harness.summarize(lecture(1));
+  assert.equal(result.verifiedPageCount, 1);
+  assert.equal(result.failedPages, 0);
+  assert.equal(calls, 2);
+  assert.doesNotMatch(result.answer, /مسودة أولية/);
+});
+
+test("clear current chat waits for prior persistence, cancels the active request, and preserves other conversations", async () => {
+  const code = appSource.slice(appSource.indexOf("let medStepAIConversation ="), appSource.indexOf("function getMedStepAIPageContext("));
+  const deleted = [], saved = [];
+  const controls = {};
+  const store = new Map([["student:one:other", [{text:"keep"}]]]);
+  let release;
+  const pending = new Promise(r => { release = r; });
+  const context = {
+    document: { getElementById: id => controls[id] ??= {value:"", classList:{toggle(){}}} },
+    window: { MedStepAIEngine: {
+      saveChatConversation: async (key, value) => { await pending; saved.push(key); store.set(key, value); },
+      deleteChatConversation: async key => { deleted.push(key); store.delete(key); }
+    }},
+    medStepConfirm: async () => true,
+    medStepAlert: async () => assert.fail("unexpected alert"),
+    medStepAIRenderConversation(){}, medStepAISetThinkingState(){}, console, AbortController
+  };
+  const run = new Script(code + "\nmedStepAIStudentUid='one'; medStepAICurrentLectureId='current'; medStepAIConversation=[{text:'test'}]; medStepAIActiveAbortController=new AbortController(); medStepAIConversationsByLecture.other=[{text:'keep'}]; medStepAISaveConversation(); medStepAIClearConversation();").runInNewContext(context);
+  await Promise.resolve();
+  assert.deepEqual(deleted, []);
+  release();
+  await run;
+  assert.deepEqual(saved, ["student:one:current"]);
+  assert.deepEqual(deleted, ["student:one:current"]);
+  assert.equal(store.has("student:one:current"), false);
+  assert.equal(store.get("student:one:other")[0].text, "keep");
+  assert.equal(new Script("medStepAIConversation.length").runInNewContext(context), 0);
+  assert.equal(new Script("medStepAIActiveAbortController").runInNewContext(context), null);
+});
+
+
+test("Nuwa renders emphasized labels, list-only cards, and repeated flow arrows without stray formatting", () => {
+  const ctx = { window: {} };
+  new Script(readFileSync(new URL("../../medstep-ai-lecture-view.js", import.meta.url), "utf8")).runInNewContext(ctx);
+  const html = ctx.window.MedStepAILectureView.render(
+    "* **تعريف: نص علمي واضح**\n- **تفصيل:** بيان إضافي\n* للحفظ:\n\n- قيمة أ\n- قيمة ب\nمخطط: بداية ← ← وسط ← نهاية",
+    {inline:String,escape:String});
+  for (const bit of ["is-definition","<p>نص علمي واضح</p>","is-detail","is-review","<ul><li>قيمة أ</li><li>قيمة ب</li></ul>","<li>بداية</li><li>وسط</li><li>نهاية</li>"]) assert.ok(html.includes(bit), bit);
+  assert.doesNotMatch(html, /\* تعريف|← ←/);
+});
+
+test("isolated broken glyphs preserve readable portions without falsely verifying the page", async () => {
+  const sources = lecture(2);
+  sources[0].pages[0].text = "عنوان غير واضح: د. أ\uFFFDن. شرح علمي طويل ومقروء عن وظائف الخلايا وخصائصها المميزة وطرق التمييز بينها وتطبيقاتها.";
+  sources[0].pages[1].text = "\u0000".repeat(130);
+  const harness = summaryHarness(({text}) => {
+    assert.doesNotMatch(text, /\uFFFD|\u0000/);
+    assert.match(text, /موضع غير مقروء/);
+    assert.match(text, /وظائف الخلايا/);
+    return "[[page:1]]\n### خصائص الخلايا\nأساسي: يوضح المصدر وظائف الخلايا والصفات المستخدمة في تمييزها.\n[[MEDSTEP_END]]";
+  });
+  const result = await harness.summarize(sources);
+  assert.equal(result.verifiedPageCount, 0);
+  assert.equal(result.summarizedPageCount, 1);
+  assert.equal(result.textPageCount, 1);
+  assert.equal(result.missingPages, 1);
+  assert.equal(result.hasContent, true);
+  assert.match(result.answer, /ملخص للجزء المقروء من الصفحة فقط/);
+  assert.doesNotMatch(result.answer, /\[\[page:2\]\]|خلاصة للمراجعة|محاور مترابطة/);
+});
+
+test("manual review preserves uncertainty and avoids automatic overwriting during summary", () => {
+  const engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  assert.match(appSource,/extractionUncertain: Boolean\(originalPages\[index\]\?\.extractionUncertain\)/);
+  assert.match(appSource,/indexReviewedPages\(id, reviewedPages,/);
+  assert.match(appSource,/!\(record\?\.manuallyReviewed \|\| record\?\.sourceSize === 0\) &&\s*\(stale \|\| needsVision \|\| \(incomplete && !record\?\.visionAttempted\) \|\| upgradedRecovery\)/);
+  assert.match(engine,/manuallyReviewed: Boolean\(metadata\?\.manuallyReviewed\)/);
+  assert.match(engine,/indexExtractedPages\(lectureId, pages, \{ \.\.\.metadata, manuallyReviewed: true \}, 0\)/);
+});
+
+test("summary preflight does not restart OCR merely because a reviewed or partially readable PDF has a damaged glyph", () => {
+  assert.match(appSource,/const reviewedIndex = currentIndex.manuallyReviewed \|\| currentIndex.sourceSize === 0/);
+  assert.match(appSource,/needsIndex = !hasAnyText \|\| \(!reviewedIndex && \(pageCountMismatch \|\|/);
+  assert.match(appSource,/!fullSummaryIntent && storedPages.some/);
+});
+
+test("verified neighbour is checkpointed even when another page in the same batch fails", async () => {
+  const sources = lecture(2);
+  for (const page of sources[0].pages) page.text = page.text.slice(0, 220);
+  let recover = false;
+  const run = summaryHarness(({text}) => [...text.matchAll(/— الصفحة (\d+) —/g)]
+    .filter(m => m[1] === "1" || recover).map(m => "[[page:" + m[1] + "]]\n### وظيفة\nأساسي: يشرح المصدر آلية الوظيفة.").join("\n") + "\n[[MEDSTEP_END]]");
+  const first = await run.summarize(sources);
+  assert.equal(first.verifiedPageCount, 1);
+  const before = run.requests.length;
+  recover = true;
+  const second = await run.summarize(sources);
+  assert.equal(second.verifiedPageCount, 2);
+  assert.ok(run.requests.slice(before).length > 0);
+  assert.ok(run.requests.slice(before).every(r => !r.text.includes("— الصفحة 1 —")));
+});
+
+test("dense unresolved page is split into smaller parts only after its isolated retry fails", async () => {
+  const sources = lecture(1);
+  sources[0].pages[0].text = "شرح سريري في ظروف مدروسة. ".repeat(89) + "بلغ الضغط -12.5% والقياس 40 mmHg.";
+  const sizes = [];
+  const run = summaryHarness(({ text }) => {
+    sizes.push(text.length);
+    if (text.length > 1800) return "[[page:1]]\n### ضغط\nأساسي: انخفضت القيمة إلى 13%.\n[[MEDSTEP_END]]";
+    const numbers = text.includes("-12.5%") ? "القيمة -12.5% والضغط 40 mmHg." : "يوضح المصدر الظروف السريرية والتفاصيل.";
+    return "[[page:1]]\n### ضغط\nأساسي: " + numbers + "\n[[MEDSTEP_END]]";
+  });
+  const result = await run.summarize(sources);
+  assert.equal(result.verifiedPageCount, 1);
+  assert.match(result.answer, /-12\.5%/);
+  assert.ok(sizes.filter(n => n > 1800).length === 2);
+  assert.ok(sizes.filter(n => n < 1500).length >= 2);
+});
+
+test("measurement guard rejects changed signed values and integer measurements", async () => {
+  const sources = lecture(1);
+  sources[0].pages[0].text = "تحت ظروف معينة تغيرت القيمة إلى −12.5% وبلغ الضغط 40 mmHg.";
+  let calls = 0;
+  const run = summaryHarness(() => "[[page:1]]\n### القياس\nأساسي: " +
+    (++calls === 1 ? "ارتفعت القيمة إلى 12.5% والضغط 41 mmHg." : "كانت القيمة −12.5% وقياس الضغط 40 mmHg.") + "\n[[MEDSTEP_END]]");
+  const result = await run.summarize(sources);
+  assert.equal(calls, 2);
+  assert.equal(result.verifiedPageCount, 1);
+  assert.doesNotMatch(result.answer, /41 mmHg/);
+});
+
+test("OCR must preserve a decimal value as a whole even in forced mode", async () => {
+  const engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  const native = "تذكر المحاضرة أن القيمة الطبيعية 12.5% ويتم قياسها خلال فترة زمنية محددة.";
+  const page = {getTextContent: async () => ({items:[{str:native}]}),
+    getViewport: () => ({width:100,height:100}), render: () => ({promise:Promise.resolve()})};
+  const pdf = {numPages:1,getPage:async()=>page,destroy:async()=>{}};
+  const window = {pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf)})},
+    Tesseract:{createWorker:async()=>({recognize:async()=>({data:{text:native.replace("12.5%","5.12%"),confidence:95}}),terminate:async()=>{}})}};
+  new Script(engine).runInNewContext({window,Uint8Array,document:{createElement:()=>({getContext:()=>({})})}});
+  const res=await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]), {forceOcr:true});
+  assert.equal(res.pages[0].text,native);
+  assert.equal(res.pages[0].extractionUncertain,true);
+});
+
+test("recovery skips confirmed pages only with the same PDF fingerprint", async () => {
+  const engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  const reads = [];
+  const pdf = {numPages:3,fingerprints:["same-pdf"],getPage:async n=>{
+    reads.push(n);
+    return {getTextContent: async()=>({items:[{str:"المصدر الدراسي يحتوي شرحًا لموضوع الصفحة "+n}]}),getViewport:()=>({width:100,height:100})};
+  },destroy:async()=>{}};
+  const window={pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf)})}};
+  new Script(engine).runInNewContext({window,Uint8Array});
+  const verifiedPriorPages = new Map([[1,{pageNumber:1,text:"شرح أصلي مؤكد محفوظ من الصفحة الأولى",extractionMethod:"text",extractionVersion:46,needsImageReading:false}],[3,{pageNumber:3,text:"شرح أصلي مؤكد محفوظ من الصفحة الثالثة",extractionMethod:"text",extractionVersion:46,needsImageReading:false}]]);
+  const res=await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{priorFingerprint:"same-pdf",verifiedPriorPages});
+  assert.deepEqual(reads,[2]);
+  assert.equal(res.pages[0].text,verifiedPriorPages.get(1).text);
+  reads.length=0;
+  await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{priorFingerprint:"different-pdf",verifiedPriorPages});
+  assert.deepEqual(reads,[1,2,3]);
+});
+
+test("glued Arabic medical units do not falsely reject the correct page summary", async()=>{
+  const sources=lecture(1);
+  sources[0].pages[0].text="يتصلبالمستنبتعندمايبردإلىالدرجة 40 درجةمئوية.";
+  const run=summaryHarness(()=> "[[page:1]]\n### التصلب\nأساسي: يتصلب الوسط الزرعي عند تبريده إلى 40 درجة مئوية.\n[[MEDSTEP_END]]");
+  const result=await run.summarize(sources);
+  assert.equal(result.failedPages,0);
+  assert.equal(result.verifiedPageCount,1);
+  assert.equal(run.requests.length,1);
+});
+test("PDF with joined Arabic and reversed labels requires image reading even without corrupt glyphs", async()=>{
+  const engine=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  const native="ةمولعم يتمالحفاظعلىبيئةعقيمةفيأنابيبالزرع من خلال السدادات القطنية.";
+  const corrected="معلومة يتم الحفاظ على بيئة عقيمة في أنابيب الزرع من خلال السدادات القطنية.";
+  const page={getTextContent:async()=>({items:[{str:native}]}),getViewport:()=>({width:100,height:100}),render:()=>({promise:Promise.resolve()})};
+  const pdf={numPages:1,getPage:async()=>page,destroy:async()=>{}};
+  const window={pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf)})},Tesseract:{createWorker:async()=>({recognize:async()=>({data:{text:corrected,confidence:95}}),terminate:async()=>{}})}};
+  new Script(engine).runInNewContext({window,Uint8Array,document:{createElement:()=>({getContext:()=>({})})}});
+  assert.equal(window.MedStepAIEngine.hasSuspiciousArabicLayout(native),true);
+  const result=await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]));
+  assert.equal(result.pages[0].extractionMethod,"ocr");
+  assert.equal(result.pages[0].text,corrected);
+  assert.equal(result.pages[0].extractionUncertain,false);
+});
+
+test("hybrid Arabic spacing retains native English terms and does not introduce OCR numbers or fabricated letters",()=>{
+  const engine=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  const window={};
+  new Script(engine).runInNewContext({window});
+  const native="ةمولعم الآغار العميق (Deep Agar) يتمالحفاظعلىبيئةعقيمة في الأنابيب. يتصلبالمستنبتعندمايبرد إلى 40 درجةمئوية. المصعنطريقالفم غير مسموح.";
+  const candidate="معلومة الآغار العميق Agar م066 يتم الحفاظ على بيئة عقيمة في الأنابيب. يتصلب المستنبت عندما يبرد إلى 40 درجة مئوية. المص عن طريق الفم غير مسموح.";
+  const repaired=window.MedStepAIEngine.reconcileArabicSpacing(native,candidate);
+  assert.match(repaired.text,/Deep Agar/);
+  assert.match(repaired.text,/يتم الحفاظ على بيئة عقيمة/);
+  assert.match(repaired.text,/يتصلب المستنبت عندما يبرد/);
+  assert.match(repaired.text,/40 درجة مئوية/);
+  assert.match(repaired.text,/المص عن طريق الفم/);
+  assert.doesNotMatch(repaired.text,/066|ةمولعم/);
+  assert.equal(repaired.complete,true);
+});
+
+test("reading checkpoint resumes forced OCR after interruption, including uncertainty and failure state", async () => {
+  let engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
+  // Isolate the persistence boundary: the fake cache survives replacing the engine,
+  // exactly like IndexedDB survives a page reload.
+  const cache = new Map(), reads = [];
+  engine = engine.replace("const database = await openDatabase();\n    return new Promise((resolve, reject) => {\n      const request = database.transaction(PREPARATION_STORE)", "return checkpointLoad(id, fingerprint, checkpointAll);\n    const database = await openDatabase();\n    return new Promise((resolve, reject) => {\n      const request = database.transaction(PREPARATION_STORE)")
+    .replace("async function rememberPreparationPage(id, fingerprint, page) {", "async function rememberPreparationPage(id, fingerprint, page) {\n    return checkpointSave(id, fingerprint, page);");
+  const native = "شرح مفصل ومقروء للمصدر الدراسي ويتضمن القيمة الطبيعية 12.5% خلال فترة زمنية محددة.";
+  function freshEngine(fingerprint) {
+    const pdf = {numPages:3, fingerprints:[fingerprint],getPage:async n=>{
+      reads.push(n);
+      return {getTextContent:async()=>({items:[{str:native}]}),getViewport:()=>({width:100,height:100}),render:()=>({promise:Promise.resolve()})};
+    },destroy:async()=>{}};
+    const window={pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf)})},Tesseract:{createWorker:async()=>({recognize:async()=>({data:{text:native.replace("12.5%","5.12%"),confidence:95}}),terminate:async()=>{}})}};
+    new Script(engine).runInNewContext({window, Uint8Array, document:{createElement:()=>({getContext:()=>({})})},
+      checkpointLoad:(id,fp)=>cache.get(id+":"+fp)||new Map(),
+      checkpointSave:(id,fp,page)=>{const key=id+":"+fp; if(!cache.has(key))cache.set(key,new Map());cache.get(key).set(page.pageNumber,page);}});
+    return window.MedStepAIEngine;
+  }
+  const controller=new AbortController();
+  await assert.rejects(freshEngine("same").extractPdfPages(new Uint8Array([1]),{
+    forceOcr:true,checkpointAll:true,preparationId:"reading:account:review:id:token",signal:controller.signal,
+    onProgress:p=>{if(p.stage==="extract"&&p.page===1)controller.abort();}
+  }));
+  assert.deepEqual(reads,[1]);
+  const progress=[];
+  const result=await freshEngine("same").extractPdfPages(new Uint8Array([1]),{
+    forceOcr:true,checkpointAll:true,preparationId:"reading:account:review:id:token",onProgress:p=>progress.push(p)
+  });
+  assert.deepEqual(reads,[1,2,3]);
+  assert.equal(result.pages[0].extractionUncertain,true);
+  assert.ok(result.failedOcrPages.includes(1));
+  assert.ok(progress.some(p=>p.page===1&&p.resumed&&p.message.includes("المحفوظة")));
+  reads.length=0;
+  await freshEngine("different").extractPdfPages(new Uint8Array([1]),{forceOcr:true,checkpointAll:true,preparationId:"reading:account:review:id:token"});
+  assert.deepEqual(reads,[1,2,3]);
+});
+
+test("background reading jobs persist by account and ignore closing the conversation", () => {
+  const code=appSource.slice(appSource.indexOf("const medStepAIReviewJobs ="),appSource.indexOf("function isLecturePdf"));
+  const storage=new Map();
+  let uid="studentA", token=0;
+  const ctx={Map,window:{MedStepStudentAccess:{userId:()=>uid}},medStepStudyPreview:{active:true},
+    localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
+    crypto:{randomUUID:()=>"token"+(++token)}};
+  new Script(code).runInNewContext(ctx);
+  const record=ctx.medStepAINewReading("studentA","same-pdf","review",{forceOcr:true});
+  assert.equal(ctx.medStepAISavedReading("studentA","same-pdf","review").token,record.token);
+  uid="studentB";
+  assert.equal(ctx.medStepAIReadingCurrent(record),false);
+  assert.equal(ctx.medStepAISavedReading("studentB","same-pdf","review"),null);
+  uid="studentA";
+  const restored=new Script(code+"\nmedStepAISavedReading(medStepAIReadingScope(),'same-pdf','review')").runInNewContext({...ctx});
+  assert.equal(restored.forceOcr,true);
+  assert.equal(restored.token,record.token);
+  const close=appSource.slice(appSource.indexOf("function closeMedStepAI()"),appSource.indexOf("async function toggleMedStepAIFullscreen"));
+  assert.doesNotMatch(close,/medStepAICancelReview|abort\(/);
+  assert.match(close,/medStepAISaveReviewDraft/);
+  const index=appSource.slice(appSource.indexOf("function medStepAIAutoIndexLecture"),appSource.indexOf("function retryLecturePreparation"));
+  assert.doesNotMatch(index,/requestSignal\.addEventListener/);
+  assert.match(appSource,/void restoreLecturePreparation\(\);\n    } else \{/);
+});
+
+test("prepared drafts skip generation but always send the original to an independent audit", async () => {
+  const source = lecture(1);
+  source[0].lectureId = "test-lecture";
+  source[0].indexedAt = "revision-1";
+  const original = "يشرح المصدر مفهومًا سريريًا ويمثل النطاق المعتاد 12.5% من الحالات ضمن شروط محددة.";
+  source[0].pages[0].text = original;
+  const draft = "أساسي: يشمل المفهوم السريري نسبة 12.5% ضمن الشروط المذكورة.";
+  const run = summaryHarness(() => assert.fail("prepared source must not regenerate its draft"), {
+    prepared: async (id, revision) => {
+      assert.equal(id, "test-lecture"); assert.equal(revision, "revision-1");
+      return [{ signature: "1:" + original, draft }];
+    },
+    audit: ({text}) => {
+      assert.ok(text.includes(original));
+      assert.ok(text.includes(draft));
+      return "[[page:1]]\n### المفهوم\n" + draft + "\n[[verified:1]]\n[[MEDSTEP_END]]";
+    }
+  });
+  const result = await run.summarize(source);
+  assert.equal(result.verifiedPageCount, 1);
+  assert.equal(run.requests.length, 0);
+  assert.equal(run.audits.length, 1);
+});
+
+test("a prepared draft with changed numeric values is not reused", async () => {
+  const source = lecture(1);
+  source[0].pages[0].text = "المجال التعليمي يتضمن قيمة 12.5% ضمن ظروف محددة.";
+  const run = summaryHarness(() => "[[page:1]]\n### القيمة\nأساسي: القيمة المقررة 12.5% ضمن ظروفها.\n[[MEDSTEP_END]]", {
+    prepared: async () => [{ signature: "1:" + source[0].pages[0].text, draft: "للحفظ: القيمة 15%." }]
+  });
+  assert.equal((await run.summarize(source)).verifiedPageCount, 1);
+  assert.equal(run.requests.length, 1);
+});
+
+test("organization cache binds to the original lecture revision and student scope", () => {
+  const engine=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  assert.match(engine,/record\.kind === "organized-study-v1" && record\.revision === revision/);
+  assert.match(engine,/lectureId: namespace,\s*pageNumber: item\.id, revision/);
+  assert.match(appSource,/encodeURIComponent\(scope\) \+ ":" \+ encodeURIComponent\(id\)/);
+  assert.match(appSource,/await window\.MedStepAIEngine\.saveOrganizedStudyUnits/);
+  assert.match(appSource,/String\(actual\?\.indexedAt \|\| ""\) !== revision/);
+});
+
+test("organization accepts legible legacy OCR as uncertain without processing unreadable pages", () => {
+  const source=appSource.slice(appSource.indexOf("function medStepAIOrganizationSignature"),appSource.indexOf("async function medStepAIReadOrganization"));
+  const context={medStepAISummaryCacheHash:s=>s, medStepAIBuildLectureSummaryChunks:(lecture,pages)=>pages.map(page=>({units:[{pageNumber:page.pageNumber,sourceText:page.text}]}))};
+  new Script(source).runInNewContext(context);
+  const units=context.medStepAIOrganizationUnits({pages:[
+    {pageNumber:1,text:"النص الدراسي المقروء يحتوي الشروط والأرقام المهمة.",extractionUncertain:true},
+    {pageNumber:2,text:"\uFFFD".repeat(200),extractionUncertain:true},
+    {pageNumber:3,text:"يشرح النص العلمي المفاهيم الأساسية بوضوح.",extractionUncertain:false}
+  ]});
+  assert.equal(units.length,2);
+  assert.equal(units[0].uncertain,true);
+  assert.equal(units[1].uncertain,false);
+  assert.equal(units[1].originalPage,3);
+});
+
+test("review extraction uses authenticated hybrid vision and offers targeted retry", () => {
+  const review = appSource.slice(appSource.indexOf("function medStepAIStartReviewJob("), appSource.indexOf("async function medStepAIApproveReview("));
+  assert.match(review, /visionReader: document\.documentElement\.hasAttribute\("data-student-tools"\) \? medStepAIReadPageImage/);
+  assert.match(review, /recoveryPreparationId: job\.recoveryCheckpoint/);
+  assert.match(review, /retryIncomplete \? \{ recoveryCheckpoint: medStepAIReadingCheckpoint\(saved\)/);
+});
+
+test("strict source coverage accepts linked output, excludes classified visual page, and hides internal markers", async () => {
+  const sources = [{name:"مصدر",pageCount:2,pages:[{pageNumber:1,text:"الخلايا تتطلب الأكسجين لعملها الطبيعي. الضغط يبلغ 40 mmHg في الظروف المحددة."}],emptyPages:[2],imageOnlyPages:[2]}];
+  const draft = "[[page:1]]\n### الوظيفة والضغط\nأساسي: تعتمد الخلايا على الأكسجين، ويبلغ الضغط 40 mmHg وفق الشروط.\n[[MEDSTEP_END]]";
+  const run = summaryHarness(() => draft, {requireEvidence:true, audit:({text}) => {
+    assert.match(text,/\[دليل 1\]/);
+    return draft.replace("[[MEDSTEP_END]]","[[evidence:1]]\n[[verified:1]]\n[[MEDSTEP_END]]");
+  }});
+  const result=await run.summarize(sources);
+  assert.equal(result.verifiedPageCount,1);
+  assert.equal(result.studyPageCount,1);
+  assert.equal(result.imageOnlyPageCount,1);
+  assert.equal(result.missingPages,0);
+  assert.match(result.answer,/صفحات مصورة بلا نص دراسي/);
+  assert.doesNotMatch(result.answer,/\[\[evidence:|النتيجة جزئية/);
+  await run.summarize(sources);
+  assert.equal(run.audits.length,1);
+});
+
+test("strict audit rejects missing or invented links, unlinked text and changed measurements", () => {
+  const source=appSource.slice(appSource.indexOf("function medStepAIEvidencePassages"),appSource.indexOf("async function medStepAIGenerateFullLectureAnswer"));
+  const ctx={};
+  new Script(source).runInNewContext(ctx);
+  const unit={sourceText:"النسبة في الحالات الخاصة تبلغ 12.5%. " + "شرح تفصيلي يوضح آلية الأكسجين والارتباط بالخلايا في الظروف الطبيعية. ".repeat(7) + "\nالضغط 40 mmHg في حالات مختلفة."};
+  const passages=ctx.medStepAIEvidencePassages(unit.sourceText);
+  assert.ok(passages.length>=2);
+  const output=passages.map(p=>"أساسي: "+p.source+"\n[[evidence:"+p.id+"]]").join("\n");
+  assert.ok(ctx.medStepAICheckEvidence(unit,output));
+  assert.equal(ctx.medStepAICheckEvidence(unit,output.replace("[[evidence:1]]","")),null);
+  assert.equal(ctx.medStepAICheckEvidence(unit,output.replace("[[evidence:1]]","[[evidence:99]]")),null);
+  assert.equal(ctx.medStepAICheckEvidence(unit,output+"\nمعلومة غير مسندة"),null);
+  assert.equal(ctx.medStepAICheckEvidence(unit,output.replace("40 mmHg","40 mL")),null);
+  assert.equal(ctx.medStepAICheckEvidence(unit,output.replace("12.5%","15%")),null);
+});
+
+test("strict summary does not certify a page solely because a model writes verified", async () => {
+  const source=[{name:"مصدر",pageCount:1,pages:[{pageNumber:1,text:"الخلايا تحتوي على عناصر وظيفية خاصة تؤثر في العمليات الحيوية."}],emptyPages:[]}];
+  const draft="[[page:1]]\n### الخلايا\nأساسي: تساهم العناصر الوظيفية في العمليات الحيوية للخلايا.\n[[MEDSTEP_END]]";
+  const run=summaryHarness(()=>draft,{requireEvidence:true,audit:()=>draft.replace("[[MEDSTEP_END]]","[[verified:1]]\n[[MEDSTEP_END]]")});
+  const result=await run.summarize(source);
+  assert.equal(result.verifiedPageCount,0);
+  assert.equal(result.summarizedPageCount,1);
+  assert.match(result.answer,/مسودة أولية/);
+  assert.equal(run.audits.length,2);
+});
+
+test("image-only coverage does not block text tasks and never hides a truly missing page", () => {
+  const source = appSource.slice(appSource.indexOf("function medStepAITextCoverage("), appSource.indexOf("async function medStepAISearchLecture("));
+  const { coverage, notice } = new Script(source+"\n({coverage:medStepAITextCoverage,notice:medStepAITextCoverageNotice})").runInNewContext({});
+  const pages = [{pageNumber:1,text:"النص الأول"},{pageNumber:2,text:"",imageOnly:true,extractionUncertain:true},
+    {pageNumber:3,text:"",imageOnly:false},{pageNumber:5,text:"النص الخامس",extractionUncertain:true}];
+  const result = coverage(pages,1,5);
+  assert.deepEqual([...result.textPages.map(p=>p.pageNumber)],[1,5]);
+  assert.deepEqual([...result.imageOnlyPages],[2]);
+  assert.deepEqual([...result.missingPages],[3,4]);
+  assert.deepEqual([...result.uncertainPages],[5]);
+  assert.match(notice(result),/صف الصورة في الصفحة 2/);
+  assert.match(notice(result),/غير مؤكدة في الصفحات 5/);
+  assert.match(appSource,/coverage\.missingPages\.length && !wantsFullSummary/);
+  assert.match(appSource,/context = textPages\.map/);
+});
+test("visual requests are explicit single-page commands, isolated from the ordinary text route", () => {
+  const norm = appSource.slice(appSource.indexOf("function medStepAINormalizeTaskText("),appSource.indexOf("function medStepAIGetTaskDirective("));
+  const visual = appSource.slice(appSource.indexOf("function medStepAIVisualPageRequest("),appSource.indexOf("async function medStepAIDescribeLecturePage("));
+  const parse = new Script(norm+"\n"+visual+"\nmedStepAIVisualPageRequest").runInNewContext({});
+  assert.equal(parse("صف الصورة في الصفحة ٨"),8);
+  assert.equal(parse("اشرح الجدول في الصفحة ٤"),4);
+  assert.equal(parse("لخص المحاضرة كاملة"),null);
+  assert.equal(parse("صف الصورة في الصفحة ٨ إلى ٩"),null);
+  assert.equal(parse("صف الصورة في الصفحة 0"),null);
+  assert.match(appSource,/visualPage \? \["visual-only"\]/);
+  assert.match(appSource,/purpose: "describe", signal/);
+});
+test("offline work keeps its existing checkpoint and allows the same job to resume on reconnection", () => {
+  const source = appSource.slice(appSource.indexOf("function medStepAIReadingFailureState("),appSource.indexOf("function medStepAIReadingCurrent("));
+  const navigator={onLine:false};
+  const state = new Script(source+"\nmedStepAIReadingFailureState").runInNewContext({navigator});
+  assert.equal(state(),"pending");
+  navigator.onLine=true;
+  assert.equal(state(),"error");
+  assert.match(appSource,/interruptedReview\?\.waitingForNetwork/);
+  assert.match(appSource,/window\.addEventListener\("online", \(\) => \{ void restoreLecturePreparation\(\)/);
 });
