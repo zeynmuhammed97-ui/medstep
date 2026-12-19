@@ -3431,14 +3431,27 @@ let activePdfReader = null;
 const PDF_READER_STORAGE_KEY = "medstep_pdf_reader_data";
 
 function getPdfReaderData() {
-  if (medStepStudyPreview) return structuredClone(medStepStudyPreview.notes);
+  if (medStepStudyPreview) {
+    const data = structuredClone(medStepStudyPreview.notes || {});
+    if (activePdfReader?.sessionAnnotations) {
+      const key = String(activePdfReader.lectureId);
+      data[key] = { ...data[key], ...activePdfReader.sessionAnnotations };
+    }
+    return data;
+  }
   try {
     const value = JSON.parse(localStorage.getItem(PDF_READER_STORAGE_KEY) || "{}");
     return value && typeof value === "object" && !Array.isArray(value) ? value : {};
   } catch (error) { return {}; }
 }
 function savePdfReaderData(data) {
-  if (medStepStudyPreview) return false;
+  if (medStepStudyPreview) {
+    if (!activePdfReader) return false;
+    const record = data[String(activePdfReader.lectureId)] || {};
+    const { drawings, textBoxes, bookmarks, highlights, highlightUndo, page } = record;
+    activePdfReader.sessionAnnotations = { drawings, textBoxes, bookmarks, highlights, highlightUndo, page };
+    return true;
+  }
   try { localStorage.setItem(PDF_READER_STORAGE_KEY, JSON.stringify(data)); return true; }
   catch (error) {
     const status = document.getElementById("pdfReaderStatus");
@@ -3877,7 +3890,7 @@ function setPdfReaderTool(mode) {
 function togglePdfReaderEraserMenu() {
   const menu = document.getElementById("pdfReaderEraserMenu");
   if (!menu) return;
-  menu.hidden = !menu.hidden;
+  togglePdfReaderPopover("pdfReaderEraserMenu");
   document.querySelector('[onclick="togglePdfReaderEraserMenu()"]')?.setAttribute("aria-expanded", String(!menu.hidden));
 }
 function setPdfReaderEraserMode(mode) {
@@ -3895,6 +3908,13 @@ function togglePdfReaderPopover(id) {
   const open = menu.hidden;
   document.querySelectorAll("#pdfReaderModal .pdf-reader-tool-popover").forEach(p => p.hidden = true);
   menu.hidden = !open;
+  if (open) {
+    const anchor = menu.parentElement.getBoundingClientRect();
+    const shell = document.querySelector(".pdf-reader-shell").getBoundingClientRect();
+    const width = menu.offsetWidth;
+    menu.style.left = Math.max(shell.left + 6, Math.min(anchor.left, shell.right - width - 6)) - anchor.left + "px";
+    menu.style.right = "auto";
+  }
 }
 function openPdfReaderInkMenu(mode) {
   if (!activePdfReader) return;
