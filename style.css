@@ -12418,3 +12418,7 @@ details:not(.student-library-menu)[open] > summary:not(:has(.medstep-chevron))::
 #focusView .focus-companion{display:flex;justify-content:center;align-items:end;height:clamp(110px,23vh,200px);margin-top:-12px}#focusView .focus-companion img{max-width:150px;height:100%;object-fit:contain;filter:drop-shadow(0 12px 12px #0b202680)}
 #focusView .focus-main-controls{width:min(100%,330px);padding:8px 14px;border-radius:50px;background:#102a2cc9;border:1px solid #ffffff20;box-sizing:border-box}#focusView .focus-main-controls .focus-primary-button{background:#a8d9c7!important;color:#123b35!important}#focusView .focus-main-controls button:not(.focus-primary-button),#focusView .focus-icon-button{color:#d2e7e0;background:transparent;border-color:#ffffff22}
 #focusView .focus-context-link,#focusView .focus-status-text{color:#e4efeb}#focusView .focus-goals,#focusView .focus-stats-grid,#focusView .focus-settings-panel{color:var(--text-color,inherit);background:var(--panel-bg);border-radius:14px;padding:12px}#focusView:fullscreen{overflow:auto;background:linear-gradient(180deg,#43555a,#354e53 65%,#132b30)}
+
+/* Focus landscape photograph */
+#focusView,#focusView:fullscreen{background:linear-gradient(180deg,rgba(10,25,32,.26),rgba(10,25,32,.42)),url("/assets/1025061565212290333.jpeg") center center / cover no-repeat;background-color:#354e53}
+#focusView:before{background:none;opacity:0}
