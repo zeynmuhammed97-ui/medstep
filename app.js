@@ -3858,6 +3858,7 @@ function setPdfReaderTool(mode) {
   activePdfReader.toolMode = mode;
   document.getElementById("pdfReaderShapesButton")?.classList.toggle("is-active", ["line","rect","circle"].includes(mode));
   activePdfReader.selectedDrawingId = null;
+  installPdfReaderPan();
   const canvas = document.getElementById("pdfReaderAnnotationCanvas");
   const cursors = {
     pen: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M7 25 11 24 25 10 21 6 7 20Z%22 fill=%22white%22 stroke=%22%231e293b%22 stroke-width=%221.8%22/%3E%3Cpath d=%22m21 6 4 4%22 stroke=%22%231e293b%22 stroke-width=%221.8%22/%3E%3C/svg%3E") 7 25, crosshair',
@@ -11228,4 +11229,31 @@ if (document.readyState === "loading") {
 } else {
   void renderLectureStorageInfo();
   void restoreLecturePreparation();
+}
+
+function installPdfReaderPan() {
+  const area=document.querySelector("#pdfReaderModal .pdf-reader-document-area");
+  if(!area || area.dataset.panReady)return;
+  area.dataset.panReady="1";
+  let center=null, mouse=null;
+  const midpoint=t=>({x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2});
+  area.addEventListener("touchstart",e=>{
+    if(e.touches.length===2){
+      center=midpoint(e.touches);
+      if(activePdfReader){activePdfReader.drawing=null;activePdfReader.movingDrawing=null;drawPdfReaderAnnotations();}
+      e.preventDefault();e.stopPropagation();
+    }
+  },{capture:true,passive:false});
+  area.addEventListener("touchmove",e=>{
+    if(e.touches.length===2){const p=midpoint(e.touches);if(center){area.scrollLeft+=center.x-p.x;area.scrollTop+=center.y-p.y;}center=p;e.preventDefault();e.stopPropagation();}
+  },{capture:true,passive:false});
+  const end=()=>{center=null;};
+  area.addEventListener("touchend",end);area.addEventListener("touchcancel",end);
+  area.addEventListener("pointerdown",e=>{
+    if(e.pointerType!=="mouse"||e.button!==0||activePdfReader?.toolMode!=="off")return;
+    mouse={x:e.clientX,y:e.clientY};area.setPointerCapture(e.pointerId);area.style.cursor="grabbing";e.preventDefault();
+  });
+  area.addEventListener("pointermove",e=>{if(!mouse||e.pointerType!=="mouse")return;area.scrollLeft+=mouse.x-e.clientX;area.scrollTop+=mouse.y-e.clientY;mouse={x:e.clientX,y:e.clientY};});
+  const release=()=>{mouse=null;area.style.cursor="";};
+  area.addEventListener("pointerup",release);area.addEventListener("pointercancel",release);area.addEventListener("lostpointercapture",release);
 }
