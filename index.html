@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="assets/medstep-app-192.png?v=20261215-ring" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261219-reader-tools4" />
+  <link rel="stylesheet" href="style.css?v=20261219-reader-review5" />
   <link rel="stylesheet" href="/medstep-nuwa-map.css?v=20261215-maps" />
   <style>
     #medstepAIDialog #medstepAIPreparationProgress {
@@ -870,7 +870,7 @@
     <section class="pdf-reader-shell" role="dialog" aria-modal="true" aria-labelledby="pdfReaderTitle">
       <header class="pdf-reader-header">
         <div class="pdf-reader-heading"><strong id="pdfReaderTitle">قارئ المحاضرات</strong><small id="pdfReaderStatus" aria-live="polite">جارٍ التحميل…</small></div>
-        <div class="pdf-reader-header-actions"><div class="pdf-reader-tool-menu"><button type="button" class="pdf-tool-icon" onclick="togglePdfReaderPopover('pdfReaderMoreMenu')" aria-label="المزيد"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg></button><div id="pdfReaderMoreMenu" class="pdf-reader-tool-popover pdf-reader-more" hidden><button type="button" id="pdfReaderBookmark" class="pdf-tool-icon" aria-label="حفظ الصفحة" onclick="togglePdfReaderBookmark()" title="حفظ الصفحة"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>حفظ الصفحة</span></button><button type="button" id="pdfReaderFullscreen" class="pdf-tool-icon" onclick="togglePdfReaderFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6M3 3l6 6m12-6-6 6M3 21l6-6m12 6-6-6"/></svg><span>ملء الشاشة</span></button></div></div><button type="button" class="icon-btn medstep-close" onclick="closeLectureReader()" aria-label="إغلاق القارئ"></button></div>
+        <div class="pdf-reader-header-actions"><div class="pdf-reader-tool-menu"><button type="button" id="pdfReaderMoreButton" class="pdf-tool-icon" onclick="togglePdfReaderPopover('pdfReaderMoreMenu')" aria-expanded="false" aria-label="المزيد"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg></button><div id="pdfReaderMoreMenu" class="pdf-reader-tool-popover pdf-reader-more" hidden><button type="button" id="pdfReaderBookmark" class="pdf-tool-icon" aria-label="حفظ الصفحة" onclick="togglePdfReaderBookmark()" title="حفظ الصفحة"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>حفظ الصفحة</span></button><button type="button" id="pdfReaderFullscreen" class="pdf-tool-icon" onclick="togglePdfReaderFullscreen()" title="ملء الشاشة" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6M3 3l6 6m12-6-6 6M3 21l6-6m12 6-6-6"/></svg><span>ملء الشاشة</span></button></div></div><button type="button" class="icon-btn medstep-close" onclick="closeLectureReader()" aria-label="إغلاق القارئ"></button></div>
       </header>
       <div class="pdf-reader-toolbar">
         <div class="pdf-reader-tools" role="toolbar" aria-label="أدوات تدوين PDF">
@@ -888,7 +888,7 @@
           
           
           
-          <div class="pdf-reader-tool-menu"><button type="button" id="pdfReaderShapesButton" class="pdf-tool-icon" onclick="togglePdfReaderPopover('pdfReaderShapesMenu')" aria-label="الأشكال" title="الأشكال"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><circle cx="16" cy="16" r="5"/><path d="m3 21 6-6"/></svg></button><div id="pdfReaderShapesMenu" class="pdf-reader-tool-popover pdf-reader-shapes" hidden><button type="button" data-pdf-tool="line" class="pdf-tool-icon" onclick="setPdfReaderTool('line')" title="خط مستقيم" aria-label="خط مستقيم"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5"/></svg></button><button type="button" data-pdf-tool="rect" class="pdf-tool-icon" onclick="setPdfReaderTool('rect')" title="مستطيل" aria-label="مستطيل"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button><button type="button" data-pdf-tool="circle" class="pdf-tool-icon" onclick="setPdfReaderTool('circle')" title="دائرة" aria-label="دائرة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button></div></div><button type="button" data-pdf-tool="text" class="pdf-tool-icon" onclick="setPdfReaderTool('text')" title="مربع نص" aria-label="مربع نص"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6V4h16v2M12 4v16M8 20h8"/></svg></button>
+          <div class="pdf-reader-tool-menu"><button type="button" id="pdfReaderShapesButton" class="pdf-tool-icon" onclick="togglePdfReaderPopover('pdfReaderShapesMenu')" aria-label="الأشكال" title="الأشكال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 2 11h10L7 3Z"/><rect x="3" y="14" width="8" height="8" rx="1"/><circle cx="17.5" cy="16.5" r="4.5"/></svg></button><div id="pdfReaderShapesMenu" class="pdf-reader-tool-popover pdf-reader-shapes" hidden><button type="button" data-pdf-tool="line" class="pdf-tool-icon" onclick="setPdfReaderTool('line')" title="خط مستقيم" aria-label="خط مستقيم"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5"/></svg></button><button type="button" data-pdf-tool="rect" class="pdf-tool-icon" onclick="setPdfReaderTool('rect')" title="مستطيل" aria-label="مستطيل"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button><button type="button" data-pdf-tool="circle" class="pdf-tool-icon" onclick="setPdfReaderTool('circle')" title="دائرة" aria-label="دائرة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button></div></div><button type="button" data-pdf-tool="text" class="pdf-tool-icon" onclick="setPdfReaderTool('text')" title="مربع نص" aria-label="مربع نص"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6V4h16v2M12 4v16M8 20h8"/></svg></button>
           
           
         </div>
@@ -997,7 +997,7 @@
   </dialog>
   <script src="/medstep-subjects.js"></script>
   <script src="medstep-ai-lecture-view.js?v=20261218-nuwa-cards3"></script>
-  <script src="app.js?v=20261219-reader-tools4"></script>
+  <script src="app.js?v=20261219-reader-review5"></script>
   <script src="medstep-ai-engine.js?v=20261219-ocr-resume59"></script>
   <script src="medstep-backup.js?v=study-reliability"></script>
   <script src="medstep-ai-layout-engine.js?v=20261216-caption-positions"></script>
