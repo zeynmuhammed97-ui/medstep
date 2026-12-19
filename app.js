@@ -3023,7 +3023,7 @@ function readyLecturePreparation(id, result) {
   const incomplete = readable < result.pageCount || result.failedOcrPages?.length;
   setLecturePreparation(id, incomplete ? "partial" : "ready",
     incomplete ? "جاهزة جزئيًا · " + readable + " من " + result.pageCount + " صفحة مقروءة" :
-      "جاهزة لنُوى · " + result.pageCount + " صفحة");
+      "جاهزة لنَوَى · " + result.pageCount + " صفحة");
 }
 
 function medStepAIAutoIndexLecture(lecture, { retry = false, vision = false, requestSignal, restoreJob } = {}) {
@@ -5038,7 +5038,7 @@ async function medStepAIClearConversation() {
   medStepAIClearingConversation = true;
   if (button) button.disabled = true;
   try {
-    const message = "هل تريد مسح المحادثة الحالية مع نُوى؟ لن تُحذف المحاضرات أو البطاقات أو المحادثات الأخرى.";
+    const message = "هل تريد مسح المحادثة الحالية مع نَوَى؟ لن تُحذف المحاضرات أو البطاقات أو المحادثات الأخرى.";
     const confirmed = document.fullscreenElement
       ? window.confirm(message) : await medStepConfirm(message, "مسح المحادثة");
     if (!confirmed || id !== medStepAICurrentLectureId || key !== medStepAIConversationKey(id)) return;
@@ -5403,7 +5403,7 @@ function medStepAISelectLecture(lectureId, sourceIds) {
   medStepAISyncSendButton();
   if (name) name.textContent = lecture?.name || (chosen.length ? chosen.length + " محاضرات محددة" : "محادثة عامة");
   if (subject) subject.textContent = lecture ? resolveLectureSubject(lecture.subject || "غير مصنف") : "";
-  if (status) status.textContent = chosen.length ? "نُوى يستخدم المصادر التي حددتها." : "محادثة عامة بلا مصادر من مكتبتك.";
+  if (status) status.textContent = chosen.length ? "نَوَى يستخدم المصادر التي حددتها." : "محادثة عامة بلا مصادر من مكتبتك.";
   if (meta) meta.textContent = "";
   const oldAutoStatus = document.getElementById("medstepAIAutoIndexStatus");
   if (oldAutoStatus) { oldAutoStatus.textContent = ""; oldAutoStatus.hidden = true; }
@@ -5889,7 +5889,7 @@ async function medStepAICloudOcrSmart(view=medStepAIOcrView, explicit=true, scan
   if(medStepAIOcrVisible(view)) document.getElementById("medstepAIOcrStatus").textContent="جارٍ اكتشاف الصفحات الناقصة والصور…";
   try {
     const record=await window.MedStepAIEngine?.getLectureStatus(view.id);
-    if(!record?.pageCount) {if(medStepAIOcrVisible(view)) document.getElementById("medstepAIOcrStatus").textContent="اقرأ المحاضرة أولًا ليحدد نُوى الصفحات الناقصة.";return;}
+    if(!record?.pageCount) {if(medStepAIOcrVisible(view)) document.getElementById("medstepAIOcrStatus").textContent="اقرأ المحاضرة أولًا ليحدد نَوَى الصفحات الناقصة.";return;}
     const [textJobs,visualJobs]=await Promise.all([medStepAICloudOcrRequest(view),medStepAICloudOcrRequest(view,null,"visual")]);
     if(!medStepAIOcrCurrent(view))return;
     const work=medStepAIRecoveryPlan(record,textJobs,visualJobs,explicit);
@@ -6169,7 +6169,7 @@ function medStepAIStartReviewJob(lecture, job) {
     if (job.waitingForNetwork) job.progress = "بانتظار الاتصال · الصفحات المنجزة محفوظة";
     medStepAIStoreReading(job, state);
     setLecturePreparation(id, state === "pending" ? "queued" : "error", state === "pending" ?
-      "بانتظار الاتصال · الصفحات المنجزة محفوظة" : "تعذّر استخراج النص · أعد المحاولة من نُوى");
+      "بانتظار الاتصال · الصفحات المنجزة محفوظة" : "تعذّر استخراج النص · أعد المحاولة من نَوَى");
     medStepAIRenderReviewJob(id);
   });
   return job.promise;
@@ -6485,7 +6485,7 @@ function medStepAIRenderConversation() {
     const excerpt = message.verbatim
       ? escapeHTML(message.text).replace(/\r?\n/g, "<br>")
       : sheet ? "" : medStepAIFormatExcerpt(message.text);
-    return '<article class="medstep-ai-chat-row is-assistant' + (isReadingSheet ? " has-reading-sheet" : "") + '"><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">نُوى <span>المساعد الذكي</span></div>' + (sourceLabel || sourceNote ? '<div class="medstep-ai-chat-source">' + sourceLabel + sourceNote + '</div>' : '') + (sheet || '<div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + excerpt + '</div>') + organizationMeta + qualityNote + (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "") + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
+    return '<article class="medstep-ai-chat-row is-assistant' + (isReadingSheet ? " has-reading-sheet" : "") + '"><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">نَوَى <span>المساعد الذكي</span></div>' + (sourceLabel || sourceNote ? '<div class="medstep-ai-chat-source">' + sourceLabel + sourceNote + '</div>' : '') + (sheet || '<div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + excerpt + '</div>') + organizationMeta + qualityNote + (message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "") + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
   }).join("");
   const figureQueue = [];
   let loadingFigures = false;
@@ -6853,7 +6853,7 @@ function medStepAIQuotaNotice(until = medStepAIQuotaUntil()) {
   if (minutes) parts.push(formatArabicTime(minutes, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة"));
   const remaining = parts.join(" و") || "أقل من دقيقة";
   return [
-    "انتهت الحصة المجانية اليومية لنُوى.",
+    "انتهت الحصة المجانية اليومية لنَوَى.",
     "توقفت الردود الآلية مؤقتاً.",
     "تتجدد الحصة خلال: " + remaining + ".",
     "يمكنك المحاولة مجدداً بعدها."
@@ -7378,7 +7378,7 @@ async function medStepAIExecuteCompoundTasks(question, request, context, subject
       return {
         answer: (partial ? partial + "\n\n" : "") +
           "**لم يكتمل الطلب بالكامل:** تعذّر تنفيذ مرحلة «" + stage.label +
-          "» بعد محاولتين. احتفظت نُوى بنتائج المراحل المكتملة.\n\n" +
+          "» بعد محاولتين. احتفظت نَوَى بنتائج المراحل المكتملة.\n\n" +
           (detail ? "_سبب التعذّر: " + detail.replace(/[<>]/g, "") + "_\n\n" : "") +
           "يمكنك إعادة هذه المرحلة وحدها.",
         completed: sections.length,
