@@ -2646,26 +2646,23 @@ function medStepAIOrganizationSupported() {
 }
 function medStepAIUpdateOrganizationView(id) {
   if (id !== medStepAICurrentLectureId) return;
-  const button = document.getElementById("medstepAIOrganizeButton");
   const status = document.getElementById("medstepAIOrganizeStatus");
-  if (!button || !status) return;
+  if (!status) return;
   const lecture = lectures.find(item => String(item.id) === id);
-  button.hidden = !lecture || !isLecturePdf(lecture) || !medStepAIOrganizationSupported();
+  const supported=Boolean(lecture&&isLecturePdf(lecture)&&medStepAIOrganizationSupported());
   const job = medStepAIOrganizationJobs.get(id);
   const stored = medStepAISavedReading(medStepAIReadingScope(), id, "organize");
   const label = job?.label || (stored?.state === "error" ? stored.label || "التجهيز متوقف · استأنفه دون إعادة الأجزاء المحفوظة." :
     stored?.state === "pending" ? stored.label || "بانتظار استئناف التجهيز" : "");
-  button.disabled = Boolean(job);
-  button.textContent = job ? "جارٍ التجهيز الذكي…" : ["error","pending"].includes(stored?.state) ? "استئناف التجهيز الذكي" : "تجهيز ذكي للمحاضرة";
-  status.hidden = !label || button.hidden;
+  medStepAIUpdateUnifiedButton(id);
+  status.hidden = !label || !supported;
   status.textContent = label;
-  if (!job && !button.hidden && stored?.state === "done") {
+  if (!job && supported && stored?.state === "done") {
     const scope = medStepAIReadingScope();
     void window.MedStepAIEngine.getLectureStatus(id).then(async record => {
       const entries = await medStepAIReadOrganization(id, String(record?.indexedAt || ""), scope);
       if (id !== medStepAICurrentLectureId || scope !== medStepAIReadingScope() || medStepAIOrganizationJobs.has(id)) return;
       if (entries.length) {
-        button.textContent = "التجهيز محفوظ · تحديث";
         status.hidden = false;
         const uncertain = new Set(entries.filter(item => item.uncertain).map(item => item.originalPage)).size;
         const skipped = stored.skippedPages || 0;
@@ -2972,6 +2969,8 @@ function medStepAIPauseReading() {
   for (const job of medStepAIReviewJobs.values()) job.controller?.abort();
   for (const job of medStepAIIndexingByLecture.values()) job.controller?.abort();
   for (const job of medStepAIOrganizationJobs.values()) job.controller?.abort();
+  for (const job of medStepAIUnifiedJobs.values()) job.controller?.abort();
+  medStepAIUnifiedJobs.clear();
   medStepAIOrganizationJobs.clear();
   medStepAIReviewJobs.clear();
   medStepAIIndexingByLecture.clear();
@@ -3070,7 +3069,7 @@ function medStepAIAutoIndexLecture(lecture, { retry = false, vision = false, req
       medStepAIForgetReading(job);
       // Newly extracted lectures can be prepared independently; never block
       // retrieval or reopen OCR for an already indexed lecture.
-      if (result?.chunkCount) void medStepAIStartOrganization(lecture);
+      if (result?.chunkCount&&!medStepAIUnifiedActive(id,scope)) void medStepAIStartOrganization(lecture);
     }
     return result;
   };
@@ -3102,6 +3101,12 @@ async function restoreLecturePreparation() {
   for (const lecture of lectures.filter(item => isLecturePdf(item) && !item.deletingPdf && !lectureDeleteRequests.has(String(item.id)))) {
     if (scope !== medStepAIReadingScope()) return;
     const id = String(lecture.id);
+    const unified=medStepAIUnifiedSaved(scope,id);
+    const reviewRecord=medStepAISavedReading(scope,id,"review");
+    if(medStepAICloudOcrEnabled()&&unified?.state==="pending"&&!["pending","review"].includes(reviewRecord?.state)&&!medStepAIReviewJobs.has(id)) {
+      if(!medStepAIUnifiedActive(id,scope))void medStepAIUnifiedRun(lecture);
+      continue;
+    }
     const organized = medStepAISavedReading(scope, id, "organize");
     if (organized?.state === "pending" && !medStepAIOrganizationJobs.has(id)) {
       void medStepAIStartOrganization(lecture, { restoreJob: organized });
@@ -3170,7 +3175,7 @@ async function medStepAIRunAutoIndexLecture(lecture, signal, vision = false, job
   });
   if (medStepAIReadingCurrent(job)) {
     readyLecturePreparation(id, result);
-    if(medStepAICloudOcrEnabled()) void medStepAICloudOcrSmart(medStepAIRecoveryView(id),false);
+    if(medStepAICloudOcrEnabled()&&!medStepAIUnifiedActive(id,job.scope)) void medStepAICloudOcrSmart(medStepAIRecoveryView(id),false);
     if (id === medStepAICurrentLectureId) void medStepAIRefreshLectureStatus(id);
   }
   return result;
@@ -3184,7 +3189,8 @@ async function deletePreparedLecture(id) {
   const organization = medStepAIOrganizationJobs.get(id);
   const review = medStepAIReviewJobs.get(id);
   const running = medStepAIIndexingByLecture.get(id);
-  for (const job of [organization, review, running]) job?.controller.abort();
+  for (const job of [organization, review, running, medStepAIUnifiedActive(id,scope)]) job?.controller.abort();
+  try {localStorage.removeItem(medStepAIUnifiedKey(scope,id));}catch{}
   for (const kind of ["index", "review", "organize"]) {
     const saved = medStepAISavedReading(scope, id, kind);
     if (saved) medStepAIForgetReading(saved);
@@ -5343,13 +5349,7 @@ function medStepAISelectLecture(lectureId, sourceIds) {
   const status = document.getElementById("medstepAIStatus");
   const meta = document.getElementById("medstepAIIndexMeta");
   const isPdf = lecture && (/pdf/i.test(String(lecture.type || "")) || /\.pdf$/i.test(lecture.name || ""));
-  const cloudOcrButton = document.getElementById("medstepAIOcrButton");
-  if (cloudOcrButton) cloudOcrButton.hidden = !isPdf || !medStepAICloudOcrEnabled();
-  if (indexButton) {
-    indexButton.hidden = !isPdf;
-    indexButton.disabled = !isPdf;
-    indexButton.textContent = "استخراج PDF / OCR";
-  }
+  medStepAIUpdateUnifiedButton(id);
   if (question) question.disabled = false;
   medStepAISyncSendButton();
   if (name) name.textContent = lecture?.name || (chosen.length ? chosen.length + " محاضرات محددة" : "محادثة عامة");
@@ -5363,6 +5363,200 @@ function medStepAISelectLecture(lectureId, sourceIds) {
     void restoreLecturePreparation();
   }
 }
+
+// One coordinator for the existing extraction, recovery and organization
+// queues. It never replaces a readable index or auto-approves OCR drafts.
+const medStepAIUnifiedJobs=new Map();
+function medStepAIUnifiedKey(scope,id) {
+  return "medstep_unified_preparation_v1:"+encodeURIComponent(scope)+":"+encodeURIComponent(id);
+}
+function medStepAIUnifiedSaved(scope,id) {
+  try {return JSON.parse(localStorage.getItem(medStepAIUnifiedKey(scope,id))||"null");}catch{return null;}
+}
+function medStepAIUnifiedActive(id,scope=medStepAIReadingScope()) {
+  return medStepAIUnifiedJobs.get(JSON.stringify([scope,String(id)]));
+}
+function medStepAIUnifiedStore(job,state,label) {
+  job.state=state;job.label=label;
+  try {localStorage.setItem(medStepAIUnifiedKey(job.scope,job.id),JSON.stringify({state,label,revision:job.revision||""}));}catch{}
+  if(job.scope===medStepAIReadingScope()&&job.id===medStepAICurrentLectureId)medStepAIUpdateUnifiedButton(job.id);
+}
+function medStepAIUpdateUnifiedButton(id=medStepAICurrentLectureId) {
+  if(id!==medStepAICurrentLectureId)return;
+  const button=document.getElementById("medstepAIIndexButton");
+  const status=document.getElementById("medstepAIUnifiedStatus");
+  if(!button)return;
+  const lecture=lectures.find(l=>String(l.id)===id);
+  const scope=medStepAIReadingScope();
+  const job=medStepAIUnifiedActive(id,scope);
+  const saved=medStepAIUnifiedSaved(scope,id);
+  const review=medStepAIReviewJobs.get(id);
+  button.hidden=!lecture||!isLecturePdf(lecture);
+  button.disabled=button.hidden||review?.state==="approving";
+  button.textContent=review?.state==="review"?"مراجعة تجهيز المحاضرة":
+    job||medStepAIIndexingByLecture.has(id)||medStepAIOrganizationJobs.has(id)||review?.state==="pending"?"متابعة تجهيز المحاضرة":
+    saved?.state==="done"?"عرض تجهيز المحاضرة":"تجهيز المحاضرة";
+  if(status)status.textContent=job?.label||saved?.label||"يقرأ النص ثم يستعيد الصفحات الناقصة والصور ويجهّز المعلومات.";
+}
+function medStepAIUnifiedNeedsIndex(record) {
+  // Never rebuild an existing index just because a page is uncertain. It is
+  // the recovery queue's responsibility and requires review before replacement.
+  return !record?.chunkCount;
+}
+function medStepAIUnifiedDelayForQueue(rows,now=Date.now()) {
+  const due=rows.filter(r=>r.state==="queued").map(r=>Number(r.retryAt)||now);
+  return due.length?Math.max(5000,Math.min(30000,Math.min(...due)-now)):5000;
+}
+async function medStepAIUnifiedRun(lecture,{explicit=false}={}) {
+  const view=medStepAIRecoveryView(String(lecture?.id||""));
+  if(!medStepAICloudOcrEnabled()||!medStepAIOcrCurrent(view)||!isLecturePdf(lecture))return;
+  const old=medStepAIUnifiedActive(view.id,view.scope);
+  if(old)return old.promise;
+  const existingReview=medStepAIReviewJobs.get(view.id);
+  const savedReview=medStepAISavedReading(view.scope,view.id,"review");
+  if(["pending","review","approving"].includes(existingReview?.state)||["pending","review"].includes(savedReview?.state)) {
+    if(explicit&&view.id===medStepAICurrentLectureId) {
+      medStepAIOcrPanelReset();
+      if(existingReview)medStepAIRenderReviewJob(view.id);
+      else void medStepAIExtractForReview(view.id);
+    }
+    return;
+  }
+  const job={...view,controller:new AbortController(),state:"pending",label:"يفحص حالة المحاضرة…"};
+  medStepAIUnifiedJobs.set(view.key,job);
+  medStepAIUnifiedStore(job,"pending",job.label);
+  const signal=job.controller.signal;
+  const check=()=>{signal.throwIfAborted();if(!medStepAIOcrCurrent(view))throw new DOMException("تغيّر الحساب أو المحاضرة.","AbortError");};
+  const update=label=>{check();medStepAIUnifiedStore(job,"pending",label);};
+  const run=async()=>{
+    check();
+    // An indexing job may already have started during upload; join it rather
+    // than asking for a second vision indexing pass.
+    const indexing=medStepAIIndexingByLecture.get(view.id);
+    if(indexing) {
+      update("استخراج النص جارٍ · يُستأنف التجهيز تلقائيًا بعده.");
+      await indexing.indexing;
+      check();
+    }
+    let record=await window.MedStepAIEngine.getLectureStatus(view.id);
+    check();
+    if(medStepAIUnifiedNeedsIndex(record)) {
+      update("المرحلة 1 · استخراج النص من PDF وOCR عند الحاجة.");
+      const prior=medStepAISavedReading(view.scope,view.id,"index");
+      await medStepAIAutoIndexLecture(lecture,prior?.state==="pending"?{restoreJob:prior,vision:prior.vision}:{vision:true});
+      check();
+      record=await window.MedStepAIEngine.getLectureStatus(view.id);
+      if(medStepAIUnifiedNeedsIndex(record))throw new Error("لم يكتمل استخراج النص؛ أعد المحاولة أو افتح المراجعة اليدوية.");
+    }
+    if(["pending","review","approving"].includes(medStepAIReviewJobs.get(view.id)?.state)) {
+      medStepAIUnifiedStore(job,"pending","بانتظار اعتماد مراجعة النص لاستكمال التجهيز.");return;
+    }
+    job.revision=String(record.indexedAt||"");
+    update("المرحلة 2 · استعادة الصفحات الناقصة وتصنيف الصور.");
+    let organization=null,recoveryError="",retry=explicit;
+    const organize=()=>{
+      if(!organization&&medStepAIOrganizationSupported())organization=medStepAIStartOrganization(lecture,{explicit});
+      return organization;
+    };
+    // Keep automatically filling the bounded OCR queue while the app is
+    // open. Previously accepted pages run on the server if the app closes.
+    for(let batch=0;batch<160;) {
+      check();
+      let textJobs,visualJobs;
+      try{[textJobs,visualJobs]=await Promise.all([medStepAICloudOcrRequest(view),medStepAICloudOcrRequest(view,null,"visual")]);}
+      catch(error){recoveryError=error?.message||"تعذّر الاتصال بالاستعادة.";break;}
+      check();
+      const queued=[...textJobs,...visualJobs].filter(p=>p.state==="queued");
+      if(queued.length) {
+        // Organize only the current approved text; independent of image
+        // review. This starts durable organization before a possible close.
+        organize();
+        update("الاستعادة على الخادم · "+queued.length+" مهمة قيد الانتظار · التجهيز يستفيد من النص المعتمد.");
+        await medStepAIOrganizationDelay(medStepAIUnifiedDelayForQueue(queued),signal);
+        continue;
+      }
+      if(medStepAIOcrPlanning.has(view.key)||medStepAIOcrUploads.has(view.key)) {
+        await medStepAIOrganizationDelay(2000,signal);continue;
+      }
+      const outcome=await medStepAICloudOcrSmart(view,retry,true);
+      check();
+      if(outcome?.busy) {await medStepAIOrganizationDelay(2000,signal);continue;}
+      retry=false;
+      organize();
+      if(outcome?.error) {recoveryError=outcome.error;break;}
+      if(!outcome?.sent)break;
+      batch+=outcome.sent;
+      update("تم إرسال دفعة الاستعادة · تُستكمل الدفعات تلقائيًا أثناء فتح التطبيق.");
+      await medStepAIOrganizationDelay(1500,signal);
+      if(batch>=160)recoveryError="بلغت القراءة الخلفية الحد التجريبي؛ راجع نتائجها.";
+    }
+    check();
+    update("المرحلة 3 · تجهيز المعلومات المعتمدة وحفظ الأجزاء المنجزة.");
+    const result=await organize();
+    check();
+    let textJobs=[],visualJobs=[];
+    try{[textJobs,visualJobs]=await Promise.all([medStepAICloudOcrRequest(view),medStepAICloudOcrRequest(view,null,"visual")]);}
+    catch(error){recoveryError ||= error?.message||"تعذّر الوصول إلى نتائج الاستعادة."; }
+    check();
+    const failed=[...textJobs,...visualJobs].filter(p=>p.state==="error").length;
+    const reviewNeeded=textJobs.some(p=>p.state==="done"&&p.result?.text&&
+      (record?.uncertainPages?.includes(p.page)||record?.failedOcrPages?.includes(p.page)||!String(record?.pageTexts?.[p.page-1]||"").trim()));
+    if(result?.error) {
+      const pending=medStepAISavedReading(view.scope,view.id,"organize")?.state==="pending";
+      medStepAIUnifiedStore(job,pending?"pending":"error",pending?"التجهيز محفوظ على الخادم · استأنفه عند الاتصال.":"توقّف التجهيز · اضغط الزر للاستئناف دون إعادة الأجزاء المحفوظة.");
+    }else if(recoveryError||failed){
+      medStepAIUnifiedStore(job,navigator.onLine===false?"pending":"error",recoveryError||"توقفت "+failed+" مهمة استعادة؛ النتائج السليمة محفوظة.");
+    }else{
+      medStepAIUnifiedStore(job,"done",reviewNeeded?"اكتمل التجهيز · توجد مسودات استعادة للمراجعة دون تغيير النص المعتمد.":"اكتمل التجهيز · النص والصور والأجزاء المتاحة محفوظة.");
+    }
+    if(medStepAIOcrVisible(medStepAIOcrView))void medStepAICloudOcrRefresh(medStepAIOcrView);
+  };
+  job.promise=Promise.resolve().then(run).catch(error=>{
+    if(!signal.aborted&&medStepAIOcrCurrent(view))medStepAIUnifiedStore(job,navigator.onLine===false?"pending":"error",error?.message||"توقّف التجهيز؛ النتائج السابقة محفوظة.");
+  }).finally(()=>{
+    if(medStepAIUnifiedJobs.get(view.key)===job)medStepAIUnifiedJobs.delete(view.key);
+    if(view.scope===medStepAIReadingScope())medStepAIUpdateUnifiedButton(view.id);
+  });
+  return job.promise;
+}
+function medStepAIUnifiedAfterApproval(lecture) {
+  const id=String(lecture.id),scope=medStepAIReadingScope();
+  const unified=medStepAIUnifiedActive(id,scope);
+  const organization=medStepAIOrganizationJobs.get(id);
+  unified?.controller.abort();
+  organization?.controller?.abort();
+  void Promise.allSettled([unified?.promise,organization?.promise]).then(()=>{
+    if(scope===medStepAIReadingScope()&&medStepAIOcrCurrent(medStepAIRecoveryView(id)))void medStepAIUnifiedRun(lecture);
+  });
+}
+async function medStepAIUnifiedPrepareLecture() {
+  const id=medStepAICurrentLectureId;
+  const lecture=lectures.find(l=>String(l.id)===id);
+  if(!lecture||!isLecturePdf(lecture))return;
+  if(!medStepAICloudOcrEnabled()) {
+    // Keep the legacy local review path usable outside the experimental
+    // cloud environment, and retain the existing organizer where supported.
+    if(medStepAIOrganizationSupported()&&(await window.MedStepAIEngine?.getLectureStatus(id))?.chunkCount) {
+      if(id===medStepAICurrentLectureId)void medStepAIStartOrganization(lecture,{explicit:true});
+    }else void medStepAIExtractForReview(id);
+    return;
+  }
+  const review=medStepAIReviewJobs.get(id);
+  if(review?.state==="review"||review?.state==="pending") {medStepAIOcrPanelReset();medStepAIRenderReviewJob(id);return;}
+  if(review?.state==="approving")return;
+  medStepAICloudOcrOpen();
+  medStepAIUpdateUnifiedButton(id);
+  if(medStepAIUnifiedActive(id))return;
+  const scope=medStepAIReadingScope();
+  const saved=medStepAIUnifiedSaved(scope,id);
+  if(saved?.state==="done") {
+    const record=await window.MedStepAIEngine.getLectureStatus(id);
+    if(scope!==medStepAIReadingScope()||id!==medStepAICurrentLectureId)return;
+    if(saved.revision&&saved.revision===record?.indexedAt)return;
+  }
+  void medStepAIUnifiedRun(lecture,{explicit:true});
+}
+
 
 // Independent experimental page recovery; never replaces an approved index.
 let medStepAIOcrView = null;
@@ -5411,7 +5605,7 @@ function medStepAICloudOcrRender(view, pages) {
   const pending = pages.filter(p => p.state === "queued").length;
   const failed = pages.filter(p => p.state === "error").length;
   const upload = medStepAIOcrUploads.get(view.key);
-  status.textContent = upload ? upload.progress : medStepAIOcrPlanning.has(view.key) ? "جارٍ اكتشاف الصفحات الناقصة والصور…" : !pages.length ? "حدد أرقام الصفحات المطلوب إعادة قراءتها." :
+  status.textContent = upload ? upload.progress : medStepAIOcrPlanning.has(view.key) ? "جارٍ اكتشاف الصفحات الناقصة والصور…" : !pages.length ? "لا توجد مهام استعادة مرسلة حاليًا."  :
     done + " منجزة · " + pending + " قيد الانتظار · " + failed + " متوقفة" +
     (pending ? " · الصفحات المستلمة تكمل القراءة حتى بعد إغلاق الموقع." : "") +
     (pages.find(p => p.message)?.message ? " · " + pages.find(p => p.message).message : "");
@@ -5445,6 +5639,7 @@ function medStepAICloudOcrOpen() {
   medStepAIOcrView = view;
   const panel = document.getElementById("medstepAIOcrPanel");
   panel.hidden = false;
+  medStepAIUpdateUnifiedButton(id);
   document.getElementById("medstepAIVisualStatus").textContent="جارٍ جلب حالة الصور…";
   document.getElementById("medstepAIOcrPages").value = "";
   document.getElementById("medstepAIOcrStatus").textContent = "جارٍ جلب حالة الصفحات…";
@@ -5461,7 +5656,7 @@ function medStepAICloudOcrPageNumbers(value) {
 }
 async function medStepAICloudOcrStart(options={}) {
   const view = options.view || medStepAIOcrView;
-  if (!medStepAIOcrCurrent(view) || medStepAIOcrUploads.has(view.key)) return;
+  if (!medStepAIOcrCurrent(view) || medStepAIOcrUploads.has(view.key)) return {busy:true,sent:0};
   const status = document.getElementById("medstepAIOcrStatus");
   let work=options.work;
   try { if(!work) work=medStepAICloudOcrPageNumbers(document.getElementById("medstepAIOcrPages").value).map(page=>({page,kind:options.kind||"text"})); }
@@ -5470,7 +5665,7 @@ async function medStepAICloudOcrStart(options={}) {
   const upload = {progress:"جارٍ تحضير صور الصفحات؛ أبقِ الموقع مفتوحًا حتى يتم استلامها."};
   medStepAIOcrUploads.set(view.key,upload);
   if(medStepAIOcrVisible(view)){document.getElementById("medstepAIOcrStart").disabled = true;status.textContent = upload.progress;}
-  let task, canvas, errorMessage = "";
+  let task, canvas, errorMessage = "", sent=0;
   const check = () => {if (!medStepAIOcrCurrent(view)) throw new Error("تغيّر الحساب أو المحاضرة.");};
   const update = message => {upload.progress=message;if(medStepAIOcrVisible(medStepAIOcrView)&&medStepAIOcrView.key===view.key)
     document.getElementById("medstepAIOcrStatus").textContent=message;};
@@ -5496,7 +5691,6 @@ async function medStepAICloudOcrStart(options={}) {
     task = window.pdfjsLib.getDocument({data:bytes,isEvalSupported:false});
     const pdf = await task.promise;
     if (selected.some(p=>p>pdf.numPages)) throw new Error("المحاضرة تحتوي " + pdf.numPages + " صفحة فقط.");
-    let sent = 0;
     for (const {page,kind} of work) {
       check();
       let current=states[kind];
@@ -5541,6 +5735,7 @@ async function medStepAICloudOcrStart(options={}) {
       }
     }
   }
+  return {sent,error:errorMessage};
 }
 
 // Only missing/uncertain text and known image-only pages are selected. Previously
@@ -5566,8 +5761,8 @@ function medStepAIRecoveryView(id) {
   const scope=medStepAIReadingScope();
   return {id:String(id),scope,key:JSON.stringify([scope,String(id)])};
 }
-async function medStepAICloudOcrSmart(view=medStepAIOcrView, explicit=true) {
-  if(!medStepAICloudOcrEnabled()||!medStepAIOcrCurrent(view)||medStepAIOcrUploads.has(view.key)||medStepAIOcrPlanning.has(view.key))return;
+async function medStepAICloudOcrSmart(view=medStepAIOcrView, explicit=true, scan=explicit) {
+  if(!medStepAICloudOcrEnabled()||!medStepAIOcrCurrent(view)||medStepAIOcrUploads.has(view.key)||medStepAIOcrPlanning.has(view.key))return {busy:true,sent:0};
   medStepAIOcrPlanning.add(view.key);
   if(medStepAIOcrVisible(view)) document.getElementById("medstepAIOcrStatus").textContent="جارٍ اكتشاف الصفحات الناقصة والصور…";
   try {
@@ -5578,22 +5773,23 @@ async function medStepAICloudOcrSmart(view=medStepAIOcrView, explicit=true) {
     const work=medStepAIRecoveryPlan(record,textJobs,visualJobs,explicit);
     // For existing lectures, the explicit smart scan also detects embedded
     // figures on text-bearing pages, without resending already classified pages.
-    if(explicit&&work.length<8) {
-      const candidates=await medStepAIScanVisualCandidates(view,record,visualJobs,work,8-work.length);
+    if(scan&&work.length<8) {
+      const candidates=await medStepAIScanVisualCandidates(view,record,visualJobs,work,8-work.length,explicit);
       work.push(...candidates);
     }
     if(!work.length) {
       if(medStepAIOcrVisible(view)) document.getElementById("medstepAIOcrStatus").textContent="لا توجد صفحات ناقصة جديدة؛ النتائج السابقة محفوظة.";
-      return;
+      return {sent:0};
     }
-    await medStepAICloudOcrStart({view,work,record});
+    return await medStepAICloudOcrStart({view,work,record});
   } catch(error) {
     if(medStepAIOcrVisible(view)) document.getElementById("medstepAIOcrStatus").textContent=error.message||"تعذّر بدء الاستعادة.";
+    return {sent:0,error:error?.message||"تعذّر بدء الاستعادة."};
   } finally {medStepAIOcrPlanning.delete(view.key);}
 }
-async function medStepAIScanVisualCandidates(view,record,visualJobs,work,limit) {
+async function medStepAIScanVisualCandidates(view,record,visualJobs,work,limit,retry=true) {
   if(!limit||!window.MedStepAILectureView?.figureBounds)return [];
-  const seen=new Set([...visualJobs.filter(p=>p.state!=="error").map(p=>p.page),...work.filter(p=>p.kind==="visual").map(p=>p.page)]);
+  const seen=new Set([...visualJobs.filter(p=>!retry||p.state!=="error").map(p=>p.page),...work.filter(p=>p.kind==="visual").map(p=>p.page)]);
   const found=[];let loading;
   try {
     const lecture=lectures.find(item=>String(item.id)===view.id);
@@ -5764,8 +5960,7 @@ function medStepAIRenderReviewJob(id) {
   const force = document.getElementById("medstepAIForceOcr");
   const approve = document.getElementById("medstepAIApproveReviewButton");
   medStepAIReviewBusy = ["pending", "approving"].includes(job.state);
-  button.disabled = medStepAIReviewBusy;
-  button.textContent = job.state === "approving" ? "جارٍ اعتماد النص…" : medStepAIReviewBusy ? "جارٍ الاستخراج…" : job.state === "review" ? "عرض النص المستخرج" : "استخراج PDF / OCR";
+  medStepAIUpdateUnifiedButton(id);
   force.disabled = approve.disabled = medStepAIReviewBusy;
   if (job.state === "pending") {
     status.textContent = "استخراج PDF بالخلفية";
@@ -5943,8 +6138,8 @@ async function medStepAIApproveReview() {
     }
     if (scope === medStepAIReadingScope()) {
       readyLecturePreparation(id, result);
-      if (result?.chunkCount) void medStepAIStartOrganization(lecture);
-      if(medStepAICloudOcrEnabled()) void medStepAICloudOcrSmart(medStepAIRecoveryView(id),false);
+      if(medStepAICloudOcrEnabled()) medStepAIUnifiedAfterApproval(lecture);
+      else if (result?.chunkCount) void medStepAIStartOrganization(lecture);
     }
     if (!current()) {
       if (id === medStepAICurrentLectureId && scope === medStepAIReadingScope()) {
@@ -5970,7 +6165,7 @@ async function medStepAIApproveReview() {
     if (current()) {
       medStepAIReviewBusy = false;
       if (button) { button.disabled = false; button.textContent = "اعتماد النص وفهرسته"; }
-      if (indexButton) indexButton.disabled = false;
+      if (indexButton) medStepAIUpdateUnifiedButton(id);
     }
   }
 }
@@ -5985,10 +6180,7 @@ function medStepAIResetReviewView() {
   medStepAIReviewPages = null;
   medStepAIHideReview();
   const button = document.getElementById("medstepAIIndexButton");
-  if (button && !button.hidden) {
-    button.disabled = false;
-    button.textContent = "استخراج PDF / OCR";
-  }
+  if(button)medStepAIUpdateUnifiedButton();
   const approve = document.getElementById("medstepAIApproveReviewButton");
   if (approve) { approve.textContent = "اعتماد النص وفهرسته"; approve.disabled = false; }
   const force = document.getElementById("medstepAIForceOcr");
