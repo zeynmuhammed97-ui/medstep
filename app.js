@@ -3493,7 +3493,7 @@ function openLectureReader(lecture, source, initialPage) {
   activePdfReader = {
     lectureId: String(lecture.id), lectureName: lecture.name, pdf: null,
     pdfiumDocument: null, renderer: "pdfjs",
-    page: 1, scale: 1.15, matches: [], matchIndex: -1, loading: true,
+    page: 1, scale: 1, fitPage: true, matches: [], matchIndex: -1, loading: true,
     toolMode: "off", drawing: null, eraserMode: "pixel",
     undoStack: [], movingDrawing: null, selectedDrawingId: null
   };
@@ -3552,11 +3552,13 @@ function openLectureReader(lecture, source, initialPage) {
     document.getElementById("pdfReaderTotal").textContent = pdf.numPages;
     if (medStepStudyPreview) {
       document.getElementById("pdfReaderStatus").textContent = "تم تحميل الملف من هذا الجهاز.";
-      togglePdfReaderNotes(true);
       await renderPdfReaderPage();
       return;
     }
-    document.getElementById("pdfReaderStatus").textContent = "جارٍ تهيئة محرك العرض التجريبي…";
+    document.getElementById("pdfReaderStatus").textContent = "تم تحميل المحاضرة.";
+    await renderPdfReaderPage();
+    return;
+    // Experimental renderer retained for future opt-in testing.
 
     try {
       const [library, response] = await Promise.all([
@@ -3708,6 +3710,18 @@ async function renderPdfReaderPage() {
   if (pageInput) pageInput.value = pageNumber;
   const canvas = document.getElementById("pdfReaderCanvas");
   const context = canvas.getContext("2d", { alpha: false });
+  if (state.fitPage) {
+    const fitPage = await state.pdf.getPage(pageNumber);
+    if (activePdfReader !== state || state.renderRevision !== revision) return;
+    const size = fitPage.getViewport({ scale: 1 });
+    const area = document.querySelector(".pdf-reader-document-area");
+    if (area && area.clientWidth && area.clientHeight) {
+      const style = getComputedStyle(area);
+      const width = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const height = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      state.scale = Math.max(.1, Math.min(width / size.width, height / size.height));
+    }
+  }
   const outputScale = Math.min(window.devicePixelRatio || 1, 2);
   let cssWidth = 0;
   let cssHeight = 0;
@@ -3849,8 +3863,8 @@ function setPdfReaderTool(mode) {
     canvas.style.cursor = cursors[mode] || "crosshair";
   }
   document.querySelectorAll("[data-pdf-tool]").forEach(button => {
-    button.classList.toggle("is-active", button.dataset.pdfTool === mode);
-    button.setAttribute("aria-pressed", button.dataset.pdfTool === mode ? "true" : "false");
+    button.classList.toggle("is-active", (button.dataset.pdfTool === mode || (button.dataset.pdfTool === "select" && mode === "off")));
+    button.setAttribute("aria-pressed", (button.dataset.pdfTool === mode || (button.dataset.pdfTool === "select" && mode === "off")) ? "true" : "false");
   });
   const labels = { off:"التصفح", select:"تحديد وتحريك", pen:"القلم", line:"الخط المستقيم", rect:"المستطيل", circle:"الدائرة", highlighter:"التظليل", text:"مربع النص", eraser:"الممحاة" };
   const status = document.getElementById("pdfReaderStatus");
@@ -4261,7 +4275,8 @@ function goToPdfReaderPage() {
 }
 function changePdfReaderZoom(delta) {
   if (!activePdfReader) return;
-  activePdfReader.scale = Math.max(.65, Math.min(2.2, activePdfReader.scale + delta));
+  activePdfReader.fitPage = false;
+  activePdfReader.scale = Math.max(.1, Math.min(2.2, activePdfReader.scale + delta));
   renderPdfReaderPage();
 }
 function closeLectureReader() {
