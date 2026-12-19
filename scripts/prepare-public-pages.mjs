@@ -46,6 +46,7 @@ const publicFiles = [
   "assets/doctor-layers-preview.jpeg",
   "assets/doctor-peeking.png",
   "assets/focus.webp.png",
+  "assets/1025061565212290333.jpeg",
   "assets/medstep-ai-avatar.svg",
   "assets/medstep-ai-avatar.webp",
   "assets/medstep-nuwa-thinking.webp",
