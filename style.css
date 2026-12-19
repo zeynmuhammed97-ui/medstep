@@ -12382,3 +12382,8 @@ details:not(.student-library-menu)[open] > summary:not(:has(.medstep-chevron))::
 #pdfReaderModal #pdfReaderEraserMenu{width:210px}
 #pdfReaderModal #pdfReaderShapesMenu{width:max-content;min-width:118px}
 #pdfReaderModal #pdfReaderMoreMenu{width:155px}
+
+/* Keep shape picker independent of full-width toolbar button rules. */
+#pdfReaderModal #pdfReaderShapesMenu:not([hidden]){display:grid!important;grid-template-columns:repeat(3,34px)!important;gap:5px!important;width:124px!important;min-width:124px!important;max-width:124px!important;box-sizing:border-box!important;padding:5px!important;justify-content:center!important;align-items:center!important;overflow:visible!important}
+#pdfReaderModal #pdfReaderShapesMenu>button.pdf-tool-icon{display:inline-grid!important;place-items:center!important;width:34px!important;min-width:34px!important;max-width:34px!important;height:34px!important;min-height:34px!important;padding:4px!important;margin:0!important;box-sizing:border-box!important;flex:none!important}
+#pdfReaderModal #pdfReaderShapesMenu>button svg{width:19px!important;height:19px!important}
