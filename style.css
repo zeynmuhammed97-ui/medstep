@@ -12392,3 +12392,15 @@ details:not(.student-library-menu)[open] > summary:not(:has(.medstep-chevron))::
 #pdfReaderModal .pdf-reader-layout{min-height:0;min-width:0}
 #pdfReaderModal .pdf-reader-document-area{display:block!important;min-width:0;min-height:0;overflow:auto!important;direction:ltr;touch-action:pan-x pan-y;overscroll-behavior:contain}
 #pdfReaderModal .pdf-reader-page-wrap{width:max-content;max-width:none;margin-left:auto;margin-right:auto;direction:ltr}
+
+/* Compact focus concept, scoped to the focus page. */
+#focusView .focus-page-heading{display:grid;grid-template-columns:42px 1fr 42px;align-items:center;text-align:center;max-width:540px;margin:12px auto;gap:8px}
+#focusView .focus-page-heading h2{grid-column:2;grid-row:1;margin:0;font-size:1.15rem}#focusView .focus-page-heading button:first-of-type{grid-column:1;grid-row:1}#focusView .focus-page-heading button:last-of-type{grid-column:3;grid-row:1}
+#focusView .focus-context-link{display:block;margin:0 auto 14px;border:0;background:transparent;color:inherit;opacity:.75;font:inherit;cursor:pointer}
+#focusView .focus-clock-frame{width:230px;height:230px;margin:auto;border:5px solid var(--panel-border);border-top-color:var(--accent,#e58c43);border-right-color:var(--accent,#e58c43);border-radius:50%;display:flex;justify-content:center;align-items:center;gap:8px;padding:12px;box-sizing:border-box;background:transparent}
+#focusView .focus-clock-frame:before,#focusView .focus-clock-frame:after{display:none}
+#focusView .focus-clock-display{margin:0;min-height:0;font-size:2.4rem;gap:2px}#focusView .focus-clock-display .timer-flip-digit{width:29px;height:44px;background:transparent;box-shadow:none;border:0}#focusView .focus-clock-display :is(.timer-flip-top,.timer-flip-bottom,.timer-flip-flap){font-size:1.85rem}
+#focusView .focus-progress-track{display:block;width:55%;height:3px;margin:0 auto}
+#focusView .focus-main-controls .focus-primary-button{order:2;width:56px;min-width:56px;height:56px;border-radius:50%;padding:0}#focusView .focus-reset-button{order:1}#focusView .focus-end-button{order:3}
+#focusView .focus-goals{max-width:540px;margin:18px auto;padding:14px;border-block:1px solid var(--panel-border)}#focusView .focus-goals h3{font-size:.9rem;margin:0 0 12px}#focusGoalList label{display:flex;align-items:center;gap:9px;margin:9px 0}#focusGoalList input:checked+span{text-decoration:line-through}#focusView .focus-goals form{display:flex;gap:8px}#focusView .focus-goals form input{flex:1;min-width:0}#focusView .focus-goals form button{min-width:36px}
+#focusView:fullscreen{overflow:auto;background:var(--panel-bg);padding:16px}
