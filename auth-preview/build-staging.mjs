@@ -188,6 +188,7 @@ async function buildSite(account, library, production) {
         bundle: true,
         charset: "utf8",
         splitting: true,
+        minify: true,
         chunkNames: "chunks/[name]-[hash]",
         legalComments: "inline",
         define: { __MEDSTEP_CLOUD_TEST__: "null", __MEDSTEP_STAGING__: JSON.stringify({ ...account, libraryEnabled, production }) }

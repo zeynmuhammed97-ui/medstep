@@ -6,7 +6,14 @@ import { connectAccountMenu } from "./account-menu.mjs";
 const staging = __MEDSTEP_STAGING__;
 const embedded = document.documentElement.hasAttribute("data-account-study-home");
 
+const dependenciesReady = new Promise(resolve => {
+  if (document.readyState === "complete") resolve();
+  else document.addEventListener("DOMContentLoaded", resolve, { once: true });
+});
+
 async function loadWorkspaceScripts() {
+  await dependenciesReady;
+  if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   for (const marker of document.querySelectorAll('script[type="application/x-medstep-workspace"]')) {
     await new Promise((resolve, reject) => {
       const script = document.createElement("script");

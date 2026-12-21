@@ -15,7 +15,7 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET" || request.mode !== "navigate") return;
   const url = new URL(request.url);
   if (url.origin !== appRoot.origin || url.search || !homePaths.has(url.pathname)) return;
-  event.respondWith(fetch(request).catch(() => new Response(`<!doctype html>
+  event.respondWith(fetch(request, { cache: "no-store" }).catch(() => new Response(`<!doctype html>
 <html lang="ar" dir="rtl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101a2c"><title>انقطع الاتصال | MedStep</title>

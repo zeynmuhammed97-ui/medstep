@@ -6,7 +6,7 @@ const avatar = `<span class="student-account-avatar" aria-hidden="true">
   <img data-account-photo alt="" hidden>
 </span>`;
 
-const profileButton = `<button id="studentAccountTrigger" class="student-account-trigger" type="button" aria-label="ملفي الشخصي" aria-haspopup="dialog" aria-controls="studentSignInDialog" aria-expanded="false">${avatar}</button>`;
+const profileButton = `<button id="studentAccountTrigger" class="student-account-trigger" type="button" aria-label="تسجيل الدخول" aria-haspopup="dialog" aria-controls="studentSignInDialog" aria-expanded="false">${avatar}<span class="login-caption">تسجيل الدخول</span></button>`;
 const previewProfileLink = `<a class="student-account-trigger" href="/account/" aria-label="ملفي الشخصي">${avatar}</a>`;
 
 const signInSheet = `<dialog id="studentSignInDialog" class="student-sign-in-sheet" aria-labelledby="accountTitle">
@@ -148,8 +148,23 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
     .replace('<section id="statsSection" class="card-panel stats-section">', '<section id="statsSection" class="card-panel stats-section">' +
       '<section id="studentQuizResults" hidden aria-labelledby="studentQuizResultsTitle"><h2 id="studentQuizResultsTitle">نتائج اختباراتي</h2>' +
       '<div id="studentQuizResultRows" class="quiz-landing-list"></div></section>') : withLibrary;
-  const studyHtml = homeBody.replace('<!-- student-account-header -->', accountMenu ? profileButton : previewProfileLink)
-    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=20261218-lecture-controls55"></script>' : '') + '</head>');
+  const fastHome = embedded ? homeBody
+    .replace(/<link rel="stylesheet" href="https:[^"]+" \/>/g, link => link.replace('rel="stylesheet"', 'rel="stylesheet" media="print" onload="this.media=\'all\'"'))
+    .replace(/<script src="https:[^"]+"><\/script>/g, tag => tag.replace('<script ', '<script defer '))
+    .replace(/<script>\s*if \(window\.pdfjsLib\) \{[\s\S]*?\}\s*<\/script>/, '')
+    .replace(/<script type="application\/x-medstep-workspace" src="([^"]+)">/g, '<link rel="preload" as="script" href="$1">  const studyHtml = homeBody')
+    : homeBody;
+  const studyHtml = fastHome.replace('<!-- student-account-header -->', accountMenu ? profileButton : previewProfileLink)
+    .replace('</head>', `<style>
+#studentAccountTrigger[aria-label="تسجيل الدخول"]{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;inline-size:auto;gap:5px;padding:0 10px;font:inherit;font-size:13px;font-weight:700;white-space:nowrap;color:var(--text-main)}
+#studentAccountTrigger:not([aria-label="تسجيل الدخول"]) .login-caption{display:none}
+@media(max-width:600px){
+#studentAccountTrigger[aria-label="تسجيل الدخول"] .student-account-avatar{display:none}
+#studentAccountTrigger[aria-label="تسجيل الدخول"]{padding:0 6px;font-size:12px}
+.app-container > .top-header .brand-block{flex-wrap:wrap;gap:5px}
+}
+</style></head>`)
+    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=20261221-login-speed1"></script>' : '') + '</head>');
   const studentStudyHtml = withLibrary
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
     .replace('<div id="smartPlansList"', '<p id="studentPlanSyncStatus" role="status"></p><div id="smartPlansList"')
@@ -170,5 +185,6 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
       '<a class="btn btn-ghost" href="/account/">العودة إلى الحساب</a></nav>' +
       '<p id="studentStudyStatus" role="status">جارٍ التحقق من الحساب…</p></header>');
 
+  // Start account initialization independently of optional PDF/math dependencies.
   return { studyHtml, studentStudyHtml };
 }
