@@ -98,8 +98,13 @@ async function buildSite(account, library, production) {
     }
     const homeHtml = await readFile(join(site, "index.html"), "utf8");
     const stagingNote = production ? "" : '<span class="student-staging-note">نسخة تجريبية</span>';
-    const restrictStudentTools = !production && libraryEnabled;
+    const restrictStudentTools = libraryEnabled;
     const { studyHtml, studentStudyHtml } = studyPages(homeHtml, libraryLink, stagingNote, true, restrictStudentTools);
+    if (production) {
+      for (const marker of ['id="studentAccountTrigger"', 'id="studentSignInDialog"', 'id="studentDeviceSync"', '/account/home.js']) {
+        if (!studyHtml.includes(marker)) throw new Error("Incomplete production page: " + marker);
+      }
+    }
     if (!production) {
       const manifestPath = join(site, "manifest.webmanifest");
       const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
@@ -132,7 +137,8 @@ async function buildSite(account, library, production) {
         additional.push(
           copyFile(join(directory, "production-library-proxy.mjs"), join(output, "production-library-proxy.mjs")),
           writeFile(join(output, "wrangler.library.json"), JSON.stringify({
-            ...libraryConfig, name: productionLibraryName, compatibility_date: config.compatibility_date,
+            ...libraryConfig, ai: { binding: "AI" }, compatibility_flags: ["fetch_redirect_error"],
+            vars: { ...libraryConfig.vars, MEDSTEP_FIREBASE_PROJECT_ID: account.firebase.projectId }, name: productionLibraryName, compatibility_date: config.compatibility_date,
             workers_dev: false, preview_urls: false
           }, null, 2) + "\n")
         );

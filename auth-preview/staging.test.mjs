@@ -113,6 +113,9 @@ test("production uses the existing site origin and its own Firebase, with librar
   assert.equal(config.durable_objects, undefined);
   assert.equal(config.migrations, undefined);
   assert.deepEqual(config.services, [{ binding: "MEDSTEP_LIBRARY_SERVICE", service: library.name }]);
+  assert.ok(config.assets.run_worker_first.includes("/api/student/*"));
+  assert.equal(library.vars.MEDSTEP_FIREBASE_PROJECT_ID, production.firebase.projectId);
+  assert.equal(library.ai.binding, "AI");
   assert.equal(library.workers_dev, false);
   assert.equal(library.preview_urls, false);
   assert.equal(library.vars.MEDSTEP_FIREBASE_WEB_KEY, production.firebase.apiKey);
@@ -142,7 +145,7 @@ test("production uses the existing site origin and its own Firebase, with librar
     MEDSTEP_LIBRARY_SERVICE: { fetch: request => new Response(request.method + " " + new URL(request.url).pathname) },
     ASSETS: { fetch: () => new Response("static asset") }
   };
-  for (const path of ["/library/catalog.json", "/library/files/example.pdf", "/admin/api", "/admin/api/example"]) {
+  for (const path of ["/api/student/files/test", "/api/student/ocr/test", "/api/student/preparation/test", "/library/catalog.json", "/library/files/example.pdf", "/admin/api", "/admin/api/example"]) {
     const result = await productionLibraryProxy.fetch(new Request(production.origin + path), env);
     assert.equal(await result.text(), `GET ${path}`);
   }
