@@ -51,8 +51,15 @@ export function authError(error) {
     case "auth/invalid-login-credentials":
     case "auth/user-not-found":
     case "auth/wrong-password":
+      return "تعذّر تسجيل الدخول بهذه البيانات. إذا كنت تستخدم حساب النسخة التجريبية، فحساب الموقع الأساسي منفصل. لاستعادة الدخول اختر «نسيت كلمة المرور».";
     case "auth/user-disabled":
-      return "تعذّر تسجيل الدخول. تحقّق من البريد وكلمة المرور.";
+      return "تعذّر تسجيل الدخول لأن الحساب موقوف. تواصل مع إدارة MedStep.";
+    case "auth/operation-not-allowed":
+    case "auth/invalid-api-key":
+    case "auth/unauthorized-domain":
+    case "auth/unauthorized-continue-uri":
+    case "auth/app-not-authorized":
+      return "تعذّر الاتصال بسبب إعدادات خدمة الحسابات. تواصل مع إدارة MedStep.";
     case "auth/weak-password":
     case "auth/password-does-not-meet-requirements":
       return "اختر كلمة مرور أطول تتوافق مع المتطلبات.";
@@ -116,6 +123,13 @@ export function bindCredentials({ root, getAuth, getScreen, showScreen, showSess
     ? "إذا كان البريد مرتبطًا بحساب، راجع صندوق الوارد لفتح رابط الاستعادة."
     : "إذا كان البريد مرتبطًا بحساب، يمكنك استخدام رابط الاستعادة التجريبي.";
 
+  // Remove direction marks introduced by RTL copy/paste before native email validation.
+  const cleanEmail = () => {
+    const clean = emailInput.value.replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/gu, "").trim();
+    if (clean !== emailInput.value) emailInput.value = clean;
+  };
+  emailInput.addEventListener("input", cleanEmail);
+  emailInput.addEventListener("change", cleanEmail);
   bindPasswordToggle(passwordInput);
 
   function showCredentials(next) {
@@ -154,7 +168,7 @@ export function bindCredentials({ root, getAuth, getScreen, showScreen, showSess
         } catch (error) {
           if (error?.code !== "auth/user-not-found") throw error;
         }
-        setMessage(resetRequested);
+        setMessage(staging?.production ? resetRequested + " استخدم أحدث رسالة من noreply@medstep-production.firebaseapp.com ثم سجّل الدخول بكلمة المرور الجديدة." : resetRequested);
         return;
       }
       if (screen === "signup") {

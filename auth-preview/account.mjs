@@ -212,6 +212,11 @@ async function start() {
 
   const actionPath = staging ? "/account/action/" : "/account/action";
   if (location.pathname !== actionPath) {
+    if (location.hash === "#recover" && !auth.currentUser) {
+      showScreen("resetRequest", true);
+      if (staging?.production) setMessage("استعادة حساب MedStep الأساسي. استخدم بريد حسابك الأساسي، فحساب التجربة منفصل.");
+      return;
+    }
     await showSession({ refresh: true });
     if (screen === "verified" && ["#profileForm", "#accountSecurity"].includes(location.hash)) {
       element(location.hash.slice(1)).scrollIntoView({ block: "start" });
