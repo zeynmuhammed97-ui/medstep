@@ -111,6 +111,8 @@ async function buildSite(account, library, production) {
     const restrictStudentTools = libraryEnabled;
     const { studyHtml, studentStudyHtml } = studyPages(homeHtml, libraryLink, stagingNote, true, restrictStudentTools);
     if (production) {
+      const scripts = studyHtml.match(/<script type="application\/x-medstep-workspace" src="[^"]+">/g) || [];
+      if (!scripts.some(tag => tag.includes('src="app.js')) || scripts.length !== (studyHtml.match(/<link rel="preload" as="script"/g) || []).length) throw new Error("Incomplete workspace scripts");
       for (const marker of ['id="studentAccountTrigger"', 'id="studentSignInDialog"', 'id="studentDeviceSync"', '/account/home.js']) {
         if (!studyHtml.includes(marker)) throw new Error("Incomplete production page: " + marker);
       }

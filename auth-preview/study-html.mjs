@@ -152,7 +152,7 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
     .replace(/<link rel="stylesheet" href="https:[^"]+" \/>/g, link => link.replace('rel="stylesheet"', 'rel="stylesheet" media="print" onload="this.media=\'all\'"'))
     .replace(/<script src="https:[^"]+"><\/script>/g, tag => tag.replace('<script ', '<script defer '))
     .replace(/<script>\s*if \(window\.pdfjsLib\) \{[\s\S]*?\}\s*<\/script>/, '')
-    .replace(/<script type="application\/x-medstep-workspace" src="([^"]+)">/g, '<link rel="preload" as="script" href="$1">  const studyHtml = homeBody')
+    .replace(/<script type="application\/x-medstep-workspace" src="([^"]+)">/g, (tag, src) => '<link rel="preload" as="script" href="' + src + '">' + tag)
     : homeBody;
   const studyHtml = fastHome.replace('<!-- student-account-header -->', accountMenu ? profileButton : previewProfileLink)
     .replace('</head>', `<style>
