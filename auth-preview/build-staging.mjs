@@ -59,9 +59,19 @@ export async function buildStaging(settings) {
 
 export async function buildProduction(settings, stagingConfig) {
   if (settings?.origin !== productionOrigin) throw new Error(`Use the existing production origin ${productionOrigin}.`);
-  const staging = stagingSettings(stagingConfig);
+  const staging = stagingConfig === undefined ? null : stagingSettings(stagingConfig);
   const firebase = firebaseSettings(settings.firebase, "production");
-  if (firebase.projectId === staging.firebase.projectId || firebase.apiKey === staging.firebase.apiKey) {
+  if (!staging) {
+    if (firebase.projectId !== "medstep-production") throw new Error("Unexpected Firebase project");
+    const url = new URL("https://identitytoolkit.googleapis.com/v1/projects");
+    url.searchParams.set("key", firebase.apiKey);
+    const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15000) }).catch(() => null);
+    if (!response?.ok) throw new Error("Firebase production project lookup failed");
+    const info = await response.json();
+    if (String(info.projectId) !== "820543776776" || !info.authorizedDomains?.includes(new URL(productionOrigin).hostname)) {
+      throw new Error("Firebase production project number or authorized domain mismatch");
+    }
+  } else if (firebase.projectId === staging.firebase.projectId || firebase.apiKey === staging.firebase.apiKey) {
     throw new Error("Production cannot use the staging Firebase project or Web API key.");
   }
   if (typeof settings.library?.publisherUid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(settings.library.publisherUid)) {

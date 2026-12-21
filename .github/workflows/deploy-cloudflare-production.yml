@@ -25,9 +25,6 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     concurrency: medstep-production
-    environment:
-      name: medstep-staging
-      deployment: false
     steps:
       - uses: actions/checkout@v5
         with:
@@ -40,16 +37,11 @@ jobs:
       - name: Build isolated production release
         env:
           PROD: ${{ secrets.MEDSTEP_PRODUCTION_CONFIG }}
-          STAGE: ${{ secrets.MEDSTEP_STAGING_CONFIG }}
         run: |
           set -eu
-          test -n "$PROD" && test -n "$STAGE" || { echo "::error::Missing MEDSTEP_PRODUCTION_CONFIG or MEDSTEP_STAGING_CONFIG"; exit 1; }
+          test -n "$PROD" || exit 1
           node -e 'if (JSON.parse(process.env.PROD).firebase.projectId !== "medstep-production") throw Error("Unexpected production project")'
-          umask 077
-          trap 'rm -f "$RUNNER_TEMP/prod.json" "$RUNNER_TEMP/stage.json"' EXIT
-          printf '%s' "$PROD" > "$RUNNER_TEMP/prod.json"
-          printf '%s' "$STAGE" > "$RUNNER_TEMP/stage.json"
-          config=$(node auth-preview/build-production.mjs "$RUNNER_TEMP/prod.json" "$RUNNER_TEMP/stage.json")
+          config=$(node --input-type=module -e 'import {buildProduction} from "./auth-preview/build-staging.mjs"; console.log(await buildProduction(JSON.parse(process.env.PROD)))')
           echo "RELEASE=$(dirname "$config")" >> "$GITHUB_ENV"
       - name: Validate and publish private service then application
         env:
