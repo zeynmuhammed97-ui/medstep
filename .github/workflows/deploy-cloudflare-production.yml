@@ -1,36 +1,67 @@
 name: Deploy MedStep production to Cloudflare
-
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  deploy-production:
-    if: github.ref == 'refs/heads/main'
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out production source
-        uses: actions/checkout@v4
-
-      - name: Check browser application syntax
-        run: node --check app.js
-
-      - name: Deploy production Worker
-        uses: cloudflare/wrangler-action@v3
+      - uses: actions/checkout@v5
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: worker
-          command: deploy --config wrangler.toml
-
-      - name: Deploy production Pages site
-        uses: cloudflare/wrangler-action@v3
+          persist-credentials: false
+      - uses: actions/setup-node@v5
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy . --project-name=medstep --branch=main
+          node-version: '24'
+      - run: node --check app.js && npm test --prefix worker
+      - run: npm ci --prefix auth-preview --include=dev
+      - run: node --test --test-name-pattern="production uses" auth-preview/staging.test.mjs
+  deploy-production:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency: medstep-production
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --prefix auth-preview --include=dev
+      - run: npm install --prefix "$RUNNER_TEMP/cli" wrangler@4.176.0
+      - name: Build isolated production release
+        env:
+          PROD: ${{ secrets.MEDSTEP_PRODUCTION_CONFIG }}
+          STAGE: ${{ secrets.MEDSTEP_STAGING_CONFIG }}
+        run: |
+          set -eu
+          test -n "$PROD" && test -n "$STAGE" || { echo "::error::Missing MEDSTEP_PRODUCTION_CONFIG or MEDSTEP_STAGING_CONFIG"; exit 1; }
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/prod.json" "$RUNNER_TEMP/stage.json"' EXIT
+          printf '%s' "$PROD" > "$RUNNER_TEMP/prod.json"
+          printf '%s' "$STAGE" > "$RUNNER_TEMP/stage.json"
+          config=$(node auth-preview/build-production.mjs "$RUNNER_TEMP/prod.json" "$RUNNER_TEMP/stage.json")
+          echo "RELEASE=$(dirname "$config")" >> "$GITHUB_ENV"
+      - name: Validate and publish private service then application
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -eu
+          cli="$RUNNER_TEMP/cli/node_modules/.bin/wrangler"
+          for config in "$RELEASE/wrangler.library.json" "$RELEASE/wrangler.json" worker/wrangler.toml; do
+            "$cli" deploy --dry-run --config "$config"
+          done
+          "$cli" deploy --config "$RELEASE/wrangler.library.json"
+          "$cli" deploy --config "$RELEASE/wrangler.json"
+          "$cli" deploy --config worker/wrangler.toml
+          public=$(node scripts/prepare-public-pages.mjs)
+          "$cli" pages deploy "$public" --project-name=medstep --branch=main
+          curl -fsSL --retry 3 https://medstep.zeynmuhammed97.workers.dev/ > "$RUNNER_TEMP/live.html"
+          grep -q 'id="studentAccountTrigger"' "$RUNNER_TEMP/live.html"
+          grep -q 'id="studentDeviceSync"' "$RUNNER_TEMP/live.html"

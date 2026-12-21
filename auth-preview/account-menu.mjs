@@ -121,6 +121,8 @@ export function connectAccountMenu(auth, staging) {
     for (const action of confirmedActions) action.hidden = !visibleUser?.emailVerified;
     verifyLink.hidden = !visibleUser || visibleUser.emailVerified;
     renderPhoto(trigger, photo);
+    trigger.setAttribute("aria-label", user ? "ملفي الشخصي" : "تسجيل الدخول");
+    trigger.title = trigger.getAttribute("aria-label");
     renderPhoto(dialog, visibleUser ? photo : "");
     photoRemove.hidden = !visibleUser || !photo;
   }
