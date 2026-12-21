@@ -25,6 +25,9 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     concurrency: medstep-production
+    environment:
+      name: medstep-staging
+      deployment: false
     steps:
       - uses: actions/checkout@v5
         with:
@@ -41,6 +44,7 @@ jobs:
         run: |
           set -eu
           test -n "$PROD" && test -n "$STAGE" || { echo "::error::Missing MEDSTEP_PRODUCTION_CONFIG or MEDSTEP_STAGING_CONFIG"; exit 1; }
+          node -e 'if (JSON.parse(process.env.PROD).firebase.projectId !== "medstep-production") throw Error("Unexpected production project")'
           umask 077
           trap 'rm -f "$RUNNER_TEMP/prod.json" "$RUNNER_TEMP/stage.json"' EXIT
           printf '%s' "$PROD" > "$RUNNER_TEMP/prod.json"
