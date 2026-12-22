@@ -52,6 +52,9 @@ test("focus immersive layout has accessible controls, large Nawa and plant space
         assert.equal(await page.locator(".focus-main-controls").isVisible(),false);
         assert.equal(await page.locator("#focusTransitionActions").isVisible(),true);
         assert.equal(await page.locator("#focusView").getAttribute("data-pose"),"rest");
+        const dash=await page.locator("#focusArcProgress").evaluate(el=>getComputedStyle(el).strokeDasharray);
+        assert.equal(dash,"100px, 100px","progress arc always has a visible fixed dash");
+
         assert.equal(await page.locator("#focusView").getAttribute("data-plant-stage"),"2");
         const loadedSprites=await page.evaluate(async()=>{
           const paths=["nuwa-reading.webp","nuwa-writing.webp","nuwa-plant-0.webp","nuwa-plant-1.webp","nuwa-plant-2.webp"];

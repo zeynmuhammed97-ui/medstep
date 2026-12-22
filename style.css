@@ -12826,3 +12826,7 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 #focusView[data-plant-stage="0"] #focusPlantSlot::before{background-image:url("/assets/focus-scenes/nuwa-plant-0.webp")}
 #focusView[data-plant-stage="1"] #focusPlantSlot::before{background-image:url("/assets/focus-scenes/nuwa-plant-1.webp")}
 #focusView[data-plant-stage="2"] #focusPlantSlot::before{background-image:url("/assets/focus-scenes/nuwa-plant-2.webp")}
+
+/* A fixed dash covers the full path; the engine alone changes its offset.
+   Do not derive the dash length from the hidden horizontal progress bar. */
+#focusView #focusArcProgress{stroke-dasharray:100 100}

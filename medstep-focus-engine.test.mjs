@@ -165,3 +165,9 @@ test("system reduced motion keeps Nawa in a static reading pose",()=>{
   assert.equal(t.root.dataset.pose,"reading");
   assert.equal(t.root.dataset.motion,"false");
 });
+
+test("the document cannot overwrite the fixed SVG timer dash with a legacy observer",()=>{
+  const html=readFileSync(new URL("./index.html",import.meta.url),"utf8");
+  assert.match(html,/id="focusArcProgress"[^>]+pathLength="100" stroke-dasharray="100 100"/);
+  assert.doesNotMatch(html,/setAttribute\(['"]stroke-dasharray['"]/);
+});

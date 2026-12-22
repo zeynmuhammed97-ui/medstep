@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="assets/medstep-app-192.png?v=20261215-ring" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261222-study-companion" />
+  <link rel="stylesheet" href="style.css?v=20261222-study-companion-ring" />
   <link rel="stylesheet" href="/medstep-nuwa-map.css?v=20261215-maps" />
   <style>
     #medstepAIDialog #medstepAIPreparationProgress {
@@ -1075,7 +1075,5 @@
     <ul id="medstepSubjectList"></ul>
   </dialog>
   <!-- student-account-dialog -->
-<script>
-(()=>{const bar=document.getElementById('focusProgressBar'),arc=document.getElementById('focusArcProgress');if(bar&&arc){const sync=()=>{const n=parseFloat(bar.style.width);if(Number.isFinite(n))arc.setAttribute('stroke-dasharray',Math.max(0,Math.min(100,100-n))+' 100');};new MutationObserver(sync).observe(bar,{attributes:true,attributeFilter:['style']});sync();}})();
-</script></body>
+</body>
 </html>
