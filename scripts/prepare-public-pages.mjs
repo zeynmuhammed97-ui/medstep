@@ -30,6 +30,7 @@ const publicFiles = [
   "medstep-avatar-3d.js",
   "medstep-backup.js",
   "medstep-focus-engine.js",
+  "medstep-focus-companion-motion.js",
   "medstep-mascot-motion.js",
   "medstep-site-guide.js",
   "medstep-study-session.js",

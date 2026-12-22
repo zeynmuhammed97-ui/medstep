@@ -12830,3 +12830,18 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 /* A fixed dash covers the full path; the engine alone changes its offset.
    Do not derive the dash length from the hidden horizontal progress bar. */
 #focusView #focusArcProgress{stroke-dasharray:100 100}
+
+/* Real joint-region animation remains inside the same portrait box. If the
+   graphics context is unavailable, the original CSS study poses stay visible. */
+#focusView #focusCompanionMotion{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:contain;object-position:center bottom;opacity:0;
+  pointer-events:none;filter:drop-shadow(0 7px 12px rgba(0,0,0,.20));
+}
+#focusView[data-companion-animated="true"] #focusCompanionMotion{opacity:1}
+#focusView[data-companion-animated="true"] .focus-pose{opacity:0!important}
+#focusView[data-companion-animated="true"] .focus-companion{animation:none!important}
+@media(prefers-reduced-motion:reduce){
+  #focusView #focusCompanionMotion{opacity:0!important}
+  #focusView[data-pose="reading"] .focus-pose-reading{opacity:1!important}
+}

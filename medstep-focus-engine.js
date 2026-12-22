@@ -117,7 +117,7 @@
     const studying = working && state.status !== "awaiting" && state.status !== "completed";
     root.dataset.motion = String(motion);
     // Reading and note-taking have long, quiet intervals; no extra timer.
-    root.dataset.pose = !studying ? "rest" : motion && elapsed % 65 >= 40 ? "writing" : "reading";
+    root.dataset.pose = !studying ? "rest" : motion && elapsed % 33 >= 18 ? "writing" : "reading";
     const total = recordedFocusSeconds + elapsed;
     const stage = total >= 1500 ? 2 : total >= 300 ? 1 : 0;
     root.dataset.plantStage = String(stage);

@@ -12,7 +12,7 @@ const html=(await readFile(join(rootDir,"index.html"),"utf8"))
   .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"")
   .replace('class="app-view active home-minimal"','class="app-view home-minimal"')
   .replace('class="app-view medstep-focus-view"','class="app-view medstep-focus-view active"')
-  .replace('</body>', '<script src="/medstep-focus-engine.js"></script></body>');
+  .replace('</body>', '<script src="/medstep-focus-engine.js"></script><script src="/medstep-focus-companion-motion.js"></script></body>');
 const mime={".css":"text/css",".js":"text/javascript",".png":"image/png",".webp":"image/webp",".jpeg":"image/jpeg",".woff2":"font/woff2",".svg":"image/svg+xml"};
 const ext=path=>path.slice(path.lastIndexOf("."));
 
@@ -120,6 +120,76 @@ test("focus immersive layout has accessible controls, large Nawa and plant space
         assert.equal(await page.locator("#homeView").evaluate(el=>el.classList.contains("active")),true);
         assert.equal(await page.locator("body").evaluate(el=>el.classList.contains("focus-active")),false);
         assert.equal(await page.locator("#focusFab").isVisible(),true);
+      }finally{await page.close();}
+    });
+  }
+});
+
+test("Nawa has real animated frames, switches to writing, and freezes when the session pauses", {timeout:90_000}, async t=>{
+  const browser=await chromium.launch({
+    ...(existsSync("/usr/bin/google-chrome")?{channel:"chrome"}:{}),
+    args:["--enable-unsafe-swiftshader","--use-gl=angle","--use-angle=swiftshader"]
+  });
+  t.after(()=>browser.close());
+  for(const viewport of [{width:1366,height:768},{width:393,height:808}]){
+    await t.test(viewport.width+" animated pixels",async()=>{
+      const page=await browser.newPage({viewport,reducedMotion:"no-preference"});
+      try{
+        await page.route("**/*",async route=>{
+          const url=new URL(route.request().url());
+          if(url.origin!==origin)return route.abort();
+          if(url.pathname==="/")return route.fulfill({contentType:"text/html; charset=utf-8",body:html});
+          const path=resolve(rootDir,"."+decodeURIComponent(url.pathname));
+          if(!path.startsWith(resolve(rootDir)+"/")||!mime[ext(path)])return route.abort();
+          try{return route.fulfill({contentType:mime[ext(path)],body:await readFile(path)});}catch{return route.abort();}
+        });
+        await page.addInitScript(({software})=>{
+          if(software){
+            const original=HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext=function(type,...options){return type==="webgl"?null:original.call(this,type,...options);};
+          }
+          window.prepareMedStepChoiceList=()=>{};
+          window.showAppView=name=>{
+            document.querySelectorAll(".app-view.active").forEach(view=>view.classList.remove("active"));
+            document.getElementById(name+"View")?.classList.add("active");
+          };
+          // Begin directly in the reading part of an active focus session.
+          const now=Date.now();
+          localStorage.setItem("medstep_focus_engine_v1",JSON.stringify({
+            phase:"focus",status:"running",planned:300,remaining:284,remainingMs:284000,
+            startedAt:now-16000,resumedAt:now,deadlineAt:now+284000,elapsedBeforePause:16000,cycle:1
+          }));
+        },{software:viewport.width<600});
+        await page.goto(origin+"/");
+        const root=page.locator("#focusView"),canvas=page.locator("#focusCompanionMotion");
+        await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.companionAnimated==="true",null,{timeout:15000});
+        const pixels=()=>canvas.evaluate(el=>el.toDataURL());
+        const first=await pixels();
+        assert.ok(first.startsWith("data:image/png;base64,")&&first.length>10000,"actual nonempty mascot image drawn");
+        await page.waitForTimeout(470);
+        assert.notEqual(await pixels(),first,"frames change while Nawa studies");
+        await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.pose==="writing",null,{timeout:15000});
+        await page.waitForTimeout(750);
+        const writing=await pixels();
+        await page.waitForTimeout(460);
+        assert.notEqual(await pixels(),writing,"writing pose continues moving");
+        await page.locator(".focus-primary-button").click();
+        assert.equal(await root.getAttribute("data-status"),"paused");
+        await page.waitForTimeout(150);
+        const frozen=await pixels();
+        await page.waitForTimeout(500);
+        assert.equal(await pixels(),frozen,"paused session has no further animation");
+        await page.locator(".focus-primary-button").click();
+        await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.companionAnimated==="true");
+        await page.waitForTimeout(250);
+        assert.notEqual(await pixels(),frozen,"resuming restarts the same companion");
+        await page.locator("#focusOptionsButton").click();
+        assert.equal(await root.getAttribute("data-companion-animated"),null,"opening settings stops and hides rendered animation");
+        await page.locator("#focusOptionsButton").click();
+        await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.companionAnimated==="true");
+        await page.emulateMedia({reducedMotion:"reduce"});
+        await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.motion==="false");
+        assert.equal(await root.getAttribute("data-companion-animated"),null,"system reduced-motion stops the renderer");
       }finally{await page.close();}
     });
   }

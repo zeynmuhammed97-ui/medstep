@@ -134,14 +134,14 @@ test("Nawa changes poses only during real study time and plant growth does not c
   t.api.startPhase("focus");
   assert.equal(t.root.dataset.pose,"reading");
   assert.equal(t.root.dataset.plantStage,"0");
-  t.advance(41000);
+  t.advance(20000);
   assert.equal(t.root.dataset.pose,"writing");
   t.api.pause();
   const pausedPose=t.root.dataset.pose;
   t.advance(120000);
   assert.equal(t.root.dataset.pose,pausedPose);
   t.api.resume();
-  t.advance(19000);
+  t.advance(40000);
   assert.equal(t.root.dataset.pose,"rest");
   t.api.handleAction("start-break",{dataset:{value:"shortBreak"}});
   assert.equal(t.root.dataset.pose,"rest");
@@ -161,7 +161,7 @@ test("Nawa changes poses only during real study time and plant growth does not c
 test("system reduced motion keeps Nawa in a static reading pose",()=>{
   const t=setup({reducedMotion:true});
   t.api.startPhase("focus");
-  t.advance(45000);
+  t.advance(20000);
   assert.equal(t.root.dataset.pose,"reading");
   assert.equal(t.root.dataset.motion,"false");
 });
