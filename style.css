@@ -12425,3 +12425,196 @@ details:not(.student-library-menu)[open] > summary:not(:has(.medstep-chevron))::
 
 /* Preserve portrait landscape composition on wide fullscreen displays. */
 @media (min-aspect-ratio: 5/4){#focusView:fullscreen{background-size:cover,contain;background-position:center;background-repeat:no-repeat;background-color:#263d43;border-radius:0}}
+
+/* Focus studio — scoped design, responsive without stretching the photograph. */
+#focusView {
+  --focus-ink:#f5f7fa;
+  --focus-muted:#c9d3df;
+  --focus-accent:#f5a65a;
+  --focus-surface:rgba(10,23,40,.84);
+  --focus-border:rgba(237,245,255,.17);
+  max-width:1120px;
+  min-height:0;
+  padding:clamp(14px,2.8vw,30px);
+  padding-bottom:clamp(24px,4vw,42px);
+  border:1px solid var(--focus-border);
+  border-radius:24px;
+  background-image:linear-gradient(110deg,rgba(8,19,36,.67),rgba(8,19,36,.35) 62%,rgba(8,19,36,.48)),url("/assets/1025061565212290333.jpeg");
+  background-position:center;
+  background-size:cover;
+  background-repeat:no-repeat;
+  background-color:#101a2c;
+  color:var(--focus-ink);
+  overflow:visible;
+  box-sizing:border-box;
+}
+#focusView[data-phase="shortBreak"],#focusView[data-phase="longBreak"]{--focus-accent:#81d5ca}
+#focusView:before{display:none}
+#focusView .page-home-return{
+  margin:0;
+  width:auto;
+  position:absolute;
+  inset-block-start:clamp(14px,2.8vw,30px);
+  inset-inline-start:clamp(14px,2.8vw,30px);
+  z-index:2
+}
+#focusView .page-home-return button,#focusView .focus-icon-button{
+  color:var(--focus-ink)!important;
+  background:rgba(9,21,38,.66)!important;
+  border:1px solid var(--focus-border)!important;
+  box-shadow:none;
+}
+#focusView .focus-page-heading{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px;
+  max-width:none;
+  min-height:44px;
+  margin:0 0 16px;
+  position:relative;
+}
+#focusView .focus-page-heading h2{
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  font-size:clamp(1.02rem,2.2vw,1.38rem);
+  font-weight:800;
+  white-space:nowrap;
+  color:var(--focus-ink);
+}
+#focusView .focus-page-heading button{width:42px;height:42px;min-width:42px;display:grid;place-items:center;border-radius:12px}
+#focusView .focus-workspace{
+  max-width:1060px;margin:0 auto;
+  display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px, .85fr);gap:clamp(14px,2.5vw,28px);align-items:start
+}
+#focusView .focus-timer-layout{
+  width:100%;max-width:none;min-width:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:linear-gradient(145deg,rgba(11,24,43,.87),rgba(15,29,49,.62));
+  border:1px solid var(--focus-border);border-radius:21px;
+  padding:clamp(15px,2.5vw,26px);position:relative;box-sizing:border-box;
+}
+#focusView .focus-clock-card{
+  width:100%;max-width:none;padding:0;border:0;box-shadow:none;background:transparent;
+  position:relative;
+}
+#focusView .focus-clock-frame{
+  width:min(100%,300px);height:auto;aspect-ratio:1;
+  min-height:0;gap:9px;padding:26px 12px;
+  background:radial-gradient(circle,rgba(8,19,36,.48),transparent 70%);
+}
+#focusView .focus-arc{color:var(--focus-accent);z-index:0;filter:none}
+#focusView .focus-arc #focusArcProgress{transition:stroke-dashoffset .32s ease,stroke .2s ease}
+#focusView :is(#focusPhaseLabel,#focusCycleLabel){color:var(--focus-muted);font-weight:700;position:relative;font-size:.85rem;text-shadow:0 2px 10px #000}
+#focusView #focusPhaseLabel{color:var(--focus-ink);font-size:1rem}
+#focusView .focus-clock-frame #focusClockDisplay{
+  min-width:0!important;width:90%!important;max-width:90%!important;gap:0!important;
+  font-family:system-ui,sans-serif;direction:ltr!important;line-height:1!important;
+  text-shadow:0 4px 12px rgba(0,0,0,.25);
+}
+#focusView #focusClockDisplay .focus-digital-tile{
+  width:auto;flex:0 1 auto;min-width:0;height:auto;
+  font-size:clamp(2.8rem,5.6vw,4.35rem);font-weight:750;font-variant-numeric:tabular-nums;
+  border:0;border-radius:0;color:var(--focus-ink);background:transparent;
+}
+#focusView #focusClockDisplay .focus-digital-tile::after{display:none}
+#focusView #focusClockDisplay .timer-flip-separator{font-family:system-ui,sans-serif;color:var(--focus-ink)!important;font-size:clamp(2.6rem,5vw,4rem)!important;padding:0 1px}
+#focusView .focus-companion{
+  position:absolute;
+  width:clamp(50px,9vw,96px);height:clamp(82px,12vw,130px);
+  inset-inline-end:0;top:clamp(70px,12vw,145px);
+  opacity:.95;pointer-events:none;margin:0
+}
+#focusView .focus-companion img{width:100%;max-width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 7px 12px rgba(0,0,0,.24))}
+#focusView .focus-clock-card .focus-main-controls{
+  width:min(100%,330px);padding:0;margin:0 auto 5px;display:flex;
+  gap:8px;justify-content:center;align-items:center;
+  background:transparent;border:0;border-radius:0
+}
+#focusView .focus-main-controls button{border-radius:13px;min-height:48px;min-width:48px}
+#focusView .focus-main-controls .focus-primary-button{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  flex:1 1 160px;width:auto;max-width:205px;padding:8px 13px;height:auto;min-height:50px;
+  border-radius:14px;background:var(--focus-accent)!important;color:#111d2c!important;
+  border:0;font-size:.92rem;font-weight:800;white-space:normal;line-height:1.4;
+  box-shadow:0 6px 18px rgba(0,0,0,.15)
+}
+#focusView .focus-main-controls button:not(.focus-primary-button){background:rgba(9,21,38,.64)!important;color:var(--focus-ink)!important;border:1px solid var(--focus-border)!important}
+#focusView .focus-main-controls button:disabled{opacity:.4;cursor:not-allowed}
+#focusView .focus-main-controls button svg,#focusView .focus-icon-button svg{flex-shrink:0;width:20px;height:20px}
+#focusView .focus-status-text{margin:10px 0 0;color:var(--focus-muted);font-size:.78rem;min-height:1.3em}
+#focusView .focus-transition-actions:not([hidden]){width:100%;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+#focusView .focus-transition-actions button{width:auto;height:auto;min-width:0;min-height:44px;padding:9px 12px;display:flex;gap:6px;align-items:center;border-radius:12px;background:rgba(9,21,38,.74);color:var(--focus-ink);border:1px solid var(--focus-border);font-size:.8rem;font-weight:750}
+#focusView .focus-transition-actions button:first-child{background:var(--focus-accent);color:#111d2c}
+#focusView .focus-transition-actions button svg{width:16px;height:16px}
+#focusView .focus-session-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+#focusView .focus-session-side>*{
+  width:100%;max-width:none;margin:0;box-sizing:border-box;
+  color:var(--focus-ink);background:var(--focus-surface);border:1px solid var(--focus-border);border-radius:16px;padding:14px;
+  box-shadow:none;
+}
+#focusView .focus-context-link{
+  opacity:1;display:grid;text-align:start;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;cursor:pointer
+}
+#focusView .focus-context-link span{grid-column:1;grid-row:1;font-size:.73rem;color:var(--focus-muted)}
+#focusView .focus-context-link strong{grid-column:1;grid-row:2;font-size:.9rem;color:var(--focus-ink);overflow-wrap:anywhere}
+#focusView .focus-context-link svg{grid-column:2;grid-row:1 / span 2;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+#focusView .focus-goals h3{color:var(--focus-ink);font-size:.92rem;margin:0 0 12px}
+#focusView #focusGoalList{display:grid;gap:8px;max-height:180px;overflow:auto}
+#focusView #focusGoalList .focus-goal-row{display:flex;align-items:center;gap:8px;min-width:0}
+#focusView #focusGoalList label{flex:1;margin:0;min-width:0;font-size:.85rem;overflow-wrap:anywhere}
+#focusView #focusGoalList input{accent-color:var(--focus-accent);width:18px;height:18px;flex-shrink:0}
+#focusView #focusGoalList input:checked+span{text-decoration:line-through;color:var(--focus-muted)}
+#focusView #focusGoalList .focus-goal-remove{border:0;color:var(--focus-muted);background:transparent;font-size:1.4rem;min-width:30px;min-height:32px}
+#focusView .focus-goals form{margin-top:10px}
+#focusView .focus-goals form input,#focusView .focus-settings-grid input:not([type=checkbox]),#focusView .focus-picker-trigger{
+  background:rgba(15,31,50,.9);border:1px solid var(--focus-border);color:var(--focus-ink);border-radius:9px;max-width:100%;
+}
+#focusView .focus-goals form input::placeholder{color:#aebbc9}
+#focusView .focus-goals form button{width:38px;min-width:38px;min-height:38px;background:var(--focus-accent);color:#111d2c;border:0;border-radius:10px;display:grid;place-items:center}
+#focusView .focus-goals form button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+#focusView .focus-stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:8px}
+#focusView .focus-stat{background:transparent;border:0;box-shadow:none;padding:9px 5px;min-width:0}
+#focusView .focus-stat+ .focus-stat{border-inline-start:1px solid var(--focus-border)}
+#focusView .focus-stat strong{color:var(--focus-ink);font-size:clamp(1.05rem,2.4vw,1.55rem)}
+#focusView .focus-stat span{color:var(--focus-muted);font-size:.69rem}
+#focusView .focus-settings-panel summary,#focusView .focus-settings-grid label,#focusView .focus-position-setting>span{color:var(--focus-ink)}
+#focusView .focus-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#focusView .focus-settings-grid :is(.focus-link-setting,.focus-position-setting,.focus-sound-setting){grid-column:1/-1}
+#focusView .focus-settings-grid label{font-size:.76rem}
+#focusView .focus-save-settings{background:var(--focus-accent);color:#111d2c;border:0;border-radius:9px;font-weight:800}
+#focusView :is(button,input,summary):focus-visible{outline:2px solid var(--focus-accent);outline-offset:3px}
+#focusView .focus-completion-summary{margin:12px auto 0;max-width:1060px;color:var(--focus-ink);background:var(--focus-surface);border:1px solid var(--focus-border)}
+#focusView.focus-expanded{
+  position:fixed!important;inset:0!important;z-index:1000!important;width:100%!important;max-width:none!important;
+  height:100dvh;max-height:100dvh;margin:0!important;overflow:auto;overscroll-behavior:contain;
+  border:0;border-radius:0;padding:clamp(14px,3vh,34px) clamp(14px,4vw,56px);
+  background-position:center;background-size:cover;background-repeat:no-repeat;
+}
+body.focus-immersive{overflow:hidden}
+body.focus-immersive :is(.focus-widget,.focus-mini-panel,#medstepGuideToggle){visibility:hidden}
+#focusView.focus-expanded .focus-page-heading{max-width:1060px;margin-inline:auto}
+#focusView.focus-expanded .focus-workspace{margin-block:clamp(0px,3vh,30px);align-items:center}
+#focusView.focus-expanded .focus-clock-frame{width:min(100%,clamp(240px,37vh,355px))}
+@media(max-width:740px){
+  #focusView{border-radius:16px;padding:12px;padding-bottom:80px}
+  #focusView .page-home-return{inset-inline-start:12px;inset-block-start:12px}
+  #focusView .page-home-return button span{display:none}
+  #focusView .focus-page-heading{min-height:42px;margin-bottom:10px;gap:5px}
+  #focusView .focus-page-heading button{width:36px;min-width:36px;height:36px}
+  #focusView .focus-page-heading h2{font-size:.95rem}
+  #focusView .focus-workspace{grid-template-columns:1fr;gap:10px}
+  #focusView .focus-timer-layout{padding:13px 10px;border-radius:16px}
+  #focusView .focus-clock-frame{width:min(83%,245px);padding:17px 5px;gap:5px}
+  #focusView #focusClockDisplay .focus-digital-tile{font-size:clamp(2.4rem,10vw,3.5rem)}
+  #focusView #focusClockDisplay .timer-flip-separator{font-size:clamp(2.3rem,9vw,3.4rem)!important}
+  #focusView .focus-companion{width:42px;height:75px;top:90px;inset-inline-end:-4px}
+  #focusView .focus-main-controls .focus-primary-button{font-size:.85rem}
+  #focusView .focus-status-text{margin-top:7px}
+  #focusView .focus-session-side>*{padding:12px}
+  #focusView.focus-expanded{padding:12px;padding-bottom:max(22px,env(safe-area-inset-bottom))}
+  #focusView.focus-expanded .focus-clock-frame{width:min(83%,245px)}
+}
+@media(max-width:350px){#focusView .focus-page-heading h2{font-size:.85rem;left:44%}#focusView .focus-companion{display:none}#focusView .focus-main-controls button{min-width:43px}}
+@media(prefers-reduced-motion:reduce){#focusView .focus-arc #focusArcProgress{transition:none}}

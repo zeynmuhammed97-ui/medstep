@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import { readFileSync } from "node:fs";
+
+const source=readFileSync(new URL("./medstep-focus-engine.js",import.meta.url),"utf8");
+function setup(){
+  let now=1_800_000_000_000, nextId=0, alerts=0, notifications=0;
+  const scheduled=new Map(), stored=new Map(), arc={style:{}}, progress={style:{}};
+  class FakeDate extends Date { static now(){return now;} }
+  stored.set("medstep_focus_settings_v1",JSON.stringify({focusMinutes:1,shortBreakMinutes:1,longBreakMinutes:2,cycleCount:4,sound:false}));
+  const document={readyState:"loading",hidden:false,getElementById(id){return id==="focusArcProgress"?arc:id==="focusProgressBar"?progress:null;},querySelector(){return null;},addEventListener(){}};
+  const window={medStepConfirm:async()=>true,medStepAlert(){alerts++;}};
+  const ctx={window,document,Date:FakeDate,localStorage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v)},setTimeout(fn,ms){const id=++nextId;scheduled.set(id,{fn,at:now+ms});return id;},clearTimeout(id){scheduled.delete(id);},setInterval(){throw new Error("Polling interval must not be used");},clearInterval(){},Notification:{permission:"granted"},showMedStepNotification:async()=>{notifications++;}};
+  window.Notification=ctx.Notification;
+  vm.runInNewContext(source.replace("  window.MedStepFocus={","  window.__focusTest={startPhase,pause,resume,startTicker,finish,completeIfDue,handleAction,currentTime};\n  window.MedStepFocus={"),ctx);
+  function advance(ms,throttle=false){
+    const target=now+ms;
+    if(throttle){now=target;for(const [id,item] of [...scheduled])if(item.at<=now){scheduled.delete(id);item.fn();}return;}
+    while(true){let due=[...scheduled].sort((a,b)=>a[1].at-b[1].at).find(([,item])=>item.at<=target);if(!due)break;now=due[1].at;scheduled.delete(due[0]);due[1].fn();}
+    now=target;
+  }
+  return {api:window.__focusTest,focus:window.MedStepFocus,advance,arc,progress,document,scheduled,stored,get alerts(){return alerts;},get notifications(){return notifications;}};
+}
+test("countdown follows real deadlines, including a throttled/background tab",()=>{
+  const t=setup();
+  t.api.startPhase("focus");
+  assert.equal(t.api.currentTime(),60);
+  t.advance(11000);
+  assert.equal(t.api.currentTime(),49);
+  assert.ok(Number(t.arc.style.strokeDashoffset)>0);
+  t.api.pause();
+  t.advance(10000);
+  assert.equal(t.api.currentTime(),49);
+  assert.equal(t.focus.getState().status,"paused");
+  t.api.resume();
+  t.document.hidden=true;
+  t.api.startTicker();
+  assert.equal(t.scheduled.size,1);
+  t.advance(60000,true);
+  assert.equal(t.focus.getState().status,"awaiting");
+  assert.equal(t.api.currentTime(),0);
+  assert.equal(t.arc.style.strokeDashoffset,"100");
+  assert.equal(t.notifications,1);
+  assert.equal(t.alerts,0);
+  assert.equal(t.scheduled.size,0);
+});
+test("ending a session twice concurrently records it once; break transition records focus once",async()=>{
+  const t=setup();
+  t.api.startPhase("focus");t.advance(15000);
+  await Promise.all([t.api.finish(),t.api.finish()]);
+  assert.equal(t.focus.getState().status,"completed");
+  assert.equal(t.focus.getSessions().length,1);
+  assert.equal(t.focus.getSessions()[0].actualSeconds,15);
+  await t.api.finish();
+  assert.equal(t.focus.getSessions().length,1);
+  t.api.startPhase("focus");t.advance(60000);
+  t.api.handleAction("start-break",{dataset:{value:"shortBreak"}});
+  assert.equal(t.focus.getState().phase,"shortBreak");
+  assert.equal(t.focus.getSessions().length,2);
+  assert.equal(t.focus.getSessions()[1].status,"completed");
+});
