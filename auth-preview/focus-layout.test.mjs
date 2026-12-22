@@ -184,8 +184,11 @@ test("Nawa has real animated frames, switches to writing, and freezes when the s
         assert.equal(await pixels(),frozen,"paused session has no further animation");
         await page.locator(".focus-primary-button").click();
         await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.companionAnimated==="true");
-        await page.waitForTimeout(250);
-        assert.notEqual(await pixels(),frozen,"resuming restarts the same companion");
+        // GPU-backed Chromium on CI may take longer than one frame to draw
+        // after a paused context resumes. Require a different actual frame,
+        // rather than assuming a fixed 250 ms render budget.
+        await page.waitForFunction(previous=>document.getElementById("focusCompanionMotion").toDataURL()!==previous,frozen,{timeout:4000});
+        assert.ok((await pixels())!==frozen,"resuming restarts the same companion");
         await page.locator("#focusOptionsButton").click();
         assert.equal(await root.getAttribute("data-companion-animated"),null,"opening settings stops and hides rendered animation");
         await page.locator("#focusOptionsButton").click();
