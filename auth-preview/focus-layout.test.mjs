@@ -259,11 +259,17 @@ test("the visible full circle drains with the clock, freezes at pause, and is em
   await page.locator(".focus-primary-button").click();
   const dash=()=>arc.evaluate(el=>parseFloat(getComputedStyle(el).strokeDashoffset));
   const length=2*Math.PI*108;
+  const expected=()=>page.evaluate(()=>{
+    const s=window.MedStepFocus.getState();
+    return 2*Math.PI*108*(1-Math.max(0,(s.status==="running"?s.deadlineAt-Date.now():s.remainingMs)/(s.planned*1000)));
+  });
   assert.ok(await dash()<1,"start full");
   const full=await frame.screenshot();
   await page.clock.fastForward(15100);
   await page.waitForFunction(()=>parseFloat(getComputedStyle(document.getElementById("focusArcProgress")).strokeDashoffset)>160);
-  assert.ok(Math.abs(await dash()-length*.25)<3);
+  const quarter=await dash(), quarterExpected=await expected();
+  assert.ok(quarter>length*.23&&quarter<length*.30,"the ring is near one-quarter drained");
+  assert.ok(Math.abs(quarter-quarterExpected)<length/60+2,"SVG render follows the real deadline");
   assert.ok(!full.equals(await frame.screenshot()),"the rendered ring and number differ at quarter elapsed");
   await page.locator(".focus-primary-button").click();
   const paused=await dash();
@@ -271,7 +277,9 @@ test("the visible full circle drains with the clock, freezes at pause, and is em
   assert.equal(await dash(),paused);
   await page.locator(".focus-primary-button").click();
   await page.clock.fastForward(15100);
-  assert.ok(Math.abs(await dash()-length*.5)<8);
+  const half=await dash(), halfExpected=await expected();
+  assert.ok(half>length*.47&&half<length*.57,"the ring is near half drained");
+  assert.ok(Math.abs(half-halfExpected)<length/60+2,"SVG and deadline agree after resuming");
   await page.clock.fastForward(31000);
   assert.equal(await arc.evaluate(el=>getComputedStyle(el).opacity),"0");
   assert.ok(Math.abs(await dash()-length)<.05);

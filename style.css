@@ -12711,7 +12711,7 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
   #focusView.active .focus-clock-frame{width:min(100%,43dvh,185px)}
   #focusView .focus-companion-scene{height:clamp(130px,41dvh,180px)}
 }
-@media(prefers-reduced-motion:reduce){#focusView .focus-arc #focusArcProgress{transition:none}}
+@media(prefers-reduced-motion:reduce){#focusView[data-status="running"] .focus-arc #focusArcProgress{transition:none}}
 
 /* Each wallpaper preserves its aspect ratio. Only the active scene is painted. */
 #focusView[data-background="mountains"]{--focus-photo:url("/assets/focus-scenes/mountains.webp")}
@@ -13023,19 +13023,19 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 #focusView[data-background="study"]{
   --rig-plate:url("/assets/focus-scenes/study.webp");
   --rig-left:18%;--rig-top:49.5%;--rig-width:18%;--scene-focal:.27;
-  --plant-left:38%;--plant-bottom:9.2%;
+  --plant-left:38.7%;--plant-bottom:9.2%;
 }
 #focusView[data-background="forest"]{
   --rig-left:29%;--rig-top:52.5%;--rig-width:16.4%;--scene-focal:.372;
-  --plant-left:47.3%;--plant-bottom:10.2%;
+  --plant-left:48.1%;--plant-bottom:10.2%;
 }
 #focusView[data-background="mountains"]{
   --rig-left:27.5%;--rig-top:57%;--rig-width:16.2%;--scene-focal:.356;
-  --plant-left:45%;--plant-bottom:5.6%;
+  --plant-left:46.3%;--plant-bottom:5.6%;
 }
 #focusView[data-background="coast"]{
   --rig-left:28%;--rig-top:55%;--rig-width:16.4%;--scene-focal:.362;
-  --plant-left:45.6%;--plant-bottom:7.1%;
+  --plant-left:47.2%;--plant-bottom:7.1%;
 }
 #focusView .focus-scene-rig{aspect-ratio:475/619}
 #focusView .focus-scene-rig::before{
@@ -13055,3 +13055,5 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 #focusView[data-background="study"] .focus-scene-occlusion{display:none}
 #focusView .focus-classic-rig{height:min(100cqh,130.3158cqw);aspect-ratio:475/619}
 #focusView .focus-scene-plant{width:4.5%;height:9.8%}
+
+#focusView:not([data-status="running"]) .focus-scene-plant{transition:none}
