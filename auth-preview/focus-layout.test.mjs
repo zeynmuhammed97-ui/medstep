@@ -158,7 +158,7 @@ test("registered study gestures follow Start, pause, resume and background chang
         assert.ok(rest.equals(await rig.screenshot()),"character stays completely still before Start");
         // Preload the atlas, then prove each phase advances with the actual timer.
         await page.evaluate(async()=>{
-          for(const phase of ["parts","head","page"]){const img=new Image();img.src="/assets/focus-scenes/joint-nawa-mountains-"+phase+".webp?v=20261223-joints-v9";await img.decode();}
+          for(const phase of ["parts","head","page"]){const img=new Image();img.src="/assets/focus-scenes/joint-nawa-mountains-"+phase+".webp?v=20261223-joints-v10";await img.decode();}
         });
         await page.locator(".focus-primary-button").click();
         await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.rigStage==="preparing"&&document.querySelector(".focus-scene-rig .focus-rig-frame")?.dataset.rigAsset==="intro");

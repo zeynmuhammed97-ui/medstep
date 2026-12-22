@@ -4,7 +4,7 @@
 (() => {
   "use strict";
   const R=window.MedStepNawaJoints;if(!R)return;
-  const VERSION="20261223-joints-v9",folder="/assets/focus-scenes/";
+  const VERSION="20261223-joints-v10",folder="/assets/focus-scenes/";
   const PREP_SECONDS=2.25,FPS=30,HEAD_COLS=13,HEAD_ROWS=10,PAGE_COLS=6,PAGE_ROWS=4;
   const cache=new Map();
   const url=(kind,asset)=>folder+"joint-nawa-"+kind+"-"+asset+".webp?v="+VERSION;

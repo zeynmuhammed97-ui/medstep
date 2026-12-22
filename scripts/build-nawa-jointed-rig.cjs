@@ -130,34 +130,23 @@ function eraseEyes(src,s,w,h){
  }
  return inpaint(src,w,h,m,80);
 }
-// Inverse ray/ellipsoid intersection. One shared tapered, three-dimensional
-// head silhouette (reference proportions: broader forehead, narrow chin).
-// Eye geometry is attached in local 3-D coordinates, not warped photo pixels.
+// Preserve the original photographed outline, eye highlights and neck alignment.
 function renderHead(texture,s,w,h,pitch,yaw){
- const [bx,by,bw,bh]=s.headBox,[cx,cy0,orx,ory]=s.head;
- const cy=cy0+ory*.054,rx=ory*.86,ry=ory*1.035,p=pitch*Math.PI/180,a=yaw*Math.PI/180,cp=Math.cos(p),sp=Math.sin(p),ca=Math.cos(a),sa=Math.sin(a);
- const result=Buffer.alloc(bw*bh*4),eyes=Buffer.alloc(bw*bh*4);
- function inverse(X,Y,Z){const x1=ca*X-sa*Z,z1=sa*X+ca*Z;return [x1,cp*Y+sp*z1,-sp*Y+cp*z1];}
- const field=(X,Y,Z)=>{const [x,y,z]=inverse(X,Y,Z),r=1+.18*y;return (x/r)**2+y*y+(z/r)**2-1;};
- function ray(X,Y){
-  let z=-2,prev=1;for(let q=1.28;q>=-1.15;q-=.08){const f=field(X,Y,q);if(f<=0&&prev>0){let lo=q,hi=q+.08;for(let j=0;j<7;j++){const mid=(lo+hi)/2;if(field(X,Y,mid)<=0)lo=mid;else hi=mid;}z=lo;break;}prev=f;}if(z<-1.5)return null;
-  const [lx,ly,lz]=inverse(X,Y,z);
-  // Lighting remains fixed relative to the scene. Pull samples inward at
-  // the silhouette to avoid ever sampling the surrounding scenery.
-  const norm=Math.hypot(X,Y),k=norm>.92?.92/norm:1;
-  const q=sample(texture,w,h,cx+X*k*orx*.97,cy0-Y*k*ory*.97);
-  let aa=0;
-  if(lz>.25){let d=4;for(const ex of [-.33,.33])d=Math.min(d,Math.hypot((lx-ex)/.137,(ly+.12)/.205));aa=cl(1-smooth((d-.93)/.15));}
-  return {color:q,eye:aa};
- }
+ const [bx,by,bw,bh]=s.headBox,[cx,cy,rx,ry]=s.head;
+ const head=Buffer.alloc(bw*bh*4),eyes=Buffer.alloc(head.length);
+ const rest=cl(1-pitch/25),angle=rest*.045,cs=Math.cos(angle),sn=Math.sin(angle);
  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){
-  let n=0,e=0,r=0,g=0,b=0;
-  for(const v of [.25,.75])for(const u of [.25,.75]){
-   const q=ray((bx+x+u-cx)/rx,(cy-by-y-v)/ry);if(!q)continue;n++;r+=q.color[0];g+=q.color[1];b+=q.color[2];e+=q.eye;
-  }if(!n)continue;
-  const i=off(x,y,bw);result[i]=Math.round(r/n);result[i+1]=Math.round(g/n);result[i+2]=Math.round(b/n);result[i+3]=Math.round(n*255/4);
-  if(e){eyes[i]=248;eyes[i+1]=250;eyes[i+2]=250;eyes[i+3]=Math.round(e*255/4);}
- }return {head:result,eyes};
+  const dx=x+bx-cx,dy=y+by-cy-ry;
+  const xx=cx+dx*cs+dy*sn,yy=cy+ry-dx*sn+dy*cs;
+  const i=off(x,y,bw),mask=sample(texture.cut,w,h,xx,yy)[3];
+  if(mask<1)continue;
+  const q=sample(texture.clean,w,h,xx,yy);
+  for(let k=0;k<3;k++)head[i+k]=q[k];
+  head[i+3]=mask;
+  const eye=sample(texture.eye,w,h,xx-yaw*.22,yy+rest*ry*.15);
+  for(let k=0;k<4;k++)eyes[i+k]=eye[k];
+ }
+ return {head,eyes};
 }
 function rigid(dst,w,h,src,bone){
  const [ox,oy]=bone.origin,[tx,ty]=bone.translation,c=Math.cos(bone.angle),s=Math.sin(bone.angle);
@@ -174,16 +163,17 @@ const PAGE_COLS=6,PAGE_ROWS=4,PAGE_FRAMES=PAGE_COLS*PAGE_ROWS;
 function pageFlap(source,s,w,h,progress){
  const patch=Buffer.alloc(w*h*4);
  if(progress<=.001||progress>=.999)return patch;
- const [a,b,c,d]=s.page;
+ const [a,b,c,d,e,f]=s.page;
  const theta=Math.PI*smooth(progress),co=Math.cos(theta),si=Math.sin(theta);
  const fade=smooth(progress/.085)*smooth((1-progress)/.12);
  const side=Math.sign(c[0]-a[0])||1;
  // The page keeps its fixed hinge edge and curls towards the viewer.
- const span=Math.hypot(c[0]-a[0],c[1]-a[1]),rise=Math.min(23,span*.31);
+ const span=Math.hypot(c[0]-a[0],c[1]-a[1]),rise=Math.min(18,span*.25);
  const bilinear=(u,v)=>[(a[0]*(1-v)+b[0]*v)*(1-u)+(c[0]*(1-v)+d[0]*v)*u,(a[1]*(1-v)+b[1]*v)*(1-u)+(c[1]*(1-v)+d[1]*v)*u];
  const project=(u,v)=>{
   const h0=[a[0]*(1-v)+b[0]*v,a[1]*(1-v)+b[1]*v],q=bilinear(u,v);
-  return {x:h0[0]+(q[0]-h0[0])*co+side*si*u*(1-u)*4,y:h0[1]+(q[1]-h0[1])*Math.abs(co)-rise*si*Math.pow(u,.91)+2.5*Math.sin(u*Math.PI)*si,u,v};
+  const to=co>=0?[q[0],q[1]]:h0.map((p,k)=>p+u*(e[k]*(1-v)+f[k]*v-p));
+  return {x:h0[0]+(to[0]-h0[0])*Math.abs(co)+side*si*u*(1-u)*3,y:h0[1]+(to[1]-h0[1])*Math.abs(co)-rise*si*u+1.5*Math.sin(u*Math.PI)*si,u,v};
  };
  // Derive a single paper tone from the lit interior; discard pixels from
  // the hand, ink, book cover and surrounding environment. The ruled texture
@@ -195,8 +185,8 @@ function pageFlap(source,s,w,h,progress){
  }
  const paper=samples.length>3?[0,1,2].map(k=>samples.map(q=>q[k]).sort((a,b)=>a-b)[Math.floor(samples.length*.63)]):[222,211,188];
  function color(u,v){
-  const shade=.91+.09*Math.abs(co)+.035*Math.sin(Math.PI*u);
-  const ruled=Math.abs(v*8-Math.round(v*8))<.025&&u>.09&&u<.92?.965:1;
+  const shade=.89+.11*Math.abs(co)+.045*Math.sin(Math.PI*u)-.06*Math.exp(-u*15);
+  const ruled=Math.abs(v*6-Math.round(v*6))<.09&&u>.09&&u<.92?.94:1;
   const edge=(u>.985||v>.986||v<.014)?.92:1;
   return [...paper.map(q=>Math.round(cl(q*shade*edge*ruled,0,255))),Math.round(255*fade)];
  }
@@ -241,6 +231,18 @@ async function build(name,s){
  // either arm. The complete fixed prop is rendered after the moving limbs.
  const clean=inpaint(source,w,h,expand(steth,w,h,1),60);
  const writingOcclusion=maxMasks([hand,pen]);subtractMask(upper,writingOcclusion);subtractMask(fore,writingOcclusion);subtractMask(hand,pen);
+ // Preserve the notebook edge under the palm. Only the fingers sitting on
+ // top of the paper can move over it, never the book cover or its trim.
+ const [spine,foot,far,near]=s.page;
+ const paperMask=await pathMask("M"+[spine,far,near,foot].map(pt=>pt.join(" ")).join("L")+"Z",w,h,.5,1);
+ if(!classic&&name!=="study"){
+  for(let i=0;i<paperMask.length;i++){
+   const j=4*i;
+   if(source[j]-source[j+2]>12&&source[j]>125){
+    for(const m of [su,sf,sh,thumb,fingers])m[i]=Math.round(m[i]*(1-paperMask[i]/255));
+   }
+  }
+ }
  const supportOcclusion=maxMasks([sh,thumb,fingers]);
  subtractMask(su,supportOcclusion);subtractMask(sf,supportOcclusion);
  subtractMask(sh,maxMasks([thumb,fingers]));
@@ -270,7 +272,16 @@ async function build(name,s){
  const cols=R.parts.length,sheet=Buffer.alloc(w*cols*h*4);
  for(let i=0;i<layers.length;i++)for(let j=0;j<h;j++)layers[i].copy(sheet,off(i*w,j,w*cols),off(0,j,w),off(0,j+1,w));
  await sharp(sheet,{raw:{width:w*cols,height:h,channels:4}}).webp({lossless:true,effort:4}).toFile(path.join(out,"joint-nawa-"+name+"-parts.webp"));
- const texture=eraseEyes(source,s,w,h),headAtlas=process.env.NAWA_PARTS_ONLY?null:Buffer.alloc(bw*13*bh*10*4);
+ const portrait=await pathMask(p.oldHead,w,h,.6);
+ const outside=expand(portrait.map(a=>255-a),w,h,1);
+ for(let i=0;i<portrait.length;i++)portrait[i]=255-outside[i];
+ const eyeMask=new Uint8Array(w*h);
+ for(const [cx,cy,rx,ry] of s.eyes)for(let yy=cy-ry-3;yy<=cy+ry+3;yy++)for(let xx=cx-rx-3;xx<=cx+rx+3;xx++){
+  const i=yy*w+xx,brightness=Math.min(...source.subarray(i*4,i*4+3));
+  if(Math.hypot((xx-cx)/rx,(yy-cy)/ry)<1.23)eyeMask[i]=Math.round(255*cl((brightness-200)/34));
+ }
+ const texture={cut:layer(source,portrait),clean:inpaint(source,w,h,expand(eyeMask,w,h,2),65),eye:layer(source,eyeMask)};
+ const headAtlas=process.env.NAWA_PARTS_ONLY?null:Buffer.alloc(bw*13*bh*10*4);
  if(headAtlas){
  for(let yidx=0;yidx<5;yidx++)for(let pitch=0;pitch<13;pitch++){
   const res=renderHead(texture,s,w,h,pitch*2.5,yidx*2-4);

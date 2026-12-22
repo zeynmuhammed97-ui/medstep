@@ -13059,7 +13059,7 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 /* Real jointed photographic parts: each bone has its own rigid transform.
    The base contains the fixed coat torso, chair, notebook and background. */
 #focusView[data-background="study"]{
-  --rig-plate:url("/assets/focus-scenes/wide-study-medical.webp?v=20261223-joints-v9");
+  --rig-plate:url("/assets/focus-scenes/wide-study-medical.webp?v=20261223-joints-v10");
 }
 #focusView .nawa-joint-group{
   position:absolute;inset:0;pointer-events:none;isolation:isolate;

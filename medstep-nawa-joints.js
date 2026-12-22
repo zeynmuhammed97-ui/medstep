@@ -1,7 +1,7 @@
 /* MedStep Nawa's reusable planar skeletal rig. Each scene uses the same
    semantic joints and actions, with its own measured bind pose. Rotations are
    rigid transforms: the hand and pencil never stretch or drag the torso.
-   The head and eyes are separately rendered from a shared 3-D face model. */
+   The head and eyes are separately rendered from the original portrait. */
 (function(root,factory){const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;else root.MedStepNawaJoints=api;})(typeof globalThis!=="undefined"?globalThis:this,function(){
   "use strict";
   const scenes={
@@ -13,11 +13,11 @@
   };
   // The non-writing arm has its own measured shoulder/elbow/wrist chain.
   // The page hinge uses a photograph-space spine and outer-page corners.
-  Object.assign(scenes.study,{support:{s:[141,145],e:[173,195],w:[188,210],thumb:[188,215],fingers:[196,219]},page:[[135,226],[153,251],[204,223],[216,243]]});
-  Object.assign(scenes.forest,{support:{s:[143,145],e:[194,220],w:[181,241],thumb:[170,238],fingers:[183,252]},page:[[124,255],[135,277],[179,244],[185,256]]});
-  Object.assign(scenes.mountains,{support:{s:[120,137],e:[166,202],w:[151,217],thumb:[141,217],fingers:[154,231]},page:[[102,226],[110,246],[147,215],[154,231]]});
-  Object.assign(scenes.coast,{support:{s:[116,135],e:[162,198],w:[144,215],thumb:[134,215],fingers:[147,230]},page:[[100,226],[108,245],[145,216],[151,231]]});
-  Object.assign(scenes.classic,{support:{s:[169,174],e:[106,295],w:[126,326],thumb:[140,328],fingers:[157,339]},page:[[240,335],[240,362],[153,332],[149,362]]});
+  Object.assign(scenes.study,{support:{s:[141,145],e:[173,195],w:[188,210],thumb:[188,215],fingers:[196,219]},page:[[120, 228], [169, 245], [190, 223], [216, 239], [56, 236], [108, 252]]});
+  Object.assign(scenes.forest,{support:{s:[143,145],e:[194,220],w:[181,241],thumb:[170,238],fingers:[183,252]},page:[[117, 256], [127, 275], [168, 247], [181, 258], [65, 251], [63, 262]]});
+  Object.assign(scenes.mountains,{support:{s:[120,137],e:[166,202],w:[151,217],thumb:[141,217],fingers:[154,231]},page:[[102, 227], [110, 242], [140, 218], [151, 230], [59, 222], [57, 232]]});
+  Object.assign(scenes.coast,{support:{s:[116,135],e:[162,198],w:[144,215],thumb:[134,215],fingers:[147,230]},page:[[99, 226], [107, 241], [137, 217], [148, 230], [59, 221], [58, 231]]});
+  Object.assign(scenes.classic,{support:{s:[169,174],e:[106,295],w:[126,326],thumb:[140,328],fingers:[157,339]},page:[[240, 336], [240, 361], [155, 337], [150, 361], [321, 336], [329, 361]]});
   // The accessory is intentionally last: it is rendered as ONE fixed layer,
   // never a child of either arm. The page is separate from the body atlas.
   const parts=["base","upperArm","forearm","hand","pencil","supportUpperArm","supportForearm","supportHand","supportThumb","supportFingers","stethoscope"];
@@ -41,7 +41,7 @@
     if(elapsed>=WRITE_SECONDS){
       const p=(elapsed-WRITE_SECONDS)/PAGE_SECONDS,lift=Math.sin(p*Math.PI);
       const handed=bind===scenes.classic?1:-1,begin=-bind.span*.4;
-      return {tip:add(bind.tip,[begin+handed*5*lift,-bind.step+.11*begin-5*lift]),line:LINES-1,contact:false,wristAngle:-.035*lift,pitch:25,yaw:0,pageProgress:p};
+      return {tip:add(bind.tip,[begin+handed*2*lift,-bind.step+.11*begin-3.2*lift]),line:LINES-1,contact:false,wristAngle:handed*.072*lift,pitch:25,yaw:0,pageProgress:p};
     }
     const line=Math.floor(elapsed/LINE_SECONDS),u=elapsed/LINE_SECONDS-line;
     const begin=-bind.span*.40,end=bind.span*.60,row=(line-1)*bind.step;
@@ -74,9 +74,9 @@
     const reach=progress>0?Math.sin(Math.PI*clamp(progress/.60)):0;
     const release=progress>0?Math.sin(Math.PI*progress):0;
     const side=kind==="classic"?1:-1;
-    const target=add(bind.support.w,[side*3.0*reach,-3.5*reach]);
+    const target=add(bind.support.w,[side*1.4*reach,-2.1*reach]);
     const supportIK=solveArm(bind.support,target);
-    const supportAngle=side*.045*reach;
+    const supportAngle=side*.025*reach;
     const supportShift=sub(supportIK.wrist,bind.support.w);
     const fingerBone=(point,angle)=>{
       const joint=add(supportIK.wrist,rot(sub(point,bind.support.w),supportAngle));
