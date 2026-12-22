@@ -319,6 +319,7 @@
     else if(action==="finish")finish();
     else if(action==="new"){state=freshState();save(STATE_KEY,state);hideSummary();render();}
     else if(action==="save-settings")saveSettings();
+    else if(action==="toggle-options")setOptionsOpen($("focusOptionsPanel")?.hidden===true);
     else if(action==="toggle-settings"){
       const panel=$("focusSettingsPanel");if(!panel)return;
       panel.open=!panel.open;
@@ -370,6 +371,20 @@
     if(typeof dialog.close==="function")dialog.close();
     else{dialog.removeAttribute("open");$("focusBackgroundButton")?.setAttribute("aria-expanded","false");}
     $("focusBackgroundButton")?.focus();
+  }
+  function setOptionsOpen(open){
+    const panel=$("focusOptionsPanel"),timer=$("focusTimerLayout"),button=$("focusOptionsButton"),root=focusRoot();
+    if(!panel||!timer||!button||!root)return;
+    panel.hidden=!open;
+    timer.hidden=open;
+    root.dataset.optionsOpen=String(open);
+    button.setAttribute("aria-expanded",String(open));
+    button.setAttribute("aria-label",open?"العودة إلى المؤقت":"إعدادات التركيز");
+    button.title=open?"العودة إلى المؤقت":"إعدادات التركيز";
+    if(!button.dataset.settingsIcon)button.dataset.settingsIcon=button.innerHTML;
+    button.innerHTML=open?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>':button.dataset.settingsIcon;
+    const title=$("focusPageTitle");if(title)title.textContent=open?"إعدادات التركيز":"جلسة التركيز";
+    root.scrollTop=0;
   }
   function isExpanded(){return focusRoot()?.classList.contains("focus-expanded")===true;}
   function nativeFullscreenElement(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
@@ -437,15 +452,23 @@
     updateFullscreenButton();
   }
   function onFocusViewChange(){
-    if(!isExpanded()||focusRoot()?.classList.contains("active"))return;
-    closeBackground();closePicker();void leaveFullscreen();
+    const active=focusRoot()?.classList.contains("active")===true;
+    document.body.classList.toggle("focus-active",active);
+    document.documentElement.classList.toggle("focus-active",active);
+    if(active)return;
+    closeBackground();closePicker();
+    if($("focusOptionsPanel")&&!$("focusOptionsPanel").hidden)setOptionsOpen(false);
+    if(isExpanded())void leaveFullscreen();
   }
   function onFocusEscape(event){
-    if(event.key!=="Escape"||event.defaultPrevented||!isExpanded()||nativeFullscreenElement())return;
+    if(event.key!=="Escape"||event.defaultPrevented||!focusRoot()?.classList.contains("active")||nativeFullscreenElement())return;
     // Escape belongs to the currently open confirmation, picker or gallery.
     if(event.target?.closest?.("dialog,#focusPickerModal,#medStepDialogOverlay")||
        document.querySelector("dialog[open],#focusPickerModal:not([hidden]),#medStepDialogOverlay:not([hidden])"))return;
-    event.preventDefault();void leaveFullscreen();
+    if($("focusOptionsPanel")&&!$("focusOptionsPanel").hidden){
+      event.preventDefault();setOptionsOpen(false);$("focusOptionsButton")?.focus();return;
+    }
+    if(isExpanded()){event.preventDefault();void leaveFullscreen();}
   }
   // Goal lists are stored separately for the verified account on this device.
   // Do not move or claim device-only goals as cloud-synchronized.
@@ -502,6 +525,7 @@
     const root=focusRoot();
     root?.querySelector(".page-home-return button")?.addEventListener("click",()=>{if(isExpanded())void leaveFullscreen();},true);
     if(root&&typeof MutationObserver==="function")new MutationObserver(onFocusViewChange).observe(root,{attributes:true,attributeFilter:["class"]});
+    onFocusViewChange();
     updateFullscreenButton();
     setBackground(readBackground(),{fromAccount:true});
     $("focusBackgroundDialog")?.addEventListener("close",()=>{$("focusBackgroundButton")?.setAttribute("aria-expanded","false");});

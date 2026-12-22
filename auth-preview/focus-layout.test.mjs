@@ -20,7 +20,7 @@ function overlap(a,b){return Math.min(a.right,b.right)-Math.max(a.left,b.left)>1
 test("focus immersive layout has accessible controls, large Nawa and plant space at desktop, tablet and phone widths", {timeout:120_000}, async t=>{
   const browser=await chromium.launch(existsSync("/usr/bin/google-chrome")?{channel:"chrome"}:{});
   t.after(()=>browser.close());
-  for(const viewport of [{width:1366,height:768},{width:1024,height:600},{width:740,height:390},{width:390,height:844},{width:320,height:568}]){
+  for(const viewport of [{width:1366,height:768},{width:1024,height:600},{width:740,height:390},{width:393,height:808},{width:320,height:568}]){
     await t.test(viewport.width+"×"+viewport.height,async()=>{
       const page=await browser.newPage({viewport,reducedMotion:"reduce"});
       try{
@@ -40,31 +40,46 @@ test("focus immersive layout has accessible controls, large Nawa and plant space
             document.getElementById(name+"View")?.classList.add("active");
           };
           window.prepareMedStepChoiceList=()=>{};
+          localStorage.setItem("medstep_focus_engine_v1",JSON.stringify({phase:"focus",status:"awaiting",remaining:0,remainingMs:0,planned:1500,startedAt:Date.now()-1500000,resumedAt:null,elapsedBeforePause:1500,cycle:1}));
         });
         await page.goto(origin+"/");
         await page.waitForFunction(()=>!!window.MedStepFocus);
-        await page.locator("#focusFullscreenButton").click();
-        await page.waitForFunction(()=>document.body.classList.contains("focus-immersive"));
+        await page.waitForFunction(()=>document.body.classList.contains("focus-active"));
+        assert.equal(await page.locator("#mainNavigation").isVisible(),false);
+        assert.equal(await page.locator("#medstepGuideToggle").isVisible(),false);
+        assert.equal(await page.locator("#focusFab").isVisible(),false);
+        assert.equal(await page.locator("#focusOptionsPanel").isVisible(),false);
+        assert.equal(await page.locator(".focus-main-controls").isVisible(),false);
+        assert.equal(await page.locator("#focusTransitionActions").isVisible(),true);
+        await page.waitForFunction(()=>{const img=document.querySelector("#focusCompanion img");return img?.complete&&img.naturalWidth>0;});
         const layout=await page.evaluate(()=>{
           const root=document.getElementById("focusView");
           const box=selector=>{const b=document.querySelector(selector).getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height};};
           return {root:box("#focusView"),client:root.clientWidth,scroll:root.scrollWidth,
             title:box("#focusPageTitle"),home:box(".focus-page-heading .page-home-return button"),
             settings:box(".focus-header-actions .focus-icon-button:first-child"),exit:box("#focusFullscreenButton"),
-            clock:box(".focus-clock-frame"),nawa:box("#focusCompanion"),plant:box("#focusPlantSlot"),controls:box(".focus-main-controls")};
+            clock:box(".focus-clock-frame"),nawa:box("#focusCompanion"),image:box("#focusCompanion img"),scene:box(".focus-companion-scene"),plant:box("#focusPlantSlot"),controls:box("#focusTransitionActions")};
         });
         assert.ok(Math.abs(layout.root.width-viewport.width)<=1,"viewport width");
         assert.ok(Math.abs(layout.root.height-viewport.height)<=1,"viewport height");
         assert.ok(layout.scroll<=layout.client+2,"no horizontal overflow");
         assert.ok(!overlap(layout.title,layout.home)&&!overlap(layout.title,layout.settings)&&!overlap(layout.title,layout.exit),"heading controls do not overlap");
-        assert.ok(layout.nawa.height>=135&&layout.nawa.width>=110,"large mascot stays visible");
+        assert.ok(layout.nawa.height>=130&&layout.nawa.width>=110,"large mascot stays visible");
+        assert.ok(layout.image.bottom<=layout.scene.bottom+1&&layout.image.top>=layout.scene.top-1,"actual PNG stays inside its dedicated row");
+        assert.ok(!overlap(layout.image,layout.controls),"actual image cannot cover the end-of-session actions");
+        assert.ok(layout.controls.bottom<=viewport.height+1,"session actions remain in view without scrolling");
         assert.ok(layout.plant.width>=35&&layout.plant.height>=90,"plant space retained");
         assert.ok(!overlap(layout.nawa,layout.clock)&&!overlap(layout.nawa,layout.controls),"mascot does not cover the timer/controls");
         assert.ok(!overlap(layout.plant,layout.clock),"plant cannot cover the timer");
+        await page.locator("#focusFullscreenButton").click();
+        await page.waitForFunction(()=>document.body.classList.contains("focus-immersive"));
+        await page.locator("#focusOptionsButton").click();
+        assert.equal(await page.locator("#focusTimerLayout").isVisible(),false);
+        assert.equal(await page.locator("#focusOptionsPanel").isVisible(),true);
         await page.locator("#focusBackgroundButton").click();
         await page.locator('#focusBackgroundDialog [data-focus-background="forest"]').click();
         assert.equal(await page.locator("#focusView").getAttribute("data-background"),"forest");
-        await page.locator(".focus-header-actions .focus-icon-button").first().click();
+        await page.locator("#focusOptionsPanel [data-focus-action=\"toggle-settings\"]").click();
         await page.locator("#focusSettingsPanel summary").scrollIntoViewIfNeeded();
         // Exit remains visible and actionable while the long settings panel is open.
         const exit=await page.locator("#focusFullscreenButton").boundingBox();
@@ -72,10 +87,21 @@ test("focus immersive layout has accessible controls, large Nawa and plant space
         await page.locator("#focusFullscreenButton").click();
         assert.equal(await page.locator("#focusFullscreenButton").getAttribute("aria-pressed"),"false");
         assert.equal(await page.locator("body").evaluate(el=>el.classList.contains("focus-immersive")),false);
+        assert.equal(await page.locator("#mainNavigation").isVisible(),false,"leaving native fullscreen keeps focus mode distraction-free");
+        await page.locator("#focusOptionsButton").click();
+        assert.equal(await page.locator("#focusOptionsPanel").isVisible(),false);
+        await page.locator("#focusTransitionActions [data-focus-action=\"start-break\"]").click();
+        assert.equal(await page.locator("#focusView").getAttribute("data-status"),"running");
+        assert.equal(await page.locator("#focusTransitionActions").isVisible(),false);
+        assert.equal(await page.locator(".focus-main-controls").isVisible(),true);
+        await page.locator(".focus-primary-button").click();
+        assert.equal(await page.locator("#focusView").getAttribute("data-status"),"paused");
         await page.locator("#focusFullscreenButton").click();
         await page.locator(".focus-page-heading .page-home-return button").click();
         await page.waitForFunction(()=>!document.body.classList.contains("focus-immersive"));
         assert.equal(await page.locator("#homeView").evaluate(el=>el.classList.contains("active")),true);
+        assert.equal(await page.locator("body").evaluate(el=>el.classList.contains("focus-active")),false);
+        assert.equal(await page.locator("#focusFab").isVisible(),true);
       }finally{await page.close();}
     });
   }
