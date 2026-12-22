@@ -12783,14 +12783,6 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 #focusView .focus-companion{
   transform-origin:50% 98%;overflow:visible;
 }
-#focusView.active[data-phase="focus"][data-status="running"][data-motion="true"] .focus-companion{
-  animation:focus-companion-breath 7s ease-in-out infinite;
-}
-#focusView[data-status="paused"] .focus-companion{animation-play-state:paused}
-@keyframes focus-companion-breath{
-  0%,100%{transform:scale(1)}
-  50%{transform:scale(1.006,1.013)}
-}
 #focusView .focus-plant-slot{
   height:85%;overflow:visible;position:relative;
   width:100%;align-self:end;transform-origin:center bottom;
@@ -12864,36 +12856,23 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 }
 #focusView[data-background="study"]{
   --scene-still:url("/assets/focus-scenes/context-study.webp");
-  --scene-motion:url("/assets/focus-scenes/context-study-motion.webp");
   --scene-focal:.32;--motion-left:16.5%;--motion-top:18.5%;--motion-width:30.5%;--motion-height:67.25%;
   --plant-left:47.67%;--plant-bottom:14%;
 }
 #focusView[data-background="forest"]{
   --scene-still:url("/assets/focus-scenes/context-forest.webp");
-  --scene-motion:url("/assets/focus-scenes/context-forest-motion.webp");
   --scene-focal:.30;--motion-left:13.8333%;--motion-top:14.75%;--motion-width:26.6667%;--motion-height:62.75%;
   --plant-left:47.17%;--plant-bottom:14.25%;
 }
 #focusView[data-background="mountains"]{
   --scene-still:url("/assets/focus-scenes/context-mountains.webp");
-  --scene-motion:url("/assets/focus-scenes/context-mountains-motion.webp");
   --scene-focal:.30;--motion-left:13%;--motion-top:15%;--motion-width:26.8333%;--motion-height:62%;
   --plant-left:46.5%;--plant-bottom:10.25%;
 }
 #focusView[data-background="coast"]{
   --scene-still:url("/assets/focus-scenes/context-coast.webp");
-  --scene-motion:url("/assets/focus-scenes/context-coast-motion.webp");
   --scene-focal:.29;--motion-left:11.5%;--motion-top:16.75%;--motion-width:27.8333%;--motion-height:62.25%;
   --plant-left:46%;--plant-bottom:8.25%;
-}
-#focusView .focus-scene-motion{
-  position:absolute;left:var(--motion-left);top:var(--motion-top);
-  width:var(--motion-width);height:var(--motion-height);
-  background:none center/100% 100% no-repeat;
-}
-/* Native animated WebP works without WebGL, Canvas or animation polling. */
-#focusView.active[data-scene-layout="integrated"][data-phase="focus"][data-status="running"][data-motion="true"]:not([data-options-open="true"]) .focus-scene-motion{
-  background-image:var(--scene-motion);
 }
 #focusView .focus-scene-plant{
   position:absolute;left:var(--plant-left);bottom:var(--plant-bottom);
@@ -12952,65 +12931,23 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 #focusView .focus-scene-composition{--scene-width:max(100vw,177.6833dvh);aspect-ratio:1672/941;image-rendering:auto}
 #focusView[data-background="study"]{
   --scene-still:url("/assets/focus-scenes/wide-study.webp");
-  --scene-motion:url("/assets/focus-scenes/wide-study-frames.webp");
   --scene-focal:0.315;--motion-left:20.6938%;--motion-top:49.4155%;--motion-width:13.1579%;--motion-height:29.5430%;
   --plant-left:40.6699%;--plant-bottom:26.2487%;
 }
 #focusView[data-background="forest"]{
   --scene-still:url("/assets/focus-scenes/wide-forest.webp");
-  --scene-motion:url("/assets/focus-scenes/wide-forest-frames.webp");
   --scene-focal:0.315;--motion-left:20.6340%;--motion-top:47.8215%;--motion-width:13.7560%;--motion-height:31.3496%;
   --plant-left:38.8158%;--plant-bottom:22.4230%;
 }
 #focusView[data-background="mountains"]{
   --scene-still:url("/assets/focus-scenes/wide-mountains.webp");
-  --scene-motion:url("/assets/focus-scenes/wide-mountains-frames.webp");
   --scene-focal:0.28;--motion-left:18.8995%;--motion-top:50.4782%;--motion-width:12.5598%;--motion-height:28.6929%;
   --plant-left:31.8780%;--plant-bottom:23.1668%;
 }
 #focusView[data-background="coast"]{
   --scene-still:url("/assets/focus-scenes/wide-coast.webp");
-  --scene-motion:url("/assets/focus-scenes/wide-coast-frames.webp");
   --scene-focal:0.304;--motion-left:20.0359%;--motion-top:51.2221%;--motion-width:12.2608%;--motion-height:28.1615%;
   --plant-left:38.0981%;--plant-bottom:24.6546%;
-}
-#focusView .focus-scene-motion{background:none 0 0/600% 500% no-repeat;image-rendering:auto}
-#focusView.active[data-scene-layout="integrated"][data-phase="focus"]:is([data-status="idle"],[data-status="running"])[data-motion="true"]:not([data-options-open="true"]) .focus-scene-motion{
-  background-image:var(--scene-motion);animation:focusNawaStudyFrames 3s steps(1,end) infinite;
-}
-#focusView[data-status="paused"] .focus-scene-motion{background-image:none;animation:none}
-@keyframes focusNawaStudyFrames{
-  0.0000%{background-position:0% 0%}
-  3.3333%{background-position:20% 0%}
-  6.6667%{background-position:40% 0%}
-  10.0000%{background-position:60% 0%}
-  13.3333%{background-position:80% 0%}
-  16.6667%{background-position:100% 0%}
-  20.0000%{background-position:0% 25%}
-  23.3333%{background-position:20% 25%}
-  26.6667%{background-position:40% 25%}
-  30.0000%{background-position:60% 25%}
-  33.3333%{background-position:80% 25%}
-  36.6667%{background-position:100% 25%}
-  40.0000%{background-position:0% 50%}
-  43.3333%{background-position:20% 50%}
-  46.6667%{background-position:40% 50%}
-  50.0000%{background-position:60% 50%}
-  53.3333%{background-position:80% 50%}
-  56.6667%{background-position:100% 50%}
-  60.0000%{background-position:0% 75%}
-  63.3333%{background-position:20% 75%}
-  66.6667%{background-position:40% 75%}
-  70.0000%{background-position:60% 75%}
-  73.3333%{background-position:80% 75%}
-  76.6667%{background-position:100% 75%}
-  80.0000%{background-position:0% 100%}
-  83.3333%{background-position:20% 100%}
-  86.6667%{background-position:40% 100%}
-  90.0000%{background-position:60% 100%}
-  93.3333%{background-position:80% 100%}
-  96.6667%{background-position:100% 100%}
-  100%{background-position:0 0}
 }
 #focusView .focus-scene-plant{width:4.5%;height:9.8%}
 #focusView .focus-motion-enable{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;padding:5px 10px;color:var(--focus-ink);font-size:.76rem;background:#153452b3;border:1px solid #ffffff34;border-radius:9px;cursor:pointer}
@@ -13018,3 +12955,63 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 #focusView #focusEnableMotion[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#focusView[data-motion="true"][data-companion-animated="true"] #focusCompanionMotion{opacity:1!important}}
 #focusView[data-scene-layout="classic"] .focus-motion-enable{display:none!important}
+
+/* Articulated study companion. The backdrop is a clean plate and is never
+   animated. The character atlas comes from a genuine 3D joint rig with
+   independent wrist, elbow, shoulder, head, hinged notebook and pencil. */
+#focusView.active[data-scene-layout="integrated"] .focus-scene-composition{
+  background-image:var(--rig-plate);
+}
+#focusView[data-background="study"]{
+  --rig-plate:url("/assets/focus-scenes/rig-study-plate.webp");
+  --rig-left:17.0573%;--rig-top:51.1574%;--rig-width:19.5313%;
+  --scene-focal:.315;--plant-left:40.5%;--plant-bottom:26.4%;
+}
+#focusView[data-background="forest"]{
+  --rig-plate:url("/assets/focus-scenes/rig-forest-plate.webp");
+  --rig-left:19.2708%;--rig-top:44.4444%;--rig-width:15.1042%;
+  --scene-focal:.315;--plant-left:39.6%;--plant-bottom:22.2%;
+}
+#focusView[data-background="mountains"]{
+  --rig-plate:url("/assets/focus-scenes/rig-mountains-plate.webp");
+  --rig-left:16.9271%;--rig-top:46.5278%;--rig-width:15.1042%;
+  --scene-focal:.28;--plant-left:31.9%;--plant-bottom:21.8%;
+}
+#focusView[data-background="coast"]{
+  --rig-plate:url("/assets/focus-scenes/rig-coast-plate.webp");
+  --rig-left:17.8385%;--rig-top:46.9907%;--rig-width:15.1042%;
+  --scene-focal:.304;--plant-left:38.1%;--plant-bottom:24.7%;
+}
+#focusView .focus-scene-rig{
+  position:absolute;left:var(--rig-left);top:var(--rig-top);
+  width:var(--rig-width);aspect-ratio:340/420;isolation:isolate;
+}
+#focusView .focus-scene-rig::before{
+  content:"";position:absolute;left:19%;right:17%;bottom:0;height:7%;
+  background:radial-gradient(ellipse,#171a178c 0%,transparent 72%);
+  pointer-events:none;z-index:-1;
+}
+#focusView .focus-rig-frame{
+  background:url("/assets/focus-scenes/rig-outdoor-idle.webp") 0 0/100% 100% no-repeat;
+  image-rendering:auto;animation:none!important;pointer-events:none;
+}
+#focusView .focus-scene-rig .focus-rig-frame{position:absolute;inset:0}
+#focusView[data-background="study"] .focus-scene-rig .focus-rig-frame{
+  background-image:url("/assets/focus-scenes/rig-desk-idle.webp")
+}
+/* The actual foreground desk edge and legs occlude the seated model, while
+   the model's notebook and moving hands remain on top of the desk surface. */
+#focusView .focus-scene-occlusion{display:none}
+#focusView[data-background="study"] .focus-scene-occlusion{
+  display:block;position:absolute;inset:0;background:var(--rig-plate) 0 0/100% 100% no-repeat;
+  clip-path:polygon(13.233% 77.311%,21.681% 79.503%,39.025% 74.787%,39.025% 75.518%,37.605% 75.983%,37.567% 89.997%,36.932% 90.197%,37.007% 77.245%,22.578% 81.363%,22.503% 96.772%,21.531% 96.772%,21.419% 80.898%,15.849% 79.105%,15.475% 94.315%,14.877% 94.447%,14.840% 78.640%,13.233% 77.976%);
+}
+#focusView .focus-companion{animation:none!important;container-type:size}
+#focusView .focus-classic-rig{
+  display:none;position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+  height:min(100cqh,123.5294cqw);aspect-ratio:340/420;
+}
+#focusView[data-scene-layout="classic"][data-rig-ready="true"] .focus-classic-rig{display:block}
+#focusView[data-scene-layout="classic"][data-rig-ready="true"] #focusCompanion :is(img,.focus-pose){opacity:0!important}
+#focusView[data-scene-layout="classic"] .focus-motion-enable:not([hidden]){display:inline-flex!important}
+#focusView:is([data-status="awaiting"],[data-status="completed"],[data-phase="shortBreak"],[data-phase="longBreak"]) .focus-motion-enable{display:none!important}
