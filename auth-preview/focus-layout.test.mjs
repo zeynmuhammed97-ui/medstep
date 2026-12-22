@@ -51,6 +51,19 @@ test("focus immersive layout has accessible controls, large Nawa and plant space
         assert.equal(await page.locator("#focusOptionsPanel").isVisible(),false);
         assert.equal(await page.locator(".focus-main-controls").isVisible(),false);
         assert.equal(await page.locator("#focusTransitionActions").isVisible(),true);
+        assert.equal(await page.locator("#focusView").getAttribute("data-pose"),"rest");
+        assert.equal(await page.locator("#focusView").getAttribute("data-plant-stage"),"2");
+        const loadedSprites=await page.evaluate(async()=>{
+          const paths=["nuwa-reading.webp","nuwa-writing.webp","nuwa-plant-0.webp","nuwa-plant-1.webp","nuwa-plant-2.webp"];
+          return Promise.all(paths.map(name=>new Promise(resolve=>{
+            const img=new Image();
+            img.onload=()=>resolve(img.naturalWidth>0);
+            img.onerror=()=>resolve(false);
+            img.src="/assets/focus-scenes/"+name;
+          })));
+        });
+        assert.ok(loadedSprites.every(Boolean),"all five original study assets are available");
+
         await page.waitForFunction(()=>{const img=document.querySelector("#focusCompanion img");return img?.complete&&img.naturalWidth>0;});
         const layout=await page.evaluate(()=>{
           const root=document.getElementById("focusView");
@@ -92,6 +105,8 @@ test("focus immersive layout has accessible controls, large Nawa and plant space
         assert.equal(await page.locator("#focusOptionsPanel").isVisible(),false);
         await page.locator("#focusTransitionActions [data-focus-action=\"start-break\"]").click();
         assert.equal(await page.locator("#focusView").getAttribute("data-status"),"running");
+        assert.equal(await page.locator("#focusView").getAttribute("data-pose"),"rest");
+        assert.equal(await page.locator("#focusView").getAttribute("data-plant-stage"),"2");
         assert.equal(await page.locator("#focusTransitionActions").isVisible(),false);
         assert.equal(await page.locator(".focus-main-controls").isVisible(),true);
         await page.locator(".focus-primary-button").click();

@@ -12750,3 +12750,79 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 }
 #focusBackgroundDialog .focus-background-option:focus-visible{outline:2px solid #f5a65a;outline-offset:2px}
 @media(max-width:560px){#focusBackgroundDialog .focus-background-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#focusBackgroundDialog .focus-background-option{padding:4px}}
+
+/* Study with Nawa — the scenery, companion, and plant are independent layers.
+   Keep the reading surface unobstructed; settings and navigation stay out of sight. */
+#focusView.active {
+  background-image:linear-gradient(180deg,rgba(7,17,30,.44),rgba(7,17,30,.16) 38%,rgba(7,17,30,.48)),var(--focus-photo);
+}
+#focusView.active .focus-timer-layout{
+  background:linear-gradient(150deg,rgba(9,22,38,.46),rgba(10,23,40,.22));
+  border-color:rgba(234,244,255,.12);box-shadow:0 14px 54px rgba(5,14,26,.17);
+}
+#focusView[data-background="study"] .focus-timer-layout{
+  background:linear-gradient(145deg,rgba(12,23,37,.60),rgba(25,23,28,.30));
+}
+#focusView .focus-companion-scene{
+  grid-template-columns:minmax(0,.8fr) minmax(0,3fr) minmax(0,.8fr);
+  overflow:visible;position:relative;
+}
+#focusView .focus-companion-scene::before{
+  content:"";position:absolute;bottom:1%;left:8%;width:84%;height:12%;z-index:-1;
+  background:radial-gradient(ellipse,rgba(0,0,0,.40),transparent 72%);
+  pointer-events:none;
+}
+#focusView .focus-companion img,#focusView .focus-pose{
+  transition:opacity 900ms ease-in-out;
+  filter:drop-shadow(0 7px 12px rgba(0,0,0,.20));
+}
+#focusView .focus-pose{
+  position:absolute;inset:0;display:block;opacity:0;pointer-events:none;
+  background-repeat:no-repeat;background-position:center bottom;background-size:contain;
+}
+#focusView .focus-companion{
+  transform-origin:50% 98%;overflow:visible;
+}
+#focusView.active[data-phase="focus"][data-status="running"][data-motion="true"] .focus-companion{
+  animation:focus-companion-breath 7s ease-in-out infinite;
+}
+#focusView[data-status="paused"] .focus-companion{animation-play-state:paused}
+@keyframes focus-companion-breath{
+  0%,100%{transform:scale(1)}
+  50%{transform:scale(1.006,1.013)}
+}
+#focusView .focus-plant-slot{
+  height:85%;overflow:visible;position:relative;
+  width:100%;align-self:end;transform-origin:center bottom;
+}
+#focusView #focusPlantSlot::before{
+  content:"";display:block;width:100%;height:100%;
+  background-size:contain;background-repeat:no-repeat;background-position:center bottom;
+  transform-origin:center bottom;transform:scale(var(--plant-growth,.89));
+  transition:transform 1.4s ease;filter:drop-shadow(0 5px 7px rgba(0,0,0,.23));
+}
+#focusView .focus-companion-scene:has(.focus-pose){isolation:isolate}
+@media(min-width:600px) and (min-height:500px){
+  #focusView.active .focus-workspace{width:min(100%,1080px)}
+  #focusView.active .focus-timer-layout{max-width:1080px;padding:clamp(18px,3vw,38px)}
+  #focusView .focus-companion-scene{
+    grid-template-columns:minmax(0,.44fr) minmax(0,3fr) minmax(0,1.10fr);
+    height:clamp(160px,48dvh,390px);
+  }
+}
+@media(max-width:599px) and (min-height:680px){
+  #focusView .focus-companion-scene{height:clamp(200px,33dvh,290px);width:min(100%,420px)}
+}
+@media(prefers-reduced-motion:reduce){
+  #focusView .focus-companion,#focusView .focus-pose,#focusView .focus-companion img,
+  #focusView #focusPlantSlot::before{animation:none!important;transition:none!important}
+}
+#focusView[data-motion="false"] :is(.focus-pose,.focus-companion img),#focusView[data-motion="false"] #focusPlantSlot::before{transition:none!important}
+/* Local compressed WebP artwork; the original meditating pose is still used during breaks. */
+#focusView .focus-pose-reading{background-image:url("/assets/focus-scenes/nuwa-reading.webp")}
+#focusView .focus-pose-writing{background-image:url("/assets/focus-scenes/nuwa-writing.webp")}
+#focusView[data-pose="reading"] #focusCompanion img,#focusView[data-pose="writing"] #focusCompanion img{opacity:0}
+#focusView[data-pose="reading"] .focus-pose-reading,#focusView[data-pose="writing"] .focus-pose-writing{opacity:1}
+#focusView[data-plant-stage="0"] #focusPlantSlot::before{background-image:url("/assets/focus-scenes/nuwa-plant-0.webp")}
+#focusView[data-plant-stage="1"] #focusPlantSlot::before{background-image:url("/assets/focus-scenes/nuwa-plant-1.webp")}
+#focusView[data-plant-stage="2"] #focusPlantSlot::before{background-image:url("/assets/focus-scenes/nuwa-plant-2.webp")}

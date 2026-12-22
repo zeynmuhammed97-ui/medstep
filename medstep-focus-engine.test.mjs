@@ -4,7 +4,7 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 
 const source=readFileSync(new URL("./medstep-focus-engine.js",import.meta.url),"utf8");
-function setup(){
+function setup({reducedMotion=false}={}){
   let now=1_800_000_000_000, nextId=0, alerts=0, notifications=0;
   const scheduled=new Map(), stored=new Map(), arc={style:{}}, progress={style:{}};
   class FakeDate extends Date { static now(){return now;} }
@@ -16,7 +16,7 @@ function setup(){
   const root={dataset:{},classList:classes("active"),scrollTop:0},label={textContent:""};
   const button={setAttribute(k,v){this[k]=v;},innerHTML:""};
   const document={readyState:"loading",hidden:false,fullscreenElement:null,body:{classList:classes()},documentElement:{classList:classes()},dialogOpen:false,getElementById(id){return id==="focusArcProgress"?arc:id==="focusProgressBar"?progress:id==="focusView"?root:id==="focusBackgroundName"?label:id==="focusFullscreenButton"?button:null;},querySelector(selector){return selector.startsWith("dialog[open]")&&this.dialogOpen?{}:null;},addEventListener(){}};
-  const window={medStepConfirm:async()=>true,medStepAlert(){alerts++;}};
+  const window={matchMedia:()=>({matches:reducedMotion}),medStepConfirm:async()=>true,medStepAlert(){alerts++;}};
   const ctx={window,document,Date:FakeDate,localStorage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v)},setTimeout(fn,ms){const id=++nextId;scheduled.set(id,{fn,at:now+ms});return id;},clearTimeout(id){scheduled.delete(id);},setInterval(){throw new Error("Polling interval must not be used");},clearInterval(){},Notification:{permission:"granted"},showMedStepNotification:async()=>{notifications++;}};
   window.Notification=ctx.Notification;
   vm.runInNewContext(source.replace("  window.MedStepFocus={","  window.__focusTest={startPhase,pause,resume,startTicker,finish,completeIfDue,handleAction,currentTime,toggleFullscreen,onFullscreenChange,onFocusViewChange,onFocusEscape};\n  window.MedStepFocus={"),ctx);
@@ -127,4 +127,41 @@ test("native exit and navigation restore the app chrome; delayed native entry ca
   grant();await pending;
   assert.equal(doc.fullscreenElement,null);
   assert.equal(t.button["aria-pressed"],"false");
+});
+
+test("Nawa changes poses only during real study time and plant growth does not count pause or break", async()=>{
+  const t=setup();
+  t.api.startPhase("focus");
+  assert.equal(t.root.dataset.pose,"reading");
+  assert.equal(t.root.dataset.plantStage,"0");
+  t.advance(41000);
+  assert.equal(t.root.dataset.pose,"writing");
+  t.api.pause();
+  const pausedPose=t.root.dataset.pose;
+  t.advance(120000);
+  assert.equal(t.root.dataset.pose,pausedPose);
+  t.api.resume();
+  t.advance(19000);
+  assert.equal(t.root.dataset.pose,"rest");
+  t.api.handleAction("start-break",{dataset:{value:"shortBreak"}});
+  assert.equal(t.root.dataset.pose,"rest");
+  assert.equal(t.root.dataset.plantStage,"0");
+  t.advance(60000);
+  t.api.handleAction("next-focus",{});
+  assert.equal(t.root.dataset.pose,"reading");
+  for(let cycle=0;cycle<4;cycle++){
+    t.advance(60000);
+    await t.api.finish();
+    if(cycle<3)t.api.handleAction("start",{});
+  }
+  assert.equal(t.root.dataset.plantStage,"1","after five minutes of actual recorded focus");
+  assert.equal(t.focus.getSessions().filter(s=>s.phase==="focus").reduce((sum,s)=>sum+s.actualSeconds,0),300);
+});
+
+test("system reduced motion keeps Nawa in a static reading pose",()=>{
+  const t=setup({reducedMotion:true});
+  t.api.startPhase("focus");
+  t.advance(45000);
+  assert.equal(t.root.dataset.pose,"reading");
+  assert.equal(t.root.dataset.motion,"false");
 });
