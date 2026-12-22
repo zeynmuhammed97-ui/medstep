@@ -1,12 +1,13 @@
-/* Photo-referenced Nawa: four registered study key poses with separately
-   articulated original head and forearm/hand/pen. Fixed furniture and scenic
-   background, deterministic timer time, without Canvas or whole-image warp. */
+/* Each scenic setting uses its own integrated photographic pose and local
+   face/wrist/pen animation. Classic backgrounds use the four study key poses.
+   Furniture and backdrop remain static; frames follow actual timer time. */
 (() => {
   "use strict";
   const FPS=12, OPEN_FRAMES=36, WRITE_FRAMES=36, COLS=6, ROWS=6;
   const folder="/assets/focus-scenes/";
   const cache=new Map();
-  const url=(_kind,phase)=>folder+"photo-nawa-"+phase+".webp";
+  const VERSION="20261223-integrated-v7";
+  const url=(kind,phase)=>folder+(kind==="classic"?"photo-nawa-":"scene-nawa-"+kind+"-")+phase+".webp?v="+VERSION;
   function load(kind,phase){
     const src=url(kind,phase);
     let entry=cache.get(src);
@@ -55,12 +56,18 @@
     const p=selection;
     // The separate static pose is small and loads first. Keep it visible while
     // the requested atlas is decoded; never show a stretched or empty frame.
+    const integrated=kind!=="classic";
+    if(frame.dataset.rigKind!==kind){
+      frame.dataset.rigKind=kind;frame.style.backgroundImage="none";
+      const previous=frame.querySelector(".focus-rig-upper");if(previous)previous.hidden=true;
+      lastKey="";
+    }
     const idle=load(kind,"idle");
-    const requested=load(kind,p.asset),base=load(kind,"base");
+    const requested=load(kind,p.asset),base=integrated?null:load(kind,"base");
     if(!idle.ready&&!requested.ready)return;
     root.dataset.rigReady="true";
     const moving=p.asset==="intro"||p.asset==="loop";
-    const available=requested.ready&&(!moving||base.ready);
+    const available=requested.ready&&(!moving||integrated||base.ready);
     const asset=available?p.asset:"idle",index=available?p.frame:0;
     const tiled=asset==="intro"||asset==="loop";
     const key=kind+":"+asset+":"+index+":"+p.stage+":"+Number(frame===sceneFrame);
@@ -70,7 +77,7 @@
     // registered sprite changes, so furniture never jitters between frames.
     let upper=frame.querySelector(".focus-rig-upper");
     if(!upper){upper=document.createElement("div");upper.className="focus-rig-upper";frame.append(upper);}
-    frame.style.backgroundImage='url("'+url(kind,tiled?"base":asset)+'")';
+    frame.style.backgroundImage=tiled&&integrated?"none":'url("'+url(kind,tiled?"base":asset)+'")';
     frame.style.backgroundSize="100% 100%";
     frame.style.backgroundPosition="0% 0%";
     upper.hidden=!tiled;
@@ -88,10 +95,10 @@
     request=0;
     if(!visible())return;
     const state=window.MedStepFocus?.getState();
-    const motion=root.dataset.motion==="true",kind=root.dataset.background==="study"&&root.dataset.sceneLayout==="integrated"?"desk":"outdoor";
+    const motion=root.dataset.motion==="true",kind=root.dataset.sceneLayout==="integrated"?root.dataset.background:"classic";
     const frame=root.dataset.sceneLayout==="integrated"?sceneFrame:classicFrame;
     // Decode both sequences while idle, so Start can immediately open the book.
-    load(kind,"idle");load(kind,"still");load(kind,"base");
+    load(kind,"idle");load(kind,"still");if(kind==="classic")load(kind,"base");
     if(motion){load(kind,"intro");load(kind,"loop");}
     show(kind,frame,pose(state,motion,kind));
     if(motion&&state?.phase==="focus"&&state.status==="running"&&root.dataset.optionsOpen!=="true")

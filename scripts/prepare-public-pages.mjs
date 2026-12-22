@@ -89,6 +89,7 @@ const publicFiles = [
   "assets/focus-scenes/rig-mountains-thumb.webp",
   "assets/focus-scenes/rig-coast-plate.webp",
   "assets/focus-scenes/rig-coast-thumb.webp",
+  ...["study","forest","mountains","coast"].flatMap(scene=>["idle","still","intro","loop"].map(phase=>"assets/focus-scenes/scene-nawa-"+scene+"-"+phase+".webp")),
   "assets/focus-scenes/photo-nawa-idle.webp",
   "assets/focus-scenes/photo-nawa-still.webp",
   "assets/focus-scenes/photo-nawa-base.webp",

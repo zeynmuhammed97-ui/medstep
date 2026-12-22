@@ -127,7 +127,7 @@ test("focus immersive layout has accessible controls, large Nawa and plant space
   }
 });
 
-test("real articulated study poses follow Start, pause, resume and background changes", {timeout:120_000}, async t=>{
+test("registered study gestures follow Start, pause, resume and background changes", {timeout:120_000}, async t=>{
   const browser=await chromium.launch(browserOptions);
   t.after(()=>browser.close());
   for(const viewport of [{width:1366,height:768},{width:393,height:808},{width:320,height:568},{width:740,height:390}]){
@@ -156,13 +156,13 @@ test("real articulated study poses follow Start, pause, resume and background ch
         assert.ok(rest.equals(await rig.screenshot()),"closed notebook and character stay completely still before Start");
         // Preload the atlas, then prove each phase advances with the actual timer.
         await page.evaluate(async()=>{
-          for(const phase of ["intro","loop"]){const img=new Image();img.src="/assets/focus-scenes/photo-nawa-"+phase+".webp";await img.decode();}
+          for(const phase of ["intro","loop"]){const img=new Image();img.src="/assets/focus-scenes/scene-nawa-mountains-"+phase+".webp?v=20261223-integrated-v7";await img.decode();}
         });
         await page.locator(".focus-primary-button").click();
         await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.rigStage==="opening"&&document.querySelector(".focus-scene-rig .focus-rig-frame")?.dataset.rigAsset==="intro");
         await page.waitForTimeout(850);
         const opening=await rig.screenshot();
-        assert.ok(!opening.equals(rest),"notebook and arm actually change pixels");
+        assert.ok(!opening.equals(rest),"head and writing arm actually change pixels");
         if(viewport.width===1366){
           await page.locator(".focus-primary-button").click();
           await page.waitForTimeout(100);
@@ -173,16 +173,17 @@ test("real articulated study poses follow Start, pause, resume and background ch
         }
         await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.rigStage==="grabbing");
         const grab=await rig.screenshot();
-        assert.ok(!grab.equals(opening),"grasp pose is distinct from opening");
+        assert.ok(!grab.equals(opening),"preparation gesture progresses before writing");
         await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.rigStage==="writing"&&document.querySelector(".focus-scene-rig .focus-rig-frame")?.dataset.rigAsset==="loop");
         for(const name of ["study","forest","mountains","coast"]){
           await page.evaluate(name=>window.MedStepFocus.setBackground(name),name);
-          const kind=name==="study"?"desk":"outdoor";
-          await page.waitForFunction(kind=>document.querySelector(".focus-scene-rig .focus-rig-upper")?.style.backgroundImage.includes("photo-nawa-loop.webp"),kind);
+          await page.waitForFunction(name=>document.querySelector(".focus-scene-rig .focus-rig-upper")?.style.backgroundImage.includes("scene-nawa-"+name+"-loop.webp"),name);
           assert.equal(await root.getAttribute("data-scene-layout"),"integrated");
           assert.equal(await page.locator(".focus-companion-scene").isVisible(),false);
-          const imageSize=await page.evaluate(async name=>{const image=new Image();image.src="/assets/focus-scenes/"+(name==="study"?"study.webp":"rig-"+name+"-plate.webp");await image.decode();return [image.naturalWidth,image.naturalHeight];},name);
-          assert.deepEqual(imageSize,name==="study"?[1599,900]:[1672,941],"HD background is an independent static plate");
+          const imageSize=await page.evaluate(async name=>{const image=new Image();image.src="/assets/focus-scenes/wide-"+name+".webp";await image.decode();return [image.naturalWidth,image.naturalHeight];},name);
+          assert.deepEqual(imageSize,[1672,941],"full HD scene includes its own seating pose");
+          assert.ok(await page.locator(".focus-scene-composition").evaluate((el,name)=>getComputedStyle(el).backgroundImage.includes("wide-"+name+".webp"),name),"rendered scene uses the correct integrated artwork");
+          assert.equal(await rig.evaluate(el=>el.style.backgroundImage),"none","no independent chair/desk is overlaid");
           const geometry=await page.evaluate(()=>{
             const b=s=>{const q=document.querySelector(s).getBoundingClientRect();return {x:q.x,y:q.y,right:q.right,bottom:q.bottom,width:q.width,height:q.height}};
             const r=document.getElementById("focusView");
@@ -283,4 +284,53 @@ test("the visible full circle drains with the clock, freezes at pause, and is em
   await page.clock.fastForward(31000);
   assert.equal(await arc.evaluate(el=>getComputedStyle(el).opacity),"0");
   assert.ok(Math.abs(await dash()-length)<.05);
+});
+
+test("all four scenic writing loops move both ends of the pen together and keep the scenery unmodified",{timeout:60_000},async t=>{
+  const browser=await chromium.launch(browserOptions);t.after(()=>browser.close());
+  const page=await browser.newPage();t.after(()=>page.close());
+  await page.route("**/*",async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin)return route.abort();
+    if(url.pathname==="/")return route.fulfill({contentType:"text/html",body:"<!doctype html><title>Motion pixel check</title>"});
+    const file=resolve(rootDir,"."+decodeURIComponent(url.pathname));
+    if(!file.startsWith(resolve(rootDir)+"/")||!mime[ext(file)])return route.abort();
+    try{return route.fulfill({contentType:mime[ext(file)],body:await readFile(file)});}catch{return route.abort();}
+  });
+  await page.goto(origin+"/");
+  const results=await page.evaluate(async()=>{
+    const locales={study:[346,465,220,278,82,190,111,232],forest:[345,450,230,295,65,204,105,256],mountains:[316,475,210,270,61,183,89,223],coast:[335,482,205,265,57,182,87,222]};
+    const results=[];
+    for(const [name,[x,y,w,h,ex,ey,tx,ty]] of Object.entries(locales)){
+      const load=async file=>{const img=new Image();img.src="/assets/focus-scenes/"+file;await img.decode();return img;};
+      const [scene,atlas]=await Promise.all([load("wide-"+name+".webp"),load("scene-nawa-"+name+"-loop.webp")]);
+      const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
+      const c=canvas.getContext("2d",{willReadFrequently:true});
+      const snapshot=frame=>{c.clearRect(0,0,w,h);c.drawImage(scene,x,y,w,h,0,0,w,h);if(frame!==null)c.drawImage(atlas,frame%6*w,Math.floor(frame/6)*h,w,h,0,0,w,h);return c.getImageData(0,0,w,h).data;};
+      const base=snapshot(null),a=snapshot(4),b=snapshot(13);
+      function correlate(other,cx,cy){
+        let best={score:Infinity,dx:0,dy:0};
+        for(let dy=-10;dy<=10;dy++)for(let dx=-12;dx<=12;dx++){
+          let score=0;
+          for(let yy=-3;yy<=3;yy++)for(let xx=-3;xx<=3;xx++)for(let k=0;k<3;k++){
+            const q=base[4*((cy+yy)*w+cx+xx)+k]-other[4*((cy+yy+dy)*w+cx+xx+dx)+k];score+=q*q;
+          }
+          if(score<best.score)best={score,dx,dy};
+        }
+        return best.dx;
+      }
+      // A completely static background strip on the top and bottom of every
+      // animation crop must match the original photograph pixel for pixel.
+      let unchanged=true;
+      for(const data of [a,b])for(let yy of [0,1,h-2,h-1])for(let xx=0;xx<w;xx++)for(let k=0;k<4;k++)if(data[4*(yy*w+xx)+k]!==base[4*(yy*w+xx)+k])unchanged=false;
+      results.push({name,eraser:[correlate(a,ex,ey),correlate(b,ex,ey)],tip:[correlate(a,tx,ty),correlate(b,tx,ty)],unchanged});
+    }
+    return results;
+  });
+  for(const r of results){
+    assert.ok(r.eraser[0]-r.eraser[1]>=7,r.name+" eraser travels");
+    assert.ok(r.tip[0]-r.tip[1]>=7,r.name+" pencil tip travels");
+    assert.ok(r.eraser.every((x,i)=>Math.abs(x-r.tip[i])<=2),r.name+" pencil translates together with the grip");
+    assert.ok(r.unchanged,r.name+" background stays static");
+  }
 });

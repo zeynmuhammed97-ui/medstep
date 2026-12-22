@@ -12958,8 +12958,8 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 #focusView[data-scene-layout="classic"] .focus-motion-enable{display:none!important}
 
 /* Articulated study companion. The backdrop is a clean plate and is never
-   animated. The character atlas comes from a genuine 3D joint rig with
-   independent wrist, elbow, shoulder, head, hinged notebook and pencil. */
+   animated. The scene-specific animation is referenced to the character and physical
+   surroundings. */
 #focusView.active[data-scene-layout="integrated"] .focus-scene-composition{
   background-image:var(--rig-plate);
 }
@@ -13017,43 +13017,41 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 #focusView[data-scene-layout="classic"] .focus-motion-enable:not([hidden]){display:inline-flex!important}
 #focusView:is([data-status="awaiting"],[data-status="completed"],[data-phase="shortBreak"],[data-phase="longBreak"]) .focus-motion-enable{display:none!important}
 
-/* Photo-referenced Nawa: matched chair and study desk, with the original face
-   and detailed fabrics. Furniture is anchored to the floor/ground. The upper
-   sprite is cut separately so the legs, floor and scenery never move. */
+
+/* Complete scene artwork: the character is already seated in the photograph.
+   Only registered, transparent local motion patches are rendered above it.
+   No separate indoor desk/chair is placed in an outdoor scene. */
 #focusView[data-background="study"]{
-  --rig-plate:url("/assets/focus-scenes/study.webp");
-  --rig-left:18%;--rig-top:49.5%;--rig-width:18%;--scene-focal:.27;
-  --plant-left:38.7%;--plant-bottom:9.2%;
+  --rig-plate:url("/assets/focus-scenes/wide-study.webp");--rig-left:20.6938%;--rig-top:49.4155%;--rig-width:13.1579%;--patch-ratio:220/278;--scene-focal:.267;
+  --plant-left:40.67%;--plant-bottom:26.25%;
 }
 #focusView[data-background="forest"]{
-  --rig-left:29%;--rig-top:52.5%;--rig-width:16.4%;--scene-focal:.372;
-  --plant-left:48.1%;--plant-bottom:10.2%;
+  --rig-plate:url("/assets/focus-scenes/wide-forest.webp");--rig-left:20.6340%;--rig-top:47.8215%;--rig-width:13.7560%;--patch-ratio:230/295;--scene-focal:.271;
+  --plant-left:38.82%;--plant-bottom:22.42%;
 }
 #focusView[data-background="mountains"]{
-  --rig-left:27.5%;--rig-top:57%;--rig-width:16.2%;--scene-focal:.356;
-  --plant-left:46.3%;--plant-bottom:5.6%;
+  --rig-plate:url("/assets/focus-scenes/wide-mountains.webp");--rig-left:18.8995%;--rig-top:50.4782%;--rig-width:12.5598%;--patch-ratio:210/270;--scene-focal:.252;
+  --plant-left:31.88%;--plant-bottom:23.17%;
 }
 #focusView[data-background="coast"]{
-  --rig-left:28%;--rig-top:55%;--rig-width:16.4%;--scene-focal:.362;
-  --plant-left:47.2%;--plant-bottom:7.1%;
+  --rig-plate:url("/assets/focus-scenes/wide-coast.webp");--rig-left:20.0359%;--rig-top:51.2221%;--rig-width:12.2608%;--patch-ratio:205/265;--scene-focal:.253;
+  --plant-left:38.10%;--plant-bottom:24.65%;
 }
-#focusView .focus-scene-rig{aspect-ratio:475/619}
-#focusView .focus-scene-rig::before{
-  left:2%;right:1%;bottom:-.7%;height:8%;
-  background:radial-gradient(ellipse,#1517169c 0%,#15171658 39%,transparent 72%);
+#focusView .focus-scene-rig{aspect-ratio:var(--patch-ratio);isolation:auto}
+#focusView .focus-scene-rig::before{display:none}
+#focusView[data-scene-layout="integrated"] .focus-scene-rig .focus-rig-frame{
+  background:none;filter:none;
 }
-#focusView[data-background="study"] .focus-scene-rig .focus-rig-frame{
-  background-image:url("/assets/focus-scenes/photo-nawa-idle.webp");
-  filter:brightness(.91) saturate(.94);
-}
-#focusView .focus-rig-frame{background-image:url("/assets/focus-scenes/photo-nawa-idle.webp")}
 #focusView .focus-rig-upper{
   position:absolute;top:0;left:0;width:100%;height:62.197092%;
   background-repeat:no-repeat;pointer-events:none;
 }
+#focusView .focus-scene-rig .focus-rig-upper{height:100%}
 #focusView .focus-rig-upper[hidden]{display:none!important}
 #focusView[data-background="study"] .focus-scene-occlusion{display:none}
-#focusView .focus-classic-rig{height:min(100cqh,130.3158cqw);aspect-ratio:475/619}
-#focusView .focus-scene-plant{width:4.5%;height:9.8%}
-
+#focusView .focus-classic-rig{
+  height:min(100cqh,130.3158cqw);aspect-ratio:475/619;
+  background-image:url("/assets/focus-scenes/photo-nawa-idle.webp?v=20261223-integrated-v7")
+}
+#focusView .focus-scene-plant{width:3.6%;height:8.2%}
 #focusView:not([data-status="running"]) .focus-scene-plant{transition:none}
