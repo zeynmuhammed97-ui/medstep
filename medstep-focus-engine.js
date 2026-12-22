@@ -5,6 +5,8 @@
   const SESSIONS_KEY = "medstep_focus_sessions_v1";
   const SETTINGS_KEY = "medstep_focus_settings_v1";
   const LEGACY_KEY = "medstep_smart_timer_v1";
+  const BACKGROUND_KEY = "medstep_focus_background";
+  const backgrounds = Object.freeze({"mountains":"الجبال والبحيرة","forest":"الغابة الضبابية","study":"غرفة الدراسة والمطر","coast":"البحر عند الغروب","legacy":"الخلفية السابقة","plain":"لون هادئ"});
   const $ = id => document.getElementById(id);
   const defaults = { focusMinutes:25, shortBreakMinutes:5, longBreakMinutes:15, cycleCount:4, sound:true, position:"right" };
   let settings = load(SETTINGS_KEY, defaults);
@@ -322,6 +324,8 @@
       if(panel.open)panel.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"nearest"});
     }
     else if(action==="fullscreen")void toggleFullscreen();
+    else if(action==="choose-background")openBackground();
+    else if(action==="close-background")closeBackground();
     
     else if (action === "close-mini") {
       $("focusMiniPanel").hidden = true;
@@ -329,6 +333,42 @@
       $("focusFab").focus();
     }
     else if(action==="close-summary")hideSummary();
+  }
+  function readBackground(){
+    try{const value=localStorage.getItem(BACKGROUND_KEY);return Object.hasOwn(backgrounds,value)?value:"mountains";}catch{return "mountains";}
+  }
+  function setBackground(value,{fromAccount=false}={}){
+    const selected=Object.hasOwn(backgrounds,value)?value:"mountains";
+    const root=focusRoot(),label=$("focusBackgroundName");
+    if(root)root.dataset.background=selected;
+    if(label)label.textContent=backgrounds[selected];
+    const dialog=$("focusBackgroundDialog");
+    dialog?.querySelectorAll("[data-focus-background]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.focusBackground===selected)));
+    // The dedicated key is also read by account appearance sync; changing
+    // the scenery never writes or resets the timer state.
+    try{localStorage.setItem(BACKGROUND_KEY,selected);}catch{}
+    if(!fromAccount)window.MedStepAccountPreferences?.changed();
+    return selected;
+  }
+  function openBackground(){
+    const dialog=$("focusBackgroundDialog"),trigger=$("focusBackgroundButton");
+    if(!dialog||dialog.open)return;
+    // Load small gallery photos on demand instead of fetching all large
+    // backgrounds on the Home screen.
+    dialog.querySelectorAll("img[data-focus-thumb]").forEach(img=>{
+      if(!img.hasAttribute("src"))img.src=img.dataset.focusThumb;
+    });
+    if(typeof dialog.showModal==="function")dialog.showModal();
+    else dialog.setAttribute("open","");
+    trigger?.setAttribute("aria-expanded","true");
+    dialog.querySelector('[aria-pressed="true"]')?.focus();
+  }
+  function closeBackground(){
+    const dialog=$("focusBackgroundDialog");
+    if(!dialog?.open)return;
+    if(typeof dialog.close==="function")dialog.close();
+    else{dialog.removeAttribute("open");$("focusBackgroundButton")?.setAttribute("aria-expanded","false");}
+    $("focusBackgroundButton")?.focus();
   }
   function setExpanded(expanded){
     const root=focusRoot();
@@ -398,6 +438,8 @@
     renderGoals();
   }
   function bind(){document.addEventListener("click",event=>{
+    const background=event.target.closest("[data-focus-background]");
+    if(background){setBackground(background.dataset.focusBackground);closeBackground();return;}
     const picker=event.target.closest("[data-focus-picker]");if(picker){openPicker(picker.dataset.focusPicker,picker);return;}
     const option=event.target.closest("[data-focus-option]");if(option){const select=$(option.dataset.focusKind==="subject"?"focusSubjectSelect":"focusLectureSelect");if(select){select.value=option.dataset.focusOption;select.dispatchEvent(new Event("change"));}closePicker();renderPickerLabels();return;}
     if(event.target.closest("[data-focus-picker-close]")){closePicker();return;}
@@ -416,9 +458,11 @@
     });
     document.addEventListener("fullscreenchange", onFullscreenChange);
     document.addEventListener("webkitfullscreenchange", onFullscreenChange);
-    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&focusRoot()?.classList.contains("focus-expanded")&&!document.fullscreenElement&&!document.webkitFullscreenElement)void leaveFullscreen();});
+    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("focusBackgroundDialog")?.hasAttribute("open")&&focusRoot()?.classList.contains("focus-expanded")&&!document.fullscreenElement&&!document.webkitFullscreenElement)void leaveFullscreen();});
     focusRoot()?.querySelector(".page-home-return button")?.addEventListener("click",()=>{if(focusRoot()?.classList.contains("focus-expanded"))void leaveFullscreen();});
     updateFullscreenButton();
+    setBackground(readBackground(),{fromAccount:true});
+    $("focusBackgroundDialog")?.addEventListener("close",()=>{$("focusBackgroundButton")?.setAttribute("aria-expanded","false");});
     initGoals();
     window.addEventListener("beforeunload", () => save(STATE_KEY, state));
   }
@@ -435,6 +479,6 @@
     const defaultMinutes=settings.focusMinutes;settings.focusMinutes=minutes;state.remaining=minutes*60;state.planned=minutes*60;
     save(STATE_KEY,state);window.showAppView?.("focus");startPhase("focus");settings.focusMinutes=defaultMinutes;state.subjectName=typeof resolveLectureSubject==="function"?resolveLectureSubject(plan.subject):String(plan.subject||"");state.lectureName=String(task.title||"");save(STATE_KEY,state);render();
   }
-  window.MedStepFocus={refresh:()=>{populateLinkSelects();render();},startForTask,getState:()=>({...state}),getSessions:()=>sessions.slice()};
+  window.MedStepFocus={refresh:()=>{populateLinkSelects();render();},startForTask,setBackground,getState:()=>({...state}),getSessions:()=>sessions.slice()};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();

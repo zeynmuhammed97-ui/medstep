@@ -164,7 +164,7 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
 .app-container > .top-header .brand-block{flex-wrap:wrap;gap:5px}
 }
 </style></head>`)
-    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=20261222-account-sync"></script>' : '') + '</head>');
+    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=20261222-focus-gallery"></script>' : '') + '</head>');
   const studentStudyHtml = withLibrary
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
     .replace('<div id="smartPlansList"', '<p id="studentPlanSyncStatus" role="status"></p><div id="smartPlansList"')

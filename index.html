@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="assets/medstep-app-192.png?v=20261215-ring" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261222-focus-studio" />
+  <link rel="stylesheet" href="style.css?v=20261222-focus-gallery" />
   <link rel="stylesheet" href="/medstep-nuwa-map.css?v=20261215-maps" />
   <style>
     #medstepAIDialog #medstepAIPreparationProgress {
@@ -614,7 +614,7 @@
       <div id="manualQuizRunner" class="manual-quiz-runner" hidden></div>
     </section></div>
 
-        <section id="focusView" class="app-view medstep-focus-view" aria-labelledby="focusPageTitle">
+        <section id="focusView" data-background="mountains" class="app-view medstep-focus-view" aria-labelledby="focusPageTitle">
           <div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H4V10Z"/><path d="M9 20v-6h6v6"/></svg><span>الرئيسية</span></button></div>
           <header class="focus-page-heading">
             <h2 id="focusPageTitle">جلسة التركيز</h2>
@@ -637,7 +637,7 @@
             <div id="focusStatusText" class="focus-status-text" role="status">جاهز لبدء جلسة جديدة</div>
             <div id="focusTransitionActions" class="focus-transition-actions" hidden></div>
           </div>
-          <aside class="focus-session-side"><button class="focus-context-link" type="button" data-focus-action="toggle-settings"><span>المادة والمحاضرة</span><strong id="focusContextLabel">جلسة مستقلة</strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><section class="focus-goals"><h3>أهداف الجلسة</h3><div id="focusGoalList"></div><form id="focusGoalForm"><input name="goal" maxlength="120" placeholder="أضف هدفاً للجلسة" aria-label="هدف الجلسة"><button type="submit" aria-label="إضافة هدف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></form></section><section class="focus-stats-grid" aria-label="إحصائيات التركيز">
+          <aside class="focus-session-side"><button class="focus-context-link" type="button" data-focus-action="toggle-settings"><span>المادة والمحاضرة</span><strong id="focusContextLabel">جلسة مستقلة</strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button type="button" id="focusBackgroundButton" class="focus-context-link focus-background-trigger" data-focus-action="choose-background" aria-haspopup="dialog" aria-expanded="false" aria-controls="focusBackgroundDialog"><span>خلفية التركيز</span><strong id="focusBackgroundName">الجبال والبحيرة</strong><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 6"/></svg></button><section class="focus-goals"><h3>أهداف الجلسة</h3><div id="focusGoalList"></div><form id="focusGoalForm"><input name="goal" maxlength="120" placeholder="أضف هدفاً للجلسة" aria-label="هدف الجلسة"><button type="submit" aria-label="إضافة هدف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></form></section><section class="focus-stats-grid" aria-label="إحصائيات التركيز">
             <div class="focus-stat"><strong id="focusTodayTime">00:00</strong><span>وقت التركيز اليوم</span></div>
             <div class="focus-stat"><strong id="focusTodaySessions">0</strong><span>جلسات مكتملة اليوم</span></div>
           </section>
@@ -658,6 +658,12 @@
           </details>
           </aside></div>
           <div id="focusCompletionSummary" class="focus-completion-summary" hidden aria-live="polite"></div>
+          <dialog id="focusBackgroundDialog" class="focus-background-dialog" aria-labelledby="focusBackgroundTitle"><header><h3 id="focusBackgroundTitle">اختر خلفية التركيز</h3><button type="button" class="medstep-close" data-focus-action="close-background" aria-label="إغلاق"></button></header><div class="focus-background-grid"><button type="button" class="focus-background-option" data-focus-background="mountains" aria-pressed="true"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/focus-scenes/mountains-thumb.webp"><span>الجبال والبحيرة</span></button>
+<button type="button" class="focus-background-option" data-focus-background="forest" aria-pressed="false"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/focus-scenes/forest-thumb.webp"><span>الغابة الضبابية</span></button>
+<button type="button" class="focus-background-option" data-focus-background="study" aria-pressed="false"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/focus-scenes/study-thumb.webp"><span>غرفة الدراسة والمطر</span></button>
+<button type="button" class="focus-background-option" data-focus-background="coast" aria-pressed="false"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/focus-scenes/coast-thumb.webp"><span>البحر عند الغروب</span></button>
+<button type="button" class="focus-background-option" data-focus-background="legacy" aria-pressed="false"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/1025061565212290333.jpeg"><span>الخلفية السابقة</span></button>
+<button type="button" class="focus-background-option" data-focus-background="plain" aria-pressed="false"><span class="focus-background-solid" aria-hidden="true"></span><span>لون هادئ</span></button></div></dialog>
         </section>
 
         <div id="plannerView" class="app-view smart-planner-view">
@@ -1004,7 +1010,7 @@
   <script src="medstep-ai-layout-engine.js?v=20261216-caption-positions"></script>
   <script src="smart-planner.js?v=20261215-study-access"></script>
   <script src="smart-planner-workflow.js?v=20261215-study-access"></script>
-  <script src="medstep-focus-engine.js?v=20261222-focus-studio"></script>
+  <script src="medstep-focus-engine.js?v=20261222-focus-gallery"></script>
   <script src="smart-planner-calendar.js?v=20261205-planner-tabs1"></script>
   <script src="smart-planner-analytics.js?v=20261215-controls"></script>
   <script src="smart-planner-support.js?v=20261214-notification-icon"></script>

@@ -2,11 +2,12 @@
 // notification settings remain local to the device.
 export const preferenceRecordId = "account-preferences";
 const defaults = Object.freeze({ theme: "dark", palette: "vibrant", fontFamily: "cairo",
-  fontSize: 16, lineHeight: 1.7, compact: false, focusMinutes: 25 });
+  fontSize: 16, lineHeight: 1.7, compact: false, focusMinutes: 25, focusBackground: "mountains" });
 const fields = {
   theme: ["dark", "light"], palette: ["vibrant", "violet", "bold"],
   fontFamily: ["cairo", "system", "arial"], fontSize: [14, 15, 16, 18, 20],
-  lineHeight: [1.5, 1.7, 1.9, 2.1], compact: [true, false], focusMinutes: [15, 25, 40, 50]
+  lineHeight: [1.5, 1.7, 1.9, 2.1], compact: [true, false], focusMinutes: [15, 25, 40, 50],
+  focusBackground: ["mountains", "forest", "study", "coast", "legacy", "plain"]
 };
 export function preferencePatch(raw) {
   return Object.fromEntries(Object.entries(fields).filter(([key, valid]) =>
@@ -25,12 +26,14 @@ export function readAppearance(storage) {
   const prefs = readJson(storage, "medstep_preferences") || {};
   const palette = storage.getItem("medstep_palette");
   return normalizePreferences({ ...prefs, theme: storage.getItem("medstep_theme"),
-    palette: ({ professional: "vibrant", elegant: "violet" })[palette] ?? palette });
+    palette: ({ professional: "vibrant", elegant: "violet" })[palette] ?? palette,
+    focusBackground: storage.getItem("medstep_focus_background") });
 }
 export function writeAppearance(storage, values) {
-  const { theme, palette, ...prefs } = normalizePreferences(values);
+  const { theme, palette, focusBackground, ...prefs } = normalizePreferences(values);
   storage.setItem("medstep_theme", theme);
   storage.setItem("medstep_palette", palette);
+  storage.setItem("medstep_focus_background", focusBackground);
   storage.setItem("medstep_preferences", JSON.stringify({
     ...prefs, notifications: readJson(storage, "medstep_preferences")?.notifications === true
   }));

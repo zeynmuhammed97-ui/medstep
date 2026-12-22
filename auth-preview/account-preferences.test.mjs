@@ -28,17 +28,19 @@ test("account appearance syncs across devices without overwriting unrelated fiel
       writeAppearance(local, { ...applied, ...patch }); sync.changed();
     } };
   }
-  const phone = device("student-a", { theme: "light", palette: "bold", fontSize: 18 });
+  const phone = device("student-a", { theme: "light", palette: "bold", fontSize: 18, focusBackground: "study" });
   await tick();
-  const pc = device("student-a", { theme: "dark", palette: "violet", fontSize: 14 });
+  const pc = device("student-a", { theme: "dark", palette: "violet", fontSize: 14, focusBackground: "forest" });
   const other = device("student-b", { theme: "dark", palette: "violet" });
   await tick();
   assert.deepEqual(pc.applied, phone.applied);
   assert.equal(pc.applied.theme, "light");
   assert.equal(pc.applied.palette, "bold");
   assert.equal(pc.applied.fontSize, 18);
-  pc.change({ palette: "violet" }); await tick();
+  assert.equal(pc.applied.focusBackground, "study");
+  pc.change({ palette: "violet", focusBackground: "coast" }); await tick();
   assert.equal(phone.applied.palette, "violet");
+  assert.equal(phone.applied.focusBackground, "coast");
   assert.equal(phone.applied.theme, "light");
   phone.sync.disconnect();
   phone.change({ fontSize: 20 });
@@ -48,12 +50,13 @@ test("account appearance syncs across devices without overwriting unrelated fiel
   assert.equal(pc.applied.fontSize, 20);
   assert.equal(other.applied.palette, "violet");
   assert.equal(other.applied.fontSize, 16);
+  assert.equal(other.applied.focusBackground, "mountains");
   assert.equal(JSON.parse(pc.local.getItem("medstep_preferences")).notifications, true);
   assert.equal(server.get("student-a").notifications, undefined);
   phone.sync.disconnect(); pc.sync.disconnect(); other.sync.disconnect();
 });
 test("invalid values, secrets and arbitrary data cannot enter the appearance document", () => {
-  assert.deepEqual(preferencePatch({ theme: "light", palette: "invalid", fontSize: 999, apiKey: "private", notifications: true }), { theme: "light" });
+  assert.deepEqual(preferencePatch({ theme: "light", palette: "invalid", fontSize: 999, apiKey: "private", notifications: true, focusBackground: "https://example.invalid/image" }), { theme: "light" });
 });
 test("the next account on a shared device does not inherit the previous account theme", () => {
   const local = storage();

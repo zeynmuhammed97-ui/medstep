@@ -12439,7 +12439,8 @@ details:not(.student-library-menu)[open] > summary:not(:has(.medstep-chevron))::
   padding-bottom:clamp(24px,4vw,42px);
   border:1px solid var(--focus-border);
   border-radius:24px;
-  background-image:linear-gradient(110deg,rgba(8,19,36,.67),rgba(8,19,36,.35) 62%,rgba(8,19,36,.48)),url("/assets/1025061565212290333.jpeg");
+  --focus-photo:url("/assets/focus-scenes/mountains.webp");
+  background-image:linear-gradient(110deg,rgba(8,19,36,.67),rgba(8,19,36,.32) 62%,rgba(8,19,36,.45)),var(--focus-photo);
   background-position:center;
   background-size:cover;
   background-repeat:no-repeat;
@@ -12618,3 +12619,42 @@ body.focus-immersive :is(.focus-widget,.focus-mini-panel,#medstepGuideToggle){vi
 }
 @media(max-width:350px){#focusView .focus-page-heading h2{font-size:.85rem;left:44%}#focusView .focus-companion{display:none}#focusView .focus-main-controls button{min-width:43px}}
 @media(prefers-reduced-motion:reduce){#focusView .focus-arc #focusArcProgress{transition:none}}
+
+/* Each wallpaper preserves its aspect ratio. Only the active scene is painted. */
+#focusView[data-background="mountains"]{--focus-photo:url("/assets/focus-scenes/mountains.webp")}
+#focusView[data-background="forest"]{--focus-photo:url("/assets/focus-scenes/forest.webp")}
+#focusView[data-background="study"]{--focus-photo:url("/assets/focus-scenes/study.webp")}
+#focusView[data-background="coast"]{--focus-photo:url("/assets/focus-scenes/coast.webp")}
+#focusView[data-background="legacy"]{--focus-photo:url("/assets/1025061565212290333.jpeg")}
+#focusView[data-background="plain"]{--focus-photo:linear-gradient(145deg,#152b48,#101a2c 65%,#253450)}
+#focusView[data-background="study"]{background-position:center 50%}
+#focusView[data-background="coast"]{background-position:center 48%}
+#focusView .focus-background-trigger svg{stroke-width:1.7}
+#focusBackgroundDialog{
+  direction:rtl;color:#eff5fc;background:#121f32;border:1px solid #ffffff26;
+  border-radius:20px;width:min(680px,calc(100vw - 28px));max-width:calc(100vw - 28px);
+  max-height:calc(100dvh - 28px);margin:auto;padding:clamp(12px,2.7vw,22px);
+  box-sizing:border-box;overflow:auto;box-shadow:0 16px 60px #0208177d;overscroll-behavior:contain
+}
+#focusBackgroundDialog:not([open]){display:none!important}
+#focusBackgroundDialog::backdrop{background:#060e1cbd}
+#focusBackgroundDialog header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 13px}
+#focusBackgroundDialog header h3{font-size:1.07rem;color:#eff5fc;margin:0;font-weight:800}
+#focusBackgroundDialog .medstep-close{color:#eff5fc;border-color:#ffffff26;background:#182940}
+#focusBackgroundDialog .focus-background-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#focusBackgroundDialog .focus-background-option{
+  display:flex;flex-direction:column;gap:6px;text-align:start;min-width:0;
+  background:#1c2d45;color:#edf4fc;box-sizing:border-box;border-radius:12px;
+  border:2px solid transparent;padding:5px;cursor:pointer;font-size:.77rem;font-weight:700;
+  overflow:hidden;box-shadow:none;
+}
+#focusBackgroundDialog .focus-background-option img,#focusBackgroundDialog .focus-background-solid{
+  display:block;aspect-ratio:16/9;width:100%;height:auto;object-fit:cover;border-radius:7px;
+  background:linear-gradient(140deg,#21334c,#0d1829);pointer-events:none;
+}
+#focusBackgroundDialog .focus-background-option>span:last-child{padding:1px 3px;line-height:1.5;overflow-wrap:anywhere}
+#focusBackgroundDialog .focus-background-option[aria-pressed="true"]{
+  border-color:#f5a65a;background:#352920;color:#fff;box-shadow:0 0 0 1px #f5a65a3d
+}
+#focusBackgroundDialog .focus-background-option:focus-visible{outline:2px solid #f5a65a;outline-offset:2px}
+@media(max-width:560px){#focusBackgroundDialog .focus-background-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#focusBackgroundDialog .focus-background-option{padding:4px}}

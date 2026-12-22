@@ -9,7 +9,8 @@ function setup(){
   const scheduled=new Map(), stored=new Map(), arc={style:{}}, progress={style:{}};
   class FakeDate extends Date { static now(){return now;} }
   stored.set("medstep_focus_settings_v1",JSON.stringify({focusMinutes:1,shortBreakMinutes:1,longBreakMinutes:2,cycleCount:4,sound:false}));
-  const document={readyState:"loading",hidden:false,getElementById(id){return id==="focusArcProgress"?arc:id==="focusProgressBar"?progress:null;},querySelector(){return null;},addEventListener(){}};
+  const root={dataset:{}},label={textContent:""};
+  const document={readyState:"loading",hidden:false,getElementById(id){return id==="focusArcProgress"?arc:id==="focusProgressBar"?progress:id==="focusView"?root:id==="focusBackgroundName"?label:null;},querySelector(){return null;},addEventListener(){}};
   const window={medStepConfirm:async()=>true,medStepAlert(){alerts++;}};
   const ctx={window,document,Date:FakeDate,localStorage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v)},setTimeout(fn,ms){const id=++nextId;scheduled.set(id,{fn,at:now+ms});return id;},clearTimeout(id){scheduled.delete(id);},setInterval(){throw new Error("Polling interval must not be used");},clearInterval(){},Notification:{permission:"granted"},showMedStepNotification:async()=>{notifications++;}};
   window.Notification=ctx.Notification;
@@ -20,7 +21,7 @@ function setup(){
     while(true){let due=[...scheduled].sort((a,b)=>a[1].at-b[1].at).find(([,item])=>item.at<=target);if(!due)break;now=due[1].at;scheduled.delete(due[0]);due[1].fn();}
     now=target;
   }
-  return {api:window.__focusTest,focus:window.MedStepFocus,advance,arc,progress,document,scheduled,stored,get alerts(){return alerts;},get notifications(){return notifications;}};
+  return {api:window.__focusTest,focus:window.MedStepFocus,advance,arc,progress,root,label,document,scheduled,stored,get alerts(){return alerts;},get notifications(){return notifications;}};
 }
 test("countdown follows real deadlines, including a throttled/background tab",()=>{
   const t=setup();
@@ -59,4 +60,19 @@ test("ending a session twice concurrently records it once; break transition reco
   assert.equal(t.focus.getState().phase,"shortBreak");
   assert.equal(t.focus.getSessions().length,2);
   assert.equal(t.focus.getSessions()[1].status,"completed");
+});
+
+test("wallpaper choice is saved without altering the active timer, and arbitrary URLs are rejected",()=>{
+  const t=setup();
+  t.api.startPhase("focus");t.advance(4000);
+  const before=t.focus.getState();
+  assert.equal(t.focus.setBackground("study"),"study");
+  assert.equal(t.root.dataset.background,"study");
+  assert.equal(t.stored.get("medstep_focus_background"),"study");
+  assert.equal(t.label.textContent,"غرفة الدراسة والمطر");
+  assert.equal(JSON.stringify(t.focus.getState()),JSON.stringify(before));
+  assert.equal(t.focus.setBackground("https://example.invalid/image"),"mountains");
+  assert.equal(t.root.dataset.background,"mountains");
+  t.focus.setBackground("coast",{fromAccount:true});
+  assert.equal(t.stored.get("medstep_focus_background"),"coast");
 });

@@ -215,6 +215,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
           window.setMedStepTheme(values.theme);
           window.setMedStepPalette(values.palette);
           window.applyMedStepPreferences();
+          window.MedStepFocus?.setBackground(values.focusBackground, { fromAccount: true });
         } finally { window.MedStepAccountPreferences.applying = false; }
       },
       subscribe(next, error) {
