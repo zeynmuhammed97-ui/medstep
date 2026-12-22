@@ -55,7 +55,7 @@ test("focus immersive layout has accessible controls, large Nawa and plant space
         assert.equal(await page.locator("#focusTransitionActions").isVisible(),true);
         assert.equal(await page.locator("#focusView").getAttribute("data-pose"),"rest");
         const dash=await page.locator("#focusArcProgress").evaluate(el=>getComputedStyle(el).strokeDasharray);
-        assert.equal(dash,"100px, 100px","progress arc always has a visible fixed dash");
+        assert.ok(Math.abs(parseFloat(dash)-2*Math.PI*108)<.01,"progress arc uses the actual SVG circumference");
 
         assert.equal(await page.locator("#focusView").getAttribute("data-plant-stage"),"2");
         const loadedSprites=await page.evaluate(async()=>{
@@ -156,7 +156,7 @@ test("real articulated study poses follow Start, pause, resume and background ch
         assert.ok(rest.equals(await rig.screenshot()),"closed notebook and character stay completely still before Start");
         // Preload the atlas, then prove each phase advances with the actual timer.
         await page.evaluate(async()=>{
-          for(const phase of ["intro","loop"]){const img=new Image();img.src="/assets/focus-scenes/rig-outdoor-"+phase+".webp";await img.decode();}
+          for(const phase of ["intro","loop"]){const img=new Image();img.src="/assets/focus-scenes/photo-nawa-"+phase+".webp";await img.decode();}
         });
         await page.locator(".focus-primary-button").click();
         await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.rigStage==="opening"&&document.querySelector(".focus-scene-rig .focus-rig-frame")?.dataset.rigAsset==="intro");
@@ -178,11 +178,11 @@ test("real articulated study poses follow Start, pause, resume and background ch
         for(const name of ["study","forest","mountains","coast"]){
           await page.evaluate(name=>window.MedStepFocus.setBackground(name),name);
           const kind=name==="study"?"desk":"outdoor";
-          await page.waitForFunction(kind=>document.querySelector(".focus-scene-rig .focus-rig-frame")?.style.backgroundImage.includes("rig-"+kind+"-loop.webp"),kind);
+          await page.waitForFunction(kind=>document.querySelector(".focus-scene-rig .focus-rig-upper")?.style.backgroundImage.includes("photo-nawa-loop.webp"),kind);
           assert.equal(await root.getAttribute("data-scene-layout"),"integrated");
           assert.equal(await page.locator(".focus-companion-scene").isVisible(),false);
-          const imageSize=await page.evaluate(async name=>{const image=new Image();image.src="/assets/focus-scenes/rig-"+name+"-plate.webp";await image.decode();return [image.naturalWidth,image.naturalHeight];},name);
-          assert.deepEqual(imageSize,[1672,941],"HD background is an independent static plate");
+          const imageSize=await page.evaluate(async name=>{const image=new Image();image.src="/assets/focus-scenes/"+(name==="study"?"study.webp":"rig-"+name+"-plate.webp");await image.decode();return [image.naturalWidth,image.naturalHeight];},name);
+          assert.deepEqual(imageSize,name==="study"?[1599,900]:[1672,941],"HD background is an independent static plate");
           const geometry=await page.evaluate(()=>{
             const b=s=>{const q=document.querySelector(s).getBoundingClientRect();return {x:q.x,y:q.y,right:q.right,bottom:q.bottom,width:q.width,height:q.height}};
             const r=document.getElementById("focusView");
@@ -195,7 +195,7 @@ test("real articulated study poses follow Start, pause, resume and background ch
           assert.ok(geometry.rig.x>=-1&&geometry.rig.right<=viewport.width+1&&geometry.rig.y>=0&&geometry.rig.bottom<=viewport.height+1,"full character stays inside viewport");
           const pos=await rig.getAttribute("data-rig-frame");
           await page.waitForFunction(f=>document.querySelector(".focus-scene-rig .focus-rig-frame")?.dataset.rigFrame!==f,pos,{timeout:4000});
-          assert.notEqual(await rig.getAttribute("data-rig-frame"),pos,"3D frames progress even with canvas disabled");
+          assert.notEqual(await rig.getAttribute("data-rig-frame"),pos,"photo-referenced limb frames progress even with canvas disabled");
           if(viewport.width===1366||viewport.width===393){
             const first=await rig.screenshot();let changed=false;
             for(let i=0;i<3&&!changed;i++){await page.waitForTimeout(370);changed=!first.equals(await rig.screenshot());}
@@ -208,7 +208,7 @@ test("real articulated study poses follow Start, pause, resume and background ch
         const frozen=await rig.getAttribute("data-rig-frame"),frozenPixels=await rig.screenshot();
         await page.waitForTimeout(600);
         assert.equal(await rig.getAttribute("data-rig-frame"),frozen);
-        assert.ok(frozenPixels.equals(await rig.screenshot()),"pausing freezes the exact 3D pose");
+        assert.ok(frozenPixels.equals(await rig.screenshot()),"pausing freezes the exact photo-referenced pose");
         await page.locator(".focus-primary-button").click();
         await page.waitForFunction(f=>document.querySelector(".focus-scene-rig .focus-rig-frame")?.dataset.rigFrame!==f,frozen);
         await page.locator("#focusOptionsButton").click();
@@ -234,4 +234,45 @@ test("real articulated study poses follow Start, pause, resume and background ch
       }finally{await page.close();}
     });
   }
+});
+
+test("the visible full circle drains with the clock, freezes at pause, and is empty at zero",{timeout:60_000},async t=>{
+  const browser=await chromium.launch(browserOptions);t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1024,height:700},reducedMotion:"reduce"});
+  t.after(()=>page.close());
+  await page.route("**/*",async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin)return route.abort();
+    if(url.pathname==="/")return route.fulfill({contentType:"text/html; charset=utf-8",body:html});
+    const file=resolve(rootDir,"."+decodeURIComponent(url.pathname));
+    if(!file.startsWith(resolve(rootDir)+"/")||!mime[ext(file)])return route.abort();
+    try{return route.fulfill({contentType:mime[ext(file)],body:await readFile(file)});}catch{return route.abort();}
+  });
+  await page.addInitScript(()=>{
+    localStorage.setItem("medstep_focus_background","study");
+    localStorage.setItem("medstep_focus_settings_v1",JSON.stringify({focusMinutes:1,shortBreakMinutes:1,cycleCount:4,sound:false,motion:false}));
+    window.medStepAlert=()=>{};
+  });
+  await page.clock.install();
+  await page.goto(origin+"/");
+  const arc=page.locator("#focusArcProgress"),frame=page.locator(".focus-clock-frame");
+  await page.locator(".focus-primary-button").click();
+  const dash=()=>arc.evaluate(el=>parseFloat(getComputedStyle(el).strokeDashoffset));
+  const length=2*Math.PI*108;
+  assert.ok(await dash()<1,"start full");
+  const full=await frame.screenshot();
+  await page.clock.fastForward(15100);
+  await page.waitForFunction(()=>parseFloat(getComputedStyle(document.getElementById("focusArcProgress")).strokeDashoffset)>160);
+  assert.ok(Math.abs(await dash()-length*.25)<3);
+  assert.ok(!full.equals(await frame.screenshot()),"the rendered ring and number differ at quarter elapsed");
+  await page.locator(".focus-primary-button").click();
+  const paused=await dash();
+  await page.clock.fastForward(10000);
+  assert.equal(await dash(),paused);
+  await page.locator(".focus-primary-button").click();
+  await page.clock.fastForward(15100);
+  assert.ok(Math.abs(await dash()-length*.5)<8);
+  await page.clock.fastForward(31000);
+  assert.equal(await arc.evaluate(el=>getComputedStyle(el).opacity),"0");
+  assert.ok(Math.abs(await dash()-length)<.05);
 });

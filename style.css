@@ -12500,7 +12500,8 @@ details:not(.student-library-menu)[open] > summary:not(:has(.medstep-chevron))::
   background:radial-gradient(circle,rgba(8,19,36,.48),transparent 70%);
 }
 #focusView .focus-arc{color:var(--focus-accent);z-index:0;filter:none}
-#focusView .focus-arc #focusArcProgress{transition:stroke-dashoffset .32s ease,stroke .2s ease}
+#focusView .focus-arc #focusArcProgress{transition:none;stroke:var(--focus-accent)}
+#focusView[data-status="running"] .focus-arc #focusArcProgress{transition:stroke-dashoffset .95s linear}
 #focusView :is(#focusPhaseLabel,#focusCycleLabel){color:var(--focus-muted);font-weight:700;position:relative;font-size:.85rem;text-shadow:0 2px 10px #000}
 #focusView #focusPhaseLabel{color:var(--focus-ink);font-size:1rem}
 #focusView .focus-clock-frame #focusClockDisplay{
@@ -12821,7 +12822,7 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 
 /* A fixed dash covers the full path; the engine alone changes its offset.
    Do not derive the dash length from the hidden horizontal progress bar. */
-#focusView #focusArcProgress{stroke-dasharray:100 100}
+#focusView #focusArcProgress{stroke-dasharray:678.5840131753953 678.5840131753953}
 
 /* Real joint-region animation remains inside the same portrait box. If the
    graphics context is unavailable, the original CSS study poses stay visible. */
@@ -13015,3 +13016,42 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 #focusView[data-scene-layout="classic"][data-rig-ready="true"] #focusCompanion :is(img,.focus-pose){opacity:0!important}
 #focusView[data-scene-layout="classic"] .focus-motion-enable:not([hidden]){display:inline-flex!important}
 #focusView:is([data-status="awaiting"],[data-status="completed"],[data-phase="shortBreak"],[data-phase="longBreak"]) .focus-motion-enable{display:none!important}
+
+/* Photo-referenced Nawa: matched chair and study desk, with the original face
+   and detailed fabrics. Furniture is anchored to the floor/ground. The upper
+   sprite is cut separately so the legs, floor and scenery never move. */
+#focusView[data-background="study"]{
+  --rig-plate:url("/assets/focus-scenes/study.webp");
+  --rig-left:18%;--rig-top:49.5%;--rig-width:18%;--scene-focal:.27;
+  --plant-left:38%;--plant-bottom:9.2%;
+}
+#focusView[data-background="forest"]{
+  --rig-left:29%;--rig-top:52.5%;--rig-width:16.4%;--scene-focal:.372;
+  --plant-left:47.3%;--plant-bottom:10.2%;
+}
+#focusView[data-background="mountains"]{
+  --rig-left:27.5%;--rig-top:57%;--rig-width:16.2%;--scene-focal:.356;
+  --plant-left:45%;--plant-bottom:5.6%;
+}
+#focusView[data-background="coast"]{
+  --rig-left:28%;--rig-top:55%;--rig-width:16.4%;--scene-focal:.362;
+  --plant-left:45.6%;--plant-bottom:7.1%;
+}
+#focusView .focus-scene-rig{aspect-ratio:475/619}
+#focusView .focus-scene-rig::before{
+  left:2%;right:1%;bottom:-.7%;height:8%;
+  background:radial-gradient(ellipse,#1517169c 0%,#15171658 39%,transparent 72%);
+}
+#focusView[data-background="study"] .focus-scene-rig .focus-rig-frame{
+  background-image:url("/assets/focus-scenes/photo-nawa-idle.webp");
+  filter:brightness(.91) saturate(.94);
+}
+#focusView .focus-rig-frame{background-image:url("/assets/focus-scenes/photo-nawa-idle.webp")}
+#focusView .focus-rig-upper{
+  position:absolute;top:0;left:0;width:100%;height:62.197092%;
+  background-repeat:no-repeat;pointer-events:none;
+}
+#focusView .focus-rig-upper[hidden]{display:none!important}
+#focusView[data-background="study"] .focus-scene-occlusion{display:none}
+#focusView .focus-classic-rig{height:min(100cqh,130.3158cqw);aspect-ratio:475/619}
+#focusView .focus-scene-plant{width:4.5%;height:9.8%}

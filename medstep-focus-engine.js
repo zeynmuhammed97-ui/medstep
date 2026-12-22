@@ -21,6 +21,7 @@
   let audioContext = null;
   let confirmingFinish = false;
   let lastClockSecond = -1;
+  const RING_LENGTH = 2 * Math.PI * 108;
   let nativeFullscreenRequested=false, nativeFullscreenEntered=false, fullscreenRequestPending=false, nativeFullscreenGeneration=0;
   const focusRoot = () => $("focusView");
 
@@ -132,9 +133,17 @@
     lastClockSecond=remaining;
     renderFlip($("focusClockDisplay"),remaining);
     const progress=$("focusProgressBar"),arc=$("focusArcProgress");
-    const percent=state.planned?Math.max(0,Math.min(100,remaining/state.planned*100)):0;
-    if(progress)progress.style.width=percent+"%";
-    if(arc)arc.style.strokeDashoffset=String(100-percent);
+    // Use the real SVG circumference, not CSS percentages or pathLength.
+    // The exact deadline also preserves a partial second when the user pauses.
+    const fraction=state.planned?Math.max(0,Math.min(1,remainingMilliseconds()/(state.planned*1000))):0;
+    if(progress)progress.style.width=(fraction*100)+"%";
+    if(arc){
+      const offset=RING_LENGTH*(1-fraction);
+      arc.style.strokeDasharray=RING_LENGTH+" "+RING_LENGTH;
+      arc.style.strokeDashoffset=String(offset);
+      arc.style.opacity=fraction===0?"0":"1";
+      arc.setAttribute?.("stroke-dashoffset",String(offset));
+    }
     renderCompanion(remaining);
     renderFab();
     if(!$("focusMiniPanel")?.hidden)renderMini();

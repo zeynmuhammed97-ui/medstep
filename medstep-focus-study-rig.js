@@ -1,11 +1,12 @@
-/* Pre-rendered, rigid articulated Nawa. A deterministic playback clock follows
-   the *actual* active Pomodoro time; no Canvas, animated image or pixel warp. */
+/* Photo-referenced Nawa: four registered study key poses with separately
+   articulated original head and forearm/hand/pen. Fixed furniture and scenic
+   background, deterministic timer time, without Canvas or whole-image warp. */
 (() => {
   "use strict";
-  const FPS=12, OPEN_FRAMES=39, WRITE_FRAMES=40, COLS=7, ROWS=6;
+  const FPS=12, OPEN_FRAMES=36, WRITE_FRAMES=36, COLS=6, ROWS=6;
   const folder="/assets/focus-scenes/";
   const cache=new Map();
-  const url=(kind,phase)=>folder+"rig-"+kind+"-"+phase+".webp";
+  const url=(_kind,phase)=>folder+"photo-nawa-"+phase+".webp";
   function load(kind,phase){
     const src=url(kind,phase);
     let entry=cache.get(src);
@@ -47,7 +48,7 @@
       else {introPending=false;introOffset=ms;}
     }
     const ticks=Math.floor(Math.max(0,ms-introOffset)*FPS/1000);
-    if(ticks<OPEN_FRAMES)return {stage:ticks<25?"opening":"grabbing",asset:"intro",frame:ticks};
+    if(ticks<OPEN_FRAMES)return {stage:ticks<16?"opening":"grabbing",asset:"intro",frame:ticks};
     return {stage:"writing",asset:"loop",frame:(ticks-OPEN_FRAMES)%WRITE_FRAMES};
   }
   function show(kind,frame,selection){
@@ -55,17 +56,29 @@
     // The separate static pose is small and loads first. Keep it visible while
     // the requested atlas is decoded; never show a stretched or empty frame.
     const idle=load(kind,"idle");
-    const requested=load(kind,p.asset);
+    const requested=load(kind,p.asset),base=load(kind,"base");
     if(!idle.ready&&!requested.ready)return;
     root.dataset.rigReady="true";
-    const asset=requested.ready?p.asset:"idle",index=requested.ready?p.frame:0;
+    const moving=p.asset==="intro"||p.asset==="loop";
+    const available=requested.ready&&(!moving||base.ready);
+    const asset=available?p.asset:"idle",index=available?p.frame:0;
     const tiled=asset==="intro"||asset==="loop";
     const key=kind+":"+asset+":"+index+":"+p.stage+":"+Number(frame===sceneFrame);
     if(key===lastKey)return;
     lastKey=key;
-    frame.style.backgroundImage='url("'+url(kind,asset)+'")';
-    frame.style.backgroundSize=tiled?(COLS*100)+"% "+(ROWS*100)+"%":"100% 100%";
-    frame.style.backgroundPosition=tiled?(index%COLS/(COLS-1)*100)+"% "+(Math.floor(index/COLS)/(ROWS-1)*100)+"%":"0% 0%";
+    // The bottom of the chair and desk is a fixed layer. Only the upper
+    // registered sprite changes, so furniture never jitters between frames.
+    let upper=frame.querySelector(".focus-rig-upper");
+    if(!upper){upper=document.createElement("div");upper.className="focus-rig-upper";frame.append(upper);}
+    frame.style.backgroundImage='url("'+url(kind,tiled?"base":asset)+'")';
+    frame.style.backgroundSize="100% 100%";
+    frame.style.backgroundPosition="0% 0%";
+    upper.hidden=!tiled;
+    if(tiled){
+      upper.style.backgroundImage='url("'+url(kind,asset)+'")';
+      upper.style.backgroundSize=(COLS*100)+"% "+(ROWS*100)+"%";
+      upper.style.backgroundPosition=(index%COLS/(COLS-1)*100)+"% "+(Math.floor(index/COLS)/(ROWS-1)*100)+"%";
+    }
     frame.dataset.rigAsset=asset;
     frame.dataset.rigFrame=String(index);
     root.dataset.rigStage=p.stage;
@@ -78,7 +91,7 @@
     const motion=root.dataset.motion==="true",kind=root.dataset.background==="study"&&root.dataset.sceneLayout==="integrated"?"desk":"outdoor";
     const frame=root.dataset.sceneLayout==="integrated"?sceneFrame:classicFrame;
     // Decode both sequences while idle, so Start can immediately open the book.
-    load(kind,"idle");load(kind,"still");
+    load(kind,"idle");load(kind,"still");load(kind,"base");
     if(motion){load(kind,"intro");load(kind,"loop");}
     show(kind,frame,pose(state,motion,kind));
     if(motion&&state?.phase==="focus"&&state.status==="running"&&root.dataset.optionsOpen!=="true")

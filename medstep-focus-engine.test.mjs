@@ -46,7 +46,8 @@ test("countdown follows real deadlines, including a throttled/background tab",()
   t.advance(60000,true);
   assert.equal(t.focus.getState().status,"awaiting");
   assert.equal(t.api.currentTime(),0);
-  assert.equal(t.arc.style.strokeDashoffset,"100");
+  assert.ok(Math.abs(Number(t.arc.style.strokeDashoffset)-2*Math.PI*108)<.001);
+  assert.equal(t.arc.style.opacity,"0");
   assert.equal(t.notifications,1);
   assert.equal(t.alerts,0);
   assert.equal(t.scheduled.size,0);
@@ -168,6 +169,28 @@ test("system reduced motion keeps Nawa in a static reading pose",()=>{
 
 test("the document cannot overwrite the fixed SVG timer dash with a legacy observer",()=>{
   const html=readFileSync(new URL("./index.html",import.meta.url),"utf8");
-  assert.match(html,/id="focusArcProgress"[^>]+pathLength="100" stroke-dasharray="100 100"/);
+  assert.match(html,/<circle id="focusArcProgress"[^>]+r="108"[^>]+stroke-dasharray="678\.5840131753953 678\.5840131753953"/);
   assert.doesNotMatch(html,/setAttribute\(['"]stroke-dasharray['"]/);
+});
+
+test("circular countdown starts full, shrinks proportionally, freezes and empties",()=>{
+  const t=setup(),length=2*Math.PI*108;
+  t.api.startPhase("focus");
+  assert.equal(Number(t.arc.style.strokeDashoffset),0);
+  t.advance(15020);
+  const quarter=Number(t.arc.style.strokeDashoffset);
+  assert.ok(Math.abs(quarter-length*.25)<.2);
+  t.api.pause();
+  const paused=t.arc.style.strokeDashoffset;
+  t.advance(9000);
+  assert.equal(t.arc.style.strokeDashoffset,paused);
+  t.api.resume();
+  t.advance(15020);
+  assert.ok(Math.abs(Number(t.arc.style.strokeDashoffset)-length*.5)<.6);
+  t.advance(30000);
+  assert.ok(Math.abs(Number(t.arc.style.strokeDashoffset)-length)<.001);
+  assert.equal(t.arc.style.opacity,"0");
+  t.api.startPhase("focus");
+  assert.equal(Number(t.arc.style.strokeDashoffset),0);
+  assert.equal(t.arc.style.opacity,"1");
 });
