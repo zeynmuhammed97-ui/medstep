@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { browserSessionPersistence, connectAuthEmulator, initializeAuth, onIdTokenChanged } from "firebase/auth";
+import { browserSessionPersistence, connectAuthEmulator, initializeAuth, onIdTokenChanged, getIdTokenResult, reload } from "firebase/auth";
 import { EMULATOR_ORIGIN, PROJECT_ID, matchesAccountOrigin } from "./preview-config.mjs";
 import { connectAccountMenu } from "./account-menu.mjs";
 
@@ -37,7 +37,15 @@ async function startHome() {
   if (!embedded) return;
 
   await auth.authStateReady();
-  const user = auth.currentUser;
+  // Verification can become current on a different device (or after opening
+  // the email link). Refresh a stale session before choosing local vs account data.
+  let user = auth.currentUser;
+  if (user && !user.emailVerified && navigator.onLine) {
+    try { await reload(user); if (user.emailVerified) await user.getIdToken(true); } catch {}
+    user = auth.currentUser;
+  } else if (user?.emailVerified && navigator.onLine) {
+    try { if (!(await getIdTokenResult(user)).claims.email_verified) await user.getIdToken(true); } catch {}
+  }
   const uid = user?.emailVerified ? user.uid : undefined;
   const markStudyReady = uid ? (await import("./study-view.mjs")).attachAccountStudy(auth, user, staging, true) : null;
   onIdTokenChanged(auth, current => {
@@ -46,6 +54,10 @@ async function startHome() {
 
   await loadWorkspaceScripts();
   markStudyReady?.();
+  if (user && !uid) {
+    const status = document.getElementById("studentStudyStatus");
+    if (status) { status.hidden = false; status.textContent = "أكّد بريدك الإلكتروني لتفعيل مزامنة حسابك على جميع الأجهزة." ; }
+  }
   const view = new URLSearchParams(location.search).get("view");
   if (view) window.showAppView(view);
   if (view === "quizzes" && uid) window.showQuizLanding();

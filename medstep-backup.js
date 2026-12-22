@@ -378,6 +378,7 @@
       smartPlans: portable(local.medstep_smart_planner_v1),
       legacyTasks: portable(local.medstep_study_plan),
       lectureSteps: local.medstep_lecture_steps ?? {},
+      lectureSummaries: local.medstep_lecture_summaries ?? {},
       lectures: portable(local.medstep_lectures).map(({ id, name, subject }) => ({ id: String(id), name, subject }))
     };
   }
@@ -388,13 +389,41 @@
       return studyRecords(local);
     },
     readDeviceStudyRecords() {
-      return studyRecords(normalizeLocal(snapshotLocal(localStorage)));
+      // An unrelated damaged setting or cached AI result must not block the
+      // migration of intact lecture files and study records.
+      const local = Object.create(null);
+      let unreadable = 0;
+      for (const key of ["medstep_lectures", "medstep_cards", "medstep_pdf_reader_data",
+        "medstep_manual_quizzes", "medstep_lecture_quiz_results", "medstep_smart_planner_v1",
+        "medstep_study_plan", "medstep_lecture_steps", "medstep_lecture_summaries"]) {
+        const raw = localStorage.getItem(key);
+        if (raw === null) continue;
+        try { local[key] = parseDataset(key, raw); }
+        catch {
+          // Keep valid records from a partially corrupt list without altering
+          // the original copy stored on this device.
+          try {
+            const parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed) || !LIST_KEYS.has(key)) { unreadable++; continue; }
+            local[key] = parsed.flatMap(item => {
+              try { return parseDataset(key, JSON.stringify([item])); }
+              catch { unreadable++; return []; }
+            });
+          } catch { unreadable++; }
+        }
+      }
+      // Retain the subject catalog backing fields without parsing unrelated caches.
+      for (const [key, value] of Object.entries(snapshotLocal(localStorage))) {
+        if (key.startsWith("medstep_subject")) local[key] = value;
+      }
+      return { ...studyRecords(local), unreadable };
     },
     async readDeviceLecturePdf(id) {
       const stored = await window.MedStepAIEngine?.getLectureSource(id);
       if (stored?.blob) return stored.blob;
       const local = localStorage.getItem("medstep_lectures");
-      const old = local && parseDataset("medstep_lectures", local).find(item => String(item.id) === id);
+      let old;
+      try { old = local && JSON.parse(local).find(item => String(item?.id) === id); } catch {}
       const prefix = /^data:application\/pdf;base64,/i.exec(old?.dataUrl || "");
       if (!prefix) return null;
       const decoded = atob(old.dataUrl.slice(prefix[0].length));

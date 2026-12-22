@@ -19,6 +19,7 @@ jobs:
           node-version: '24'
       - run: node --check app.js && npm test --prefix worker
       - run: npm ci --prefix auth-preview --include=dev
+      - run: node --test auth-preview/account-preferences.test.mjs
       - run: node --test --test-name-pattern="production uses" auth-preview/staging.test.mjs
   deploy-production:
     needs: verify

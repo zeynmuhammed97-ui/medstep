@@ -6,7 +6,7 @@ import { FIRESTORE_HOST, FIRESTORE_PORT } from "./preview-config.mjs";
 
 const previews = new WeakSet();
 
-export async function copyDeviceStudy(auth, user, progress, signal, localPreview) {
+export async function copyDeviceStudy(auth, user, progress, signal, localPreview, { repairLecturesOnly = false } = {}) {
   const requireActive = () => {
     signal.throwIfAborted();
     if (auth.currentUser?.uid !== user.uid || !user.emailVerified) throw new Error("انتهت جلسة الحساب.");
@@ -19,7 +19,8 @@ export async function copyDeviceStudy(auth, user, progress, signal, localPreview
     connectFirestoreEmulator(db, FIRESTORE_HOST, FIRESTORE_PORT);
     previews.add(db);
   }
-  const { imported, skipped } = await importDeviceStudyRecords(backup, db, user.uid, requireActive);
+  const records = repairLecturesOnly ? { ...backup, cards: [], lectureNotes: {}, quizzes: [], results: [], smartPlans: [], legacyTasks: [], lectureSteps: {} } : backup;
+  const { imported, skipped } = await importDeviceStudyRecords(records, db, user.uid, requireActive);
   const lectures = collection(db, "students", user.uid, "lectures");
   const unavailable = [];
   const failed = [];
@@ -31,7 +32,7 @@ export async function copyDeviceStudy(auth, user, progress, signal, localPreview
       const ref = doc(lectures, lecture.id);
       const saved = await getDocFromServer(ref);
       requireActive();
-      if (!saved.exists() || saved.get("hasPrivatePdf") === true) continue;
+      if (!saved.exists() || saved.get("deleted") === true || saved.get("deletingPdf") === true || saved.get("hasPrivatePdf") === true) continue;
       const file = await window.MedStepBackupFile.readDeviceLecturePdf(lecture.id);
       requireActive();
       if (!file) {
@@ -44,7 +45,7 @@ export async function copyDeviceStudy(auth, user, progress, signal, localPreview
         requireActive();
         const stored = await transaction.get(ref);
         requireActive();
-        if (!stored.exists()) return;
+        if (!stored.exists() || stored.get("deleted") === true || stored.get("deletingPdf") === true) return;
         if (stored.get("hasPrivatePdf") !== true) transaction.update(ref, { hasPrivatePdf: true, pdfSyncedAt: serverTimestamp() });
       });
       pdfs++;
@@ -56,5 +57,5 @@ export async function copyDeviceStudy(auth, user, progress, signal, localPreview
       failed.push({ name: lecture.name, reason });
     }
   }
-  return { imported, skipped, pdfs, unavailable, failed };
+  return { imported, skipped: skipped + (backup.unreadable || 0), pdfs, unavailable, failed };
 }

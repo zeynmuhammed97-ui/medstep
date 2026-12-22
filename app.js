@@ -4616,11 +4616,25 @@ function renderLectureDetailsGroup(title, count, content, emptyText) {
 }
 
 function getLectureSummaries() {
+  if (medStepStudyPreview) return medStepStudyPreview.summaries || {};
   try { const data = JSON.parse(localStorage.getItem("medstep_lecture_summaries") || "{}"); return data && typeof data === "object" && !Array.isArray(data) ? data : {}; } catch (error) { return {}; }
 }
-function saveLectureSummary(lectureId) {
+async function saveLectureSummary(lectureId) {
   const input = document.getElementById("lectureSummaryInput"), status = document.getElementById("lectureSummaryStatus"), savedAt = document.getElementById("lectureSummarySavedAt");
   if (!input || !lectures.some(item => String(item.id) === String(lectureId))) return;
+  if (medStepStudyPreview) {
+    const value = input.value.trim();
+    if (status) status.textContent = "جارٍ حفظ الملخص على الحساب…";
+    try {
+      const updatedAt = await medStepStudyPreview.saveSummary(String(lectureId), value);
+      if (status) status.textContent = "تم الحفظ على الحساب";
+      if (savedAt) savedAt.textContent = value ? "آخر حفظ: " + new Date(updatedAt).toLocaleString("ar") : "تم حذف الملخص";
+    } catch (error) {
+      if (status) status.textContent = "لم تتم المزامنة";
+      medStepAlert(error.message || "تعذّر حفظ الملخص على الحساب. أعد المحاولة.");
+    }
+    return;
+  }
   try { const summaries = getLectureSummaries(), value = input.value.trim(); if (value) summaries[String(lectureId)] = { text: value, updatedAt: new Date().toISOString() }; else delete summaries[String(lectureId)]; localStorage.setItem("medstep_lecture_summaries", JSON.stringify(summaries)); if (status) status.textContent = "تم الحفظ"; if (savedAt) savedAt.textContent = value ? "آخر حفظ: " + new Date(summaries[String(lectureId)].updatedAt).toLocaleString("ar") : "تم حذف الملخص الفارغ"; } catch (error) { if (status) status.textContent = "تعذر الحفظ"; medStepAlert("تعذّر حفظ الملخص. تحقق من مساحة التخزين في المتصفح."); }
 }
 function prepareLectureAction(action, lectureId) {
@@ -9400,6 +9414,7 @@ function saveMedStepPreferences() {
   medStepPreferences = prefs;
   try { localStorage.setItem(STORAGE_KEYS.preferences,JSON.stringify(prefs)); } catch (error) {}
   applyMedStepPreferences();
+  window.MedStepAccountPreferences?.changed();
   if (!timerRunning && !isBreakMode) {
     seconds = prefs.focusMinutes * 60;
     if (typeof updateTimerDisplay === "function") updateTimerDisplay();
@@ -9486,6 +9501,7 @@ function setMedStepTheme(theme) {
   try {
     localStorage.setItem(STORAGE_KEYS.theme, isLight ? "light" : "dark");
   } catch (e) {}
+  window.MedStepAccountPreferences?.changed();
 }
 
 function toggleDarkMode() {
@@ -9505,6 +9521,7 @@ function setMedStepPalette(palette) {
   try {
     localStorage.setItem(STORAGE_KEYS.palette, selectedPalette);
   } catch (e) {}
+  window.MedStepAccountPreferences?.changed();
 }
 
 try {

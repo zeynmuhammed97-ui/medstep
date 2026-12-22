@@ -1,6 +1,7 @@
 import { getIdTokenResult } from "firebase/auth";
 
 const migrationKey = "medstep_device_study_migration";
+const migrationVersion = 2;
 const pauseKey = "medstep_device_study_paused_";
 const changeEvent = "medstep-device-sync-change";
 
@@ -25,6 +26,11 @@ export function connectDeviceSync(auth, staging) {
   const status = document.getElementById("studentDeviceSyncStatus");
   if (!panel || !toggle || !status || !document.documentElement.hasAttribute("data-account-study-home")) return;
 
+  const migrationNotice = document.getElementById("studentMigrationNotice");
+  function showStatus(message, visible = false) {
+    status.textContent = message;
+    if (migrationNotice) { migrationNotice.textContent = message; migrationNotice.hidden = !visible; }
+  }
   let user;
   let preference;
   let running;
@@ -54,33 +60,41 @@ export function connectDeviceSync(auth, staging) {
 
     async function synchronize() {
       signal.throwIfAborted();
-      const token = await getIdTokenResult(account);
+      let token = await getIdTokenResult(account);
+      if (token.claims.email_verified !== true) token = await getIdTokenResult(account, true);
       signal.throwIfAborted();
       if (token.claims.email_verified !== true || auth.currentUser?.uid !== account.uid) return;
 
       const saved = JSON.parse(localStorage.getItem(migrationKey) || "null");
       if (saved && saved.uid !== account.uid) {
-        status.textContent = "بيانات هذا الجهاز مرتبطة بحساب آخر.";
+        showStatus("بيانات هذا الجهاز مرتبطة بحساب آخر.", true);
         return;
       }
-      if (saved?.done) {
-        status.textContent = saved.message;
+      if (saved?.done && saved.version === migrationVersion) {
+        showStatus(saved.message);
         return;
       }
-      localStorage.setItem(migrationKey, JSON.stringify({ uid: account.uid }));
-      status.textContent = "جارٍ مزامنة بيانات هذا الجهاز…";
+      // Never replay old non-lecture records after a successful migration; some
+      // may have been deliberately deleted in the account since then.
+      const repairLecturesOnly = saved?.done === true || saved?.repairLecturesOnly === true;
+      localStorage.setItem(migrationKey, JSON.stringify({ uid: account.uid, repairLecturesOnly }));
+      showStatus("جارٍ مزامنة بيانات هذا الجهاز…", true);
       const { copyDeviceStudy } = await import("./copy-device-study.mjs");
-      const result = await copyDeviceStudy(auth, account, message => { status.textContent = message; }, signal, !staging);
+      const result = await copyDeviceStudy(auth, account, message => { showStatus(message, true); }, signal, !staging, { repairLecturesOnly });
       signal.throwIfAborted();
       if (result.failed.length) {
         const { name, reason } = result.failed[0];
         throw new Error("تعذّرت مزامنة «" + name + "». " + reason + " ستُعاد المحاولة تلقائيًا.");
       }
       const message = result.skipped || result.unavailable.length
-        ? "تم نقل البيانات المتاحة. سجلات تعذّر نقلها: " + (result.skipped + result.unavailable.length) + "."
+        ? "تم نقل البيانات المتاحة. سجلات تعذّر نقلها: " + (result.skipped + result.unavailable.length) + "." +
+          (result.unavailable.length ? " ملفات تحتاج النسخة الأصلية: " + result.unavailable.slice(0, 3).join("، ") : "")
         : "تم نقل بيانات الدراسة السابقة إلى حسابك.";
-      localStorage.setItem(migrationKey, JSON.stringify({ uid: account.uid, done: true, message }));
-      status.textContent = message;
+      // Missing source files or invalid records are recoverable from a later device
+      // session; never mark that transfer fully complete.
+      localStorage.setItem(migrationKey, JSON.stringify({ uid: account.uid, version: migrationVersion,
+        done: !result.unavailable.length && !result.skipped, repairLecturesOnly: true, message }));
+      showStatus(message, Boolean(result.unavailable.length || result.skipped));
     }
 
     const work = navigator.locks
@@ -88,7 +102,7 @@ export function connectDeviceSync(auth, staging) {
       : synchronize();
     void work.catch(error => {
       if (signal.aborted) return;
-      status.textContent = error.message || "تعذّرت المزامنة. ستُعاد المحاولة تلقائيًا.";
+      showStatus(error.message || "تعذّرت المزامنة. ستُعاد المحاولة تلقائيًا.", true);
       retry = setTimeout(start, delay);
       delay = Math.min(delay * 2, 60000);
     }).finally(() => {
@@ -122,7 +136,7 @@ export function connectDeviceSync(auth, staging) {
       preference?.abort();
       user = next?.emailVerified ? next : undefined;
       panel.hidden = !user;
-      status.textContent = "";
+      showStatus("");
       if (!user) return;
       delay = 5000;
       preference = new AbortController();
@@ -130,9 +144,9 @@ export function connectDeviceSync(auth, staging) {
         toggle.checked = !paused;
         if (paused) {
           stop();
-          status.textContent = "تنتظر ملفات المحاضرات الجديدة استئناف المزامنة. استأنفها لحفظ تغييرات الدراسة الأخرى.";
+          showStatus("تنتظر ملفات المحاضرات الجديدة استئناف المزامنة. استأنفها لحفظ تغييرات الدراسة الأخرى.", true);
         } else {
-          status.textContent = "تعمل المزامنة تلقائيًا عند الاتصال بالإنترنت.";
+          showStatus("تعمل المزامنة تلقائيًا عند الاتصال بالإنترنت.");
           start();
         }
       }, preference.signal);

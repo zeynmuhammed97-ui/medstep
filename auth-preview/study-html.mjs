@@ -135,15 +135,15 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
   const syncSettings = `<section id="studentDeviceSync" class="settings-section-card" aria-labelledby="studentDeviceSyncTitle" hidden>
     <div class="settings-control-row">
       <div><strong id="studentDeviceSyncTitle">مزامنة الحساب على هذا الجهاز</strong>
-      <small>احفظ ملفات المحاضرات والبطاقات والاختبارات والنتائج والخطط على حسابك تلقائيًا.</small></div>
+      <small>احفظ ملفات المحاضرات والبطاقات والاختبارات والنتائج والخطط والثيم على حسابك تلقائيًا.</small></div>
       <label class="settings-switch"><input id="studentDeviceSyncToggle" type="checkbox" aria-labelledby="studentDeviceSyncTitle" aria-describedby="studentDeviceSyncStatus" checked><span>تشغيل</span></label>
     </div>
-    <p id="studentDeviceSyncStatus" class="settings-help-text" role="status"></p>
+    <p id="studentDeviceSyncStatus" class="settings-help-text" role="status"></p><p id="studentAppearanceSyncStatus" class="settings-help-text" role="status"></p>
   </section>`;
   const homeBody = embedded ? withLibrary
     .replace('<section class="settings-section-card" aria-labelledby="settingsDataTitle">', syncSettings + '$&')
     .replace(/<script src="((?!https?:|pwa\.js)[^"]+)"><\/script>/g, '<script type="application/x-medstep-workspace" src="$1"></script>')
-    .replace('<div class="app-container">', '<div class="app-container"><p id="studentStudyStatus" role="status" hidden></p>')
+    .replace('<div class="app-container">', '<div class="app-container"><p id="studentStudyStatus" role="status" hidden></p><p id="studentMigrationNotice" role="status" hidden></p>')
     .replace('<div id="smartPlansList"', '<p id="studentPlanSyncStatus" role="status"></p><div id="smartPlansList"')
     .replace('<section id="statsSection" class="card-panel stats-section">', '<section id="statsSection" class="card-panel stats-section">' +
       '<section id="studentQuizResults" hidden aria-labelledby="studentQuizResultsTitle"><h2 id="studentQuizResultsTitle">نتائج اختباراتي</h2>' +
@@ -164,7 +164,7 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
 .app-container > .top-header .brand-block{flex-wrap:wrap;gap:5px}
 }
 </style></head>`)
-    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=20261221-login-speed1"></script>' : '') + '</head>');
+    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=20261222-account-sync"></script>' : '') + '</head>');
   const studentStudyHtml = withLibrary
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
     .replace('<div id="smartPlansList"', '<p id="studentPlanSyncStatus" role="status"></p><div id="smartPlansList"')

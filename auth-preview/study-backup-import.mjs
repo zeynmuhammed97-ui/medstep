@@ -7,7 +7,7 @@ const maxRecordBytes = 900 * 1024;
 const maxBatchBytes = 2 * 1024 * 1024;
 const maxBatchRecords = 20;
 
-function rowsFromBackup({ lectures, cards, lectureNotes, quizzes, results, smartPlans, legacyTasks, lectureSteps }) {
+function rowsFromBackup({ lectures, cards, lectureNotes, quizzes, results, smartPlans, legacyTasks, lectureSteps, lectureSummaries = {} }) {
   const plans = [...smartPlans];
   if (legacyTasks.length) plans.push({
     id: "legacy-study-tasks", title: "مهام الدراسة من النسخة القديمة", subject: "عام", tasks: legacyTasks,
@@ -19,6 +19,7 @@ function rowsFromBackup({ lectures, cards, lectureNotes, quizzes, results, smart
     ...quizzes.map(original => ({ dataset: "quizzes", original })),
     ...results.map(original => ({ dataset: "results", original })),
     ...plans.map(original => ({ dataset: "studyPlans", original })),
+    ...Object.entries(lectureSummaries).map(([lectureId, original]) => ({ dataset: "studyPlans", original, lectureId, summary: true })),
     ...Object.entries(lectureSteps).map(([lectureId, original]) => ({ dataset: "studyPlans", original, lectureId, progress: true })),
     ...Object.entries(lectureNotes).flatMap(([lectureId, lecture]) =>
       Array.isArray(lecture?.notes)
@@ -39,14 +40,14 @@ async function importCandidates(backup, db, uid) {
   let invalid = 0;
   let oversized = 0;
   let duplicates = 0;
-  for (const { dataset, original, lectureId, progress } of rowsFromBackup(backup)) {
+  for (const { dataset, original, lectureId, progress, summary } of rowsFromBackup(backup)) {
     const isLecture = dataset === "lectures";
     const isAssessment = dataset === "quizzes" || dataset === "results";
-    const isPlan = dataset === "studyPlans" && !progress;
+    const isPlan = dataset === "studyPlans" && !progress && !summary;
     const fields = dataset === "cards"
       ? { question: original?.question, answer: original?.answer }
       : dataset === "notes" ? { text: original?.note } : {};
-    if (!original || (progress && !isLectureId(lectureId)) ||
+    if (!original || ((progress || summary) && !isLectureId(lectureId)) || (summary && (typeof original.text !== "string" || !original.text.trim())) ||
         (isLecture && (!isLectureId(original.id) || typeof original.name !== "string" || !original.name.trim())) ||
         Object.values(fields).some(value => typeof value !== "string" || !value.trim())) {
       invalid++;
@@ -55,7 +56,7 @@ async function importCandidates(backup, db, uid) {
 
     const originalJson = JSON.stringify(original);
     const hasId = ["number", "string"].includes(typeof original.id) && String(original.id).length > 0;
-    const id = isLecture ? original.id : progress ? "progress-" + lectureId
+    const id = isLecture ? original.id : progress ? "progress-" + lectureId : summary ? "summary-" + lectureId
       : await backupId(dataset, lectureId, hasId ? ["id", String(original.id)] : ["content", originalJson]);
     const recordKey = dataset + "/" + id;
     if (items.has(recordKey)) {
@@ -78,6 +79,7 @@ async function importCandidates(backup, db, uid) {
     if (isLecture) content = { name: original.name.trim(), subject: typeof original.subject === "string" ? original.subject.trim() : "" };
     if (assessment) content = { assessment: assessment.serialized };
     if (plan) content = { kind: "plan", plan: JSON.stringify(plan), sourceLectures: JSON.stringify(sourceLectures) };
+    if (summary) content = { kind: "lectureSummary", lectureId, text: original.text, updatedAt: typeof original.updatedAt === "string" ? original.updatedAt : "" };
     if (steps) content = { kind: "lectureProgress", lectureId, steps };
     const payload = {
       ...content,
@@ -93,7 +95,7 @@ async function importCandidates(backup, db, uid) {
     }
 
     const ref = doc(db, "students", uid, dataset, id);
-    items.set(recordKey, { ref, dataset, progress, payload, bytes });
+    items.set(recordKey, { ref, dataset, progress: progress || summary, payload, bytes });
   }
   return { items: [...items.values()], invalid, oversized, duplicates };
 }

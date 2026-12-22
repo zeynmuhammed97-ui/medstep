@@ -8,11 +8,12 @@ import { connectAccountMenu } from "./account-menu.mjs";
 import { studentFile } from "./student-file-client.mjs";
 import { createStudentPdfQueue } from "./student-pdf-queue.mjs";
 import { isDeviceSyncPaused, watchDeviceSync } from "./device-sync.mjs";
+import { createPreferenceSync, preferenceRecordId, preferencePatch, normalizePreferences } from "./account-preferences.mjs";
 import { validLibraryPdf } from "./library-common.mjs";
 
 const pdfModule = "/study/pdf.mjs";
 const readyClass = "student-study-ready";
-const records = () => ({ cards: [], lectures: [], notes: Object.create(null), quizzes: [], results: [], plans: [], subjectCatalog: [], lectureSteps: Object.create(null) });
+const records = () => ({ cards: [], lectures: [], notes: Object.create(null), summaries: Object.create(null), quizzes: [], results: [], plans: [], subjectCatalog: [], lectureSteps: Object.create(null) });
 const model = { active: false, ...records() };
 const subjectCatalogId = "subject-catalog";
 const privatePdfEnabled = document.documentElement.hasAttribute("data-account-pdfs");
@@ -30,6 +31,7 @@ function sourceRecord(data) {
 function projectStudy(lectureRecords, cards, notes, quizzes, results, planRecords) {
   const lectures = new Map();
   const readerData = Object.create(null);
+  const summaries = Object.create(null);
   const lectureSteps = Object.create(null);
   const plans = [];
   let subjectCatalog = [];
@@ -79,6 +81,11 @@ function projectStudy(lectureRecords, cards, notes, quizzes, results, planRecord
       try { subjectCatalog = JSON.parse(data.entries); } catch { /* Ignore an invalid catalog. */ }
       continue;
     }
+    if (data.kind === "lectureSummary" && isLectureId(data.lectureId) &&
+        snapshot.id === "summary-" + data.lectureId) {
+      if (typeof data.text === "string" && data.text) summaries[data.lectureId] = { text: data.text, updatedAt: data.updatedAt };
+      continue;
+    }
     if (data.kind === "lectureProgress" && isLectureId(data.lectureId) && snapshot.id === "progress-" + data.lectureId) {
       lectureSteps[data.lectureId] = normalizeLectureSteps(data.steps);
       lecture(data.lectureId, data.sourceLectureName, data.sourceLectureSubject);
@@ -109,7 +116,7 @@ function projectStudy(lectureRecords, cards, notes, quizzes, results, planRecord
       }
     }
   }
-  return { cards: accountCards, notes: readerData, lectures: [...lectures.values()], quizzes, results, plans, lectureSteps, subjectCatalog, deleted };
+  return { cards: accountCards, notes: readerData, summaries, lectures: [...lectures.values()], quizzes, results, plans, lectureSteps, subjectCatalog, deleted };
 }
 
 function loadScript(url) {
@@ -173,6 +180,9 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
   };
 
   const fileSession = new AbortController();
+  let preferenceSync;
+  let retryCloud;
+  let pausedSync = false;
   let cloudSession;
   function requireCloudSession(signal) {
     requireSession();
@@ -190,6 +200,42 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
       requireCloudSession(signal);
       return result;
     });
+  }
+  const appearanceRef = doc(db, "students", user.uid, "studyPlans", preferenceRecordId);
+  if (embedded) {
+    const preferenceStatus = document.getElementById("studentAppearanceSyncStatus");
+    preferenceSync = createPreferenceSync({
+      uid: user.uid, storage: localStorage,
+      active: () => !stopped && auth.currentUser?.uid === user.uid,
+      apply(values) {
+        if (!appReady) return;
+        // Apply without firing the user-change hook.
+        window.MedStepAccountPreferences.applying = true;
+        try {
+          window.setMedStepTheme(values.theme);
+          window.setMedStepPalette(values.palette);
+          window.applyMedStepPreferences();
+        } finally { window.MedStepAccountPreferences.applying = false; }
+      },
+      subscribe(next, error) {
+        return onSnapshot(appearanceRef, { includeMetadataChanges: true }, snapshot => {
+          if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) next(snapshot.exists() ? snapshot.data().values : null);
+        }, error);
+      },
+      commit(patch, seed) {
+        return cloudTransaction(async transaction => {
+          const current = await transaction.get(appearanceRef);
+          const values = normalizePreferences({ ...(current.exists() ? current.data().values : seed), ...preferencePatch(patch) });
+          if (!current.exists() || Object.keys(patch).length) transaction.set(appearanceRef, { kind: "accountPreferences", values, updatedAt: serverTimestamp() });
+          return values;
+        });
+      },
+      report(message) { if (preferenceStatus) preferenceStatus.textContent = message; }
+    });
+    window.MedStepAccountPreferences = { applying: false, changed() {
+      if (appReady && !this.applying) preferenceSync.changed();
+    } };
+    window.addEventListener("online", () => { if (!pausedSync && cloudSession) preferenceSync.resume(); }, { signal: fileSession.signal });
   }
   if (privatePdfEnabled) {
     model.saveCard = async card => {
@@ -353,6 +399,23 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     };
   }
 
+  model.saveSummary = (lectureId, text) => {
+    requireSession();
+    if (!isLectureId(lectureId) || !model.lectures.some(item => item.id === lectureId) ||
+        typeof text !== "string" || new TextEncoder().encode(text).byteLength > 800 * 1024) {
+      throw new Error("تعذّر حفظ الملخص. تحقّق من حجم النص.");
+    }
+    const ref = doc(db, "students", user.uid, "studyPlans", "summary-" + lectureId);
+    const lectureRef = doc(db, "students", user.uid, "lectures", lectureId);
+    const updatedAt = new Date().toISOString();
+    return cloudTransaction(async transaction => {
+      const current = await transaction.get(lectureRef);
+      if (current.get("deleted") || current.get("deletingPdf")) throw new Error("المحاضرة غير متاحة.");
+      // Retain empty summaries as deletion markers to prevent legacy restoration.
+      transaction.set(ref, { kind: "lectureSummary", lectureId, text, updatedAt });
+      return updatedAt;
+    });
+  };
   model.changeSubject = action => {
     requireSession();
     const ref = doc(db, "students", user.uid, "studyPlans", subjectCatalogId);
@@ -460,6 +523,8 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     stopped = true;
     fileSession.abort();
     disconnectCloud();
+    clearTimeout(retryCloud);
+    preferenceSync?.disconnect();
     unsubscribeAuth();
     snapshots.clear();
     Object.assign(model, records(), { active: false });
@@ -485,8 +550,8 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     Object.assign(model, data, { active: true });
     announce();
     if (embedded) {
-      status.hidden = true;
-      status.textContent = "";
+      if (pausedSync) { status.hidden = false; status.textContent = "مزامنة الحساب متوقفة على هذا الجهاز. استأنفها من الإعدادات."; }
+      else if (snapshots.size === datasets.length) { status.hidden = true; status.textContent = ""; }
     } else if (first) {
       const requested = new URLSearchParams(location.search).get("view");
       const views = ["cards", "lectures", "quizzes", "stats", "planner"];
@@ -512,14 +577,20 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
 
   function updateSync(paused) {
     if (stopped) return;
+    pausedSync = paused;
+    clearTimeout(retryCloud);
     pdfQueue?.setPaused(paused);
     if (paused) {
       disconnectCloud();
+      preferenceSync?.disconnect();
+      publish();
       return;
     }
     if (cloudSession) return;
     cloudSession = new AbortController();
     const { signal } = cloudSession;
+    if (appReady) preferenceSync?.connect();
+    if (embedded && snapshots.size < datasets.length) { status.hidden = false; status.textContent = "جارٍ تحميل بيانات الحساب…"; }
     for (const dataset of datasets) {
       const path = collection(db, "students", user.uid, dataset);
       listeners.push(onSnapshot(path, { includeMetadataChanges: true }, snapshot => {
@@ -527,7 +598,13 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
         snapshots.set(dataset, snapshot.docs);
         publish();
       }, () => {
-        if (!signal.aborted) stop("تعذّر تحميل مكتبة الحساب. أعد فتحها من صفحة الحساب.");
+        if (signal.aborted) return;
+        if (!embedded) { stop("تعذّر تحميل مكتبة الحساب. أعد فتحها من صفحة الحساب."); return; }
+        disconnectCloud();
+        preferenceSync?.disconnect();
+        status.hidden = false;
+        status.textContent = "تعذّر الاتصال بمكتبة الحساب. ستُعاد المحاولة تلقائيًا؛ لم تُحذف بياناتك.";
+        retryCloud = setTimeout(() => { if (!stopped && !pausedSync) updateSync(false); }, 5000);
       }));
     }
   }
@@ -537,6 +614,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
 
   return () => {
     appReady = true;
+    if (!pausedSync) preferenceSync?.connect();
     publish();
     pdfQueue?.start();
   };
