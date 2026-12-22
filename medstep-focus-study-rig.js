@@ -4,8 +4,8 @@
 (() => {
   "use strict";
   const R=window.MedStepNawaJoints;if(!R)return;
-  const VERSION="20261223-joints-v8",folder="/assets/focus-scenes/";
-  const PREP_SECONDS=2.25,FPS=30,HEAD_COLS=13,HEAD_ROWS=10;
+  const VERSION="20261223-joints-v9",folder="/assets/focus-scenes/";
+  const PREP_SECONDS=2.25,FPS=30,HEAD_COLS=13,HEAD_ROWS=10,PAGE_COLS=6,PAGE_ROWS=4;
   const cache=new Map();
   const url=(kind,asset)=>folder+"joint-nawa-"+kind+"-"+asset+".webp?v="+VERSION;
   let root,sceneFrame,classicFrame,request=0,lastKey="",token=null,offset=0,pending=false;
@@ -27,7 +27,7 @@
       : Math.max(0,Number(state.remainingMs??Number(state.remaining)*1000)||0);
     return Math.min(total,Math.max(0,total-remaining))/1000;
   };
-  function ready(kind){return load(kind,"parts").ready&&load(kind,"head").ready;}
+  function ready(kind){const items=["parts","head","page"].map(a=>load(kind,a));return items.every(a=>a.ready);}
   function selection(state,motion,kind){
     if(!state||state.phase!=="focus"||!["running","paused"].includes(state.status)){
       token=null;offset=0;pending=false;return {stage:"idle",asset:"idle",t:0};
@@ -50,6 +50,11 @@
       el.style.backgroundImage='url("'+url(kind,"parts")+'")';
       el.style.backgroundSize=(R.parts.length*100)+"% 100%";
       el.style.backgroundPosition=(i/(R.parts.length-1)*100)+"% 0%";group.append(el);
+      if(i===0){
+        const page=document.createElement("div");page.className="nawa-part nawa-body-part";page.dataset.nawaPart="notebookPage";
+        page.style.backgroundImage='url("'+url(kind,"page")+'")';page.style.backgroundSize=(PAGE_COLS*100)+"% "+(PAGE_ROWS*100)+"%";
+        page.style.visibility="hidden";group.append(page);
+      }
     }
     const [, ,w,h]=s.crop,[x,y,hw,hh]=s.headBox;
     for(const name of ["head","eyes"]){
@@ -79,6 +84,11 @@
       el.style.transformOrigin=(ox/w*100)+"% "+(oy/h*100)+"%";
       el.style.transform="translate("+dx/w*100+"%,"+dy/h*100+"%) rotate("+bone.angle+"rad)";
     }
+    const page=group.querySelector('[data-nawa-part="notebookPage"]'),pageProgress=pose.pageProgress||0;
+    const pageIndex=Math.round(pageProgress*(PAGE_COLS*PAGE_ROWS-1));
+    page.style.visibility=pageProgress>0?"visible":"hidden";
+    page.style.backgroundPosition=((pageIndex%PAGE_COLS)/(PAGE_COLS-1)*100)+"% "+(Math.floor(pageIndex/PAGE_COLS)/(PAGE_ROWS-1)*100)+"%";
+    frame.dataset.nawaPage=String(pageProgress);
     const pitch=Math.max(0,Math.min(12,Math.round(pose.pitch/2.5))),yaw=Math.max(0,Math.min(4,Math.round((pose.yaw+4)/2)));
     for(const [i,name] of ["head","eyes"].entries()){
       const el=group.querySelector('[data-nawa-part="'+name+'"]');

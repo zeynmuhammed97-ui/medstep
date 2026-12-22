@@ -158,7 +158,7 @@ test("registered study gestures follow Start, pause, resume and background chang
         assert.ok(rest.equals(await rig.screenshot()),"character stays completely still before Start");
         // Preload the atlas, then prove each phase advances with the actual timer.
         await page.evaluate(async()=>{
-          for(const phase of ["parts","head"]){const img=new Image();img.src="/assets/focus-scenes/joint-nawa-mountains-"+phase+".webp?v=20261223-joints-v8";await img.decode();}
+          for(const phase of ["parts","head","page"]){const img=new Image();img.src="/assets/focus-scenes/joint-nawa-mountains-"+phase+".webp?v=20261223-joints-v9";await img.decode();}
         });
         await page.locator(".focus-primary-button").click();
         await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.rigStage==="preparing"&&document.querySelector(".focus-scene-rig .focus-rig-frame")?.dataset.rigAsset==="intro");
@@ -178,7 +178,8 @@ test("registered study gestures follow Start, pause, resume and background chang
         for(const name of ["study","forest","mountains","coast"]){
           await page.evaluate(name=>window.MedStepFocus.setBackground(name),name);
           await page.waitForFunction(name=>document.querySelector(".focus-scene-rig .focus-rig-frame")?.dataset.rigKind===name&&document.querySelector(".focus-scene-rig [data-nawa-part=hand]")?.style.backgroundImage.includes("joint-nawa-"+name+"-parts.webp"),name);
-          assert.equal(await rig.locator("[data-nawa-part]").count(),7,"all seven body/face layers are separate");
+          assert.equal(await rig.locator("[data-nawa-part]").count(),Nawa.parts.length+3,"all body, face and paper layers are separate");
+          assert.equal(await rig.locator('[data-nawa-part="stethoscope"]').evaluate(el=>el.style.transform),"","stethoscope never inherits writing-arm motion");
           assert.equal(await root.getAttribute("data-scene-layout"),"integrated");
           assert.equal(await page.locator(".focus-companion-scene").isVisible(),false);
           const imageSize=await page.evaluate(async name=>{const image=new Image();image.src="/assets/focus-scenes/"+(name==="study"?"wide-study-medical.webp":"wide-"+name+".webp");await image.decode();return [image.naturalWidth,image.naturalHeight];},name);
@@ -203,6 +204,12 @@ test("registered study gestures follow Start, pause, resume and background chang
             for(let i=0;i<3&&!changed;i++){await page.waitForTimeout(370);changed=!first.equals(await rig.screenshot());}
             assert.ok(changed,name+" shows actual movement on screen");
           }
+        }
+        if(viewport.width===1366){
+          await page.waitForFunction(()=>{const el=document.querySelector(".focus-scene-rig .focus-rig-frame");const p=Number(el?.dataset.nawaPage);return p>.18&&p<.70;},null,{timeout:16000});
+          assert.equal(await rig.locator('[data-nawa-part="notebookPage"]').evaluate(el=>el.style.visibility),"visible","page is projected during real timer time");
+          assert.equal(await rig.getAttribute("data-nawa-pen-contact"),"false","writing pen lifts during the page turn");
+          assert.equal(await rig.locator('[data-nawa-part="stethoscope"]').evaluate(el=>el.style.transform),"");
         }
         await page.locator(".focus-primary-button").click();
         assert.equal(await root.getAttribute("data-status"),"paused");
@@ -297,12 +304,21 @@ test("five bind poses have fixed bone lengths, independent wrist rotation and th
     assert.equal(Nawa.pose(name,2.8).contact,false,name+" pen lifts at the end of the row");
     assert.equal(Nawa.pose(name,.2).contact,true);
     assert.ok(Nawa.pose(name,1,"preparing").pitch>Nawa.pose(name,0,"idle").pitch);
+    const turn=Nawa.pose(name,Nawa.WRITE_SECONDS+Nawa.PAGE_SECONDS*.33);
+    assert.notDeepEqual(turn.bones.supportHand.translation,[0,0],"support hand reaches for page");
+    assert.notEqual(turn.bones.supportThumb.angle,turn.bones.supportFingers.angle,"thumb/fingers have independent joints");
     for(let t=0;t<Nawa.CYCLE;t+=.07){
       const p=Nawa.pose(name,t),{upperArm,forearm,hand,pencil}=p.bones;
       const elbow=Nawa.add(b.e,forearm.translation),wrist=Nawa.add(b.w,hand.translation);
       assert.ok(Math.abs(Nawa.len(Nawa.sub(elbow,b.s))-Nawa.len(Nawa.sub(b.e,b.s)))<.001,name+" fixed upper arm length");
       assert.ok(Math.abs(Nawa.len(Nawa.sub(wrist,elbow))-Nawa.len(Nawa.sub(b.w,b.e)))<.001,name+" fixed forearm length");
       assert.deepEqual(pencil,hand,name+" pen is linked rigidly to grip");
+      assert.ok(!("stethoscope" in p.bones),"accessory explicitly excluded from animated joints");
+      const se=Nawa.add(b.support.e,p.bones.supportForearm.translation),sw=Nawa.add(b.support.w,p.bones.supportHand.translation);
+      assert.ok(Math.abs(Nawa.len(Nawa.sub(se,b.support.s))-Nawa.len(Nawa.sub(b.support.e,b.support.s)))<.001);
+      assert.ok(Math.abs(Nawa.len(Nawa.sub(sw,se))-Nawa.len(Nawa.sub(b.support.w,b.support.e)))<.001);
+      if(t>Nawa.WRITE_SECONDS){assert.ok(p.pageProgress>0);assert.equal(p.contact,false);}
+      else assert.equal(p.pageProgress,0);
       assert.deepEqual(upperArm.translation,[0,0],name+" shoulder stays anchored to fixed torso");
     }
   }
@@ -322,14 +338,15 @@ test("individual part and face atlases use the exact bind-pose dimensions",{time
   for(const [name,s] of Object.entries(Nawa.scenes)){
     const r=await page.evaluate(async name=>{
       const load=async suffix=>{const img=new Image();img.src="/assets/focus-scenes/joint-nawa-"+name+"-"+suffix+".webp";await img.decode();return img;};
-      const p=await load("parts"),f=await load("head");
+      const p=await load("parts"),f=await load("head"),paper=await load("page");
       const c=document.createElement("canvas");c.width=p.naturalWidth;c.height=p.naturalHeight;const ctx=c.getContext("2d");ctx.drawImage(p,0,0);
-      const cellWidth=c.width/5;let counts=[];
-      for(let i=1;i<5;i++){const d=ctx.getImageData(i*cellWidth,0,cellWidth,c.height).data;let opaque=0,transparent=0;for(let k=3;k<d.length;k+=4){if(d[k]>220)opaque++;if(d[k]===0)transparent++;}counts.push({opaque,transparent});}
-      return {parts:[p.naturalWidth,p.naturalHeight],head:[f.naturalWidth,f.naturalHeight],counts};
+      const cellWidth=c.width/11;let counts=[];
+      for(let i=1;i<11;i++){const d=ctx.getImageData(i*cellWidth,0,cellWidth,c.height).data;let opaque=0,transparent=0;for(let k=3;k<d.length;k+=4){if(d[k]>220)opaque++;if(d[k]===0)transparent++;}counts.push({opaque,transparent});}
+      return {parts:[p.naturalWidth,p.naturalHeight],head:[f.naturalWidth,f.naturalHeight],page:[paper.naturalWidth,paper.naturalHeight],counts};
     },name);
-    assert.deepEqual(r.parts,[s.crop[2]*5,s.crop[3]]);
+    assert.deepEqual(r.parts,[s.crop[2]*Nawa.parts.length,s.crop[3]]);
     assert.deepEqual(r.head,[s.headBox[2]*13,s.headBox[3]*10]);
+    assert.deepEqual(r.page,[s.crop[2]*6,s.crop[3]*4]);
     assert.ok(r.counts.every(c=>c.opaque>10&&c.transparent>100),name+" each bone has its own nonempty transparent artwork");
   }
 });

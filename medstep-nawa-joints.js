@@ -11,7 +11,16 @@
     coast:{crop:[335,482,205,265],s:[64,135],e:[32,202],w:[55,211],tip:[90,225],pen:[57,182],head:[88,82,44,47],eyes:[[83,111,10,12],[113,109,9,12]],headBox:[34,24,108,116],sign:1,span:14,step:3},
     classic:{crop:[0,0,475,619],s:[305,174],e:[357,305],w:[339,325],tip:[275,344],pen:[333,268],head:[237,88,64,75],eyes:[[211,130,17,16],[267,130,15,16]],headBox:[164,1,148,177],sign:1,span:25,step:5.1},
   };
-  const parts=["base","upperArm","forearm","hand","pencil"];
+  // The non-writing arm has its own measured shoulder/elbow/wrist chain.
+  // The page hinge uses a photograph-space spine and outer-page corners.
+  Object.assign(scenes.study,{support:{s:[141,145],e:[173,195],w:[188,210],thumb:[188,215],fingers:[196,219]},page:[[135,226],[153,251],[204,223],[216,243]]});
+  Object.assign(scenes.forest,{support:{s:[143,145],e:[194,220],w:[181,241],thumb:[170,238],fingers:[183,252]},page:[[124,255],[135,277],[179,244],[185,256]]});
+  Object.assign(scenes.mountains,{support:{s:[120,137],e:[166,202],w:[151,217],thumb:[141,217],fingers:[154,231]},page:[[102,226],[110,246],[147,215],[154,231]]});
+  Object.assign(scenes.coast,{support:{s:[116,135],e:[162,198],w:[144,215],thumb:[134,215],fingers:[147,230]},page:[[100,226],[108,245],[145,216],[151,231]]});
+  Object.assign(scenes.classic,{support:{s:[169,174],e:[106,295],w:[126,326],thumb:[140,328],fingers:[157,339]},page:[[240,335],[240,362],[153,332],[149,362]]});
+  // The accessory is intentionally last: it is rendered as ONE fixed layer,
+  // never a child of either arm. The page is separate from the body atlas.
+  const parts=["base","upperArm","forearm","hand","pencil","supportUpperArm","supportForearm","supportHand","supportThumb","supportFingers","stethoscope"];
   const add=(a,b)=>[a[0]+b[0],a[1]+b[1]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],mul=(a,k)=>[a[0]*k,a[1]*k],len=a=>Math.hypot(a[0],a[1]);
   const angle=v=>Math.atan2(v[1],v[0]),rot=(a,t)=>[Math.cos(t)*a[0]-Math.sin(t)*a[1],Math.sin(t)*a[0]+Math.cos(t)*a[1]];
   const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
@@ -26,9 +35,15 @@
   }
   // Each writing stroke advances across a paper line; the pen lifts and
   // returns to the next row. Three rows, followed by a gentle reset.
-  const LINE_SECONDS=3.2,LINES=3,CYCLE=LINE_SECONDS*LINES;
+  const LINE_SECONDS=3.2,LINES=3,WRITE_SECONDS=LINE_SECONDS*LINES,PAGE_SECONDS=1.85,CYCLE=WRITE_SECONDS+PAGE_SECONDS;
   function writing(bind,t){
-    const elapsed=((t%CYCLE)+CYCLE)%CYCLE,line=Math.floor(elapsed/LINE_SECONDS),u=elapsed/LINE_SECONDS-line;
+    const elapsed=((t%CYCLE)+CYCLE)%CYCLE;
+    if(elapsed>=WRITE_SECONDS){
+      const p=(elapsed-WRITE_SECONDS)/PAGE_SECONDS,lift=Math.sin(p*Math.PI);
+      const handed=bind===scenes.classic?1:-1,begin=-bind.span*.4;
+      return {tip:add(bind.tip,[begin+handed*5*lift,-bind.step+.11*begin-5*lift]),line:LINES-1,contact:false,wristAngle:-.035*lift,pitch:25,yaw:0,pageProgress:p};
+    }
+    const line=Math.floor(elapsed/LINE_SECONDS),u=elapsed/LINE_SECONDS-line;
     const begin=-bind.span*.40,end=bind.span*.60,row=(line-1)*bind.step;
     let x,y,lift=0,contact=true;
     if(u<.78){
@@ -39,7 +54,7 @@
       const p=(u-.78)/.22;contact=false;lift=Math.sin(p*Math.PI)*3.6;
       x=mix(end,begin,smooth(p));y=mix(row,((line+1)%LINES-1)*bind.step,smooth(p))+.11*x-lift;
     }
-    return {tip:add(bind.tip,[x,y]),line,contact,wristAngle:.045*Math.sin(u*2*Math.PI)-(contact?0:.035*Math.sin((u-.78)/.22*Math.PI)),pitch:25+line*.8,yaw:mix(-4,4,clamp((x-begin)/bind.span))};
+    return {tip:add(bind.tip,[x,y]),line,contact,wristAngle:.045*Math.sin(u*2*Math.PI)-(contact?0:.035*Math.sin((u-.78)/.22*Math.PI)),pitch:25,yaw:0,pageProgress:0};
   }
   function pose(kind,seconds,stage="writing"){
     const bind=scenes[kind]||scenes.classic;
@@ -53,12 +68,31 @@
     const wristTarget=sub(action.tip,rot(sub(bind.tip,bind.w),action.wristAngle));
     const ik=solveArm(bind,wristTarget);
     const actualTip=add(ik.wrist,rot(sub(bind.tip,bind.w),action.wristAngle));
-    return {...action,tip:actualTip,bind,bones:{
+    // The support hand first lifts at the page edge, then releases as the
+    // page moves across the spine. Outside page turns it rests naturally.
+    const progress=action.pageProgress||0;
+    const reach=progress>0?Math.sin(Math.PI*clamp(progress/.60)):0;
+    const release=progress>0?Math.sin(Math.PI*progress):0;
+    const side=kind==="classic"?1:-1;
+    const target=add(bind.support.w,[side*3.0*reach,-3.5*reach]);
+    const supportIK=solveArm(bind.support,target);
+    const supportAngle=side*.045*reach;
+    const supportShift=sub(supportIK.wrist,bind.support.w);
+    const fingerBone=(point,angle)=>{
+      const joint=add(supportIK.wrist,rot(sub(point,bind.support.w),supportAngle));
+      return {origin:point,translation:sub(joint,point),angle:supportAngle+angle};
+    };
+    return {...action,pageProgress:progress,tip:actualTip,bind,bones:{
       upperArm:{origin:bind.s,translation:[0,0],angle:ik.upperAngle},
       forearm:{origin:bind.e,translation:sub(ik.elbow,bind.e),angle:ik.foreAngle},
       hand:{origin:bind.w,translation:sub(ik.wrist,bind.w),angle:action.wristAngle},
       pencil:{origin:bind.w,translation:sub(ik.wrist,bind.w),angle:action.wristAngle},
+      supportUpperArm:{origin:bind.support.s,translation:[0,0],angle:supportIK.upperAngle},
+      supportForearm:{origin:bind.support.e,translation:sub(supportIK.elbow,bind.support.e),angle:supportIK.foreAngle},
+      supportHand:{origin:bind.support.w,translation:supportShift,angle:supportAngle},
+      supportThumb:fingerBone(bind.support.thumb,side*.045*release),
+      supportFingers:fingerBone(bind.support.fingers,-side*.045*release),
     }};
   }
-  return {scenes,parts,pose,solveArm,LINE_SECONDS,LINES,CYCLE,rot,add,sub,len};
+  return {scenes,parts,pose,solveArm,LINE_SECONDS,LINES,WRITE_SECONDS,PAGE_SECONDS,CYCLE,rot,add,sub,len};
 });

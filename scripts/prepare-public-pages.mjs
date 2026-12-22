@@ -72,7 +72,7 @@ const publicFiles = [
   "assets/focus-scenes/context-coast-motion.webp",
   "assets/focus-scenes/wide-study.webp",
   "assets/focus-scenes/wide-study-medical.webp",
-  ...["study","forest","mountains","coast","classic"].flatMap(scene=>["parts","head"].map(part=>"assets/focus-scenes/joint-nawa-"+scene+"-"+part+".webp")),
+  ...["study","forest","mountains","coast","classic"].flatMap(scene=>["parts","head","page"].map(part=>"assets/focus-scenes/joint-nawa-"+scene+"-"+part+".webp")),
   "assets/focus-scenes/wide-study-thumb.webp",
   "assets/focus-scenes/wide-study-frames.webp",
   "assets/focus-scenes/wide-forest.webp",
