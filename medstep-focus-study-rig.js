@@ -1,125 +1,110 @@
-/* Each scenic setting uses its own integrated photographic pose and local
-   face/wrist/pen animation. Classic backgrounds use the four study key poses.
-   Furniture and backdrop remain static; frames follow actual timer time. */
+/* MedStep focus companion: live, independently transformed photographic
+   skeletal layers. Neck/head/eyes, upper arm, elbow/forearm, wrist/hand and
+   pencil are distinct parts. Timer time drives the reusable pose solver. */
 (() => {
   "use strict";
-  const FPS=12, OPEN_FRAMES=36, WRITE_FRAMES=36, COLS=6, ROWS=6;
-  const folder="/assets/focus-scenes/";
+  const R=window.MedStepNawaJoints;if(!R)return;
+  const VERSION="20261223-joints-v8",folder="/assets/focus-scenes/";
+  const PREP_SECONDS=2.25,FPS=30,HEAD_COLS=13,HEAD_ROWS=10;
   const cache=new Map();
-  const VERSION="20261223-integrated-v7";
-  const url=(kind,phase)=>folder+(kind==="classic"?"photo-nawa-":"scene-nawa-"+kind+"-")+phase+".webp?v="+VERSION;
-  function load(kind,phase){
-    const src=url(kind,phase);
-    let entry=cache.get(src);
-    if(!entry){
-      entry={ready:false,failed:false,img:new Image()};
-      cache.set(src,entry);
-      entry.img.onload=()=>{entry.ready=true;reconcile();};
-      entry.img.onerror=()=>{entry.failed=true;reconcile();};
-      if("fetchPriority" in entry.img)entry.img.fetchPriority=phase==="intro"||phase==="idle"?"high":"auto";
-      entry.img.src=src;
+  const url=(kind,asset)=>folder+"joint-nawa-"+kind+"-"+asset+".webp?v="+VERSION;
+  let root,sceneFrame,classicFrame,request=0,lastKey="",token=null,offset=0,pending=false;
+  function load(kind,asset){
+    const src=url(kind,asset);let item=cache.get(src);
+    if(!item){
+      item={ready:false,failed:false,img:new Image()};cache.set(src,item);
+      item.img.onload=()=>{item.ready=true;reconcile()};
+      item.img.onerror=()=>{item.failed=true;reconcile()};
+      item.img.src=src;
     }
-    return entry;
+    return item;
   }
-  let root,sceneFrame,classicFrame,request=0,lastKey="";
-  let sessionToken=null,introPending=false,introOffset=0;
   const elapsed=state=>{
     if(!state||state.phase!=="focus"||!["running","paused"].includes(state.status))return 0;
     const total=Math.max(0,Number(state.planned)||0)*1000;
     const remaining=state.status==="running"
       ? Math.max(0,(Number(state.deadlineAt)||Number(state.resumedAt)+Number(state.remaining)*1000)-Date.now())
       : Math.max(0,Number(state.remainingMs??Number(state.remaining)*1000)||0);
-    return Math.min(total,Math.max(0,total-remaining));
+    return Math.min(total,Math.max(0,total-remaining))/1000;
   };
-  function pose(state,motion,kind){
-    if(!state||state.phase!=="focus"||!["running","paused"].includes(state.status)){sessionToken=null;introPending=false;introOffset=0;return {stage:"idle",asset:"idle",frame:0};}
-    const ms=elapsed(state),token=state.startedAt??state.deadlineAt;
-    if(token!==sessionToken){
-      sessionToken=token;introOffset=0;
-      // On slow connections, do not silently skip the opening gesture if
-      // Start was pressed before the first atlas was decoded. The timer itself
-      // remains accurate; only the independent visual sequence waits.
-      introPending=motion&&state.status==="running"&&ms<900&&!load(kind,"intro").ready;
+  function ready(kind){return load(kind,"parts").ready&&load(kind,"head").ready;}
+  function selection(state,motion,kind){
+    if(!state||state.phase!=="focus"||!["running","paused"].includes(state.status)){
+      token=null;offset=0;pending=false;return {stage:"idle",asset:"idle",t:0};
     }
-    if(!motion){introPending=false;return {stage:"still",asset:"still",frame:0};}
-    if(introPending){
-      const intro=load(kind,"intro");
-      if(intro.failed)introPending=false;
-      else if(!intro.ready||state.status==="paused")return {stage:"preparing",asset:"idle",frame:0};
-      else {introPending=false;introOffset=ms;}
+    const t=elapsed(state),id=state.startedAt??state.deadlineAt;
+    if(id!==token){token=id;offset=0;pending=motion&&t<.9&&!ready(kind);}
+    if(!motion){pending=false;return {stage:"still",asset:"still",t:0};}
+    if(pending){
+      if(!ready(kind)||state.status==="paused")return {stage:"idle",asset:"idle",t:0};
+      pending=false;offset=t;
     }
-    const ticks=Math.floor(Math.max(0,ms-introOffset)*FPS/1000);
-    if(ticks<OPEN_FRAMES)return {stage:ticks<16?"opening":"grabbing",asset:"intro",frame:ticks};
-    return {stage:"writing",asset:"loop",frame:(ticks-OPEN_FRAMES)%WRITE_FRAMES};
+    const sec=Math.floor(Math.max(0,t-offset)*FPS)/FPS;
+    return sec<PREP_SECONDS?{stage:"preparing",asset:"intro",t:sec}:{stage:"writing",asset:"loop",t:sec-PREP_SECONDS};
   }
-  function show(kind,frame,selection){
-    const p=selection;
-    // The separate static pose is small and loads first. Keep it visible while
-    // the requested atlas is decoded; never show a stretched or empty frame.
-    const integrated=kind!=="classic";
-    if(frame.dataset.rigKind!==kind){
-      frame.dataset.rigKind=kind;frame.style.backgroundImage="none";
-      const previous=frame.querySelector(".focus-rig-upper");if(previous)previous.hidden=true;
-      lastKey="";
+  function build(frame,kind){
+    const s=R.scenes[kind],old=frame.querySelector(".nawa-joint-group");if(old)old.remove();
+    const group=document.createElement("div");group.className="nawa-joint-group";
+    for(const [i,name] of R.parts.entries()){
+      const el=document.createElement("div");el.className="nawa-part nawa-body-part";el.dataset.nawaPart=name;
+      el.style.backgroundImage='url("'+url(kind,"parts")+'")';
+      el.style.backgroundSize=(R.parts.length*100)+"% 100%";
+      el.style.backgroundPosition=(i/(R.parts.length-1)*100)+"% 0%";group.append(el);
     }
-    const idle=load(kind,"idle");
-    const requested=load(kind,p.asset),base=integrated?null:load(kind,"base");
-    if(!idle.ready&&!requested.ready)return;
+    const [, ,w,h]=s.crop,[x,y,hw,hh]=s.headBox;
+    for(const name of ["head","eyes"]){
+      const el=document.createElement("div");el.className="nawa-part nawa-face-part";el.dataset.nawaPart=name;
+      el.style.left=x/w*100+"%";el.style.top=y/h*100+"%";el.style.width=hw/w*100+"%";el.style.height=hh/h*100+"%";
+      el.style.backgroundImage='url("'+url(kind,"head")+'")';
+      el.style.backgroundSize=(HEAD_COLS*100)+"% "+(HEAD_ROWS*100)+"%";group.append(el);
+    }
+    frame.append(group);frame.dataset.rigKind=kind;frame.style.backgroundImage="none";
+    return group;
+  }
+  function render(frame,kind,p){
+    // Preserve the complete old scene or classic static artwork until both
+    // new atlases are decoded. Never put the previous scene's limbs on a new one.
+    let group=frame.querySelector(".nawa-joint-group");
+    if(frame.dataset.rigKind!==kind&&group){group.remove();group=null;}
+    if(!ready(kind)){
+      frame.style.backgroundImage=kind==="classic"?'url("/assets/focus-scenes/photo-nawa-idle.webp")':"none";
+      root.dataset.rigReady="false";return;
+    }
+    if(!group||frame.dataset.rigKind!==kind){group=build(frame,kind);lastKey="";}
     root.dataset.rigReady="true";
-    const moving=p.asset==="intro"||p.asset==="loop";
-    const available=requested.ready&&(!moving||integrated||base.ready);
-    const asset=available?p.asset:"idle",index=available?p.frame:0;
-    const tiled=asset==="intro"||asset==="loop";
-    const key=kind+":"+asset+":"+index+":"+p.stage+":"+Number(frame===sceneFrame);
-    if(key===lastKey)return;
-    lastKey=key;
-    // The bottom of the chair and desk is a fixed layer. Only the upper
-    // registered sprite changes, so furniture never jitters between frames.
-    let upper=frame.querySelector(".focus-rig-upper");
-    if(!upper){upper=document.createElement("div");upper.className="focus-rig-upper";frame.append(upper);}
-    frame.style.backgroundImage=tiled&&integrated?"none":'url("'+url(kind,tiled?"base":asset)+'")';
-    frame.style.backgroundSize="100% 100%";
-    frame.style.backgroundPosition="0% 0%";
-    upper.hidden=!tiled;
-    if(tiled){
-      upper.style.backgroundImage='url("'+url(kind,asset)+'")';
-      upper.style.backgroundSize=(COLS*100)+"% "+(ROWS*100)+"%";
-      upper.style.backgroundPosition=(index%COLS/(COLS-1)*100)+"% "+(Math.floor(index/COLS)/(ROWS-1)*100)+"%";
+    const key=kind+":"+p.stage+":"+p.t;if(key===lastKey)return;lastKey=key;
+    const pose=R.pose(kind,p.t,p.stage),[, ,w,h]=pose.bind.crop;
+    for(const [name,bone] of Object.entries(pose.bones)){
+      const el=group.querySelector('[data-nawa-part="'+name+'"]'),[ox,oy]=bone.origin,[dx,dy]=bone.translation;
+      el.style.transformOrigin=(ox/w*100)+"% "+(oy/h*100)+"%";
+      el.style.transform="translate("+dx/w*100+"%,"+dy/h*100+"%) rotate("+bone.angle+"rad)";
     }
-    frame.dataset.rigAsset=asset;
-    frame.dataset.rigFrame=String(index);
+    const pitch=Math.max(0,Math.min(12,Math.round(pose.pitch/2.5))),yaw=Math.max(0,Math.min(4,Math.round((pose.yaw+4)/2)));
+    for(const [i,name] of ["head","eyes"].entries()){
+      const el=group.querySelector('[data-nawa-part="'+name+'"]');
+      el.style.backgroundPosition=(pitch/(HEAD_COLS-1)*100)+"% "+((yaw+i*5)/(HEAD_ROWS-1)*100)+"%";
+    }
+    frame.dataset.rigAsset=p.asset;frame.dataset.rigFrame=String(Math.floor(p.t*FPS));
+    frame.dataset.nawaLine=String(pose.line);frame.dataset.nawaPenContact=String(pose.contact);
     root.dataset.rigStage=p.stage;
   }
   function visible(){return root&&root.classList.contains("active")&&!document.hidden;}
   function tick(){
-    request=0;
-    if(!visible())return;
-    const state=window.MedStepFocus?.getState();
-    const motion=root.dataset.motion==="true",kind=root.dataset.sceneLayout==="integrated"?root.dataset.background:"classic";
-    const frame=root.dataset.sceneLayout==="integrated"?sceneFrame:classicFrame;
-    // Decode both sequences while idle, so Start can immediately open the book.
-    load(kind,"idle");load(kind,"still");if(kind==="classic")load(kind,"base");
-    if(motion){load(kind,"intro");load(kind,"loop");}
-    show(kind,frame,pose(state,motion,kind));
-    if(motion&&state?.phase==="focus"&&state.status==="running"&&root.dataset.optionsOpen!=="true")
-      request=window.requestAnimationFrame(tick);
+    request=0;if(!visible())return;
+    const state=window.MedStepFocus?.getState(),motion=root.dataset.motion==="true";
+    const kind=root.dataset.sceneLayout==="integrated"?root.dataset.background:"classic",frame=kind==="classic"?classicFrame:sceneFrame;
+    ready(kind);render(frame,kind,selection(state,motion,kind));
+    if(motion&&state?.phase==="focus"&&state.status==="running"&&root.dataset.optionsOpen!=="true")request=requestAnimationFrame(tick);
   }
   function reconcile(){
-    if(!root)return;
-    if(request)window.cancelAnimationFrame(request);
-    request=0;
-    if(!visible()||root.dataset.optionsOpen==="true")return;
-    tick();
+    if(!root)return;if(request)cancelAnimationFrame(request);request=0;
+    if(!visible()||root.dataset.optionsOpen==="true")return;tick();
   }
   function init(){
-    root=document.getElementById("focusView");
-    sceneFrame=document.querySelector("#focusView .focus-scene-rig .focus-rig-frame");
-    classicFrame=document.querySelector("#focusView .focus-classic-rig");
+    root=document.getElementById("focusView");sceneFrame=root?.querySelector(".focus-scene-rig .focus-rig-frame");classicFrame=root?.querySelector(".focus-classic-rig");
     if(!root||!sceneFrame||!classicFrame)return;
-    const observer=new MutationObserver(reconcile);
-    observer.observe(root,{attributes:true,attributeFilter:["class","data-background","data-scene-layout","data-motion","data-status","data-phase","data-options-open"]});
-    document.addEventListener("visibilitychange",reconcile);
-    reconcile();
+    new MutationObserver(reconcile).observe(root,{attributes:true,attributeFilter:["class","data-background","data-scene-layout","data-motion","data-status","data-phase","data-options-open"]});
+    document.addEventListener("visibilitychange",reconcile);reconcile();
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
