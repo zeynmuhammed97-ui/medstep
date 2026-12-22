@@ -12486,7 +12486,7 @@ details:not(.student-library-menu)[open] > summary:not(:has(.medstep-chevron))::
 }
 #focusView .focus-page-heading button{width:42px;height:42px;min-width:42px;display:grid;place-items:center;border-radius:12px}
 #focusView .focus-workspace{
-  max-width:1060px;margin:0 auto;
+  width:min(100%,940px);max-width:1060px;margin:0 auto;
   display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px, .85fr);gap:clamp(14px,2.5vw,28px);align-items:start
 }
 #focusView .focus-timer-layout{
@@ -12594,8 +12594,9 @@ details:not(.student-library-menu)[open] > summary:not(:has(.medstep-chevron))::
   background-position:center;background-size:cover;background-repeat:no-repeat;
 }
 body.focus-immersive{overflow:hidden}
+body.focus-immersive :is(.top-header,#mainNavigation){display:none!important}
 body.focus-immersive :is(.focus-widget,.focus-mini-panel,#medstepGuideToggle){visibility:hidden}
-#focusView.focus-expanded .focus-page-heading{max-width:1060px;margin-inline:auto}
+#focusView.focus-expanded .focus-page-heading{width:100%;max-width:1060px;margin-inline:auto}
 #focusView.focus-expanded .focus-workspace{margin-block:clamp(0px,3vh,30px);align-items:center}
 #focusView.focus-expanded .focus-clock-frame{width:min(100%,clamp(240px,37vh,355px))}
 @media(max-width:740px){
