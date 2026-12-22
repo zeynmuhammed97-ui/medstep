@@ -12965,7 +12965,7 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 #focusView[data-background="study"]{
   --rig-plate:url("/assets/focus-scenes/rig-study-plate.webp");
   --rig-left:17.0573%;--rig-top:51.1574%;--rig-width:19.5313%;
-  --scene-focal:.315;--plant-left:40.5%;--plant-bottom:26.4%;
+  --scene-focal:.305;--plant-left:40.5%;--plant-bottom:26.4%;
 }
 #focusView[data-background="forest"]{
   --rig-plate:url("/assets/focus-scenes/rig-forest-plate.webp");
