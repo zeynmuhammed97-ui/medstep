@@ -8,6 +8,7 @@ import { chromium } from "playwright";
 
 const rootDir=fileURLToPath(new URL("../",import.meta.url));
 const origin="https://medstep-focus.test";
+const browserOptions=existsSync("/usr/bin/google-chrome")?{channel:"chrome"}:existsSync("/usr/bin/chromium")?{executablePath:"/usr/bin/chromium"}:{};
 const html=(await readFile(join(rootDir,"index.html"),"utf8"))
   .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"")
   .replace('class="app-view active home-minimal"','class="app-view home-minimal"')
@@ -18,7 +19,7 @@ const ext=path=>path.slice(path.lastIndexOf("."));
 
 function overlap(a,b){return Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;}
 test("focus immersive layout has accessible controls, large Nawa and plant space at desktop, tablet and phone widths", {timeout:120_000}, async t=>{
-  const browser=await chromium.launch(existsSync("/usr/bin/google-chrome")?{channel:"chrome"}:{});
+  const browser=await chromium.launch(browserOptions);
   t.after(()=>browser.close());
   for(const viewport of [{width:1366,height:768},{width:1024,height:600},{width:740,height:390},{width:393,height:808},{width:320,height:568}]){
     await t.test(viewport.width+"×"+viewport.height,async()=>{
@@ -40,6 +41,7 @@ test("focus immersive layout has accessible controls, large Nawa and plant space
             document.getElementById(name+"View")?.classList.add("active");
           };
           window.prepareMedStepChoiceList=()=>{};
+          localStorage.setItem("medstep_focus_background","plain");
           localStorage.setItem("medstep_focus_engine_v1",JSON.stringify({phase:"focus",status:"awaiting",remaining:0,remainingMs:0,planned:1500,startedAt:Date.now()-1500000,resumedAt:null,elapsedBeforePause:1500,cycle:1}));
         });
         await page.goto(origin+"/");
@@ -155,6 +157,7 @@ test("Nawa has real animated frames, switches to writing, and freezes when the s
           };
           // Begin directly in the reading part of an active focus session.
           const now=Date.now();
+          localStorage.setItem("medstep_focus_background","plain");
           localStorage.setItem("medstep_focus_engine_v1",JSON.stringify({
             phase:"focus",status:"running",planned:300,remaining:284,remainingMs:284000,
             startedAt:now-16000,resumedAt:now,deadlineAt:now+284000,elapsedBeforePause:16000,cycle:1
@@ -190,6 +193,67 @@ test("Nawa has real animated frames, switches to writing, and freezes when the s
         await page.emulateMedia({reducedMotion:"reduce"});
         await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.motion==="false");
         assert.equal(await root.getAttribute("data-companion-animated"),null,"system reduced-motion stops the renderer");
+      }finally{await page.close();}
+    });
+  }
+});
+
+test("integrated scenes visibly animate without a canvas and keep the study controls accessible", {timeout:120_000}, async t=>{
+  const browser=await chromium.launch(browserOptions);
+  t.after(()=>browser.close());
+  for(const viewport of [{width:1366,height:768},{width:393,height:808},{width:320,height:568},{width:740,height:390}]){
+    await t.test(viewport.width+"×"+viewport.height,async()=>{
+      const page=await browser.newPage({viewport,reducedMotion:"no-preference"});
+      try{
+        await page.route("**/*",async route=>{
+          const url=new URL(route.request().url());
+          if(url.origin!==origin)return route.abort();
+          if(url.pathname==="/")return route.fulfill({contentType:"text/html; charset=utf-8",body:html});
+          const path=resolve(rootDir,"."+decodeURIComponent(url.pathname));
+          if(!path.startsWith(resolve(rootDir)+"/")||!mime[ext(path)])return route.abort();
+          try{return route.fulfill({contentType:mime[ext(path)],body:await readFile(path)});}catch{return route.abort();}
+        });
+        await page.addInitScript(()=>{
+          window.prepareMedStepChoiceList=()=>{};
+          HTMLCanvasElement.prototype.getContext=()=>null;
+        });
+        await page.goto(origin+"/");
+        await page.waitForFunction(()=>!!window.MedStepFocus);
+        const root=page.locator("#focusView"),patch=page.locator(".focus-scene-motion");
+        await page.locator(".focus-primary-button").click();
+        for(const name of ["study","forest","mountains","coast"]){
+          await page.evaluate(name=>window.MedStepFocus.setBackground(name),name);
+          assert.equal(await root.getAttribute("data-scene-layout"),"integrated");
+          assert.equal(await page.locator(".focus-companion-scene").isVisible(),false);
+          assert.match(await patch.evaluate(el=>getComputedStyle(el).backgroundImage),new RegExp("context-"+name+"-motion.webp"));
+          await page.evaluate(async name=>{
+            for(const suffix of ["","-motion"]){const image=new Image();image.src="/assets/focus-scenes/context-"+name+suffix+".webp";await image.decode();}
+          },name);
+          const geometry=await page.evaluate(()=>{
+            const b=s=>{const q=document.querySelector(s).getBoundingClientRect();return {x:q.x,y:q.y,right:q.right,bottom:q.bottom,width:q.width,height:q.height}};
+            const r=document.getElementById("focusView");
+            return {stage:b(".focus-scene-composition"),art:b(".focus-scene-artwork"),patch:b(".focus-scene-motion"),clock:b(".focus-timer-layout"),controls:b(".focus-main-controls"),scroll:r.scrollWidth,client:r.clientWidth};
+          });
+          assert.ok(geometry.stage.x<=1&&geometry.stage.right>=viewport.width-1&&geometry.stage.y<=1&&geometry.stage.bottom>=viewport.height-1,"scene covers viewport");
+          assert.ok(geometry.controls.bottom<=viewport.height+1&&geometry.controls.y>=0,"controls remain visible");
+          assert.ok(geometry.scroll<=geometry.client+2,"no horizontal overflow");
+          if(viewport.width===1366){
+            const first=await patch.screenshot();
+            let changed=false;
+            for(let i=0;i<3&&!changed;i++){await page.waitForTimeout(370);changed=!first.equals(await patch.screenshot());}
+            assert.ok(changed,name+" native animated WebP actually changes the rendered pixels");
+          }
+        }
+        await page.locator(".focus-primary-button").click();
+        assert.equal(await patch.evaluate(el=>getComputedStyle(el).backgroundImage),"none");
+        await page.locator(".focus-primary-button").click();
+        assert.match(await patch.evaluate(el=>getComputedStyle(el).backgroundImage),/context-coast-motion/);
+        await page.locator("#focusOptionsButton").click();
+        assert.equal(await patch.evaluate(el=>getComputedStyle(el).backgroundImage),"none");
+        await page.locator("#focusOptionsButton").click();
+        await page.emulateMedia({reducedMotion:"reduce"});
+        await page.waitForFunction(()=>document.querySelector("#focusView").dataset.motion==="false");
+        assert.equal(await patch.evaluate(el=>getComputedStyle(el).backgroundImage),"none");
       }finally{await page.close();}
     });
   }

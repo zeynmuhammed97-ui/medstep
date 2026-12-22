@@ -242,7 +242,7 @@
     let previousTime = null, simulated = 0, blend = 0, previousDraw = -Infinity;
     const visible = () => root.classList.contains("active") &&
       root.dataset.optionsOpen !== "true" && !document.hidden;
-    const canAnimate = () => visible() && root.dataset.phase === "focus" &&
+    const canAnimate = () => visible() && root.dataset.sceneLayout !== "integrated" && root.dataset.phase === "focus" &&
       root.dataset.motion === "true" && !preference.matches &&
       ["reading", "writing"].includes(root.dataset.pose);
     const running = () => canAnimate() && root.dataset.status === "running";
@@ -340,7 +340,7 @@
     });
     new MutationObserver(reconcile).observe(root, {
       attributes: true,
-      attributeFilter: ["class", "data-status", "data-phase", "data-pose", "data-motion", "data-options-open"]
+      attributeFilter: ["class", "data-status", "data-phase", "data-pose", "data-motion", "data-options-open", "data-scene-layout"]
     });
     document.addEventListener("visibilitychange", reconcile);
     preference.addEventListener?.("change", reconcile);

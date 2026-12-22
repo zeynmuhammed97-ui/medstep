@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="assets/medstep-app-192.png?v=20261215-ring" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261222-nuwa-motion" />
+  <link rel="stylesheet" href="style.css?v=20261222-context-motion" />
   <link rel="stylesheet" href="/medstep-nuwa-map.css?v=20261215-maps" />
   <style>
     #medstepAIDialog #medstepAIPreparationProgress {
@@ -614,7 +614,8 @@
       <div id="manualQuizRunner" class="manual-quiz-runner" hidden></div>
     </section></div>
 
-        <section id="focusView" data-background="mountains" class="app-view medstep-focus-view" aria-labelledby="focusPageTitle">
+        <section id="focusView" data-background="mountains" data-scene-layout="integrated" class="app-view medstep-focus-view" aria-labelledby="focusPageTitle">
+          <div class="focus-scene-artwork" aria-hidden="true"><div class="focus-scene-composition"><div class="focus-scene-motion"></div><div id="focusScenePlant" class="focus-scene-plant"></div></div></div>
           <header class="focus-page-heading">
           <div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H4V10Z"/><path d="M9 20v-6h6v6"/></svg><span>الرئيسية</span></button></div>
             <h2 id="focusPageTitle">جلسة التركيز</h2>
@@ -659,10 +660,10 @@
           </details>
           </aside></div>
           <div id="focusCompletionSummary" class="focus-completion-summary" hidden aria-live="polite"></div>
-          <dialog id="focusBackgroundDialog" class="focus-background-dialog" aria-labelledby="focusBackgroundTitle"><header><h3 id="focusBackgroundTitle">اختر خلفية التركيز</h3><button type="button" class="medstep-close" data-focus-action="close-background" aria-label="إغلاق"></button></header><div class="focus-background-grid"><button type="button" class="focus-background-option" data-focus-background="mountains" aria-pressed="true"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/focus-scenes/mountains-thumb.webp"><span>الجبال والبحيرة</span></button>
-<button type="button" class="focus-background-option" data-focus-background="forest" aria-pressed="false"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/focus-scenes/forest-thumb.webp"><span>الغابة الضبابية</span></button>
-<button type="button" class="focus-background-option" data-focus-background="study" aria-pressed="false"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/focus-scenes/study-thumb.webp"><span>غرفة الدراسة والمطر</span></button>
-<button type="button" class="focus-background-option" data-focus-background="coast" aria-pressed="false"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/focus-scenes/coast-thumb.webp"><span>البحر عند الغروب</span></button>
+          <dialog id="focusBackgroundDialog" class="focus-background-dialog" aria-labelledby="focusBackgroundTitle"><header><h3 id="focusBackgroundTitle">اختر خلفية التركيز</h3><button type="button" class="medstep-close" data-focus-action="close-background" aria-label="إغلاق"></button></header><div class="focus-background-grid"><button type="button" class="focus-background-option" data-focus-background="mountains" aria-pressed="true"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/focus-scenes/context-mountains-thumb.webp"><span>الجبال والبحيرة</span></button>
+<button type="button" class="focus-background-option" data-focus-background="forest" aria-pressed="false"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/focus-scenes/context-forest-thumb.webp"><span>الغابة الضبابية</span></button>
+<button type="button" class="focus-background-option" data-focus-background="study" aria-pressed="false"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/focus-scenes/context-study-thumb.webp"><span>غرفة الدراسة والمطر</span></button>
+<button type="button" class="focus-background-option" data-focus-background="coast" aria-pressed="false"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/focus-scenes/context-coast-thumb.webp"><span>البحر عند الغروب</span></button>
 <button type="button" class="focus-background-option" data-focus-background="legacy" aria-pressed="false"><img width="320" height="180" alt="" decoding="async" loading="lazy" data-focus-thumb="/assets/1025061565212290333.jpeg"><span>الخلفية السابقة</span></button>
 <button type="button" class="focus-background-option" data-focus-background="plain" aria-pressed="false"><span class="focus-background-solid" aria-hidden="true"></span><span>لون هادئ</span></button></div></dialog>
         </section>
@@ -1011,8 +1012,8 @@
   <script src="medstep-ai-layout-engine.js?v=20261216-caption-positions"></script>
   <script src="smart-planner.js?v=20261215-study-access"></script>
   <script src="smart-planner-workflow.js?v=20261215-study-access"></script>
-  <script src="medstep-focus-engine.js?v=20261222-nuwa-motion"></script>
-  <script src="medstep-focus-companion-motion.js?v=20261222-nuwa-motion"></script>
+  <script src="medstep-focus-engine.js?v=20261222-context-motion"></script>
+  <script src="medstep-focus-companion-motion.js?v=20261222-context-motion"></script>
   <script src="smart-planner-calendar.js?v=20261205-planner-tabs1"></script>
   <script src="smart-planner-analytics.js?v=20261215-controls"></script>
   <script src="smart-planner-support.js?v=20261214-notification-icon"></script>

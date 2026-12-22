@@ -12845,3 +12845,104 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
   #focusView #focusCompanionMotion{opacity:0!important}
   #focusView[data-pose="reading"] .focus-pose-reading{opacity:1!important}
 }
+
+/* Nawa now belongs to each illustrated place, sitting on a real seat or below
+   a tree. Background and pre-rendered animated joints share one coordinate
+   system, including during fullscreen, rotation and portrait cropping. */
+#focusView .focus-scene-artwork{display:none}
+#focusView.active[data-scene-layout="integrated"]{
+  isolation:isolate;background-image:none;background-color:#14283b;
+}
+#focusView.active[data-scene-layout="integrated"] .focus-scene-artwork{
+  display:block;position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;
+}
+#focusView .focus-scene-composition{
+  --scene-width:max(100vw,150dvh);
+  position:absolute;bottom:0;width:var(--scene-width);aspect-ratio:3/2;
+  left:clamp(calc(100% - var(--scene-width)),calc(50% - var(--scene-width)*var(--scene-focal,.30)),0px);
+  background:var(--scene-still) center/100% 100% no-repeat;
+}
+#focusView[data-background="study"]{
+  --scene-still:url("/assets/focus-scenes/context-study.webp");
+  --scene-motion:url("/assets/focus-scenes/context-study-motion.webp");
+  --scene-focal:.32;--motion-left:16.5%;--motion-top:18.5%;--motion-width:30.5%;--motion-height:67.25%;
+  --plant-left:47.67%;--plant-bottom:14%;
+}
+#focusView[data-background="forest"]{
+  --scene-still:url("/assets/focus-scenes/context-forest.webp");
+  --scene-motion:url("/assets/focus-scenes/context-forest-motion.webp");
+  --scene-focal:.30;--motion-left:13.8333%;--motion-top:14.75%;--motion-width:26.6667%;--motion-height:62.75%;
+  --plant-left:47.17%;--plant-bottom:14.25%;
+}
+#focusView[data-background="mountains"]{
+  --scene-still:url("/assets/focus-scenes/context-mountains.webp");
+  --scene-motion:url("/assets/focus-scenes/context-mountains-motion.webp");
+  --scene-focal:.30;--motion-left:13%;--motion-top:15%;--motion-width:26.8333%;--motion-height:62%;
+  --plant-left:46.5%;--plant-bottom:10.25%;
+}
+#focusView[data-background="coast"]{
+  --scene-still:url("/assets/focus-scenes/context-coast.webp");
+  --scene-motion:url("/assets/focus-scenes/context-coast-motion.webp");
+  --scene-focal:.29;--motion-left:11.5%;--motion-top:16.75%;--motion-width:27.8333%;--motion-height:62.25%;
+  --plant-left:46%;--plant-bottom:8.25%;
+}
+#focusView .focus-scene-motion{
+  position:absolute;left:var(--motion-left);top:var(--motion-top);
+  width:var(--motion-width);height:var(--motion-height);
+  background:none center/100% 100% no-repeat;
+}
+/* Native animated WebP works without WebGL, Canvas or animation polling. */
+#focusView.active[data-scene-layout="integrated"][data-phase="focus"][data-status="running"][data-motion="true"]:not([data-options-open="true"]) .focus-scene-motion{
+  background-image:var(--scene-motion);
+}
+#focusView .focus-scene-plant{
+  position:absolute;left:var(--plant-left);bottom:var(--plant-bottom);
+  width:6.8%;height:17%;transform:translateX(-50%) scale(var(--plant-growth,.89));
+  transform-origin:center bottom;background-size:contain;background-repeat:no-repeat;background-position:center bottom;
+  filter:drop-shadow(0 3px 4px #0005);transition:transform 1.4s ease;
+}
+#focusView[data-plant-stage="0"] .focus-scene-plant{background-image:url("/assets/focus-scenes/nuwa-plant-0.webp")}
+#focusView[data-plant-stage="1"] .focus-scene-plant{background-image:url("/assets/focus-scenes/nuwa-plant-1.webp")}
+#focusView[data-plant-stage="2"] .focus-scene-plant{background-image:url("/assets/focus-scenes/nuwa-plant-2.webp")}
+#focusView[data-motion="false"] .focus-scene-plant{transition:none}
+#focusView[data-scene-layout="integrated"] .focus-companion-scene{display:none!important}
+#focusView.active[data-scene-layout="integrated"] .focus-page-heading{
+  max-width:none;background:transparent;border-color:transparent;text-shadow:0 1px 5px #000a;
+}
+#focusView.active[data-scene-layout="integrated"] .focus-page-heading :is(.focus-icon-button,.page-home-return button){
+  background:#102339b8;border-color:#ffffff40;color:white;
+}
+#focusView.active[data-scene-layout="integrated"][data-options-open="true"] .focus-page-heading{background:#0c1f34de;border-color:#ffffff22}
+#focusView.active[data-scene-layout="integrated"] .focus-workspace{
+  width:100%;max-width:1250px;align-items:flex-start;position:relative;z-index:1;
+}
+#focusView.active[data-scene-layout="integrated"] .focus-timer-layout{
+  width:min(37vw,390px);max-width:100%;padding:clamp(10px,1.5vw,22px);
+  margin-inline-start:clamp(0px,3vw,42px);border-radius:24px;
+  background:#102339c9;border:1px solid #ffffff26;box-shadow:0 10px 36px #0b17283e;
+}
+#focusView[data-scene-layout="integrated"] .focus-clock-card{
+  grid-template-columns:minmax(0,1fr);grid-template-areas:"clock" "controls";grid-template-rows:auto auto;
+  gap:10px;
+}
+#focusView.active[data-scene-layout="integrated"] .focus-clock-frame{width:min(100%,270px,43dvh)}
+#focusView[data-scene-layout="integrated"] .focus-completion-summary{position:relative;z-index:1}
+#focusView[data-scene-layout="integrated"][data-options-open="true"] .focus-workspace{align-items:center;margin-block:0 auto}
+@media(max-aspect-ratio:4/5){
+  #focusView.active[data-scene-layout="integrated"] .focus-workspace{margin:0 auto auto;align-items:center}
+  #focusView.active[data-scene-layout="integrated"] .focus-timer-layout{
+    width:min(90%,310px);margin:0;padding:7px 9px 9px;border-radius:17px;
+  }
+  #focusView.active[data-scene-layout="integrated"] .focus-clock-frame{width:min(40vw,18dvh,153px);gap:2px;padding:3px}
+  #focusView[data-scene-layout="integrated"] .focus-clock-card{gap:3px}
+  #focusView[data-scene-layout="integrated"] #focusClockDisplay .focus-digital-tile{font-size:clamp(1.35rem,6.7vw,2.05rem)}
+  #focusView[data-scene-layout="integrated"] #focusClockDisplay .timer-flip-separator{font-size:clamp(1.35rem,6.4vw,2rem)!important}
+  #focusView[data-scene-layout="integrated"] :is(#focusPhaseLabel,#focusCycleLabel){font-size:.65rem;line-height:1.15}
+  #focusView[data-scene-layout="integrated"] .focus-main-controls :is(.focus-primary-button,.focus-secondary-button,.focus-end-button){min-height:38px;height:38px;max-height:38px}
+  #focusView[data-scene-layout="integrated"] .focus-transition-actions button{min-height:35px}
+}
+@media(max-height:460px) and (min-aspect-ratio:4/5){
+  #focusView.active[data-scene-layout="integrated"] .focus-timer-layout{width:min(38vw,285px);padding:7px 11px}
+  #focusView.active[data-scene-layout="integrated"] .focus-clock-frame{width:min(100%,38dvh,165px)}
+  #focusView[data-scene-layout="integrated"] .focus-clock-card{gap:4px}
+}

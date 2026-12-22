@@ -8,7 +8,7 @@
   const BACKGROUND_KEY = "medstep_focus_background";
   const backgrounds = Object.freeze({"mountains":"الجبال والبحيرة","forest":"الغابة الضبابية","study":"غرفة الدراسة والمطر","coast":"البحر عند الغروب","legacy":"الخلفية السابقة","plain":"لون هادئ"});
   const $ = id => document.getElementById(id);
-  const defaults = { focusMinutes:25, shortBreakMinutes:5, longBreakMinutes:15, cycleCount:4, sound:true, motion:true, position:"right" };
+  const defaults = { focusMinutes:25, shortBreakMinutes:5, longBreakMinutes:15, cycleCount:4, sound:true, motion:null, position:"right" };
   let settings = load(SETTINGS_KEY, defaults);
   settings = { ...defaults, ...(settings && typeof settings === "object" ? settings : {}) };
   let sessions = load(SESSIONS_KEY, []);
@@ -107,13 +107,14 @@
   }
   // The companion is just a view of the timer; it never changes the deadline.
   // Count only real focus time, not rest time, idle time, or time paused.
+  function motionEnabled(){return settings.motion == null ? !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches : settings.motion !== false;}
   function renderCompanion(remaining) {
     const root = focusRoot();
     if (!root) return;
     const working = state.phase === "focus";
     const active = ["running", "paused", "awaiting"].includes(state.status);
     const elapsed = working && active ? Math.max(0, Math.min(state.planned, state.planned - remaining)) : 0;
-    const motion = settings.motion !== false && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const motion = motionEnabled();
     const studying = working && state.status !== "awaiting" && state.status !== "completed";
     root.dataset.motion = String(motion);
     // Reading and note-taking have long, quiet intervals; no extra timer.
@@ -122,7 +123,7 @@
     const stage = total >= 1500 ? 2 : total >= 300 ? 1 : 0;
     root.dataset.plantStage = String(stage);
     const withinStage = stage === 0 ? total / 300 : stage === 1 ? (total - 300) / 1200 : 1;
-    $("focusPlantSlot")?.style.setProperty("--plant-growth", String(.89 + .11 * withinStage));
+    for(const id of ["focusPlantSlot","focusScenePlant"])$(id)?.style.setProperty("--plant-growth", String(.89 + .11 * withinStage));
   }
   function renderClock(force=false){
     const remaining=currentTime();
@@ -259,8 +260,8 @@
   function showSummary(){const box=$("focusCompletionSummary");if(!box)return;const record=lastSessionRecord||{};const duration=Number(record.actualSeconds)||0;const mins=Math.floor(duration/60),secs=duration%60;const time=mins?mins+" دقيقة"+(secs?" و"+secs+" ثانية":""):secs+" ثانية";const title=record.status==="early"?"تم إنهاء الجلسة":"أحسنت، اكتملت الجلسة";const caption=(record.phase==="focus"?"جلسة تركيز":"جلسة استراحة")+" · "+(record.subjectName||state.subjectName||"جلسة مستقلة");box.hidden=false;box.innerHTML='<div class="focus-summary-layout"><div class="focus-summary-copy"><strong class="focus-summary-title"></strong><span class="focus-summary-caption"></span></div><strong class="focus-summary-duration"></strong></div>';box.querySelector(".focus-summary-title").textContent=title;box.querySelector(".focus-summary-caption").textContent=caption;box.querySelector(".focus-summary-duration").textContent=time;box.append(makeAction("إغلاق","close-summary"));}
   function hideSummary(){const box=$("focusCompletionSummary");if(box){box.hidden=true;box.innerHTML="";}}
   function reset(){if(state.status==="running"||state.status==="paused"||state.status==="awaiting"){window.medStepConfirm?.("إعادة ضبط المؤقت ستنهي الجلسة الحالية دون تسجيلها. هل تريد المتابعة؟","إعادة الضبط").then(ok=>{if(ok){state=freshState();save(STATE_KEY,state);if(ticker)clearTimeout(ticker);ticker=null;hideSummary();render();}});return;}state=freshState();save(STATE_KEY,state);hideSummary();render();}
-  function saveSettings(){settings.focusMinutes=clamp($("focusSettingDuration")?.value,1,300,25);settings.shortBreakMinutes=clamp($("focusSettingShortBreak")?.value,1,90,5);settings.longBreakMinutes=clamp($("focusSettingLongBreak")?.value,1,180,15);settings.cycleCount=clamp($("focusSettingCycle")?.value,2,12,4);settings.position=document.querySelector("[data-focus-position].is-selected")?.dataset.focusPosition||settings.position;settings.sound=!!$("focusSettingSound")?.checked;settings.motion=$("focusSettingMotion")?.checked!==false;save(SETTINGS_KEY,settings);if(state.status==="idle"||state.status==="completed"){state=freshState();save(STATE_KEY,state);}render();window.medStepAlert?.("تم حفظ إعدادات مؤقت التركيز.");}
-  function initSettings(){const map={focusSettingDuration:settings.focusMinutes,focusSettingShortBreak:settings.shortBreakMinutes,focusSettingLongBreak:settings.longBreakMinutes,focusSettingCycle:settings.cycleCount,focusSettingPosition:settings.position};Object.entries(map).forEach(([id,v])=>{const el=$(id);if(el)el.value=String(v);});if($("focusSettingSound"))$("focusSettingSound").checked=!!settings.sound;if($("focusSettingMotion"))$("focusSettingMotion").checked=settings.motion!==false;renderPickerLabels();}
+  function saveSettings(){settings.focusMinutes=clamp($("focusSettingDuration")?.value,1,300,25);settings.shortBreakMinutes=clamp($("focusSettingShortBreak")?.value,1,90,5);settings.longBreakMinutes=clamp($("focusSettingLongBreak")?.value,1,180,15);settings.cycleCount=clamp($("focusSettingCycle")?.value,2,12,4);settings.position=document.querySelector("[data-focus-position].is-selected")?.dataset.focusPosition||settings.position;settings.sound=!!$("focusSettingSound")?.checked;if($("focusSettingMotion")&&$("focusSettingMotion").checked!==motionEnabled())settings.motion=$("focusSettingMotion").checked;save(SETTINGS_KEY,settings);if(state.status==="idle"||state.status==="completed"){state=freshState();save(STATE_KEY,state);}render();window.medStepAlert?.("تم حفظ إعدادات مؤقت التركيز.");}
+  function initSettings(){const map={focusSettingDuration:settings.focusMinutes,focusSettingShortBreak:settings.shortBreakMinutes,focusSettingLongBreak:settings.longBreakMinutes,focusSettingCycle:settings.cycleCount,focusSettingPosition:settings.position};Object.entries(map).forEach(([id,v])=>{const el=$(id);if(el)el.value=String(v);});if($("focusSettingSound"))$("focusSettingSound").checked=!!settings.sound;if($("focusSettingMotion"))$("focusSettingMotion").checked=motionEnabled();renderPickerLabels();}
   function populateLinkSelects(){
     const sourceLecture=$("manualQuizLecture")||$("settingsLectureThumbnailSelect");
     const targetSubject=$("focusSubjectSelect"),targetLecture=$("focusLectureSelect");
@@ -364,7 +365,7 @@
   function setBackground(value,{fromAccount=false}={}){
     const selected=Object.hasOwn(backgrounds,value)?value:"mountains";
     const root=focusRoot(),label=$("focusBackgroundName");
-    if(root)root.dataset.background=selected;
+    if(root){root.dataset.background=selected;root.dataset.sceneLayout=["legacy","plain"].includes(selected)?"classic":"integrated";}
     if(label)label.textContent=backgrounds[selected];
     const dialog=$("focusBackgroundDialog");
     dialog?.querySelectorAll("[data-focus-background]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.focusBackground===selected)));
@@ -541,7 +542,7 @@
       if(!document.hidden){completeIfDue();render();}
       if(state.status==="running")startTicker();
     });
-    window.matchMedia?.("(prefers-reduced-motion: reduce)")?.addEventListener?.("change", () => renderClock(true));
+    window.matchMedia?.("(prefers-reduced-motion: reduce)")?.addEventListener?.("change", () => {if(settings.motion==null&&$("focusSettingMotion"))$("focusSettingMotion").checked=motionEnabled();renderClock(true);});
     document.addEventListener("fullscreenchange", onFullscreenChange);
     document.addEventListener("webkitfullscreenchange", onFullscreenChange);
     document.addEventListener("keydown",onFocusEscape);
