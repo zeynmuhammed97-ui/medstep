@@ -9,19 +9,24 @@ function setup(){
   const scheduled=new Map(), stored=new Map(), arc={style:{}}, progress={style:{}};
   class FakeDate extends Date { static now(){return now;} }
   stored.set("medstep_focus_settings_v1",JSON.stringify({focusMinutes:1,shortBreakMinutes:1,longBreakMinutes:2,cycleCount:4,sound:false}));
-  const root={dataset:{}},label={textContent:""};
-  const document={readyState:"loading",hidden:false,getElementById(id){return id==="focusArcProgress"?arc:id==="focusProgressBar"?progress:id==="focusView"?root:id==="focusBackgroundName"?label:null;},querySelector(){return null;},addEventListener(){}};
+  function classes(...names){
+    const values=new Set(names);
+    return {contains:n=>values.has(n),toggle(n,on){if(on)values.add(n);else values.delete(n);return on;}};
+  }
+  const root={dataset:{},classList:classes("active"),scrollTop:0},label={textContent:""};
+  const button={setAttribute(k,v){this[k]=v;},innerHTML:""};
+  const document={readyState:"loading",hidden:false,fullscreenElement:null,body:{classList:classes()},documentElement:{classList:classes()},dialogOpen:false,getElementById(id){return id==="focusArcProgress"?arc:id==="focusProgressBar"?progress:id==="focusView"?root:id==="focusBackgroundName"?label:id==="focusFullscreenButton"?button:null;},querySelector(selector){return selector.startsWith("dialog[open]")&&this.dialogOpen?{}:null;},addEventListener(){}};
   const window={medStepConfirm:async()=>true,medStepAlert(){alerts++;}};
   const ctx={window,document,Date:FakeDate,localStorage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v)},setTimeout(fn,ms){const id=++nextId;scheduled.set(id,{fn,at:now+ms});return id;},clearTimeout(id){scheduled.delete(id);},setInterval(){throw new Error("Polling interval must not be used");},clearInterval(){},Notification:{permission:"granted"},showMedStepNotification:async()=>{notifications++;}};
   window.Notification=ctx.Notification;
-  vm.runInNewContext(source.replace("  window.MedStepFocus={","  window.__focusTest={startPhase,pause,resume,startTicker,finish,completeIfDue,handleAction,currentTime};\n  window.MedStepFocus={"),ctx);
+  vm.runInNewContext(source.replace("  window.MedStepFocus={","  window.__focusTest={startPhase,pause,resume,startTicker,finish,completeIfDue,handleAction,currentTime,toggleFullscreen,onFullscreenChange,onFocusViewChange,onFocusEscape};\n  window.MedStepFocus={"),ctx);
   function advance(ms,throttle=false){
     const target=now+ms;
     if(throttle){now=target;for(const [id,item] of [...scheduled])if(item.at<=now){scheduled.delete(id);item.fn();}return;}
     while(true){let due=[...scheduled].sort((a,b)=>a[1].at-b[1].at).find(([,item])=>item.at<=target);if(!due)break;now=due[1].at;scheduled.delete(due[0]);due[1].fn();}
     now=target;
   }
-  return {api:window.__focusTest,focus:window.MedStepFocus,advance,arc,progress,root,label,document,scheduled,stored,get alerts(){return alerts;},get notifications(){return notifications;}};
+  return {api:window.__focusTest,focus:window.MedStepFocus,advance,arc,progress,root,label,button,document,scheduled,stored,get alerts(){return alerts;},get notifications(){return notifications;}};
 }
 test("countdown follows real deadlines, including a throttled/background tab",()=>{
   const t=setup();
@@ -75,4 +80,51 @@ test("wallpaper choice is saved without altering the active timer, and arbitrary
   assert.equal(t.root.dataset.background,"mountains");
   t.focus.setBackground("coast",{fromAccount:true});
   assert.equal(t.stored.get("medstep_focus_background"),"coast");
+});
+
+test("CSS immersive mode works when native fullscreen is unavailable and Escape respects dialogs",async()=>{
+  const t=setup();
+  t.document.documentElement.requestFullscreen=async()=>{throw Error("unsupported");};
+  t.api.startPhase("focus");
+  t.advance(5000);
+  await t.api.toggleFullscreen();
+  assert.equal(t.root.classList.contains("focus-expanded"),true);
+  assert.equal(t.document.body.classList.contains("focus-immersive"),true);
+  assert.equal(t.document.documentElement.classList.contains("focus-immersive"),true);
+  assert.equal(t.button["aria-pressed"],"true");
+  t.document.dialogOpen=true;
+  t.api.onFocusEscape({key:"Escape",preventDefault(){}});
+  assert.equal(t.root.classList.contains("focus-expanded"),true);
+  t.document.dialogOpen=false;
+  t.api.onFocusEscape({key:"Escape",preventDefault(){}});
+  assert.equal(t.root.classList.contains("focus-expanded"),false);
+  assert.equal(t.document.body.classList.contains("focus-immersive"),false);
+  assert.equal(t.document.documentElement.classList.contains("focus-immersive"),false);
+  assert.equal(t.api.currentTime(),55);
+  assert.equal(t.focus.getState().status,"running");
+});
+
+test("native exit and navigation restore the app chrome; delayed native entry cannot strand the app",async()=>{
+  const t=setup(),doc=t.document,html=doc.documentElement;
+  html.requestFullscreen=async()=>{doc.fullscreenElement=html;t.api.onFullscreenChange();};
+  doc.exitFullscreen=async()=>{doc.fullscreenElement=null;t.api.onFullscreenChange();};
+  await t.api.toggleFullscreen();
+  assert.equal(doc.fullscreenElement,html);
+  doc.fullscreenElement=null;t.api.onFullscreenChange();
+  assert.equal(t.button["aria-pressed"],"false");
+  assert.equal(doc.body.classList.contains("focus-immersive"),false);
+  await t.api.toggleFullscreen();
+  t.root.classList.toggle("active",false);
+  t.api.onFocusViewChange();
+  await Promise.resolve();await Promise.resolve();
+  assert.equal(doc.fullscreenElement,null);
+  assert.equal(t.root.classList.contains("focus-expanded"),false);
+  t.root.classList.toggle("active",true);
+  let grant;
+  html.requestFullscreen=()=>new Promise(resolve=>{grant=()=>{doc.fullscreenElement=html;t.api.onFullscreenChange();resolve();};});
+  const pending=t.api.toggleFullscreen();
+  await t.api.toggleFullscreen();
+  grant();await pending;
+  assert.equal(doc.fullscreenElement,null);
+  assert.equal(t.button["aria-pressed"],"false");
 });

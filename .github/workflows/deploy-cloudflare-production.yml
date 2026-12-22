@@ -20,6 +20,10 @@ jobs:
       - run: node --check app.js && npm test --prefix worker
       - run: npm ci --prefix auth-preview --include=dev
       - run: node --test auth-preview/account-preferences.test.mjs medstep-focus-engine.test.mjs
+      - name: Verify focus layout at desktop and mobile sizes
+        run: |
+          if ! command -v google-chrome >/dev/null; then (cd auth-preview && npx playwright install chromium); fi
+          node --test auth-preview/focus-layout.test.mjs
       - run: node --test --test-name-pattern="production uses" auth-preview/staging.test.mjs
   deploy-production:
     needs: verify

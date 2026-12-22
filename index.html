@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="assets/medstep-app-192.png?v=20261215-ring" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261222-focus-gallery-2" />
+  <link rel="stylesheet" href="style.css?v=20261222-focus-immersive" />
   <link rel="stylesheet" href="/medstep-nuwa-map.css?v=20261215-maps" />
   <style>
     #medstepAIDialog #medstepAIPreparationProgress {
@@ -615,11 +615,11 @@
     </section></div>
 
         <section id="focusView" data-background="mountains" class="app-view medstep-focus-view" aria-labelledby="focusPageTitle">
-          <div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H4V10Z"/><path d="M9 20v-6h6v6"/></svg><span>الرئيسية</span></button></div>
           <header class="focus-page-heading">
+          <div class="page-home-return"><button type="button" class="btn-small-ghost" onclick="showAppView('home')" aria-label="العودة إلى الصفحة الرئيسية"><svg class="lucide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H4V10Z"/><path d="M9 20v-6h6v6"/></svg><span>الرئيسية</span></button></div>
             <h2 id="focusPageTitle">جلسة التركيز</h2>
-            <button type="button" class="focus-icon-button" data-focus-action="toggle-settings" aria-label="إعدادات المؤقت" title="إعدادات المؤقت"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 2h4l.6 2.4a7.8 7.8 0 0 1 1.7 1l2.3-.8 2 3.5-1.8 1.7a8 8 0 0 1 0 2l1.8 1.7-2 3.5-2.3-.8a7.8 7.8 0 0 1-1.7 1L14 20h-4l-.6-2.4a7.8 7.8 0 0 1-1.7-1l-2.3.8-2-3.5 1.8-1.7a8 8 0 0 1 0-2L3.4 8.5l2-3.5 2.3.8a7.8 7.8 0 0 1 1.7-1L10 2Z"/><circle cx="12" cy="11" r="2.5"/></svg></button>
-          <button type="button" class="focus-icon-button" id="focusFullscreenButton" data-focus-action="fullscreen" aria-label="ملء الشاشة" title="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></header>
+            <div class="focus-header-actions"><button type="button" class="focus-icon-button" data-focus-action="toggle-settings" aria-label="إعدادات المؤقت" title="إعدادات المؤقت"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 2h4l.6 2.4a7.8 7.8 0 0 1 1.7 1l2.3-.8 2 3.5-1.8 1.7a8 8 0 0 1 0 2l1.8 1.7-2 3.5-2.3-.8a7.8 7.8 0 0 1-1.7 1L14 20h-4l-.6-2.4a7.8 7.8 0 0 1-1.7-1l-2.3.8-2-3.5 1.8-1.7a8 8 0 0 1 0-2L3.4 8.5l2-3.5 2.3.8a7.8 7.8 0 0 1 1.7-1L10 2Z"/><circle cx="12" cy="11" r="2.5"/></svg></button>
+          <button type="button" class="focus-icon-button" id="focusFullscreenButton" data-focus-action="fullscreen" aria-label="ملء الشاشة" title="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></div></header>
           <div class="focus-workspace"><div class="focus-timer-layout">
             <section class="focus-clock-card" aria-label="مؤقت الجلسة">
               <div class="focus-clock-frame"><svg class="focus-arc" viewBox="0 0 240 240" aria-hidden="true"><path d="M65 215 A110 110 0 1 1 175 215" fill="none" stroke="currentColor" stroke-width="3" opacity=".2" stroke-linecap="round"/><path id="focusArcProgress" d="M65 215 A110 110 0 1 1 175 215" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="100 100"/></svg>
@@ -628,7 +628,7 @@
                 <span id="focusCycleLabel">الجلسة 1</span>
                 <div class="focus-progress-track" aria-hidden="true"><span id="focusProgressBar"></span></div>
               </div>
-              <div class="focus-companion"><img loading="lazy" decoding="async" src="assets/focus.webp.png" onerror="this.onerror=null;this.src='assets/Gemini_Generated_Image_lsyfgglsyfgglsyf.png'" alt="نَوَى"></div><div class="focus-main-controls">
+              <div class="focus-companion-scene"><div class="focus-companion" id="focusCompanion"><img loading="lazy" decoding="async" src="assets/focus.webp.png" onerror="this.onerror=null;this.src='assets/Gemini_Generated_Image_lsyfgglsyfgglsyf.png'" alt="نَوَى"></div><div id="focusPlantSlot" class="focus-plant-slot" aria-hidden="true"></div></div><div class="focus-main-controls">
                 <button type="button" class="focus-primary-button" data-focus-action="start" title="ابدأ التركيز" aria-label="ابدأ التركيز"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg><span>ابدأ التركيز</span></button>
                 <button type="button" class="focus-secondary-button focus-reset-button" data-focus-action="reset" title="إعادة ضبط" aria-label="إعادة ضبط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
                 <button type="button" class="focus-end-button" data-focus-action="finish" title="إنهاء الجلسة" aria-label="إنهاء الجلسة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
@@ -1010,7 +1010,7 @@
   <script src="medstep-ai-layout-engine.js?v=20261216-caption-positions"></script>
   <script src="smart-planner.js?v=20261215-study-access"></script>
   <script src="smart-planner-workflow.js?v=20261215-study-access"></script>
-  <script src="medstep-focus-engine.js?v=20261222-focus-gallery"></script>
+  <script src="medstep-focus-engine.js?v=20261222-focus-immersive"></script>
   <script src="smart-planner-calendar.js?v=20261205-planner-tabs1"></script>
   <script src="smart-planner-analytics.js?v=20261215-controls"></script>
   <script src="smart-planner-support.js?v=20261214-notification-icon"></script>

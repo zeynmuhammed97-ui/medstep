@@ -19,6 +19,7 @@
   let audioContext = null;
   let confirmingFinish = false;
   let lastClockSecond = -1;
+  let nativeFullscreenRequested=false, nativeFullscreenEntered=false, fullscreenRequestPending=false, nativeFullscreenGeneration=0;
   const focusRoot = () => $("focusView");
 
   function load(key, fallback) { try { const value=localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch (_) { return fallback; } }
@@ -273,7 +274,7 @@
       modal=document.createElement("div");modal.id="focusPickerModal";modal.className="focus-picker-modal";modal.hidden=true;
       modal.innerHTML='<div class="focus-picker-backdrop" data-focus-picker-close></div><section class="focus-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="focusPickerTitle"><header><strong id="focusPickerTitle">اختيار</strong><button class="medstep-close" type="button" data-focus-picker-close aria-label="إغلاق"></button></header><div id="focusPickerOptions" class="focus-picker-options"></div></section>';
       document.body.append(modal);
-      modal.addEventListener("keydown",event=>{if(event.key==="Escape")closePicker();});
+      modal.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closePicker();}});
     }
     const list=$("focusPickerOptions");$("focusPickerTitle").textContent=kind==="subject"?"اختيار المادة":"اختيار المحاضرة";list.innerHTML="";
     for(const option of select.options){
@@ -370,29 +371,51 @@
     else{dialog.removeAttribute("open");$("focusBackgroundButton")?.setAttribute("aria-expanded","false");}
     $("focusBackgroundButton")?.focus();
   }
+  function isExpanded(){return focusRoot()?.classList.contains("focus-expanded")===true;}
+  function nativeFullscreenElement(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
   function setExpanded(expanded){
     const root=focusRoot();
-    if(root)root.classList.toggle("focus-expanded",expanded);
+    if(!root)return;
+    root.classList.toggle("focus-expanded",expanded);
     document.body.classList.toggle("focus-immersive",expanded);
+    document.documentElement.classList.toggle("focus-immersive",expanded);
+    if(!expanded)root.scrollTop=0;
     updateFullscreenButton();
   }
   async function leaveFullscreen(){
     setExpanded(false);
+    // Only leave native fullscreen when this focus tool requested it.
+    if(!nativeFullscreenRequested&&!nativeFullscreenEntered)return;
+    if(nativeFullscreenElement()!==document.documentElement)return;
+    const generation=nativeFullscreenGeneration;
     try{
-      if(document.fullscreenElement===document.documentElement)await document.exitFullscreen();
-      else if(document.webkitFullscreenElement===document.documentElement)document.webkitExitFullscreen?.();
-    }catch{}
+      if(document.exitFullscreen)await document.exitFullscreen();
+      else if(document.webkitExitFullscreen)await document.webkitExitFullscreen();
+    }catch{/* The CSS view has already been restored. */}
+    if(generation===nativeFullscreenGeneration&&nativeFullscreenElement()!==document.documentElement){
+      nativeFullscreenRequested=false;
+      nativeFullscreenEntered=false;
+    }
   }
   async function toggleFullscreen(){
-    const root=focusRoot();if(!root)return;
-    if(root.classList.contains("focus-expanded")){await leaveFullscreen();return;}
+    const root=focusRoot();if(!root?.classList.contains("active"))return;
+    if(isExpanded()){await leaveFullscreen();return;}
+    if(fullscreenRequestPending)return;
     setExpanded(true);
-    // Fullscreen the document, not the timer card itself. This keeps account
-    // dialogs, subject pickers and confirmations in the fullscreen top layer.
-    try{
-      if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
-      else if(document.documentElement.webkitRequestFullscreen)document.documentElement.webkitRequestFullscreen();
-    }catch{/* CSS immersive mode remains usable where fullscreen is unavailable. */}
+    // Use the document so regular dialogs remain reachable; CSS immersive
+    // mode is also fully functional in installed PWAs and unsupported browsers.
+    const nativeRoot=document.documentElement;
+    const request=nativeRoot.requestFullscreen||nativeRoot.webkitRequestFullscreen;
+    if(!request||nativeFullscreenElement())return;
+    ++nativeFullscreenGeneration;nativeFullscreenRequested=true;fullscreenRequestPending=true;
+    try{await request.call(nativeRoot);}
+    catch{nativeFullscreenRequested=false;}
+    finally{fullscreenRequestPending=false;}
+    if(nativeFullscreenRequested&&nativeFullscreenElement()===nativeRoot){
+      nativeFullscreenEntered=true;
+      // An exit/home click can happen while the browser is granting fullscreen.
+      if(!isExpanded()||!root.classList.contains("active"))await leaveFullscreen();
+    }
     updateFullscreenButton();
   }
   function updateFullscreenButton(){
@@ -404,8 +427,25 @@
     button.innerHTML=expanded?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h5V3m13 5h-5V3M3 16h5v5m13-5h-5v5"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>';
   }
   function onFullscreenChange(){
-    if(!document.fullscreenElement&&!document.webkitFullscreenElement)setExpanded(false);
-    else updateFullscreenButton();
+    if(nativeFullscreenElement()===document.documentElement&&nativeFullscreenRequested){
+      nativeFullscreenEntered=true;
+      if(!isExpanded()||!focusRoot()?.classList.contains("active"))void leaveFullscreen();
+    }else if(nativeFullscreenEntered){
+      nativeFullscreenEntered=false;nativeFullscreenRequested=false;
+      setExpanded(false);
+    }
+    updateFullscreenButton();
+  }
+  function onFocusViewChange(){
+    if(!isExpanded()||focusRoot()?.classList.contains("active"))return;
+    closeBackground();closePicker();void leaveFullscreen();
+  }
+  function onFocusEscape(event){
+    if(event.key!=="Escape"||event.defaultPrevented||!isExpanded()||nativeFullscreenElement())return;
+    // Escape belongs to the currently open confirmation, picker or gallery.
+    if(event.target?.closest?.("dialog,#focusPickerModal,#medStepDialogOverlay")||
+       document.querySelector("dialog[open],#focusPickerModal:not([hidden]),#medStepDialogOverlay:not([hidden])"))return;
+    event.preventDefault();void leaveFullscreen();
   }
   // Goal lists are stored separately for the verified account on this device.
   // Do not move or claim device-only goals as cloud-synchronized.
@@ -458,8 +498,10 @@
     });
     document.addEventListener("fullscreenchange", onFullscreenChange);
     document.addEventListener("webkitfullscreenchange", onFullscreenChange);
-    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("focusBackgroundDialog")?.hasAttribute("open")&&focusRoot()?.classList.contains("focus-expanded")&&!document.fullscreenElement&&!document.webkitFullscreenElement)void leaveFullscreen();});
-    focusRoot()?.querySelector(".page-home-return button")?.addEventListener("click",()=>{if(focusRoot()?.classList.contains("focus-expanded"))void leaveFullscreen();});
+    document.addEventListener("keydown",onFocusEscape);
+    const root=focusRoot();
+    root?.querySelector(".page-home-return button")?.addEventListener("click",()=>{if(isExpanded())void leaveFullscreen();},true);
+    if(root&&typeof MutationObserver==="function")new MutationObserver(onFocusViewChange).observe(root,{attributes:true,attributeFilter:["class"]});
     updateFullscreenButton();
     setBackground(readBackground(),{fromAccount:true});
     $("focusBackgroundDialog")?.addEventListener("close",()=>{$("focusBackgroundButton")?.setAttribute("aria-expanded","false");});
