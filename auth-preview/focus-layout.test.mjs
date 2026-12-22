@@ -158,7 +158,7 @@ test("registered study gestures follow Start, pause, resume and background chang
         assert.ok(rest.equals(await rig.screenshot()),"character stays completely still before Start");
         // Preload the atlas, then prove each phase advances with the actual timer.
         await page.evaluate(async()=>{
-          for(const phase of ["parts","head","page"]){const img=new Image();img.src="/assets/focus-scenes/joint-nawa-mountains-"+phase+".webp?v=20261223-joints-v10";await img.decode();}
+          for(const phase of ["parts","head","page"]){const img=new Image();img.src="/assets/focus-scenes/joint-nawa-mountains-"+phase+".webp?v=20261223-joints-v11";await img.decode();}
         });
         await page.locator(".focus-primary-button").click();
         await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.rigStage==="preparing"&&document.querySelector(".focus-scene-rig .focus-rig-frame")?.dataset.rigAsset==="intro");
@@ -342,11 +342,14 @@ test("individual part and face atlases use the exact bind-pose dimensions",{time
       const c=document.createElement("canvas");c.width=p.naturalWidth;c.height=p.naturalHeight;const ctx=c.getContext("2d");ctx.drawImage(p,0,0);
       const cellWidth=c.width/11;let counts=[];
       for(let i=1;i<11;i++){const d=ctx.getImageData(i*cellWidth,0,cellWidth,c.height).data;let opaque=0,transparent=0;for(let k=3;k<d.length;k+=4){if(d[k]>220)opaque++;if(d[k]===0)transparent++;}counts.push({opaque,transparent});}
-      return {parts:[p.naturalWidth,p.naturalHeight],head:[f.naturalWidth,f.naturalHeight],page:[paper.naturalWidth,paper.naturalHeight],counts};
+      const shoulder=ctx.getImageData(cellWidth+25,130,60,32).data;
+      const fixed=shoulder.every((value,i)=>i%4!==3||value===0);
+      return {fixed,parts:[p.naturalWidth,p.naturalHeight],head:[f.naturalWidth,f.naturalHeight],page:[paper.naturalWidth,paper.naturalHeight],counts};
     },name);
+    if(name==="study")assert.ok(r.fixed,"library shoulder cap stays on the fixed coat");
     assert.deepEqual(r.parts,[s.crop[2]*Nawa.parts.length,s.crop[3]]);
     assert.deepEqual(r.head,[s.headBox[2]*13,s.headBox[3]*10]);
-    assert.deepEqual(r.page,[s.crop[2]*6,s.crop[3]*4]);
+    assert.deepEqual(r.page,[s.crop[2]*8,s.crop[3]*6]);
     assert.ok(r.counts.every(c=>c.opaque>10&&c.transparent>100),name+" each bone has its own nonempty transparent artwork");
   }
 });

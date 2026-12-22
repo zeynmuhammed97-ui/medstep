@@ -159,12 +159,12 @@ function rigid(dst,w,h,src,bone){
 // Photographic paper flap projected around its stationary spine. Texture is
 // sampled from the book itself. The same geometric coordinates define every
 // frame, so the sheet does not scale or drag anything on the chest.
-const PAGE_COLS=6,PAGE_ROWS=4,PAGE_FRAMES=PAGE_COLS*PAGE_ROWS;
+const PAGE_COLS=8,PAGE_ROWS=6,PAGE_FRAMES=PAGE_COLS*PAGE_ROWS;
 function pageFlap(source,s,w,h,progress){
  const patch=Buffer.alloc(w*h*4);
  if(progress<=.001||progress>=.999)return patch;
  const [a,b,c,d,e,f]=s.page;
- const theta=Math.PI*smooth(progress),co=Math.cos(theta),si=Math.sin(theta);
+ const theta=Math.PI*smooth((progress-.065)/.87),co=Math.cos(theta),si=Math.sin(theta);
  const fade=smooth(progress/.085)*smooth((1-progress)/.12);
  const side=Math.sign(c[0]-a[0])||1;
  // The page keeps its fixed hinge edge and curls towards the viewer.
@@ -172,8 +172,11 @@ function pageFlap(source,s,w,h,progress){
  const bilinear=(u,v)=>[(a[0]*(1-v)+b[0]*v)*(1-u)+(c[0]*(1-v)+d[0]*v)*u,(a[1]*(1-v)+b[1]*v)*(1-u)+(c[1]*(1-v)+d[1]*v)*u];
  const project=(u,v)=>{
   const h0=[a[0]*(1-v)+b[0]*v,a[1]*(1-v)+b[1]*v],q=bilinear(u,v);
-  const to=co>=0?[q[0],q[1]]:h0.map((p,k)=>p+u*(e[k]*(1-v)+f[k]*v-p));
-  return {x:h0[0]+(to[0]-h0[0])*Math.abs(co)+side*si*u*(1-u)*3,y:h0[1]+(to[1]-h0[1])*Math.abs(co)-rise*si*u+1.5*Math.sin(u*Math.PI)*si,u,v};
+  // The outer corner leads the bound edge, retaining curvature edge-on.
+  const phi=theta+si*(.40*(u-.52)+.13*(.5-v));
+  const c0=Math.cos(phi),s0=Math.sin(phi);
+  const to=c0>=0?[q[0],q[1]]:h0.map((p,k)=>p+u*(e[k]*(1-v)+f[k]*v-p));
+  return {x:h0[0]+(to[0]-h0[0])*Math.abs(c0)+side*s0*u*(1-u)*3,y:h0[1]+(to[1]-h0[1])*Math.abs(c0)-rise*s0*u+1.5*Math.sin(u*Math.PI)*s0,u,v};
  };
  // Derive a single paper tone from the lit interior; discard pixels from
  // the hand, ink, book cover and surrounding environment. The ruled texture
@@ -250,6 +253,13 @@ async function build(name,s){
  // Keep the prop mask out of the photographic upper/fabric layers as an
  // extra guard, even though their pixels now come from the cleaned coat.
  const masks=[upper,fore,hand,pen,su,sf,sh,thumb,fingers];
+ // Keep the shoulder and collar fixed. Blend the lower sleeve into the
+ // rotating upper arm over a band of plain fabric.
+ if(name==="study")for(let i=0;i<upper.length;i++){
+  const y=Math.floor(i/w);
+  upper[i]=Math.round(upper[i]*smooth((y-162)/28));
+  su[i]=Math.round(su[i]*smooth((y-158)/25));
+ }
  const moving=maxMasks(masks);
  let base=inpaint(clean,w,h,expand(moving,w,h,1),38);
  let plate=null;if(!classic)plate=await sharp(path.join(srcDir,"rig-"+name+"-plate.webp")).extract({left:x,top:y,width:w,height:h}).ensureAlpha().raw().toBuffer();
@@ -268,6 +278,12 @@ async function build(name,s){
   if(tex[3]>180)over(base,off(xx,yy,w),tex,aa);
  }
 
+ if(name==="study")for(let i=0;i<upper.length;i++){
+  const y=Math.floor(i/w);
+  if(y<146||y>190)continue;
+  const a=1-smooth((y-165)/24);
+  for(let k=0;k<4;k++)base[i*4+k]=Math.round(base[i*4+k]*(1-a)+clean[i*4+k]*a);
+ }
  const layers=[base,...masks.map(m=>layer(clean,m)),layer(source,steth)];
  const cols=R.parts.length,sheet=Buffer.alloc(w*cols*h*4);
  for(let i=0;i<layers.length;i++)for(let j=0;j<h;j++)layers[i].copy(sheet,off(i*w,j,w*cols),off(0,j,w),off(0,j+1,w));
@@ -296,7 +312,7 @@ async function build(name,s){
  }
  await sharp(pageAtlas,{raw:{width:w*PAGE_COLS,height:h*PAGE_ROWS,channels:4}}).webp({quality:95,alphaQuality:100,effort:4}).toFile(path.join(out,"joint-nawa-"+name+"-page.webp"));
  // Visually inspect both ends of a line using exactly the separated pieces.
- for(const [label,t] of [["start",.1],["end",2.4],["page",10.05],["flip",10.72]]){
+ for(const [label,t] of [["start",.1],["end",2.4],["page",10.05],["flip",10.72],["mid",10.525],["land",11.04]]){
   const pose=R.pose(name,t),img=Buffer.from(base);
   // Render the page over the book but underneath both independent hands.
   const flap=pageFlap(source,s,w,h,pose.pageProgress);

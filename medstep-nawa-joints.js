@@ -5,7 +5,7 @@
 (function(root,factory){const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;else root.MedStepNawaJoints=api;})(typeof globalThis!=="undefined"?globalThis:this,function(){
   "use strict";
   const scenes={
-    study:{crop:[346,465,220,278],s:[78,142],e:[32,217],w:[67,223],tip:[112,235],pen:[82,190],head:[109,85,51,53],eyes:[[106,112,11,12],[138,113,10,12]],headBox:[48,19,123,130],sign:1,span:17,step:3.5},
+    study:{crop:[346,465,220,278],s:[78,142],e:[32,217],w:[67,223],tip:[112,235],pen:[82,190],head:[109,85,51,53],eyes:[[106,112,11,12],[138,113,10,12]],headBox:[48,19,123,130],sign:1,span:11,step:2.8},
     forest:{crop:[345,450,230,295],s:[73,145],e:[32,231],w:[61,243],tip:[107,260],pen:[65,204],head:[101,87,53,57],eyes:[[93,118,11,13],[131,115,10,13]],headBox:[39,16,124,137],sign:1,span:16,step:3.2},
     mountains:{crop:[316,475,210,270],s:[61,133],e:[29,202],w:[55,213],tip:[91,226],pen:[61,183],head:[94,79,50,54],eyes:[[87,111,11,12],[120,108,10,12]],headBox:[36,14,119,128],sign:1,span:15,step:3},
     coast:{crop:[335,482,205,265],s:[64,135],e:[32,202],w:[55,211],tip:[90,225],pen:[57,182],head:[88,82,44,47],eyes:[[83,111,10,12],[113,109,9,12]],headBox:[34,24,108,116],sign:1,span:14,step:3},
@@ -39,9 +39,9 @@
   function writing(bind,t){
     const elapsed=((t%CYCLE)+CYCLE)%CYCLE;
     if(elapsed>=WRITE_SECONDS){
-      const p=(elapsed-WRITE_SECONDS)/PAGE_SECONDS,lift=Math.sin(p*Math.PI);
+      const p=(elapsed-WRITE_SECONDS)/PAGE_SECONDS,lift=Math.sin(Math.PI*smooth(p));
       const handed=bind===scenes.classic?1:-1,begin=-bind.span*.4;
-      return {tip:add(bind.tip,[begin+handed*2*lift,-bind.step+.11*begin-3.2*lift]),line:LINES-1,contact:false,wristAngle:handed*.072*lift,pitch:25,yaw:0,pageProgress:p};
+      return {tip:add(bind.tip,[begin+handed*(bind===scenes.study?0:2)*lift,-bind.step+.11*begin-3.2*lift]),line:LINES-1,contact:false,wristAngle:handed*.072*lift,pitch:25,yaw:0,pageProgress:p};
     }
     const line=Math.floor(elapsed/LINE_SECONDS),u=elapsed/LINE_SECONDS-line;
     const begin=-bind.span*.40,end=bind.span*.60,row=(line-1)*bind.step;
@@ -51,7 +51,7 @@
       x=mix(begin,end,p)+.45*Math.sin(p*12*Math.PI);
       y=row+.11*x+.58*Math.sin(p*16*Math.PI);
     }else{
-      const p=(u-.78)/.22;contact=false;lift=Math.sin(p*Math.PI)*3.6;
+      const p=(u-.78)/.22;contact=false;lift=Math.sin(p*Math.PI)*(line===LINES-1?1.1:3.6);
       x=mix(end,begin,smooth(p));y=mix(row,((line+1)%LINES-1)*bind.step,smooth(p))+.11*x-lift;
     }
     return {tip:add(bind.tip,[x,y]),line,contact,wristAngle:.045*Math.sin(u*2*Math.PI)-(contact?0:.035*Math.sin((u-.78)/.22*Math.PI)),pitch:25,yaw:0,pageProgress:0};
@@ -71,8 +71,8 @@
     // The support hand first lifts at the page edge, then releases as the
     // page moves across the spine. Outside page turns it rests naturally.
     const progress=action.pageProgress||0;
-    const reach=progress>0?Math.sin(Math.PI*clamp(progress/.60)):0;
-    const release=progress>0?Math.sin(Math.PI*progress):0;
+    const reach=progress>0?Math.sin(Math.PI*smooth(progress/.55)):0;
+    const release=progress>0?Math.sin(Math.PI*smooth(progress/.65)):0;
     const side=kind==="classic"?1:-1;
     const target=add(bind.support.w,[side*1.4*reach,-2.1*reach]);
     const supportIK=solveArm(bind.support,target);
