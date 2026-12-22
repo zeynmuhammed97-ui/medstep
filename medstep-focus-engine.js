@@ -117,6 +117,7 @@
     const motion = motionEnabled();
     const studying = working && state.status !== "awaiting" && state.status !== "completed";
     root.dataset.motion = String(motion);
+    const enable=$("focusEnableMotion");if(enable)enable.hidden=motion;
     // Reading and note-taking have long, quiet intervals; no extra timer.
     root.dataset.pose = !studying ? "rest" : motion && elapsed % 33 >= 18 ? "writing" : "reading";
     const total = recordedFocusSeconds + elapsed;
@@ -342,6 +343,7 @@
     else if(action==="finish")finish();
     else if(action==="new"){state=freshState();save(STATE_KEY,state);hideSummary();render();}
     else if(action==="save-settings")saveSettings();
+    else if(action==="enable-motion"){settings.motion=true;save(SETTINGS_KEY,settings);if($("focusSettingMotion"))$("focusSettingMotion").checked=true;renderClock(true);}
     else if(action==="toggle-options")setOptionsOpen($("focusOptionsPanel")?.hidden===true);
     else if(action==="toggle-settings"){
       const panel=$("focusSettingsPanel");if(!panel)return;
@@ -536,6 +538,8 @@
     populateLinkSelects();
     initSettings();
     bind();
+    // A motion preference is applied immediately, without requiring a timer reset.
+    $("focusSettingMotion")?.addEventListener("change",()=>{settings.motion=$("focusSettingMotion").checked;save(SETTINGS_KEY,settings);renderClock(true);});
     if (state.status === "running" && !completeIfDue()) startTicker();
     render();
     document.addEventListener("visibilitychange", () => {

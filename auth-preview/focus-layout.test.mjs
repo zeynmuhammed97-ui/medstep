@@ -198,7 +198,7 @@ test("Nawa has real animated frames, switches to writing, and freezes when the s
   }
 });
 
-test("integrated scenes visibly animate without a canvas and keep the study controls accessible", {timeout:120_000}, async t=>{
+test("wide native-HD scenes visibly animate static sprite frames without canvas or animated image playback", {timeout:120_000}, async t=>{
   const browser=await chromium.launch(browserOptions);
   t.after(()=>browser.close());
   for(const viewport of [{width:1366,height:768},{width:393,height:808},{width:320,height:568},{width:740,height:390}]){
@@ -220,15 +220,18 @@ test("integrated scenes visibly animate without a canvas and keep the study cont
         await page.goto(origin+"/");
         await page.waitForFunction(()=>!!window.MedStepFocus);
         const root=page.locator("#focusView"),patch=page.locator(".focus-scene-motion");
+        assert.equal(await patch.evaluate(el=>getComputedStyle(el).animationName),"focusNawaStudyFrames","entry previews motion even before Start is pressed");
         await page.locator(".focus-primary-button").click();
         for(const name of ["study","forest","mountains","coast"]){
           await page.evaluate(name=>window.MedStepFocus.setBackground(name),name);
           assert.equal(await root.getAttribute("data-scene-layout"),"integrated");
           assert.equal(await page.locator(".focus-companion-scene").isVisible(),false);
-          assert.match(await patch.evaluate(el=>getComputedStyle(el).backgroundImage),new RegExp("context-"+name+"-motion.webp"));
-          await page.evaluate(async name=>{
-            for(const suffix of ["","-motion"]){const image=new Image();image.src="/assets/focus-scenes/context-"+name+suffix+".webp";await image.decode();}
+          assert.match(await patch.evaluate(el=>getComputedStyle(el).backgroundImage),new RegExp("wide-"+name+"-frames.webp"));
+          const dimensions=await page.evaluate(async name=>{
+            const values=[];for(const suffix of ["","-frames"]){const image=new Image();image.src="/assets/focus-scenes/wide-"+name+suffix+".webp";await image.decode();values.push([image.naturalWidth,image.naturalHeight]);}return values;
           },name);
+          assert.deepEqual(dimensions[0],[1672,941],"full native image, not a thumbnail");
+          assert.ok(dimensions[1][0]>=1200&&dimensions[1][1]>=1300,"static sprite atlas loaded");
           const geometry=await page.evaluate(()=>{
             const b=s=>{const q=document.querySelector(s).getBoundingClientRect();return {x:q.x,y:q.y,right:q.right,bottom:q.bottom,width:q.width,height:q.height}};
             const r=document.getElementById("focusView");
@@ -237,23 +240,34 @@ test("integrated scenes visibly animate without a canvas and keep the study cont
           assert.ok(geometry.stage.x<=1&&geometry.stage.right>=viewport.width-1&&geometry.stage.y<=1&&geometry.stage.bottom>=viewport.height-1,"scene covers viewport");
           assert.ok(geometry.controls.bottom<=viewport.height+1&&geometry.controls.y>=0,"controls remain visible");
           assert.ok(geometry.scroll<=geometry.client+2,"no horizontal overflow");
-          if(viewport.width===1366){
+          assert.ok(geometry.patch.height<=viewport.height*.34,"character animation region stays in proportion to the scene");
+          assert.ok(geometry.patch.x>=-1&&geometry.patch.right<=viewport.width+1&&geometry.patch.y>=0&&geometry.patch.bottom<=viewport.height+1,"head and writing hand remain inside viewport");
+          assert.equal(await patch.evaluate(el=>getComputedStyle(el).animationName),"focusNawaStudyFrames");
+          const pos=await patch.evaluate(el=>getComputedStyle(el).backgroundPosition);
+          await page.waitForTimeout(350);
+          assert.notEqual(await patch.evaluate(el=>getComputedStyle(el).backgroundPosition),pos,"sprite advances even with canvas disabled");
+          if(viewport.width===1366||viewport.width===393){
             const first=await patch.screenshot();
             let changed=false;
             for(let i=0;i<3&&!changed;i++){await page.waitForTimeout(370);changed=!first.equals(await patch.screenshot());}
-            assert.ok(changed,name+" native animated WebP actually changes the rendered pixels");
+            assert.ok(changed,name+" actually changes visible pixels on desktop and phone");
           }
         }
         await page.locator(".focus-primary-button").click();
         assert.equal(await patch.evaluate(el=>getComputedStyle(el).backgroundImage),"none");
         await page.locator(".focus-primary-button").click();
-        assert.match(await patch.evaluate(el=>getComputedStyle(el).backgroundImage),/context-coast-motion/);
+        assert.match(await patch.evaluate(el=>getComputedStyle(el).backgroundImage),/wide-coast-frames/);
         await page.locator("#focusOptionsButton").click();
         assert.equal(await patch.evaluate(el=>getComputedStyle(el).backgroundImage),"none");
         await page.locator("#focusOptionsButton").click();
         await page.emulateMedia({reducedMotion:"reduce"});
         await page.waitForFunction(()=>document.querySelector("#focusView").dataset.motion==="false");
         assert.equal(await patch.evaluate(el=>getComputedStyle(el).backgroundImage),"none");
+        assert.equal(await page.locator("#focusEnableMotion").isVisible(),true,"explicit opt-in available when system motion is reduced");
+        await page.locator("#focusEnableMotion").click();
+        assert.equal(await root.getAttribute("data-motion"),"true");
+        assert.equal(await patch.evaluate(el=>getComputedStyle(el).animationName),"focusNawaStudyFrames");
+        assert.equal(await page.locator("#focusEnableMotion").isVisible(),false);
       }finally{await page.close();}
     });
   }

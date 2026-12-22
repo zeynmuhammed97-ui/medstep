@@ -12946,3 +12946,75 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
   #focusView.active[data-scene-layout="integrated"] .focus-clock-frame{width:min(100%,38dvh,165px)}
   #focusView[data-scene-layout="integrated"] .focus-clock-card{gap:4px}
 }
+
+/* Wide, native-HD scenes: preserve the full seated figure and use an ordinary
+   static WebP sprite atlas, not an animated image or a WebGL context. */
+#focusView .focus-scene-composition{--scene-width:max(100vw,177.6833dvh);aspect-ratio:1672/941;image-rendering:auto}
+#focusView[data-background="study"]{
+  --scene-still:url("/assets/focus-scenes/wide-study.webp");
+  --scene-motion:url("/assets/focus-scenes/wide-study-frames.webp");
+  --scene-focal:0.315;--motion-left:20.6938%;--motion-top:49.4155%;--motion-width:13.1579%;--motion-height:29.5430%;
+  --plant-left:40.6699%;--plant-bottom:26.2487%;
+}
+#focusView[data-background="forest"]{
+  --scene-still:url("/assets/focus-scenes/wide-forest.webp");
+  --scene-motion:url("/assets/focus-scenes/wide-forest-frames.webp");
+  --scene-focal:0.315;--motion-left:20.6340%;--motion-top:47.8215%;--motion-width:13.7560%;--motion-height:31.3496%;
+  --plant-left:38.8158%;--plant-bottom:22.4230%;
+}
+#focusView[data-background="mountains"]{
+  --scene-still:url("/assets/focus-scenes/wide-mountains.webp");
+  --scene-motion:url("/assets/focus-scenes/wide-mountains-frames.webp");
+  --scene-focal:0.28;--motion-left:18.8995%;--motion-top:50.4782%;--motion-width:12.5598%;--motion-height:28.6929%;
+  --plant-left:31.8780%;--plant-bottom:23.1668%;
+}
+#focusView[data-background="coast"]{
+  --scene-still:url("/assets/focus-scenes/wide-coast.webp");
+  --scene-motion:url("/assets/focus-scenes/wide-coast-frames.webp");
+  --scene-focal:0.304;--motion-left:20.0359%;--motion-top:51.2221%;--motion-width:12.2608%;--motion-height:28.1615%;
+  --plant-left:38.0981%;--plant-bottom:24.6546%;
+}
+#focusView .focus-scene-motion{background:none 0 0/600% 500% no-repeat;image-rendering:auto}
+#focusView.active[data-scene-layout="integrated"][data-phase="focus"]:is([data-status="idle"],[data-status="running"])[data-motion="true"]:not([data-options-open="true"]) .focus-scene-motion{
+  background-image:var(--scene-motion);animation:focusNawaStudyFrames 3s steps(1,end) infinite;
+}
+#focusView[data-status="paused"] .focus-scene-motion{background-image:none;animation:none}
+@keyframes focusNawaStudyFrames{
+  0.0000%{background-position:0% 0%}
+  3.3333%{background-position:20% 0%}
+  6.6667%{background-position:40% 0%}
+  10.0000%{background-position:60% 0%}
+  13.3333%{background-position:80% 0%}
+  16.6667%{background-position:100% 0%}
+  20.0000%{background-position:0% 25%}
+  23.3333%{background-position:20% 25%}
+  26.6667%{background-position:40% 25%}
+  30.0000%{background-position:60% 25%}
+  33.3333%{background-position:80% 25%}
+  36.6667%{background-position:100% 25%}
+  40.0000%{background-position:0% 50%}
+  43.3333%{background-position:20% 50%}
+  46.6667%{background-position:40% 50%}
+  50.0000%{background-position:60% 50%}
+  53.3333%{background-position:80% 50%}
+  56.6667%{background-position:100% 50%}
+  60.0000%{background-position:0% 75%}
+  63.3333%{background-position:20% 75%}
+  66.6667%{background-position:40% 75%}
+  70.0000%{background-position:60% 75%}
+  73.3333%{background-position:80% 75%}
+  76.6667%{background-position:100% 75%}
+  80.0000%{background-position:0% 100%}
+  83.3333%{background-position:20% 100%}
+  86.6667%{background-position:40% 100%}
+  90.0000%{background-position:60% 100%}
+  93.3333%{background-position:80% 100%}
+  96.6667%{background-position:100% 100%}
+  100%{background-position:0 0}
+}
+#focusView .focus-scene-plant{width:4.5%;height:9.8%}
+#focusView .focus-motion-enable{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;padding:5px 10px;color:var(--focus-ink);font-size:.76rem;background:#153452b3;border:1px solid #ffffff34;border-radius:9px;cursor:pointer}
+#focusView .focus-motion-enable svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#focusView #focusEnableMotion[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){#focusView[data-motion="true"][data-companion-animated="true"] #focusCompanionMotion{opacity:1!important}}
+#focusView[data-scene-layout="classic"] .focus-motion-enable{display:none!important}

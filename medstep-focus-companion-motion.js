@@ -243,7 +243,7 @@
     const visible = () => root.classList.contains("active") &&
       root.dataset.optionsOpen !== "true" && !document.hidden;
     const canAnimate = () => visible() && root.dataset.sceneLayout !== "integrated" && root.dataset.phase === "focus" &&
-      root.dataset.motion === "true" && !preference.matches &&
+      root.dataset.motion === "true" &&
       ["reading", "writing"].includes(root.dataset.pose);
     const running = () => canAnimate() && root.dataset.status === "running";
 
