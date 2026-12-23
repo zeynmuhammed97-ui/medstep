@@ -2510,6 +2510,7 @@ async function extractPdfText(event) {
     return;
   }
 
+  if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
   if (!window.pdfjsLib) {
     if (statusEl) statusEl.textContent = "تعذّر تحميل أداة قراءة PDF. تحقق من الاتصال بالإنترنت ثم أعد تحميل الصفحة.";
     event.target.value = "";
@@ -3150,6 +3151,7 @@ async function medStepAIRunAutoIndexLecture(lecture, signal, vision = false, job
     throw new Error("تعذّر بدء الفهرسة التلقائية؛ تحقق من توفر الملف ومحرك PDF.");
   }
   signal.throwIfAborted();
+  if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
   if (!window.pdfjsLib && document.documentElement.hasAttribute("data-student-tools")) {
     const pdf = await import("/study/pdf.mjs");
     pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";
@@ -3531,6 +3533,7 @@ function openLectureReader(lecture, source, initialPage) {
 
   let loadingTask, timeout;
   const loadPdf = async () => {
+    if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
     if (!window.pdfjsLib && medStepStudyPreview) {
       const pdf = await import("/study/pdf.mjs");
       pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";
@@ -5818,6 +5821,7 @@ async function medStepAICloudOcrStart(options={}) {
     const bytes = new Uint8Array(await response.arrayBuffer());
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
     const pdfDigest = Array.from(hash, b=>b.toString(16).padStart(2,"0")).join("");
+    if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
     if (!window.pdfjsLib) {
       const pdf = await import("/study/pdf.mjs");
       pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";
@@ -5931,6 +5935,7 @@ async function medStepAIScanVisualCandidates(view,record,visualJobs,work,limit,r
     const lecture=lectures.find(item=>String(item.id)===view.id);
     const source=await getLectureSourceUrl(lecture);
     if(!source||!medStepAIOcrCurrent(view))return [];
+    if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
     if(!window.pdfjsLib) {
       const pdf=await import("/study/pdf.mjs");pdf.GlobalWorkerOptions.workerSrc="/study/pdf.worker.mjs";window.pdfjsLib ||= pdf;
     }
@@ -5973,6 +5978,7 @@ async function medStepAIRenderClassifiedRegions(container,view,regions) {
     if(!current())return;
     const approved=regions.filter(r=>r.pdfDigest===digest);
     if(!approved.length)return;
+    if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
     if(!window.pdfjsLib) {
       const pdf=await import("/study/pdf.mjs");
       pdf.GlobalWorkerOptions.workerSrc="/study/pdf.worker.mjs";window.pdfjsLib ||= pdf;
@@ -6147,6 +6153,7 @@ function medStepAIStartReviewJob(lecture, job) {
     const source = await getLectureSourceUrl(lecture);
     signal.throwIfAborted();
     if (!source) throw new Error("الملف الأصلي غير متاح. أعد رفع ملف PDF.");
+    if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
     if (!window.pdfjsLib && document.documentElement.hasAttribute("data-student-tools")) {
       const pdf = await import("/study/pdf.mjs");
       pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";
@@ -6442,6 +6449,7 @@ async function openNuwaSourcePage(lectureId, page, control) {
   if (!lecture) return;
   let file;
   try { file = await getLectureSourceUrl(lecture); } catch {}
+  if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
   if (!control.isConnected || !document.getElementById("medstepAIModal")?.classList.contains("open")) return;
   if (!file || !window.pdfjsLib) {
     await medStepAlert("ملف المحاضرة غير متاح للفتح على هذا الجهاز حاليًا.");
@@ -6566,7 +6574,8 @@ function medStepAIRenderConversation() {
     const zoom = event.target.closest(".nuwa-figure-zoom");
     if (zoom) zoom.setAttribute("aria-pressed", String(zoom.getAttribute("aria-pressed") !== "true"));
   };
-  if (window.renderMathInElement) {
+  function renderEquations() {
+    if (!window.renderMathInElement) return;
     box.querySelectorAll(".medstep-ai-math-source").forEach(node => {
       if (node.dataset.mathRendered === "true") return;
       try {
@@ -6587,6 +6596,10 @@ function medStepAIRenderConversation() {
         node.classList.add("is-math-fallback");
       }
     });
+  }
+  if (window.renderMathInElement) renderEquations();
+  else if (window.MedStepTools && box.querySelector(".medstep-ai-math-source")) {
+    window.MedStepTools.math().then(renderEquations).catch(() => {});
   }
   if (!newMessage) {
     box.scrollTop = previousScroll;
@@ -6611,6 +6624,7 @@ async function medStepAIShowRelatedFigure(slot, lectureId) {
   try {
     const source = lecture && await getLectureSourceUrl(lecture);
     if (source && slot.isConnected) {
+      if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
       const pdfjs = window.pdfjsLib;
       const layout = window.MedStepAILayoutEngine;
       if (pdfjs && layout) {
@@ -8016,6 +8030,7 @@ async function medStepAIDescribeLecturePage(lecture, pageNumber, signal) {
   const source = await getLectureSourceUrl(lecture);
   ensureCurrent();
   if (!source) throw new Error("ملف PDF الأصلي غير متاح.");
+  if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
   if (!window.pdfjsLib) {
     const pdf = await import("/study/pdf.mjs");
     pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";

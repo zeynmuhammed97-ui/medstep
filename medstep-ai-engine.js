@@ -940,6 +940,7 @@
   // Shared PDF extraction pipeline used by both preview/review and indexing.
   // The layout engine is the single source of truth for Arabic/English reading order.
   async function extractPdfPages(source, options) {
+    if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
     if (!window.pdfjsLib) throw new Error("مكتبة PDF غير جاهزة. أعد تحميل الصفحة وحاول مجدداً.");
 
     const settings = options || {};
@@ -1151,6 +1152,9 @@
             let canvas;
             try {
               if (workerInitFailures >= 2) throw new Error("تعذّر تشغيل محرك OCR مرتين.");
+              if (!window.Tesseract?.createWorker && window.MedStepTools) {
+                await boundedOcr(window.MedStepTools.ocr(), ocrTimeout, settings.signal);
+              }
               if (!window.Tesseract?.createWorker) {
                 throw new Error("مكتبة OCR غير متاحة. تحقق من الاتصال ثم أعد المحاولة.");
               }
@@ -2257,6 +2261,7 @@
   }
 
   async function diagnosePdfPage(source, pageNumber) {
+    if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
     if (!window.pdfjsLib) throw new Error("مكتبة PDF غير جاهزة.");
     const requestedPage = Math.max(1, Math.floor(Number(pageNumber) || 1));
     const bytes = await toPdfBytes(source);

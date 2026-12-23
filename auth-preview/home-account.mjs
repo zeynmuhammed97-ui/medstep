@@ -6,23 +6,64 @@ import { connectAccountMenu } from "./account-menu.mjs";
 const staging = __MEDSTEP_STAGING__;
 const embedded = document.documentElement.hasAttribute("data-account-study-home");
 
-const dependenciesReady = new Promise(resolve => {
-  if (document.readyState === "complete") resolve();
-  else document.addEventListener("DOMContentLoaded", resolve, { once: true });
-});
-
+// This entry is a module, so the workspace markup has already been parsed.
+// Keep account selection ahead of workspace execution, even on a cold cache.
+const tools = new Map();
+function once(key, factory) {
+  if (!tools.has(key)) tools.set(key, factory().catch(error => {
+    tools.delete(key);
+    throw error;
+  }));
+  return tools.get(key);
+}
+function resource(url, css = false) {
+  return once(url, () => new Promise((resolve, reject) => {
+    const node = document.createElement(css ? "link" : "script");
+    if (css) { node.rel = "stylesheet"; node.href = url; }
+    else node.src = url;
+    node.onload = () => resolve();
+    node.onerror = () => { node.remove(); reject(new Error("Resource unavailable")); };
+    document.head.append(node);
+  }));
+}
+if (embedded) {
+  const pdfBase = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  const mathBase = "https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/";
+  window.MedStepTools = {
+    pdf: () => once("pdf", async () => {
+      resource(pdfBase + "pdf_viewer.min.css", true).catch(() => {});
+      if (!window.pdfjsLib) {
+        try {
+          await resource(pdfBase + "pdf.min.js");
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = pdfBase + "pdf.worker.min.js";
+        } catch {
+          const url = "/study/pdf.mjs";
+          const pdf = await import(url);
+          pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";
+          window.pdfjsLib = pdf;
+        }
+      }
+      return window.pdfjsLib;
+    }),
+    ocr: () => resource("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"),
+    math: () => once("math", async () => {
+      resource(mathBase + "katex.min.css", true).catch(() => {});
+      await resource(mathBase + "katex.min.js");
+      await resource(mathBase + "contrib/auto-render.min.js");
+    })
+  };
+}
 async function loadWorkspaceScripts() {
-  await dependenciesReady;
-  if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  for (const marker of document.querySelectorAll('script[type="application/x-medstep-workspace"]')) {
-    await new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = marker.src;
-      script.onload = resolve;
-      script.onerror = reject;
-      marker.replaceWith(script);
-    });
-  }
+  const markers = document.querySelectorAll('script[type="application/x-medstep-workspace"]');
+  // Parallel downloads with ordered execution for classic scripts.
+  await Promise.all(Array.from(markers, marker => new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.async = false;
+    script.src = marker.src;
+    script.onload = resolve;
+    script.onerror = reject;
+    marker.replaceWith(script);
+  })));
 }
 
 async function startHome() {

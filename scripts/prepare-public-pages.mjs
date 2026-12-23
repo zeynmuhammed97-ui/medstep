@@ -45,6 +45,7 @@ const publicFiles = [
   "pdf-viewer-test.html",
   "pdfium-notes-test.html",
   "medStep AI Dostu Tıp Asistanı.png.jpeg",
+  "assets/nuwa-home-512.webp",
   "assets/Gemini_Generated_Image_lsyfgglsyfgglsyf.png",
   "assets/doctor-layers-preview.jpeg",
   "assets/doctor-peeking.png",

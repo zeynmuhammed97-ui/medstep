@@ -149,8 +149,9 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
       '<section id="studentQuizResults" hidden aria-labelledby="studentQuizResultsTitle"><h2 id="studentQuizResultsTitle">نتائج اختباراتي</h2>' +
       '<div id="studentQuizResultRows" class="quiz-landing-list"></div></section>') : withLibrary;
   const fastHome = embedded ? homeBody
-    .replace(/<link rel="stylesheet" href="https:[^"]+" \/>/g, link => link.replace('rel="stylesheet"', 'rel="stylesheet" media="print" onload="this.media=\'all\'"'))
-    .replace(/<script src="https:[^"]+"><\/script>/g, tag => tag.replace('<script ', '<script defer '))
+    // Optional reader styles and scripts are loaded by home-account on first use.
+    .replace(/<link rel="stylesheet" href="https:[^"]+\/(?:pdf_viewer|katex)\.min\.css" \/>/g, '')
+    .replace(/<script src="https:[^"]+\/(?:pdf|tesseract|katex|auto-render)\.min\.js"><\/script>/g, '')
     .replace(/<script>\s*if \(window\.pdfjsLib\) \{[\s\S]*?\}\s*<\/script>/, '')
     .replace(/<script type="application\/x-medstep-workspace" src="([^"]+)">/g, (tag, src) => '<link rel="preload" as="script" href="' + src + '">' + tag)
     : homeBody;
@@ -164,7 +165,7 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
 .app-container > .top-header .brand-block{flex-wrap:wrap;gap:5px}
 }
 </style></head>`)
-    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=20261222-focus-gallery"></script>' : '') + '</head>');
+    .replace('</head>', libraryHead + (accountMenu ? '<script type="module" src="/account/home.js?v=20261223-fast1"></script>' : '') + '</head>');
   const studentStudyHtml = withLibrary
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
     .replace('<div id="smartPlansList"', '<p id="studentPlanSyncStatus" role="status"></p><div id="smartPlansList"')
