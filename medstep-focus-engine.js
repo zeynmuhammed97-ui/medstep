@@ -374,7 +374,8 @@
     try{const value=localStorage.getItem(BACKGROUND_KEY);return Object.hasOwn(backgrounds,value)?value:"mountains";}catch{return "mountains";}
   }
   function setBackground(value,{fromAccount=false}={}){
-    const selected=Object.hasOwn(backgrounds,value)?value:"mountains";
+    const locked=focusRoot()?.hasAttribute("data-library-only");
+    const selected=locked?"studio":Object.hasOwn(backgrounds,value)?value:"mountains";
     const root=focusRoot(),label=$("focusBackgroundName");
     if(root){root.dataset.background=selected;root.dataset.sceneLayout=["legacy","plain"].includes(selected)?"classic":"integrated";}
     if(label)label.textContent=backgrounds[selected];
@@ -382,11 +383,13 @@
     dialog?.querySelectorAll("[data-focus-background]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.focusBackground===selected)));
     // The dedicated key is also read by account appearance sync; changing
     // the scenery never writes or resets the timer state.
+    if(locked)return selected;
     try{localStorage.setItem(BACKGROUND_KEY,selected);}catch{}
     if(!fromAccount)window.MedStepAccountPreferences?.changed();
     return selected;
   }
   function openBackground(){
+    if(focusRoot()?.hasAttribute("data-library-only"))return;
     const dialog=$("focusBackgroundDialog"),trigger=$("focusBackgroundButton");
     if(!dialog||dialog.open)return;
     // Load small gallery photos on demand instead of fetching all large

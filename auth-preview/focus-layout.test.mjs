@@ -20,6 +20,8 @@ const mime={".css":"text/css",".js":"text/javascript",".png":"image/png",".webp"
 const ext=path=>path.slice(path.lastIndexOf("."));
 
 function overlap(a,b){return Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;}
+// Keep archived scene coverage in a fixture with the library lock removed.
+const archivedHtml=html.replace(" data-library-only","").replace('id="focusBackgroundButton" hidden','id="focusBackgroundButton"');
 test("focus immersive layout has accessible controls, large Nawa and plant space at desktop, tablet and phone widths", {timeout:120_000}, async t=>{
   const browser=await chromium.launch(browserOptions);
   t.after(()=>browser.close());
@@ -30,7 +32,7 @@ test("focus immersive layout has accessible controls, large Nawa and plant space
         await page.route("**/*",async route=>{
           const url=new URL(route.request().url());
           if(url.origin!==origin)return route.abort();
-          if(url.pathname==="/")return route.fulfill({contentType:"text/html; charset=utf-8",body:html});
+          if(url.pathname==="/")return route.fulfill({contentType:"text/html; charset=utf-8",body:archivedHtml});
           const path=resolve(rootDir,"."+decodeURIComponent(url.pathname));
           if(!path.startsWith(resolve(rootDir)+"/")||!mime[ext(path)])return route.abort();
           try{return route.fulfill({contentType:mime[ext(path)],body:await readFile(path)});}catch{return route.abort();}
@@ -139,7 +141,7 @@ test("registered study gestures follow Start, pause, resume and background chang
         await page.route("**/*",async route=>{
           const url=new URL(route.request().url());
           if(url.origin!==origin)return route.abort();
-          if(url.pathname==="/")return route.fulfill({contentType:"text/html; charset=utf-8",body:html});
+          if(url.pathname==="/")return route.fulfill({contentType:"text/html; charset=utf-8",body:archivedHtml});
           const path=resolve(rootDir,"."+decodeURIComponent(url.pathname));
           if(!path.startsWith(resolve(rootDir)+"/")||!mime[ext(path)])return route.abort();
           try{return route.fulfill({contentType:mime[ext(path)],body:await readFile(path)});}catch{return route.abort();}
@@ -257,6 +259,7 @@ test("the visible full circle drains with the clock, freezes at pause, and is em
     if(!file.startsWith(resolve(rootDir)+"/")||!mime[ext(file)])return route.abort();
     try{return route.fulfill({contentType:mime[ext(file)],body:await readFile(file)});}catch{return route.abort();}
   });
+  await page.route("**/three-studio.js*",route=>route.abort());
   await page.addInitScript(()=>{
     localStorage.setItem("medstep_focus_background","study");
     localStorage.setItem("medstep_focus_settings_v1",JSON.stringify({focusMinutes:1,shortBreakMinutes:1,cycleCount:4,sound:false,motion:false}));
@@ -380,7 +383,7 @@ test("Studio fallback opens once, pauses precisely, loops writing and respects r
     try{return route.fulfill({contentType:mime[ext(file)],body:await readFile(file)});}catch{return route.abort();}
   });
   await page.route("**/three-studio.js*",route=>route.abort());
-  await page.addInitScript(()=>{localStorage.setItem("medstep_focus_background","studio");window.prepareMedStepChoiceList=()=>{};});
+  await page.addInitScript(()=>{localStorage.setItem("medstep_focus_background","forest");window.prepareMedStepChoiceList=()=>{};});
   await page.goto(origin+"/");
   const pose=page.locator(".studio-pose");
   await page.waitForFunction(()=>document.querySelector(".studio-pose")?.dataset.frame==="0");
@@ -405,7 +408,8 @@ test("Studio fallback opens once, pauses precisely, loops writing and respects r
   await page.waitForFunction(()=>document.querySelector(".studio-pose").dataset.frame==="43"&&document.querySelector("#focusView").dataset.rigStage==="still");
   const deadline=await page.evaluate(()=>window.MedStepFocus.getState().deadlineAt);
   await page.evaluate(()=>window.MedStepFocus.setBackground("forest"));
-  await page.waitForFunction(()=>document.querySelector(".focus-scene-rig .focus-rig-frame").dataset.rigKind==="forest");
+  assert.equal(await page.locator("#focusView").getAttribute("data-background"),"studio");
+  assert.equal(await page.locator("#focusBackgroundButton").isVisible(),false);
   assert.equal(await page.evaluate(()=>window.MedStepFocus.getState().deadlineAt),deadline);
-  assert.equal(await pose.isVisible(),false);
+  assert.equal(await pose.isVisible(),true);
 });

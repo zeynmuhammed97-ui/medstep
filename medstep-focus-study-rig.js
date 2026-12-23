@@ -129,7 +129,7 @@
   function script(file){
     return new Promise((ok,fail)=>{
       const tag=document.createElement("script");tag.onload=ok;tag.onerror=fail;
-      tag.src="/"+file+".js?v=live1";document.head.append(tag);
+      tag.src="/"+file+".js?v=library2";document.head.append(tag);
     });
   }
   function loadLive(){
