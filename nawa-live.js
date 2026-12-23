@@ -35,6 +35,17 @@ function sweep(n,m,material,parent){
    if(i<n)indices.push(a,b,a+m,b,b+m,a+m)
  }
  geo.setIndex(indices);geo.setAttribute('position',pos);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ // Local occlusion along the cuff, folded elbow, knuckles and finger roots.
+ const tint=new Float32Array((n+1)*m*3);
+ for(let i=0;i<=n;i++)for(let j=0;j<m;j++){
+   const t=i/n,angle=2*pi*j/m;
+   const band=(u,f)=>Math.exp(-(((t-u)/f)**2));
+   const shade=n===62?1-.16*band(.42+.033*Math.cos(angle),.036)-.17*band(.864,.018)-.12*band(.99,.024)
+    :n===26?.64+.36*ease((t-.24)/.38):.68+.32*ease(t/.56)-.08*band(.57,.044);
+   tint.fill(shade,(i*m+j)*3,(i*m+j)*3+3);
+ }
+ geo.setAttribute('color',new T.BufferAttribute(tint,3));
+ material=material.clone();material.vertexColors=true;
  const body=mesh(geo,material,[0,0,0],parent);body.frustumCulled=false;
  return (points,radius,aspect=1)=>{
   const path=new T.CatmullRomCurve3(points),axis=V(1,0,0);
@@ -53,7 +64,7 @@ function sweep(n,m,material,parent){
 }
 function finger(parent){
  const build=sweep(20,12,fog,parent);
- return (points,r)=>build(points,t=>r*(1.09-.29*t+.034*Math.cos(4*pi*t))*Math.sqrt(1-cl((t-.8)/.2)**2),.92)
+ return (points,r)=>build(points,t=>r*(1.20-.47*t+.06*Math.cos(4*pi*t)+.085*Math.sin(t*pi*3))*Math.sqrt(1-cl((t-.805)/.195)**2),.90)
 }
 
 
@@ -76,16 +87,17 @@ shadow(1.66,1.24,1.55,1.13);shadow(0,1.25,2.46,1.58);
 const potShadow=shadow(-1.56,1.14,.58,.36);
 ball([0,1.65,-.47],[.79,.8,.18],oak);ball([0,1.76,-.34],[.74,.68,.17],mat(0x45534b));
 
-ball([0,1.57,-.06],[.678,.99,.46],white);
+ball([0,1.54,-.06],[.678,.99,.46],white);
 ball([0,1.67,.292],[.335,.86,.214],scrubs);
 const coat=white.clone();coat.side=T.DoubleSide;
 for(const k of [-1,1]){
  const cloth=new T.PlaneGeometry(1,1,32,44),v=cloth.attributes.position;
  for(let i=0;i<v.count;i++){
-  let u=v.getX(i)+.5,t=.5-v.getY(i),y=2.42-t*1.45;
+  let u=v.getX(i)+.5,t=.5-v.getY(i),y=2.42-t*1.62;
   const inner=.255-.115*t,outer=.63+.06*t-.28*Math.exp(-t*16);
   let x=inner+(outer-inner)*u;
-  let z=.518-.27*u**2-.09*Math.exp(-t*13)+.012*Math.sin(15*u+4*t)*Math.sin(pi*t);
+  let z=.518-.27*u**2-.09*Math.exp(-t*13)+.014*Math.sin(15*u+4*t)*Math.sin(pi*t);
+  z+=.014*Math.sin(33*t+7*u+k)*u*u+.009*Math.cos(23*u+9*t)*Math.sin(pi*t); 
   v.setXYZ(i,x*k,y,z);
  }
  cloth.computeVertexNormals();mesh(cloth,coat,[0,0,0]);
@@ -178,10 +190,16 @@ for(let i=0;i<3;i++){
  let label=map(512,80,x=>{x.fillStyle='#ffdfa2';x.font='bold 43px serif';x.textAlign='center';x.fillText(['ANATOMY','PHYSIOLOGY','MEDICINE'][i],256,56);for(let j of [16,25,484,493])x.fillRect(j,3,3,74)});
  mesh(new T.PlaneGeometry(.95,.145),new T.MeshBasicMaterial({map:label,transparent:true}),[0,0,.367],book).castShadow=false
 }
-add(new T.PointLight(0xffbf78,.76,4),[-1.28,2.32,1.19]);
-add(new T.HemisphereLight(0xedf5ff,0x988881,1.25),[0,0,0]);
-let sun=add(new T.DirectionalLight(0xfff0e3,1.85),[-3,6,3]);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-3,right:3,bottom:-3,top:3});sun.shadow.normalBias=.009;sun.shadow.bias=-.0003;
-add(new T.DirectionalLight(0xa2cfff,3.1),[2,4,-3]);
+add(new T.PointLight(0xffb66a,.54,4),[-1.48,2.52,1.35]);
+add(new T.HemisphereLight(0xe1edff,0xb0a499,1.09),[0,0,0]);
+let sun=add(new T.DirectionalLight(0xffeee0,1.67),[-3,6,3]);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-2.25,right:2.25,bottom:-1.55,top:3.55,near:.5,far:13});sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.normalBias=.004;sun.shadow.bias=-.00026;
+add(new T.DirectionalLight(0xa7d5ff,2.25),[2,4,-3]);
+add(new T.DirectionalLight(0xe7f1ff,.44),[1,1,4]);
+
+
+
 const pad=map(512,512,c=>{c.fillStyle="#fff1d6";c.fillRect(0,0,512,512);c.fillStyle="#afbac3";for(let i=1;i<12;i++)c.fillRect(22,i*42,470,2)});
 const ruled=mat(0xffffff,{map:pad,side:T.DoubleSide});
 box([.43,1.26,1.24],[.87,.03,1.02],green);box([.43,1.306,1.24],[.85,.062,.98],ruled);
@@ -209,34 +227,81 @@ const arms=[-1,1].map(k=>{
  const axis=w.clone().sub(e).normalize(),at=t=>w.clone().addScaledVector(axis,-t);
 
  const sleevePath=[V(.31*k,2.205,0),shoulder,shoulder.clone().lerp(e,.52),e.clone().lerp(shoulder,.18),e.clone().lerp(shoulder,.05).lerp(w,.047),e.clone().lerp(w,.2),e.clone().lerp(w,.48),at(.195),at(.106),at(.079)];
+ const flex=1-cl(axis.dot(e.clone().sub(shoulder).normalize()));
  fabric(sleevePath,(t,a)=>{
-  const fold=(x,width)=>Math.exp(-1*((t-x+.012*Math.cos(a*2+13*t))/width)**2);
-  const r=.196+.038*Math.sin(pi*t)-.044*t+.012*Math.cos(a*3+t*7)*Math.sin(pi*t);
-  return r+.014*fold(.36,.035)-.013*fold(.415,.023)+.016*fold(.476,.04)+.011*fold(.596,.028)-.009*fold(.751,.025)+.014*fold(.802,.033)-.009*fold(.867,.013)+.007*fold(.958,.015)-.083*ease((t-.964)/.036)
+  const fold=(x,width,slope=0)=>Math.exp(-(((t-x+slope*Math.sin(a+.6*k)+.009*Math.cos(2*a+12*t))/width)**2));
+  const r=.196+.027*Math.sin(pi*t)-.041*t+.008*Math.cos(a*3+t*7)*Math.sin(pi*t);
+  const bunch=(.58+flex*.42)*(.73+.27*Math.cos(a-2*k));
+  return r+bunch*(.019*fold(.35,.051,.052)-.018*fold(.414,.022,.031)+.015*fold(.468,.034,.03)
+    -.011*fold(.558,.023,-.047)+.012*fold(.601,.032,-.038)+.009*fold(.69,.033,.065)
+    -.012*fold(.753,.023,.044)+.016*fold(.81,.033,.024))-.01*fold(.866,.014)+.006*fold(.949,.014)-.084*ease((t-.96)/.04)
+
+
+
  });
- const end=k<0?V(.084,-.012,.064):V(0,-.018,.116);
- wrist([at(.195),at(.108),at(.051),w,w.clone().addScaledVector(end,.63),w.clone().add(end)],t=>
-   (.107+.031*ease((t-.23)/.47))*Math.sqrt(1-cl((t-.735)/.265)**2),k<0?.78:.65);
+ const end=k<0?V(.108,-.008,.075):V(0,-.011,.139);
+ wrist([at(.195),at(.108),at(.051),w,w.clone().addScaledVector(end,.66),w.clone().add(end)],t=>
+   (.104+.037*ease((t-.26)/.48))*Math.sqrt(1-cl((t-.778)/.222)**2),k<0?.76:.61);
+
+
  hand.position.copy(w)
 
  }}
 });
 const grip=arms[0].hand,pencil=group([.233,-.15,.11],grip);
-rod([0,0,0],[0,.059,0],.012,ink,pencil);mesh(new T.CylinderGeometry(.032,.012,.08),cream,[0,.076,0],pencil);rod([0,.116,0],[0,.84,0],.032,mat(0xf4ac2e),pencil);rod([0,.84,0],[0,.89,0],.034,silver,pencil);rod([0,.89,0],[0,.95,0],.033,wine,pencil);
-
-finger(grip)([V(-.043,.052,.035),V(.035,.105,.092),V(.104,.101,.132),V(.162,.042,.143),V(.183,.005,.119)],.041);
-finger(grip)([V(.007,.008,-.058),V(.082,.047,-.035),V(.148,.008,.022),V(.183,-.022,.068)],.05);
+// The pencil origin is the graphite tip. Rotate the entire grip about it.
+mesh(new T.CylinderGeometry(.01,.001,.043,12),ink,[0,.0215,0],pencil);
+mesh(new T.CylinderGeometry(.029,.01,.087,6),mat(0xe9bd81),[0,.0865,0],pencil);
+mesh(new T.CylinderGeometry(.029,.029,.704,6),mat(0xd69131,{roughness:.36}),[0,.482,0],pencil);
+for(const h of [.739,.756,.82])rod([0,h,0],[0,h+.009,0],.0295,ink,pencil);
+rod([0,.834,0],[0,.904,0],.03,silver,pencil);
+for(const h of [.841,.854,.888])rod([0,h,0],[0,h+.006,0],.032,brass,pencil);
+rod([0,.904,0],[0,.955,0],.029,wine,pencil);
+ball([0,.955,0],[.029,.009,.029],wine,pencil);
+finger(grip)([V(-.052,.026,.027),V(.021,.086,.076),V(.107,.092,.103),V(.159,.041,.144),V(.166,.002,.127)],.042);
+finger(grip)([V(.005,.012,-.053),V(.078,.037,-.032),V(.146,.015,.015),V(.188,-.019,.05),V(.195,-.047,.085)],.05);
 for(let i=0;i<3;i++){
- const x=.167-.025*i,y=-.022-.035*i;
- finger(grip)([V(-.042,y+.03,.05),V(.027,y+.016,.105),V(x*.67,y,.141),V(x,y-.016,.112),V(x-.01,y-.023,.078)],.034-.002*i)
+ const x=.181-.032*i,y=-.023-.039*i;
+ finger(grip)([V(-.04,y+.04,.034),V(.021,y+.014,.088),V(x*.62,y+.002,.132),V(x*.92,y-.009,.143-.013*i),V(x,y-.02,.092),V(x-.034,y-.023,.066)],.033-.002*i)
 }
 const digits=Array.from({length:5},()=>finger());
+const handShadows=[shadow(0,0,.43,.36),shadow(0,0,.44,.36)];
+function contact(i,pos,strength){
+ const o=handShadows[i];
+ o.position.set(pos.x,1.354,pos.z+.047);
+ o.material.opacity=.45*strength*ease((.864-Math.abs(pos.x))/.18);
+ o.visible=o.material.opacity>.001;
+}
 
 
 
 
-function stroke(i){return .012*Math.sin(i*42)+.006*Math.sin(i*81)+.004*Math.sin(i*24)}
-const lines=[0,1,2].map(j=>{let g=new T.BufferGeometry().setFromPoints(Array.from({length:100},(_,i)=>V(-.64+i*.0045,1.358,1.433-.085*j-stroke(i/99))));let o=new T.Line(g,new T.LineBasicMaterial({color:0x483526}));s.add(o);return g});
+
+
+
+
+
+
+
+
+// The stylus and ink use exactly the same path, including gaps between words.
+const samples=240;
+function mark(row,p){
+ const phase=2*pi*(p*(10+row)+.22*Math.sin(p*19+row)+.095*Math.cos(p*29+row)),word=(p*3)%1;
+ const gap=cl((word-.84)/.16);
+ return V(-.64+.4455*p-.007*Math.sin(phase),1.357+.045*Math.sin(pi*gap)**2,
+  1.433-.085*row-.011*Math.sin(phase)-.007*Math.sin(phase*2+row+.3*Math.cos(p*57))-.009*Math.cos(phase*.33));
+}
+const lines=[0,1,2].map(j=>{
+ const vertices=[];
+ for(let i=0;i<samples;i++)for(const q of [i,i+1]){
+   const point=mark(j,q/samples);point.y=i%80>=67?1.30:1.357;
+   vertices.push(point)
+ }
+ const g=new T.BufferGeometry().setFromPoints(vertices);
+ s.add(new T.LineSegments(g,new T.LineBasicMaterial({color:0x353041})));return g
+});
+
 let px=0,py=0,w=0,h=0,prev=-1,held=false;
 function pointer(e){if(!held){px=cl(e.clientX/innerWidth)*2-1;py=cl(e.clientY/innerHeight)*2-1}}
 window.addEventListener('pointermove',pointer,{passive:true});
@@ -260,29 +325,42 @@ function draw(sec,active,motion,paused,remaining){
  }
  const t=!active?0:!motion?3:remaining<2?remaining:sec,open=ease((t-.17)/1.55),start=ease((t-1.56)/.44),cycle=Math.floor(Math.max(0,t-2)/12),local=Math.max(0,t-2)%12;
  const flip=ease((local-9.55)/1.98),away=1-start+ease((local-9.10)/.45)-ease((local-11.53)/.47),z=Math.min(2.84,local/3.2),row=Math.floor(z),part=z-row,q=cl(part/.84),lift=cl((part-.84)/.16);
- const x=(-.64+.4455*(q-ease(lift)))*(1-away)-.947*away,y=1.358+.168*away+.09*Math.sin(pi*lift)**2,depth=1.433-(.085*(row+ease(lift))+stroke(q)*(1-ease(lift)))*(1-away);
- const tip=V(x,y,depth);
- arms[0].set(tip.clone().sub(pencil.position));pencil.rotation.z=.49+.035*Math.sin(q*42);pencil.rotation.x=-.15;
- lines.forEach((g,j)=>g.setDrawRange(0,flip>.64||t<2?0:j<row?100:j===row?1+Math.floor(q*99):0));
+ const tip=mark(row,q).lerp(mark((row+1)%3,0),ease(lift));
+ tip.y+=.085*Math.sin(pi*lift)**2;
+ if(local>11.53)tip.copy(mark(0,0));
+ tip.lerp(V(-.91,1.545,1.36),away);
+ grip.rotation.set(-.06*away,.09*Math.sin(q*pi*2)*(1-away)+.12*away,-.13*away+.032*Math.sin(q*pi*12)*(1-away));
+ pencil.rotation.set(-.15,0,.49);
+ arms[0].set(tip.clone().sub(pencil.position.clone().applyQuaternion(grip.quaternion)));
+ contact(0,grip.position,(1-away)*(1-lift));
+ lines.forEach((g,j)=>g.setDrawRange(0,flip>.98||t<2?0:j<row?samples*2:j===row?2*Math.floor(q*samples):0));
+
+
  cover.rotation.z=pi*open;leaf.visible=open===1&&flip>0&&flip<1;
  const progress=t<2?open:flip,angle=progress*pi,normal=V(-Math.sin(angle),Math.cos(angle),0),edge=t<2?V(.85*Math.cos(angle),1.35+.85*Math.sin(angle),1.08).addScaledVector(normal,.095):turn(flip);
  const release=ease((progress-.32)/.26),rest=V(.85,1.35,1.08),target=edge.lerp(rest,release);
  const resting=ease(local/.82)*(1-ease((local-8.7)/.85));
  target.x-=.237*resting;
- const palm=target.clone().add(V(.094,.128+.085*Math.sin(release*pi),-.13));
+ const palm=target.clone().add(V(.094,.128+.085*Math.sin(release*pi)-.023*resting,-.13));
+ contact(1,target,resting);
  arms[1].set(palm);
  digits.forEach((shape,i)=>{
- let a=palm.clone().add(i===4?V(-.115,0,-.027):V(-.095+i*.062,.009,.056)),b=target.clone().add(i===4?V(-.048,.055,-.052):V(i*.062+.014*i,.012,[.10,.125,.09,.038][i]*resting+(.086-i*.018)*(1-resting)));
- if(i===0)b.copy(target).addScaledVector(normal,.041*(1-release)*(1-resting)).add(V(-.015,.016*(release+resting),.02+.058*release+.074*resting));
+ const spread=[-.014,.057,.122,.186][i]||0;
+ let a=palm.clone().add(i===4?V(-.10,0,-.027):V(-.089+i*.059,.002,.06));
+ let b=target.clone().add(i===4?V(-.074,.025,-.037):V(spread,.015,[.108,.148,.111,.058][i]*resting+(.086-i*.018)*(1-resting)));
+ b.x-=resting*.035;
+ if(i===0)b.copy(target).addScaledVector(normal,.041*(1-release)*(1-resting)).add(V(-.015-.035*resting,.013*(release+resting),.02+.058*release+.087*resting));
 
- const c=a.clone().lerp(b,.47).add(V(0,.028,.022));
- const start=palm.clone().lerp(a,.38);
- shape([start,a,c,c.clone().lerp(b,.63).add(V(0,.004,.009)),b],i===4?.043:i===3?.029:.033);
+ const c=a.clone().lerp(b,.48).add(V(-.01*resting,.023+.011*Math.sin(i*1.3),.016));
+ const start=palm.clone().lerp(a,.34);
+ shape([start,a,c,c.clone().lerp(b,.62).add(V(0,-.005,.006)),b],i===4?.041:i===3?.027:.032);
+
+
 
  });
  const nod=ease(t/1.27),glance=still?0:Math.sin(pi*cl((local-8.7)/1.3))**2;
  neck.rotation.x=.045+.185*nod+.02*Math.sin(t*1.9)-.12*glance+.035*py;
- neck.rotation.y=.20*x*nod+.09*Math.sin(progress*pi)+.07*px+.032*Math.sin(cycle*2.3)*nod;
+ neck.rotation.y=.20*tip.x*nod+.09*Math.sin(progress*pi)+.07*px+.032*Math.sin(t*.21)*nod;
  const blink=still?1:1-.95*Math.exp(-Math.pow(((t+1.2)%4.7-2.35)/.074,2));
  eyes.forEach(o=>o.scale.y=.135*blink);r.render(s,cam)
 }
