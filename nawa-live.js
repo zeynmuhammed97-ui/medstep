@@ -25,10 +25,40 @@ const weave=map(128,128,c=>{
 weave.wrapS=weave.wrapT=T.RepeatWrapping;weave.repeat.set(3,3);
 const scrubs=mat(0x192f40),piping=mat(0x45caa3),thread=mat(0xb1bbc4);
 weave.anisotropy=1;white.map=scrubs.map=weave;
-const sleeve=new T.LatheGeometry(Array.from({length:25},(_,i)=>{
- let t=i/24;
- return new T.Vector2(1.07-.13*t+.045*Math.sin(t*32)*Math.exp(-5*t)+.047*Math.sin(t*44)*t**3,t-.5)
-}),32);
+
+// Sweep one continuous surface along the moving skeleton. Parallel transport
+// keeps the cuff and fabric folds aligned as the elbow changes direction.
+function sweep(n,m,material,parent){
+ const geo=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array((n+1)*m*3),3),uv=[],indices=[];
+ for(let i=0;i<=n;i++)for(let j=0;j<m;j++){
+   const a=i*m+j,b=i*m+(j+1)%m;uv.push(j/m,i/n);
+   if(i<n)indices.push(a,b,a+m,b,b+m,a+m)
+ }
+ geo.setIndex(indices);geo.setAttribute('position',pos);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ const body=mesh(geo,material,[0,0,0],parent);body.frustumCulled=false;
+ return (points,radius,aspect=1)=>{
+  const path=new T.CatmullRomCurve3(points),axis=V(1,0,0);
+  for(let i=0;i<=n;i++){
+   const t=i/n,p=path.getPoint(t),d=path.getTangent(t);
+   if(i===0&&Math.abs(axis.dot(d))>.92)axis.set(0,1,0);
+   axis.addScaledVector(d,-axis.dot(d)).normalize();
+   const side=d.clone().cross(axis);
+   for(let j=0;j<m;j++){
+    const a=2*pi*j/m,r=radius(t,a),u=r*Math.cos(a),v=r*Math.sin(a)*aspect;
+    pos.setXYZ(i*m+j,p.x+axis.x*u+side.x*v,p.y+axis.y*u+side.y*v,p.z+axis.z*u+side.z*v)
+   }
+  }
+  pos.needsUpdate=true;geo.computeVertexNormals()
+ }
+}
+function finger(parent){
+ const build=sweep(20,12,fog,parent);
+ return (points,r)=>build(points,t=>r*(1.09-.29*t+.034*Math.cos(4*pi*t))*Math.sqrt(1-cl((t-.8)/.2)**2),.92)
+}
+
+
+
+
 const grain=map(1024,512,c=>{c.fillStyle="#713f27";c.fillRect(0,0,1024,512);for(let i=0;i<1700;i++){let y=random()*512;c.strokeStyle=i%2?'#31190714':'#ffce9214';c.lineWidth=random()*2;c.beginPath();c.moveTo(0,y);c.bezierCurveTo(320,y+12,760,y-11,1024,y+1);c.stroke()}});
 grain.wrapS=T.RepeatWrapping;grain.repeat.set(5,1);
 box([0,1.16,2.6],[26,.17,4.57],mat(0xffffff,{map:grain,roughness:.49}));
@@ -45,28 +75,75 @@ function shadow(x,z,w,d){let o=mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMate
 shadow(1.66,1.24,1.55,1.13);shadow(0,1.25,2.46,1.58);
 const potShadow=shadow(-1.56,1.14,.58,.36);
 ball([0,1.65,-.47],[.79,.8,.18],oak);ball([0,1.76,-.34],[.74,.68,.17],mat(0x45534b));
-ball([0,1.54,0],[.69,1.05,.46],white);ball([0,1.67,.292],[.32,.84,.204],scrubs);
+
+ball([0,1.57,-.06],[.678,.99,.46],white);
+ball([0,1.67,.292],[.335,.86,.214],scrubs);
+const coat=white.clone();coat.side=T.DoubleSide;
+for(const k of [-1,1]){
+ const cloth=new T.PlaneGeometry(1,1,32,44),v=cloth.attributes.position;
+ for(let i=0;i<v.count;i++){
+  let u=v.getX(i)+.5,t=.5-v.getY(i),y=2.42-t*1.45;
+  const inner=.255-.115*t,outer=.63+.06*t-.28*Math.exp(-t*16);
+  let x=inner+(outer-inner)*u;
+  let z=.518-.27*u**2-.09*Math.exp(-t*13)+.012*Math.sin(15*u+4*t)*Math.sin(pi*t);
+  v.setXYZ(i,x*k,y,z);
+ }
+ cloth.computeVertexNormals();mesh(cloth,coat,[0,0,0]);
+ curve([[.25*k,2.36,.512],[.218*k,1.84,.525],[.186*k,1.25,.523]],.004,thread);
+}
+
 
 ball([0,2.39,.11],[.227,.303,.34],fog);
 for(let k of [-1,1]){
- const g=new T.BufferGeometry(),vs=[[.2,2.41,.36],[.48,2.2,.42],[.36,2.1,.51],[.465,2.02,.49],[.124,1.32,.536]];
- g.setAttribute('position',new T.Float32BufferAttribute(vs.flatMap(([x,y,z])=>[x*k,y,z]),3));g.setIndex([0,1,2,0,2,4,2,3,4]);g.computeVertexNormals();mesh(g,mat(0xf9faf7,{side:T.DoubleSide}),[0,0,0]);
- 
- curve([[k*.2,2.41,.37],[k*.36,2.1,.517],[k*.465,2.02,.50],[k*.126,1.33,.54]],.005,thread);
- curve([[k*.27,2.4,.13],[k*.37,2.31,.445],[k*.46,2.09,.55],[k*.46,1.87,.56]],.026,ink)
+
+ const vs=[[.21,2.4,.45],[.39,2.27,.465],[.336,2.12,.52],[.405,2.09,.505],[.194,1.49,.54],[.22,1.94,.573]];
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(vs.flatMap(([x,y,z])=>[x*k,y,z]),3));
+ g.setIndex([0,1,2,0,2,5,2,3,5,5,3,4]);g.computeVertexNormals();mesh(g,coat,[0,0,0]);
+ curve([[k*.21,2.4,.456],[k*.39,2.27,.471],[k*.336,2.12,.526],[k*.405,2.09,.511],[k*.194,1.49,.546]],.004,thread);
+ curve([[k*.24,2.42,.462],[k*.344,2.29,.558],[k*.407,2.11,.572],[k*.425,1.91,.581]],.022,ink);
+
+
+
+
+
 }
 curve([[-.205,2.33,.498],[0,1.94,.521],[.205,2.33,.498]],.013,piping);
-curve([[-.56,1.65,.57],[-.58,1.81,.57],[-.46,1.89,.57],[-.34,1.81,.57],[-.36,1.65,.57]],.022,ink);
-for(let k of [-1,1]){curve([[-.46+k*.1,1.65,.57],[-.46+k*.075,1.56,.57],[-.46+k*.04,1.57,.57]],.012,silver);ball([-.46+k*.04,1.57,.57],[.023,.023,.023],ink)}
-ball([.46,1.85,.56],[.103,.103,.042],silver);ball([.46,1.85,.598],[.077,.077,.015],ink);
-box([.46,1.6,.45],[.25,.22,.053],white);box([.46,1.7,.48],[.25,.019,.014],green);
-for(let i=0;i<2;i++)rod([.51+i*.045,1.71,.46],[.51+i*.045,1.795,.46],.014,i?brass:green);
 
-for(const y of [1.44,1.64])ball([-.143,y,.547],[.024,.024,.012],thread);
-mesh(new T.TorusGeometry(.085,.012,10,32),silver,[.46,1.85,.61]);
-ball([.46,1.85,.62],[.058,.058,.014],thread);
-for(let k of [-1,1])rod([-.46+k*.103,1.63,.57],[-.46+k*.103,1.69,.57],.024,silver);
+const steel=mat(0xc7d2d6,{metalness:.32,roughness:.22});
+curve([[-.543,1.71,.59],[-.532,1.86,.59],[-.425,1.926,.59],[-.311,1.86,.59],[-.307,1.71,.59]],.018,ink);
+for(const k of [-1,1]){
+ const x=-.425+k*.118;
+ curve([[x,1.73,.59],[x-k*.009,1.575,.59],[-.425+k*.057,1.505,.59],[-.425+k*.036,1.513,.59]],.013,steel);
+ rod([x,1.73,.59],[x,1.682,.59],.021,steel);
+ ball([-.425+k*.035,1.512,.59],[.029,.021,.024],ink)
+}
+const badge=group([.426,1.793,.575]);
+rod([0,.137,0],[0,.076,0],.024,steel,badge);
+ball([0,0,0],[.101,.101,.045],ink,badge);
+for(const [r,z,c] of [[.091,.028,steel],[.067,.049,ink],[.047,.055,steel]])
+ mesh(new T.TorusGeometry(r,.009,12,40),c,[0,0,z],badge);
+ball([0,0,.051],[.052,.052,.012],silver,badge);
+const pocket=group([.421,1.746,.49]);pocket.rotation.y=.42;
+box([0,0,0],[.246,.231,.018],white,pocket);
+curve([[-.11,.11,.012],[-.105,-.086,.012],[0,-.107,.012],[.105,-.086,.012],[.11,.11,.012]],.004,thread,pocket);
+for(const k of [-1,1]){
+ const x=k*.078;rod([x,.09,0],[x,.2,0],.014,k<0?green:silver,pocket);
+ rod([x,.083,.02],[x,.163,.02],.006,steel,pocket)
+}
+for(const y of [1.36,1.57])ball([-.237,y,.535],[.022,.022,.01],thread);
 add(new T.DirectionalLight(0x7efad3,1.25),[-4,1,-3]);
+
+
+
+
+
+
+
+
+
+
+
 
 const neck=group([0,2.38,0]),head=group([0,.77,0],neck);
 
@@ -122,21 +199,42 @@ function turn(p){
  return V(x,1.355+y,1.08)
 }
 const arms=[-1,1].map(k=>{
- let shoulder=V(.58*k,2.1,0),hand=group([0,0,0]),upper=mesh(sleeve,white,[0,0,0]),lower=mesh(sleeve,white,[0,0,0]),joint=ball([0,0,0],[.198,.198,.198],white),cuff=mesh(cyl,white,[0,0,0]),seam=mesh(cyl,silver,[0,0,0]);
- ball(shoulder.toArray(),[.207,.203,.204],white);ball([0,0,0],[.172,.133,.16],fog,hand);
+
+ const shoulder=V(.535*k,2.123,0),hand=group([0,0,0]),fabric=sweep(62,32,white),wrist=sweep(26,24,fog);
+
+
  return {hand,set(w){
  const d=w.clone().sub(shoulder),l=d.length(),u=d.normalize(),pole=V(.86*k,-.78,-.25),h=k<0?.79:.715,b=k<0?.81:.785;
  const along=(h*h-b*b+l*l)/(2*l),e=shoulder.clone().addScaledVector(u,along).addScaledVector(pole.addScaledVector(u,-pole.dot(u)).normalize(),Math.sqrt(Math.max(0,h*h-along*along)));
  const axis=w.clone().sub(e).normalize(),at=t=>w.clone().addScaledVector(axis,-t);
- move(upper,shoulder,e,.193);move(lower,e,at(.097),.172);joint.position.copy(e);move(cuff,at(.194),at(.093),.18);move(seam,at(.115),at(.105),.181);hand.position.copy(w)
+
+ const sleevePath=[V(.31*k,2.205,0),shoulder,shoulder.clone().lerp(e,.52),e.clone().lerp(shoulder,.18),e.clone().lerp(shoulder,.05).lerp(w,.047),e.clone().lerp(w,.2),e.clone().lerp(w,.48),at(.195),at(.106),at(.079)];
+ fabric(sleevePath,(t,a)=>{
+  const fold=(x,width)=>Math.exp(-1*((t-x+.012*Math.cos(a*2+13*t))/width)**2);
+  const r=.196+.038*Math.sin(pi*t)-.044*t+.012*Math.cos(a*3+t*7)*Math.sin(pi*t);
+  return r+.014*fold(.36,.035)-.013*fold(.415,.023)+.016*fold(.476,.04)+.011*fold(.596,.028)-.009*fold(.751,.025)+.014*fold(.802,.033)-.009*fold(.867,.013)+.007*fold(.958,.015)-.083*ease((t-.964)/.036)
+ });
+ const end=k<0?V(.084,-.012,.064):V(0,-.018,.116);
+ wrist([at(.195),at(.108),at(.051),w,w.clone().addScaledVector(end,.63),w.clone().add(end)],t=>
+   (.107+.031*ease((t-.23)/.47))*Math.sqrt(1-cl((t-.735)/.265)**2),k<0?.78:.65);
+ hand.position.copy(w)
+
  }}
 });
 const grip=arms[0].hand,pencil=group([.233,-.15,.11],grip);
 rod([0,0,0],[0,.059,0],.012,ink,pencil);mesh(new T.CylinderGeometry(.032,.012,.08),cream,[0,.076,0],pencil);rod([0,.116,0],[0,.84,0],.032,mat(0xf4ac2e),pencil);rod([0,.84,0],[0,.89,0],.034,silver,pencil);rod([0,.89,0],[0,.95,0],.033,wine,pencil);
-curve([[0,.068,.073],[.075,.128,.129],[.15,.09,.154],[.178,.029,.13]],.045,fog,grip);
-curve([[.014,.07,-.048],[.131,.064,.011],[.186,.017,.049]],.051,fog,grip);
-for(let i=0;i<3;i++)curve([[0,.008-.035*i,.094],[.078-.018*i,-.014-.032*i,.14],[.132-.025*i,-.043-.028*i,.113]],.036,fog,grip);
-const digits=Array.from({length:5},()=>({start:mesh(cyl,fog,[0,0,0]),end:mesh(cyl,fog,[0,0,0]),joint:ball([0,0,0],[.041,.041,.041],fog),tip:ball([0,0,0],[.041,.041,.041],fog)}));
+
+finger(grip)([V(-.043,.052,.035),V(.035,.105,.092),V(.104,.101,.132),V(.162,.042,.143),V(.183,.005,.119)],.041);
+finger(grip)([V(.007,.008,-.058),V(.082,.047,-.035),V(.148,.008,.022),V(.183,-.022,.068)],.05);
+for(let i=0;i<3;i++){
+ const x=.167-.025*i,y=-.022-.035*i;
+ finger(grip)([V(-.042,y+.03,.05),V(.027,y+.016,.105),V(x*.67,y,.141),V(x,y-.016,.112),V(x-.01,y-.023,.078)],.034-.002*i)
+}
+const digits=Array.from({length:5},()=>finger());
+
+
+
+
 function stroke(i){return .012*Math.sin(i*42)+.006*Math.sin(i*81)+.004*Math.sin(i*24)}
 const lines=[0,1,2].map(j=>{let g=new T.BufferGeometry().setFromPoints(Array.from({length:100},(_,i)=>V(-.64+i*.0045,1.358,1.433-.085*j-stroke(i/99))));let o=new T.Line(g,new T.LineBasicMaterial({color:0x483526}));s.add(o);return g});
 let px=0,py=0,w=0,h=0,prev=-1,held=false;
@@ -168,12 +266,19 @@ function draw(sec,active,motion,paused,remaining){
  lines.forEach((g,j)=>g.setDrawRange(0,flip>.64||t<2?0:j<row?100:j===row?1+Math.floor(q*99):0));
  cover.rotation.z=pi*open;leaf.visible=open===1&&flip>0&&flip<1;
  const progress=t<2?open:flip,angle=progress*pi,normal=V(-Math.sin(angle),Math.cos(angle),0),edge=t<2?V(.85*Math.cos(angle),1.35+.85*Math.sin(angle),1.08).addScaledVector(normal,.095):turn(flip);
- const release=ease((progress-.32)/.26),rest=V(.85,1.35,1.08),target=edge.lerp(rest,release),palm=target.clone().add(V(.094,.14+.085*Math.sin(release*pi),-.13));
+ const release=ease((progress-.32)/.26),rest=V(.85,1.35,1.08),target=edge.lerp(rest,release);
+ const resting=ease(local/.82)*(1-ease((local-8.7)/.85));
+ target.x-=.237*resting;
+ const palm=target.clone().add(V(.094,.128+.085*Math.sin(release*pi),-.13));
  arms[1].set(palm);
- digits.forEach(({start,end,joint,tip},i)=>{
- let a=palm.clone().add(i===4?V(-.115,0,-.027):V(-.095+i*.062,-.012,.077)),b=target.clone().add(i===4?V(-.048,.055,-.052):V(i*.062,.042,.025-i*.015));
- if(i===0)b.copy(target).addScaledVector(normal,.041*(1-release)).add(V(-.015,.041*release,.02));
- let c=a.clone().lerp(b,.55).add(V(0,.025,.028));move(start,a,c,.041);move(end,c,b,.04);joint.position.copy(c);tip.position.copy(b)
+ digits.forEach((shape,i)=>{
+ let a=palm.clone().add(i===4?V(-.115,0,-.027):V(-.095+i*.062,.009,.056)),b=target.clone().add(i===4?V(-.048,.055,-.052):V(i*.062+.014*i,.012,[.10,.125,.09,.038][i]*resting+(.086-i*.018)*(1-resting)));
+ if(i===0)b.copy(target).addScaledVector(normal,.041*(1-release)*(1-resting)).add(V(-.015,.016*(release+resting),.02+.058*release+.074*resting));
+
+ const c=a.clone().lerp(b,.47).add(V(0,.028,.022));
+ const start=palm.clone().lerp(a,.38);
+ shape([start,a,c,c.clone().lerp(b,.63).add(V(0,.004,.009)),b],i===4?.043:i===3?.029:.033);
+
  });
  const nod=ease(t/1.27),glance=still?0:Math.sin(pi*cl((local-8.7)/1.3))**2;
  neck.rotation.x=.045+.185*nod+.02*Math.sin(t*1.9)-.12*glance+.035*py;
