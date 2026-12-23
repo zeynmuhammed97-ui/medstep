@@ -40,9 +40,9 @@ function sweep(n,m,material,parent){
  for(let i=0;i<=n;i++)for(let j=0;j<m;j++){
    const t=i/n,angle=2*pi*j/m;
    const band=(u,f)=>Math.exp(-(((t-u)/f)**2));
-   const shade=n===62?1-.16*band(.42+.033*Math.cos(angle),.036)-.17*band(.864,.018)-.12*band(.99,.024)
+   const shade=n===62?1-.06*band(.42+.033*Math.cos(angle),.036)-.09*band(.864,.018)-.12*band(.99,.024)
     :n===26?.64+.36*ease((t-.24)/.38):.68+.32*ease(t/.56)-.08*band(.57,.044);
-   tint.fill(shade,(i*m+j)*3,(i*m+j)*3+3);
+   tint.fill(n===24?.91+.09*ease(t/.45):shade,(i*m+j)*3,(i*m+j)*3+3);
  }
  geo.setAttribute('color',new T.BufferAttribute(tint,3));
  material=material.clone();material.vertexColors=true;
@@ -62,10 +62,28 @@ function sweep(n,m,material,parent){
   pos.needsUpdate=true;geo.computeVertexNormals()
  }
 }
-function finger(parent){
- const build=sweep(20,12,fog,parent);
- return (points,r)=>build(points,t=>r*(1.20-.47*t+.06*Math.cos(4*pi*t)+.085*Math.sin(t*pi*3))*Math.sqrt(1-cl((t-.805)/.195)**2),.90)
+
+const nailMaterial=mat(0xced0d1,{roughness:.42});
+function finger(parent,nailSide=V(0,1,.35)){
+ const build=sweep(24,14,fog,parent);
+ const nail=ball([0,0,0],[1,1,1],nailMaterial,parent);
+ nail.castShadow=false;
+ return (points,r)=>{
+   build(points,t=>{
+     const joint=(x,w)=>Math.exp(-(((t-x)/w)**2));
+     return r*(1.17-.46*t+.075*joint(.46,.06)+.07*joint(.72,.05)+.045*joint(.84,.075))*Math.sqrt(1-cl((t-.852)/.148)**2);
+   },.87);
+   const end=points.at(-1),bend=points.at(-2),axis=end.clone().sub(bend).normalize();
+   const side=axis.clone().cross(nailSide).normalize(),normal=side.clone().cross(axis).normalize();
+   nail.position.copy(end).lerp(bend,.55).addScaledVector(normal,r*.64);
+   nail.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side,axis,normal));
+   nail.scale.set(.48*r,Math.min(.64*r,.43*end.distanceTo(bend)),.095*r);
+ }
 }
+
+
+
+
 
 const grain=map(1024,512,c=>{c.fillStyle="#713f27";c.fillRect(0,0,1024,512);for(let i=0;i<1700;i++){let y=random()*512;c.strokeStyle=i%2?'#31190714':'#ffce9214';c.lineWidth=random()*2;c.beginPath();c.moveTo(0,y);c.bezierCurveTo(320,y+12,760,y-11,1024,y+1);c.stroke()}});
 grain.wrapS=T.RepeatWrapping;grain.repeat.set(5,1);
@@ -91,17 +109,32 @@ const coat=white.clone();coat.side=T.DoubleSide;
 for(const k of [-1,1]){
  const cloth=new T.PlaneGeometry(1,1,32,44),v=cloth.attributes.position;
  for(let i=0;i<v.count;i++){
-  let u=v.getX(i)+.5,t=.5-v.getY(i),y=2.42-t*1.62;
 
-  const inner=.193-.095*t,outer=.53+.014*Math.sin(t*5)-.355*Math.exp(-t*15);
+  const u=v.getX(i)+.5,t=.5-v.getY(i);
+  const y=2.482-t*1.67-(.097*u+.052*u*u)*Math.exp(-t*7);
+  const inner=.152-.099*ease((t-.15)/.46),outer=.536-.105*Math.exp(-t*10);
   const x=inner+(outer-inner)*u;
-  let z=.446-.24*u**2-.139*Math.exp(-t*12)+.01*Math.sin(15*u+4*t)*Math.sin(pi*t);
-
-  z+=.014*Math.sin(33*t+7*u+k)*u*u+.009*Math.cos(23*u+9*t)*Math.sin(pi*t); 
+  const seam=.455-.23*u*u-.30*Math.exp(-t*12);
+  const folds=.012*Math.sin(18*u+3*t)*Math.sin(4*t)+.014*Math.sin(31*t+7*u+k)*u*u;
+  const z=seam+folds+.009*Math.sin(37*u-5*t)*u+.01*Math.exp(-(((u-.065)/.035)**2));
   v.setXYZ(i,x*k,y,z);
  }
  cloth.computeVertexNormals();mesh(cloth,coat,[0,0,0]);
- curve([[.177*k,2.15,.437],[.156*k,1.84,.45],[.127*k,1.25,.45]],.003,thread);
+ const edge=[];
+ for(let j=5;j<=34;j++){
+  const n=33*j+1;edge.push([v.getX(n),v.getY(n),v.getZ(n)+.002])
+ }
+ curve(edge,.003,thread);
+
+
+
+
+
+
+
+
+
+
 }
 
 // Tapered neck and inset V under the scrub neckline.
@@ -109,7 +142,7 @@ for(const k of [-1,1]){
 const throat=new T.PlaneGeometry(1,1,44,24),skin=throat.attributes.position;
 for(let i=0;i<skin.count;i++){
  const u=skin.getX(i)*2,t=.5-skin.getY(i),a=u*pi*.76;
- const flare=ease((t-.38)/.62);
+ const flare=ease((t-.35)/.65);
  const x=(.158+.052*flare)*Math.sin(a);
  const y=2.79-t*(.607-.11*Math.abs(Math.sin(a)));
  const z=.064+(.155+.055*flare)*Math.cos(a)+.171*flare;
@@ -117,7 +150,7 @@ for(let i=0;i<skin.count;i++){
 }
 throat.computeVertexNormals();mesh(throat,mat(0xaeb3b7),[0,0,0]);
 for(const k of [-1,1]){
- const collar=[[.155,2.467,.075],[.304,2.349,.287],[.278,2.227,.452],[.348,2.161,.432],[.131,1.517,.469],[.167,2.11,.48],[.17,2.324,.412]];
+ const collar=[[.155,2.493,.192],[.311,2.366,.391],[.269,2.25,.459],[.341,2.196,.446],[.077,1.49,.475],[.14,2.064,.489],[.161,2.357,.446]];
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(collar.flatMap(([x,y,z])=>[x*k,y,z]),3));
  g.setIndex([0,1,6,6,1,2,6,2,5,5,2,3,5,3,4]);g.computeVertexNormals();
@@ -126,8 +159,8 @@ for(const k of [-1,1]){
    const pt=([x,y,z])=>[k*x,y,z+.003];
    rod(pt(collar[a]),pt(collar[b]),.004,thread);
  }
- curve([[.15*k,2.4,.238],[.17*k,2.316,.412],[.096*k,2.19,.445],[0,2.108,.434]],.015,scrubs);
- curve([[.162*k,2.28,.433],[.083*k,2.162,.451],[0,2.086,.446]],.007,piping)
+ curve([[.15*k,2.352,.238],[.15*k,2.304,.412],[.096*k,2.19,.445],[0,2.108,.434]],.015,scrubs);
+ curve([[.145*k,2.264,.433],[.083*k,2.162,.451],[0,2.086,.446]],.007,piping)
 }
 
 const steel=mat(0xc7d2d6,{metalness:.32,roughness:.22});
@@ -142,11 +175,19 @@ for(const k of [-1,1]){
  curve([[.03+k*.151,0,-.08],[.03+k*.153,0,-.187],[.03+k*.108,0,-.241],[.03+k*.066,0,-.228]],.012,steel,scope);
  ball([.03+k*.06,0,-.224],[.034,.024,.021],ink,scope);
 }
-const bell=group([-.19,.017,-.164],scope);
-rod([.104,0,-.096],[.043,0,-.043],.017,steel,bell);
-for(const [y,d,c] of [[-.027,.095,ink],[.006,.091,steel],[.015,.076,tubing],[.019,.062,silver]]){
- rod([0,y-.009,0],[0,y+.009,0],d,c,bell)
+
+const bell=group([-.19,.019,-.16],scope);
+rod([.107,-.019,-.10],[.026,-.01,-.025],.021,steel,bell);
+rod([0,-.036,0],[0,.004,0],.099,tubing,bell);
+rod([0,.004,0],[0,.017,0],.093,steel,bell);
+rod([0,.017,0],[0,.021,0],.076,mat(0xc9d2d7,{metalness:.14,roughness:.33}),bell);
+for(const [r,d,c] of [[.092,.008,steel],[.077,.004,ink],[.054,.0018,silver]]){
+ const rim=mesh(new T.TorusGeometry(r,d,8,52),c,[0,.022,0],bell);rim.rotation.x=pi/2
 }
+
+
+
+
 const pocket=group([.336,1.748,.404]);pocket.rotation.y=.57;
 box([0,0,0],[.204,.234,.024],white,pocket);
 box([0,.096,.014],[.213,.03,.012],coat,pocket);
@@ -157,15 +198,22 @@ for(const k of [-1,1]){
 }
 const embroidery=map(384,96,c=>{c.fillStyle='#135c65';c.font='bold 73px sans-serif';c.fillText('MedStep',8,73)});
 mesh(new T.PlaneGeometry(.188,.054),new T.MeshBasicMaterial({map:embroidery,transparent:true}),[0,.038,.02],pocket).castShadow=false;
-for(const y of [1.345,1.566,1.787]){
- const x=-.186-(y-1.35)*.06;
- ball([x,y,.46],[.021,.021,.008],white);
- for(const k of [-1,1])ball([x+k*.007,y,.468],[.003,.003,.002],silver)
+
+for(const y of [1.34,1.565,1.79]){
+ const x=-.125-.112*(1-ease(((2.482-y)/1.67-.15)/.46));
+ const button=group([x,y,.469]);
+ rod([0,0,-.014],[0,0,0],.021,thread,button);
+ mesh(new T.TorusGeometry(.018,.003,8,20),white,[0,0,.002],button);
+ for(const k of [-1,1])ball([k*.006,0,.002],[.003,.003,.002],ink,button)
 }
+
+
+
+
 
 add(new T.DirectionalLight(0x7efad3,1.25),[-4,1,-3]);
 
-const neck=group([0,2.55,.025]),head=group([0,.673,0],neck);
+const neck=group([0,2.39,.044]),head=group([0,.647,0],neck);
 head.scale.setScalar(.81);
 
 const skull=new T.SphereGeometry(1,80,64),coords=skull.attributes.position;
@@ -225,34 +273,47 @@ function turn(p){
 }
 const arms=[-1,1].map(k=>{
 
- const shoulder=V(.446*k,2.154,0),hand=group([0,0,0]),fabric=sweep(62,32,white),wrist=sweep(26,24,fog);
+ const shoulder=V(.44*k,2.185,0),hand=group([0,0,0]),fabric=sweep(62,32,white),wrist=sweep(26,24,fog);
 
  return {hand,set(w){
  const d=w.clone().sub(shoulder),l=d.length(),u=d.normalize(),pole=V(.69*k,-.89,-.19),h=k<0?.79:.715,b=k<0?.81:.785;
  const along=(h*h-b*b+l*l)/(2*l),e=shoulder.clone().addScaledVector(u,along).addScaledVector(pole.addScaledVector(u,-pole.dot(u)).normalize(),Math.sqrt(Math.max(0,h*h-along*along)));
  const axis=w.clone().sub(e).normalize(),at=t=>w.clone().addScaledVector(axis,-t);
 
- const sleevePath=[V(.259*k,2.214,0),shoulder,shoulder.clone().lerp(e,.52),e.clone().lerp(shoulder,.18),e.clone().lerp(shoulder,.05).lerp(w,.047),e.clone().lerp(w,.2),e.clone().lerp(w,.48),at(.214),at(.146),at(.104)];
+
+ // Round the bend over a broad elbow arc to prevent a crease cutting across the sleeve.
+ const inPoint=e.clone().lerp(shoulder,.38),outPoint=e.clone().lerp(w,.39);
+ const bend=new T.QuadraticBezierCurve3(inPoint,e,outPoint);
+ const sleevePath=[V(.222*k,2.277,.002),shoulder,shoulder.clone().lerp(inPoint,.55),inPoint,bend.getPoint(.33),bend.getPoint(.66),outPoint,outPoint.clone().lerp(at(.195),.58),at(.192),at(.131),at(.082),at(.061)];
  const flex=1-cl(axis.dot(e.clone().sub(shoulder).normalize()));
  fabric(sleevePath,(t,a)=>{
   const fold=(x,width,slope=0)=>Math.exp(-(((t-x+slope*Math.sin(a+.6*k)+.009*Math.cos(2*a+12*t))/width)**2));
-  const r=.163+.012*Math.sin(pi*t)-.042*t+.008*Math.cos(a*3+t*7)*Math.sin(pi*t);
-  const bunch=(.46+flex*.39)*(.73+.27*Math.cos(a-2*k));
-  return r+bunch*(.019*fold(.35,.051,.052)-.018*fold(.414,.022,.031)+.015*fold(.468,.034,.03)
-    -.011*fold(.558,.023,-.047)+.012*fold(.601,.032,-.038)+.009*fold(.69,.033,.065)
-    -.012*fold(.753,.023,.044)+.016*fold(.81,.033,.024))-.01*fold(.866,.014)+.006*fold(.949,.014)-.056*ease((t-.925)/.075)
+
+  const r=.153+.009*Math.sin(pi*t)-.045*t+.007*Math.cos(a*3+t*7)*Math.sin(pi*t);
+  const bunch=(.43+flex*.46)*(.66+.34*Math.cos(a-2*k));
+  return r+bunch*(.018*fold(.345,.041,.082)-.012*fold(.42,.032,.076)+.014*fold(.48,.043,.063)
+   -.012*fold(.59,.024,-.072)+.014*fold(.642,.034,-.054)+.01*fold(.703,.038,.035))
+   -.004*fold(.744,.012)+.006*fold(.795,.032)-.003*fold(.9,.012)-.042*ease((t-.915)/.085)
+
+
+
+
+
 
  });
- const end=k<0?V(.092,-.008,.072):V(0,-.011,.139);
- wrist([at(.195),at(.108),at(.051),w,w.clone().addScaledVector(end,.66),w.clone().add(end)],t=>
-   (.080+.032*ease((t-.29)/.46))*Math.sqrt(1-cl((t-.778)/.222)**2),k<0?.69:.55);
+
+ const end=k<0?V(.086,-.012,.066):V(-.014,-.021,.124);
+ wrist([at(.142),at(.078),at(.032),w,w.clone().addScaledVector(end,.72),w.clone().add(end)],t=>
+   (.075+.032*ease((t-.33)/.37))*Math.sqrt(1-cl((t-.72)/.28)**2),k<0?.70:.54);
+
+
 
  hand.position.copy(w)
 
  }}
 });
 
-const grip=arms[0].hand,pen=group([.203,-.141,.105],grip);
+const grip=arms[0].hand,pen=group([.194,-.137,.106],grip);
 const blue=mat(0x114dce,{roughness:.24,metalness:.16}),rubber=mat(0x112c6d);
 const barrel=(a,b,r,c)=>rod([0,a,0],[0,b,0],r,c,pen);
 barrel(0,.032,.005,ink);
@@ -266,15 +327,23 @@ barrel(.925,.963,.026,rubber);
 barrel(.963,.988,.019,steel);
 curve([[-.015,.9,.024],[-.035,.865,.026],[-.042,.747,.025],[-.038,.692,.023]],.006,steel,pen);
 const logo=map(512,112,c=>{c.fillStyle='#fff';c.font='bold 101px sans-serif';c.textAlign='center';c.fillText('MedStep',256,90)});
-const print=mesh(new T.PlaneGeometry(.30,.055),new T.MeshBasicMaterial({map:logo,transparent:true}),[0,.505,.0324],pen);
+const print=mesh(new T.PlaneGeometry(.30,.055),new T.MeshBasicMaterial({map:logo,transparent:true}),[0,.578,.0324],pen);
 print.rotation.z=-pi/2;print.castShadow=false;
-// Tripod grip with index and thumb on opposite sides of the rubber section.
-finger(grip)([V(-.036,.019,.026),V(.015,.076,.07),V(.084,.078,.106),V(.128,.034,.129),V(.146,-.006,.114)],.034);
-finger(grip)([V(-.013,.012,-.04),V(.056,.039,-.031),V(.126,.014,.011),V(.159,-.017,.049),V(.168,-.034,.078)],.039);
+
+pen.scale.set(.69,.72,.69);
+// Index finger curls across the top of the barrel. Thumb opposes it from behind.
+finger(grip,V(.4,.48,1))([V(-.046,.018,.021),V(.008,.063,.06),V(.078,.065,.095),V(.124,.038,.123),V(.148,-.01,.116)],.031);
+finger(grip,V(1,0,.3))([V(-.012,.009,-.039),V(.051,.031,-.032),V(.109,.019,.005),V(.151,-.009,.042),V(.171,-.043,.073)],.036);
 for(let i=0;i<3;i++){
- const x=.158-.027*i,y=-.02-.034*i;
- finger(grip)([V(-.041,y+.028,.025),V(.01,y+.008,.087),V(x*.63,y,.111),V(x*.93,y-.012,.122-.012*i),V(x,y-.02,.085),V(x-.032,y-.023,.058)],.029-.002*i)
+ const x=.16-.029*i,y=-.016-.035*i;
+ finger(grip,V(.9,-.26,.55))([V(-.044,y+.034,.014),V(.004,y+.016,.071),V(x*.58,y+.005,.114-.004*i),V(x*.88,y-.014,.12-.008*i),V(x,y-.025,.084),V(x-.031,y-.032,.052)],.028-.002*i)
 }
+
+
+
+
+
+
 
 const digits=Array.from({length:5},()=>finger());
 const handShadows=[shadow(0,0,.43,.36),shadow(0,0,.44,.36)];
@@ -339,21 +408,39 @@ function draw(sec,active,motion,paused,remaining){
  cover.rotation.z=pi*open;leaf.visible=open===1&&flip>0&&flip<1;
  const progress=t<2?open:flip,angle=progress*pi,normal=V(-Math.sin(angle),Math.cos(angle),0),edge=t<2?V(.85*Math.cos(angle),1.35+.85*Math.sin(angle),1.08).addScaledVector(normal,.095):turn(flip);
  const release=ease((progress-.32)/.26),rest=V(.85,1.35,1.08),target=edge.lerp(rest,release);
- const resting=ease(local/.82)*(1-ease((local-8.7)/.85));
- target.x-=.237*resting;
- const palm=target.clone().add(V(.094,.128+.085*Math.sin(release*pi)-.035*resting,-.13));
- contact(1,target,resting);
+
+ // Hold the page flat during writing. Only the index and thumb reach the corner.
+ const resting=ease((t-1.21)/.79)*(1-ease((local-9.02)/.53)+ease((local-11.22)/.78));
+ const flat=cl(resting);
+ target.x-=.273*flat;
+ const palm=target.clone().add(V(.045+.056*flat,.115+.07*Math.sin(release*pi)-.048*flat,-.135));
+ contact(1,target,flat);
  arms[1].set(palm);
  digits.forEach((shape,i)=>{
- const spread=[-.014,.057,.122,.186][i]||0;
- let a=palm.clone().add(i===4?V(-.10,0,-.027):V(-.078+i*.052,.002,.06));
- let b=target.clone().add(i===4?V(-.074,.025,-.037):V(spread,.015,[.108,.148,.111,.058][i]*resting+(.086-i*.018)*(1-resting)));
- b.x-=resting*.035;
- if(i===0)b.copy(target).addScaledVector(normal,.041*(1-release)*(1-resting)).add(V(-.015-.035*resting,.013*(release+resting),.02+.058*release+.087*resting));
+  const thumb=i===4;
+  const base=palm.clone().add(thumb?V(-.064,.004,.012):V(-.085+i*.049,.019-.003*i,.073-.006*i));
+  const end=target.clone().add(thumb?V(-.06,.022,-.029):V(-.014+.041*i,.018,.072-.014*i));
+  if(i===0)end.copy(target).addScaledVector(normal,.031*(1-release)).add(V(-.013,.016*release,.019+.064*release));
+  const spread=[-.077,-.009,.052,.105,-.13],length=[.142,.177,.141,.089,.008];
+  end.lerp(target.clone().add(V(spread[i],.010+(.002*i),length[i])),flat);
+  const mid=base.clone().lerp(end,.44).add(V(-.009,.02-.011*flat,.009));
+  const last=base.clone().lerp(end,.74).add(V(-.007,-.002,.008));
+  const root=palm.clone().lerp(base,.18);
+  shape([root,base,mid,last,end],[.028,.029,.026,.022,.033][i]);
 
- const c=a.clone().lerp(b,.48).add(V(-.01*resting,.023+.011*Math.sin(i*1.3),.016));
- const start=palm.clone().lerp(a,.34);
- shape([start,a,c,c.clone().lerp(b,.62).add(V(0,-.005,.006)),b],i===4?.034:i===3?.024:.028);
+
+
+
+
+
+
+
+
+
+
+
+
+
 
  });
  const nod=ease(t/1.27),glance=still?0:Math.sin(pi*cl((local-8.7)/1.3))**2;
