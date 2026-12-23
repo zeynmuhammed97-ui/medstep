@@ -374,7 +374,7 @@
     try{const value=localStorage.getItem(BACKGROUND_KEY);return Object.hasOwn(backgrounds,value)?value:"mountains";}catch{return "mountains";}
   }
   function setBackground(value,{fromAccount=false}={}){
-    const locked=focusRoot()?.hasAttribute("data-library-only");
+    const locked=focusRoot()?.dataset?.libraryOnly!==undefined;
     const selected=locked?"studio":Object.hasOwn(backgrounds,value)?value:"mountains";
     const root=focusRoot(),label=$("focusBackgroundName");
     if(root){root.dataset.background=selected;root.dataset.sceneLayout=["legacy","plain"].includes(selected)?"classic":"integrated";}
@@ -389,7 +389,7 @@
     return selected;
   }
   function openBackground(){
-    if(focusRoot()?.hasAttribute("data-library-only"))return;
+    if(focusRoot()?.dataset?.libraryOnly!==undefined)return;
     const dialog=$("focusBackgroundDialog"),trigger=$("focusBackgroundButton");
     if(!dialog||dialog.open)return;
     // Load small gallery photos on demand instead of fetching all large
