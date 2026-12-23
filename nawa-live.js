@@ -207,14 +207,17 @@ function coatDepth(u,t,k){
   const z=seam+folds+.009*Math.sin(37*u-5*t)*u+.01*Math.exp(-(((u-.065)/.035)**2));
   return z;
 }
+function coatWidth(t){
+ return .519-.178*Math.exp(-t*12)+.062*(1-ease((t-.18)/.50))
+}
 const coat=white.clone();coat.side=T.DoubleSide;
 for(const k of [-1,1]){
  const cloth=new T.PlaneGeometry(1,1,32,44),v=cloth.attributes.position;
  for(let i=0;i<v.count;i++){
 
   const u=v.getX(i)+.5,t=.5-v.getY(i);
-  const y=2.482-t*1.67-(.097*u+.052*u*u)*Math.exp(-t*7);
-  const inner=.152-.099*ease((t-.15)/.46),outer=.519-.178*Math.exp(-t*12);
+  const y=2.482-t*1.67-(.075*u+.055*u*u)*Math.exp(-t*7);
+  const inner=.152-.099*ease((t-.15)/.46),outer=coatWidth(t);
   const x=inner+(outer-inner)*u;
   const z=coatDepth(u,t,k);
   v.setXYZ(i,x*k,y,z);
@@ -281,7 +284,7 @@ for(const [r,d,c] of [[.092,.008,steel],[.077,.004,ink],[.054,.0018,silver]]){
 const pocketPoint=(u,t)=>{
  const x=.345+.197*(u-.5),y=1.868-.222*t-.022*(1-(2*u-1)**2)*t;
  const v=(2.482-y)/1.67,inner=.152-.099*ease((v-.15)/.46);
- const q=(x-inner)/(.519-.178*Math.exp(-v*12)-inner);
+ const q=(x-inner)/(coatWidth(v)-inner);
  const z=coatDepth(q,v,1)+.012+Math.sin(pi*u)*(.036-.025*t);
  return [x,y,z]
 };
@@ -371,9 +374,28 @@ function turn(p){
  attr.needsUpdate=true;sheet.computeVertexNormals();leaf.frustumCulled=false;
  return V(x,1.355+y,1.08)
 }
+
+// A turned-back hem has a cloth outer wall, a rounded edge and a shaded
+// lining. Its open centre follows the axis from the elbow to the wrist.
+function openHem(){
+ const ring=group([0,0,0]);
+ const profile=[[.144,-.049],[.151,-.045],[.153,-.037],[.15,.028],[.148,.042],[.143,.049],[.135,.051],[.129,.047],[.126,.04],[.124,-.07],[.108,-.103],[.086,-.12]];
+ const shell=new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),48);
+ const colors=[];
+ for(let i=0;i<shell.attributes.position.count;i++){
+   const j=i%profile.length,v=[.72,.88,.97,1,1,.98,.85,.57,.33,.18,.13,.11][j];
+   colors.push(v,v,v)
+ }
+ shell.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ const fabric=white.clone();fabric.vertexColors=true;fabric.side=T.DoubleSide;
+ mesh(shell,fabric,[0,0,0],ring);
+ const stitch=mesh(new T.TorusGeometry(.15,.0017,6,48),thread,[0,.022,0],ring);
+ stitch.rotation.x=pi/2;
+ return ring
+}
 const arms=[-1,1].map(k=>{
 
- const shoulder=V(.427*k,2.19,.036),hand=group([0,0,0]),fabric=sweep(62,32,white);
+ const shoulder=V(.494*k,2.205,.036),hand=group([0,0,0]),fabric=sweep(62,32,white),hem=openHem(),forearm=sweep(26,28,fog);
 
  return {hand,set(w){
  const d=w.clone().sub(shoulder),l=d.length(),u=d.normalize(),pole=V(.69*k,-.89,-.19),h=k<0?.79:.715,b=k<0?.81:.785;
@@ -383,16 +405,23 @@ const arms=[-1,1].map(k=>{
  // Round the bend over a broad elbow arc to prevent a crease cutting across the sleeve.
  const inPoint=e.clone().lerp(shoulder,.38),outPoint=e.clone().lerp(w,.39);
  const bend=new T.QuadraticBezierCurve3(inPoint,e,outPoint);
- const sleevePath=[V(.216*k,2.253,.012),shoulder,shoulder.clone().lerp(inPoint,.55),inPoint,bend.getPoint(.33),bend.getPoint(.66),outPoint,outPoint.clone().lerp(at(.195),.58),at(.192),at(.151),at(.119),at(.094)];
+ 
+ const cuff=.358;
+ hem.position.copy(at(cuff));hem.quaternion.setFromUnitVectors(up,axis);
+ forearm([at(.49),at(.402),at(.318),at(.21),at(.135),at(.078),at(.055)],(t,a)=>{
+   const taper=.071+.043*(1-ease((t-.06)/.68));
+   return (taper+.003*Math.cos(2*a+.36*k)*Math.sin(pi*t))*(1-.36*ease((t-.79)/.21))
+ },.96);
+ const sleevePath=[V(.244*k,2.278,.006),shoulder,shoulder.clone().lerp(inPoint,.52),inPoint,bend.getPoint(.32),bend.getPoint(.66),outPoint,at(.433),at(.394),at(.364)];
  const flex=1-cl(axis.dot(e.clone().sub(shoulder).normalize()));
  fabric(sleevePath,(t,a)=>{
   const fold=(x,width,slope=0)=>Math.exp(-(((t-x+slope*Math.sin(a+.6*k)+.009*Math.cos(2*a+12*t))/width)**2));
 
-  const r=.158+.009*Math.sin(pi*t)-.056*t+.007*Math.cos(a*3+t*7)*Math.sin(pi*t);
+  const r=.162+.006*Math.sin(pi*t)-.025*t+.007*Math.cos(a*3+t*7)*Math.sin(pi*t);
   const bunch=(.43+flex*.46)*(.66+.34*Math.cos(a-2*k));
   return r+bunch*(.018*fold(.345,.041,.082)-.012*fold(.42,.032,.076)+.014*fold(.48,.043,.063)
    -.012*fold(.59,.024,-.072)+.014*fold(.642,.034,-.054)+.01*fold(.703,.038,.035))
-   -.004*fold(.744,.012)+.006*fold(.795,.032)-.003*fold(.9,.012)-.045*ease((t-.91)/.09)
+   -.008*fold(.73,.026,.033)+.012*fold(.803,.035,-.016)-.006*fold(.896,.032)
 
  });
 
@@ -429,7 +458,41 @@ for(let i=0;i<3;i++){
  const x=.158-.029*i,y=-.018-.039*i;
  writingPaths.push([V(-.031,y+.034,.018),V(.018,y+.01,.081),V(x*.58,y,.113-.004*i),V(x*.91,y-.014,.113-.013*i),V(x-.01,y-.029,.067-.008*i)])
 }
+
 grip.userData.skin=sculptHand(grip,true,writingPaths);
+// Contact points are on the near and far sides of the pen. The supporting
+// middle finger stays beneath it. The last two fingers curl on the upstroke.
+const thumbGrip=[V(.015,.155,.036),V(.018,.13,-.038),V(-.032,.107,.029)];
+const handPose=writingPaths.map(path=>path.map(p=>p.clone()));
+function flexGrip(q,row,lift,away,height){
+ const raised=cl((height-1.357)/.068),load=(1-away)*(1-raised);
+ const phase=2*pi*(q*(10+row)+.22*Math.sin(q*19+row)+.095*Math.cos(q*29+row));
+ const pressure=load*ease(q/.035)*ease((1-q)/.035);
+ const sweep=Math.sin(phase)*pressure,roll=Math.cos(phase)*pressure;
+ const change=Math.sin(pi*lift)**2;
+ pen.position.set(.192+.008*sweep-.009*change,-.138+.005*roll+.011*raised,.105-.011*roll+.004*sweep);
+ pen.rotation.set(-.145+.056*roll+.083*change,0,.49+.048*sweep-.063*raised);
+ for(let i=0;i<5;i++){
+   const path=handPose[i],bind=writingPaths[i];
+   if(i<3){
+     const end=thumbGrip[i].clone().applyQuaternion(pen.quaternion).add(pen.position);
+     const delta=end.clone().sub(bind[4]);
+     path[4].copy(end);
+     path[3].copy(bind[3]).addScaledVector(delta,.80);
+     path[2].copy(bind[2]).addScaledVector(delta,.37);
+     path[2].y+=(i===0?.009:.004)*load+.004*roll;
+     path[3].z+=(i===0?.005:-.002)*sweep;
+     if(i===2){path[2].y+=.014;path[3].y+=.014;path[3].z+=.009}
+     if(i===0){path[2].y-=.009;path[3].y-=.008}
+   }else{
+     for(let j=2;j<=4;j++){
+       const curl=(.008*raised+.003*sweep)*(j-1)/3;
+       path[j].copy(bind[j]).add(V(-curl,-.003*load,-curl*.66))
+     }
+   }
+   grip.userData.skin.setFinger(i,path)
+ }
+}
 const pageHand=arms[1].hand;
 const bindPaths=Array.from({length:5},(_,i)=>{
  const thumb=i===4;
@@ -492,8 +555,8 @@ function draw(sec,active,motion,paused,remaining){
  tip.y+=.085*Math.sin(pi*lift)**2;
  if(local>11.53)tip.copy(mark(0,0));
  tip.lerp(V(-.815,1.563,1.252),away);
- grip.rotation.set(-.06*away,.09*Math.sin(q*pi*2)*(1-away)+.12*away,-.13*away+.032*Math.sin(q*pi*12)*(1-away));
- pen.rotation.set(-.15,0,.49);
+ grip.rotation.set(-.06*away,.09*Math.sin(q*pi*2)*(1-away)+.12*away,-.13*away+.012*Math.sin(q*pi*6)*(1-away));
+ flexGrip(q,row,lift,away,tip.y);
  arms[0].set(tip.clone().sub(pen.position.clone().applyQuaternion(grip.quaternion)));
  contact(0,grip.position,(1-away)*(1-lift));
  lines.forEach((g,j)=>g.setDrawRange(0,flip>.98||t<2?0:j<row?samples*2:j===row?2*Math.floor(q*samples):0));
