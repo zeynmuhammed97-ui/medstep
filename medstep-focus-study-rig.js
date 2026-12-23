@@ -124,12 +124,58 @@
     frame.dataset.nawaLine=String(pose.line);frame.dataset.nawaPenContact=String(pose.contact);
     root.dataset.rigStage=p.stage;
   }
+  // 0..29 open the notebook once. 30..111 write and turn to a clean sheet.
+  const studioCache=new Map();
+  function sheet(i){
+    if(studioCache.has(i))return studioCache.get(i);
+    const img=new Image();studioCache.set(i,img);
+    img.onload=reconcile;
+    img.onerror=()=>{
+      if(studioCache.get(i)!==img)return;
+      if(!img.retried){img.retried=true;img.src=folder+"nawa-studio-"+i+".webp?retry=1";return;}
+      if(root.dataset.background==="studio")root.dataset.studioError="true";
+    };
+    img.src=folder+"nawa-studio-"+i+".webp";
+    return img;
+  }
+  function studio(state,motion){
+    const el=root.querySelector(".studio-pose");
+    const active=state?.phase==="focus"&&["running","paused"].includes(state.status);
+    const seconds=elapsed(state),count=Math.floor(seconds*15);
+    const remaining=active?Math.max(0,state.planned-seconds):0;
+    const closing=active&&motion&&remaining<2&&seconds>=2;
+    const frame=!active?0:!motion?43:closing?Math.floor(remaining*15):count<30?count:30+(count-30)%82;
+    root.dataset.rigStage=!active?"idle":!motion?"still":closing?"closing":count<30?"preparing":"writing";
+    if(!frame){
+      el.style.backgroundImage="none";el.dataset.frame="0";root.dataset.rigReady="true";
+      if(motion)sheet(0);
+      return;
+    }
+    const index=Math.floor(frame/16),img=sheet(index),next=closing?0:index===6?1:index+1;
+    if(motion&&state.status==="running")sheet(next);
+    if(motion&&remaining<5&&remaining>=2) {sheet(0);sheet(1);}
+    if(!img.complete||!img.naturalWidth)return;
+    if(el.dataset.frame!==String(frame)){
+      el.style.backgroundImage='url("'+img.src+'")';
+      el.style.backgroundPosition=(frame%4*100/3)+"% "+(Math.floor(frame%16/4)*100/3)+"%";
+      el.dataset.frame=String(frame);
+    }
+    root.dataset.rigReady="true";
+    for(const i of studioCache.keys())if(i!==index&&i!==next&&!(remaining<5&&i<2))studioCache.delete(i);
+  }
   function visible(){return root&&root.classList.contains("active")&&!document.hidden;}
   function tick(){
     request=0;if(!visible())return;
     const state=window.MedStepFocus?.getState(),motion=root.dataset.motion==="true";
     const kind=root.dataset.sceneLayout==="integrated"?root.dataset.background:"classic",frame=kind==="classic"?classicFrame:sceneFrame;
-    ready(kind);render(frame,kind,selection(state,motion,kind));
+    if(kind==="studio")studio(state,motion);
+    else {
+      if(studioCache.size){
+        studioCache.clear();
+        const el=root.querySelector(".studio-pose");el.style.backgroundImage="none";delete el.dataset.frame;
+      }
+      ready(kind);render(frame,kind,selection(state,motion,kind));
+    }
     if(motion&&state?.phase==="focus"&&state.status==="running"&&root.dataset.optionsOpen!=="true")request=requestAnimationFrame(tick);
   }
   function reconcile(){

@@ -13069,3 +13069,25 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 #focusView .nawa-face-part{z-index:2}
 #focusView .nawa-part[data-nawa-part="eyes"]{z-index:3}
 #focusView .nawa-part:is([data-nawa-part="upperArm"],[data-nawa-part="forearm"],[data-nawa-part="hand"],[data-nawa-part="pencil"],[data-nawa-part^="support"]){will-change:transform}
+
+/* Blender library. Keep the original backdrop choices intact. */
+#focusView .nawa-studio{display:none}
+#focusView.active[data-background="studio"] .focus-scene-artwork{
+ background:radial-gradient(ellipse at 28% 52%,#344b50,#132937 57%,#091927);
+}
+#focusView.active[data-background="studio"] .nawa-studio{
+ display:block;position:absolute;width:min(54vw,91dvh,900px);aspect-ratio:640/540;
+ top:54%;left:29%;transform:translate(-50%,-50%);
+ background:url("/assets/focus-scenes/nawa-studio-idle.webp") center/100% 100% no-repeat;
+ border-radius:clamp(14px,2vw,30px);overflow:hidden;box-shadow:0 18px 60px #0004;
+}
+#focusView .studio-pose{position:absolute;inset:0;background-size:400% 400%;background-repeat:no-repeat}
+#focusView.active[data-background="studio"] .focus-scene-composition{
+ inset:0;width:100%;height:100%;aspect-ratio:auto;background:none;--plant-left:9%;--plant-bottom:12%;
+}
+#focusView[data-background="studio"] :is(.focus-scene-rig,.focus-scene-occlusion){display:none!important}
+#focusView[data-background="studio"] .focus-scene-plant{width:min(6vw,10dvh);height:min(10vw,15dvh);left:calc(29% - min(21vw,35.4dvh,350px));bottom:calc(46% - min(18.3vw,30.8dvh,305px))}
+@media(max-aspect-ratio:4/5){
+ #focusView.active[data-background="studio"] .nawa-studio{width:min(94vw,55dvh);top:auto;bottom:4dvh;left:50%;transform:translateX(-50%)}
+ #focusView[data-background="studio"] .focus-scene-plant{left:calc(50% - min(36.6vw,21.4dvh));bottom:calc(4dvh + min(7.9vw,4.6dvh));width:10vw;height:14vw}
+}

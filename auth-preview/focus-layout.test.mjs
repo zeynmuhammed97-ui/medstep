@@ -366,3 +366,45 @@ test("opening sheet precedes pen contact and ink resets with the next sheet",()=
  assert.ok(Nawa.inkRows(Nawa.CYCLE-.1,"writing").every(r=>!r.fade));
  assert.ok(Nawa.inkRows(Nawa.CYCLE,"writing").every(r=>!r.fraction));
 });
+
+test("Studio library opens once, pauses precisely, loops writing and respects reduced motion", {timeout:60000},async t=>{
+  const browser=await chromium.launch(browserOptions);t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1024,height:700},reducedMotion:"no-preference"});
+  t.after(()=>page.close());
+  await page.route("**/*",async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin)return route.abort();
+    if(url.pathname==="/")return route.fulfill({contentType:"text/html; charset=utf-8",body:html});
+    const file=resolve(rootDir,"."+decodeURIComponent(url.pathname));
+    if(!file.startsWith(resolve(rootDir)+"/")||!mime[ext(file)])return route.abort();
+    try{return route.fulfill({contentType:mime[ext(file)],body:await readFile(file)});}catch{return route.abort();}
+  });
+  await page.addInitScript(()=>{localStorage.setItem("medstep_focus_background","studio");window.prepareMedStepChoiceList=()=>{};});
+  await page.goto(origin+"/");
+  const pose=page.locator(".studio-pose");
+  await page.waitForFunction(()=>document.querySelector(".studio-pose")?.dataset.frame==="0");
+  for(const viewport of [{width:1366,height:768},{width:740,height:390},{width:393,height:808},{width:320,height:568}]){
+    await page.setViewportSize(viewport);
+    await page.waitForTimeout(120);
+    const bounds=await page.evaluate(()=>[".nawa-studio",".focus-main-controls"].map(sel=>document.querySelector(sel).getBoundingClientRect().toJSON()));
+    assert.ok(bounds[0].width>200&&bounds[0].bottom<=viewport.height+1);
+    assert.ok(!overlap(...bounds),JSON.stringify(bounds));
+  }
+  await page.locator(".focus-primary-button").click();
+  await page.waitForFunction(()=>Number(document.querySelector(".studio-pose").dataset.frame)>2);
+  await page.locator(".focus-primary-button").click();
+  await page.waitForTimeout(150);
+  const paused=await pose.getAttribute("data-frame");
+  await page.waitForTimeout(250);assert.equal(await pose.getAttribute("data-frame"),paused);
+  await page.locator(".focus-primary-button").click();
+  await page.waitForFunction(()=>Number(document.querySelector(".studio-pose").dataset.frame)>=98);
+  await page.waitForFunction(()=>Number(document.querySelector(".studio-pose").dataset.frame)<55);
+  assert.ok(Number(await pose.getAttribute("data-frame"))>=30);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.waitForFunction(()=>document.querySelector(".studio-pose").dataset.frame==="43"&&document.querySelector("#focusView").dataset.rigStage==="still");
+  const deadline=await page.evaluate(()=>window.MedStepFocus.getState().deadlineAt);
+  await page.evaluate(()=>window.MedStepFocus.setBackground("forest"));
+  await page.waitForFunction(()=>document.querySelector(".focus-scene-rig .focus-rig-frame").dataset.rigKind==="forest");
+  assert.equal(await page.evaluate(()=>window.MedStepFocus.getState().deadlineAt),deadline);
+  assert.equal(await pose.isVisible(),false);
+});

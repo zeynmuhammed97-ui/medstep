@@ -70,6 +70,7 @@ const publicFiles = [
   "assets/focus-scenes/context-coast.webp",
   "assets/focus-scenes/context-coast-thumb.webp",
   "assets/focus-scenes/context-coast-motion.webp",
+  ...["thumb","idle",0,1,2,3,4,5,6].map(i=>"assets/focus-scenes/nawa-studio-"+i+".webp"),
   "assets/focus-scenes/wide-study.webp",
   "assets/focus-scenes/wide-study-medical.webp",
   ...["study","forest","mountains","coast","classic"].flatMap(scene=>["parts","head","page"].map(part=>"assets/focus-scenes/joint-nawa-"+scene+"-"+part+".webp")),

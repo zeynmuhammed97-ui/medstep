@@ -6,7 +6,7 @@
   const SETTINGS_KEY = "medstep_focus_settings_v1";
   const LEGACY_KEY = "medstep_smart_timer_v1";
   const BACKGROUND_KEY = "medstep_focus_background";
-  const backgrounds = Object.freeze({"mountains":"الجبال والبحيرة","forest":"الغابة الضبابية","study":"غرفة الدراسة والمطر","coast":"البحر عند الغروب","legacy":"الخلفية السابقة","plain":"لون هادئ"});
+  const backgrounds = Object.freeze({"studio":"مكتبة نَوى 3D","mountains":"الجبال والبحيرة","forest":"الغابة الضبابية","study":"غرفة الدراسة والمطر","coast":"البحر عند الغروب","legacy":"الخلفية السابقة","plain":"لون هادئ"});
   const $ = id => document.getElementById(id);
   const defaults = { focusMinutes:25, shortBreakMinutes:5, longBreakMinutes:15, cycleCount:4, sound:true, motion:null, position:"right" };
   let settings = load(SETTINGS_KEY, defaults);
