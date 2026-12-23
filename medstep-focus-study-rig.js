@@ -125,6 +125,26 @@
     root.dataset.rigStage=p.stage;
   }
   // 0..29 open the notebook once. 30..111 write and turn to a clean sheet.
+  let live,loading=false,unavailable=false;
+  function script(file){
+    return new Promise((ok,fail)=>{
+      const tag=document.createElement("script");tag.onload=ok;tag.onerror=fail;
+      tag.src="/"+file+".js?v=live1";document.head.append(tag);
+    });
+  }
+  function loadLive(){
+    if(loading||unavailable||live)return;
+    loading=true;
+    (async()=>{
+      if(!window.createNawaLive){await script("three-studio");await script("nawa-live");}
+      if(!visible()||root.dataset.background!=="studio")return;
+      live=window.createNawaLive(root.querySelector(".nawa-studio"));
+      const instance=live;
+      root.querySelector(".nawa-studio canvas").addEventListener("webglcontextlost",()=>{
+        if(live!==instance)return; unavailable=true;root.dataset.live="false";live=null;instance.dispose();delete root.querySelector(".studio-pose").dataset.frame;reconcile();
+      },{once:true});
+    })().catch(()=>{unavailable=true;}).finally(()=>{loading=false;reconcile()});
+  }
   const studioCache=new Map();
   function sheet(i){
     if(studioCache.has(i))return studioCache.get(i);
@@ -146,6 +166,15 @@
     const closing=active&&motion&&remaining<2&&seconds>=2;
     const frame=!active?0:!motion?43:closing?Math.floor(remaining*15):count<30?count:30+(count-30)%82;
     root.dataset.rigStage=!active?"idle":!motion?"still":closing?"closing":count<30?"preparing":"writing";
+    if(!live)loadLive();
+    if(live){
+      try{
+        root.dataset.live="true";
+        live.draw(seconds,active,motion,state?.status==="paused",remaining);
+        root.dataset.rigReady="true";el.dataset.frame=String(frame);
+        return;
+      }catch(error){live.dispose();live=null;unavailable=true;root.dataset.live="false";delete el.dataset.frame;}
+    }
     if(!frame){
       el.style.backgroundImage="none";el.dataset.frame="0";root.dataset.rigReady="true";
       if(motion)sheet(0);
@@ -170,6 +199,7 @@
     const kind=root.dataset.sceneLayout==="integrated"?root.dataset.background:"classic",frame=kind==="classic"?classicFrame:sceneFrame;
     if(kind==="studio")studio(state,motion);
     else {
+      if(live){live.dispose();live=null;root.dataset.live="false";}
       if(studioCache.size){
         studioCache.clear();
         const el=root.querySelector(".studio-pose");el.style.backgroundImage="none";delete el.dataset.frame;
@@ -186,7 +216,7 @@
     root=document.getElementById("focusView");sceneFrame=root?.querySelector(".focus-scene-rig .focus-rig-frame");classicFrame=root?.querySelector(".focus-classic-rig");
     if(!root||!sceneFrame||!classicFrame)return;
     new MutationObserver(reconcile).observe(root,{attributes:true,attributeFilter:["class","data-background","data-scene-layout","data-motion","data-status","data-phase","data-options-open"]});
-    document.addEventListener("visibilitychange",reconcile);reconcile();
+    window.addEventListener("resize",reconcile);document.addEventListener("visibilitychange",reconcile);reconcile();
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();

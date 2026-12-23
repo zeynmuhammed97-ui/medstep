@@ -367,7 +367,7 @@ test("opening sheet precedes pen contact and ink resets with the next sheet",()=
  assert.ok(Nawa.inkRows(Nawa.CYCLE,"writing").every(r=>!r.fraction));
 });
 
-test("Studio library opens once, pauses precisely, loops writing and respects reduced motion", {timeout:60000},async t=>{
+test("Studio fallback opens once, pauses precisely, loops writing and respects reduced motion", {timeout:60000},async t=>{
   const browser=await chromium.launch(browserOptions);t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:1024,height:700},reducedMotion:"no-preference"});
   t.after(()=>page.close());
@@ -379,6 +379,7 @@ test("Studio library opens once, pauses precisely, loops writing and respects re
     if(!file.startsWith(resolve(rootDir)+"/")||!mime[ext(file)])return route.abort();
     try{return route.fulfill({contentType:mime[ext(file)],body:await readFile(file)});}catch{return route.abort();}
   });
+  await page.route("**/three-studio.js*",route=>route.abort());
   await page.addInitScript(()=>{localStorage.setItem("medstep_focus_background","studio");window.prepareMedStepChoiceList=()=>{};});
   await page.goto(origin+"/");
   const pose=page.locator(".studio-pose");
