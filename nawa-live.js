@@ -73,7 +73,7 @@ function sculptHand(parent,writing,rest){
  addBone(V(0,.058,-.134),origin,.071,.064);
  addBone(origin,writing?V(.038,.004,.055):V(-.01,-.004,.071),.063,.058);
  rest.forEach((path,i)=>{
-   const radius=writing?[.030,.033,.025,.023,.021][i]:radii[i];
+   const radius=writing?[.029,.032,.023,.021,.019][i]:radii[i];
    const sizes=[1.24,1.04,.92,.78,.68];
    for(let j=0;j<4;j++)addBone(path[j],path[j+1],radius*sizes[j],radius*sizes[j+1]);
  });
@@ -136,7 +136,10 @@ function sculptHand(parent,writing,rest){
  }
  const weights=[],indices=[];
  for(let i=0;i<vertices.length;i+=3){
-   const near=boneData.map((b,j)=>[j,distance(b,vertices[i],vertices[i+1],vertices[i+2])]).sort((a,b)=>a[1]-b[1]).slice(0,4);
+   let near=boneData.map((b,j)=>[j,distance(b,vertices[i],vertices[i+1],vertices[i+2])]).sort((a,b)=>a[1]-b[1]);
+   const digit=Math.floor((near[0][0]-2)/4);
+   if(digit>=0)near=near.filter(([j])=>j<2||Math.floor((j-2)/4)===digit);
+   near=near.slice(0,4);
    const w=near.map(pair=>Math.exp((near[0][1]-pair[1])/.009)),total=w.reduce((a,b)=>a+b,0);
    for(let k=0;k<4;k++){indices.push(near[k][0]);weights.push(w[k]/total)}
  }
@@ -154,13 +157,14 @@ function sculptHand(parent,writing,rest){
  skin.bind(new T.Skeleton(bones),new T.Matrix4());
  parent.add(skin);
  const nails=rest.map(()=>{const o=ball([0,0,0],[1,1,1],nailMaterial,parent);o.castShadow=false;return o});
- const rot=new T.Quaternion(),d=V(),offset=V(),stretch=new T.Matrix4();
+ const rot=new T.Quaternion(),d=V(),offset=V();
  function pose(index,a,b){
    const ref=boneData[index],m=bones[index].matrix,u=ref.unit;
-   d.subVectors(b,a);const k=d.length()/ref.delta.length()-1;
+
+   d.subVectors(b,a);
    rot.setFromUnitVectors(u,d.normalize());
-   stretch.set(1+k*u.x*u.x,k*u.x*u.y,k*u.x*u.z,0,k*u.y*u.x,1+k*u.y*u.y,k*u.y*u.z,0,k*u.z*u.x,k*u.z*u.y,1+k*u.z*u.z,0,0,0,0,1);
-   m.makeRotationFromQuaternion(rot).multiply(stretch);
+   m.makeRotationFromQuaternion(rot);
+
    m.setPosition(offset.copy(ref.a).applyMatrix4(m).negate().add(a));
    bones[index].matrixWorldNeedsUpdate=true
  }
@@ -198,65 +202,78 @@ shadow(1.66,1.24,1.55,1.13);shadow(0,1.25,2.46,1.58);
 const potShadow=shadow(-1.56,1.14,.58,.36);
 ball([0,1.65,-.47],[.79,.8,.18],oak);ball([0,1.76,-.34],[.74,.68,.17],mat(0x45534b));
 
-ball([0,1.56,-.04],[.538,.863,.375],white);
-ball([0,1.615,.234],[.282,.746,.188],scrubs);
 
-function coatDepth(u,t,k){
-  const seam=.455-.286*u*u-.297*Math.exp(-t*12);
-  const folds=.012*Math.sin(18*u+3*t)*Math.sin(4*t)+.006*Math.sin(31*t+7*u+k)*u*u;
-  const z=seam+folds+.009*Math.sin(37*u-5*t)*u+.01*Math.exp(-(((u-.065)/.035)**2));
-  return z;
+// One chest profile for the shirt, coat, lapels, stitches and pocket.
+const torso=group([0,1.28,0]),bodyRoot=group([0,-1.28,0],torso);
+const upperStart=s.children.length;
+function width(y){return .494+.102*ease((y-1.36)/.68)-.391*ease((y-2.17)/.31)}
+function radius(y){return .354+.071*Math.exp(-(((y-1.99)/.36)**2))-.203*ease((y-2.17)/.31)}
+function front(x,y){
+ const u=x/width(y);
+ return .02+radius(y)*Math.sqrt(Math.max(0,1-u*u))
 }
-function coatWidth(t){
- return .519-.178*Math.exp(-t*12)+.062*(1-ease((t-.18)/.50))
+function opening(y){return .033+.148*ease((y-1.46)/.785)}
+function clothZ(x,y){
+ const along=(Math.abs(x)-opening(y))/Math.max(.001,width(y)-opening(y));
+ const wrinkle=.007*Math.sin(39*x+6*y)+.004*Math.sin(69*x-9*y);
+ return front(x,y)+.014+wrinkle*Math.sin(pi*cl(along))+.006*Math.exp(-(((along-.06)/.05)**2));
 }
 const coat=white.clone();coat.side=T.DoubleSide;
+function panel(cols,rows,point,material){
+ const g=new T.PlaneGeometry(1,1,cols,rows),v=g.attributes.position;
+ for(let i=0;i<v.count;i++)v.setXYZ(i,...point(v.getX(i)+.5,.5-v.getY(i)));
+ g.computeVertexNormals();return mesh(g,material,[0,0,0])
+}
+const under=scrubs.clone();under.side=T.DoubleSide;
+panel(80,54,(u,t)=>{
+ const y=2.47-1.52*t,a=(u-.5)*2*pi;
+ return [width(y)*Math.sin(a),y,.02+radius(y)*Math.cos(a)]
+},under);
 for(const k of [-1,1]){
- const cloth=new T.PlaneGeometry(1,1,32,44),v=cloth.attributes.position;
- for(let i=0;i<v.count;i++){
-
-  const u=v.getX(i)+.5,t=.5-v.getY(i);
-  const y=2.482-t*1.67-(.075*u+.055*u*u)*Math.exp(-t*7);
-  const inner=.152-.099*ease((t-.15)/.46),outer=coatWidth(t);
-  const x=inner+(outer-inner)*u;
-  const z=coatDepth(u,t,k);
-  v.setXYZ(i,x*k,y,z);
+ const point=(u,t)=>{
+   const y=2.462-1.496*t,half=width(y);
+   const start=Math.asin(opening(y)/half);
+   const a=start+u*(pi-start);
+   const x=k*half*Math.sin(a),z=.02+radius(y)*Math.cos(a);
+   const relief=clothZ(x,y)-front(x,y);
+   return [x+.014*k*Math.sin(a)*ease(u*6),y,z+relief*Math.cos(a)]
+ };
+ panel(64,60,point,coat);
+ curve(Array.from({length:33},(_,i)=>point(.005,.04+i*.024)),.0032,thread);
+ const edge=[[.137,2.454],[.309,2.318],[.258,2.228],[.332,2.176],[.096,1.56]];
+ function lapel(u,t){
+  const j=Math.min(3,Math.floor(t*4)),q=t*4-j;
+  const [x0,y0]=edge[j],[x1,y1]=edge[j+1],y=y0+(y1-y0)*q;
+  const left=opening(y)-.012,right=x0+(x1-x0)*q;
+  const x=k*(left+u*(right-left));
+  return [x,y,clothZ(x,y)+.012+.022*Math.sin(u*pi)*(1-t)]
  }
- cloth.computeVertexNormals();mesh(cloth,coat,[0,0,0]);
- const edge=[];
- for(let j=5;j<=34;j++){
-  const n=33*j+1;edge.push([v.getX(n),v.getY(n),v.getZ(n)+.002])
+ panel(12,48,lapel,coat);
+ for(let i=0;i<4;i++){
+  const outline=Array.from({length:9},(_,j)=>lapel(1,(i+j/8)/4));
+  curve(outline,.006,white);
+  curve(outline.map(([x,y,z])=>[x-k*.007,y,z+.003]),.002,thread)
  }
- curve(edge,.003,thread);
-
 }
 
 // Tapered neck and inset V under the scrub neckline.
 
-const throat=new T.PlaneGeometry(1,1,44,24),skin=throat.attributes.position;
-for(let i=0;i<skin.count;i++){
- const u=skin.getX(i)*2,t=.5-skin.getY(i),a=u*pi*.76;
- const flare=ease((t-.35)/.65);
- const x=(.158+.052*flare)*Math.sin(a);
- const y=2.79-t*(.607-.11*Math.abs(Math.sin(a)));
- const z=.064+(.155+.055*flare)*Math.cos(a)+.171*flare;
- skin.setXYZ(i,x,y,z);
+
+mesh(new T.CylinderGeometry(.147,.19,.32,48),fog,[0,2.442,.055]);
+function neckline(u){
+ const x=.167*u,y=2.143+.174*Math.abs(u);
+ return [x,y,front(x,y)+.007]
 }
-throat.computeVertexNormals();mesh(throat,mat(0xaeb3b7),[0,0,0]);
+panel(32,12,(u,t)=>{
+ const [x,y,z]=neckline(u*2-1);
+ return [x,y+(2.49-y)*t,Math.max(front(x,y+(2.49-y)*t)+.005,z*(1-t)+.11*t)]
+},mat(0xaeb3b7,{side:T.DoubleSide}));
 for(const k of [-1,1]){
- const collar=[[.155,2.493,.192],[.311,2.366,.391],[.269,2.25,.459],[.341,2.196,.446],[.077,1.49,.475],[.14,2.064,.489],[.161,2.357,.446]];
- const g=new T.BufferGeometry();
- g.setAttribute('position',new T.Float32BufferAttribute(collar.flatMap(([x,y,z])=>[x*k,y,z]),3));
- g.setIndex([0,1,6,6,1,2,6,2,5,5,2,3,5,3,4]);g.computeVertexNormals();
- mesh(g,coat,[0,0,0]);
- const lining=g.clone();lining.translate(0,0,-.012);mesh(lining,coat,[0,0,0]);
- for(const [a,b] of [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]]){
-   const pt=([x,y,z])=>[k*x,y,z+.003];
-   rod(pt(collar[a]),pt(collar[b]),.006,white);const seam=p=>[k*p[0]*.968,p[1],p[2]+.005];rod(seam(collar[a]),seam(collar[b]),.0025,thread);
- }
- curve([[.15*k,2.352,.238],[.15*k,2.304,.412],[.096*k,2.19,.445],[0,2.108,.434]],.015,scrubs);
- curve([[.145*k,2.264,.433],[.083*k,2.162,.451],[0,2.086,.446]],.007,piping)
+ const border=Array.from({length:12},(_,i)=>neckline(i*k/11));
+ curve(border,.015,scrubs);
+ curve(border.map(([x,y])=>[x,y-.025,front(x,y-.025)+.01]),.007,piping)
 }
+bodyRoot.add(...s.children.slice(upperStart));
 
 const steel=mat(0xc7d2d6,{metalness:.32,roughness:.22});
 
@@ -280,13 +297,11 @@ for(const [r,d,c] of [[.092,.008,steel],[.077,.004,ink],[.054,.0018,silver]]){
  const rim=mesh(new T.TorusGeometry(r,d,8,52),c,[0,.022,0],bell);rim.rotation.x=pi/2
 }
 
-// The pocket uses the same curved chest profile as the coat.
+
+const trimStart=s.children.length;
 const pocketPoint=(u,t)=>{
- const x=.345+.197*(u-.5),y=1.868-.222*t-.022*(1-(2*u-1)**2)*t;
- const v=(2.482-y)/1.67,inner=.152-.099*ease((v-.15)/.46);
- const q=(x-inner)/(coatWidth(v)-inner);
- const z=coatDepth(q,v,1)+.012+Math.sin(pi*u)*(.036-.025*t);
- return [x,y,z]
+ const x=.328+.19*(u-.5),y=1.887-.217*t-.018*(1-(2*u-1)**2)*t;
+ return [x,y,clothZ(x,y)+.005+Math.sin(pi*u)*(.03-.024*t)]
 };
 const embroidery=map(512,576,c=>{
  c.fillStyle='#eff1f4';c.fillRect(0,0,512,576);
@@ -307,17 +322,18 @@ for(const k of [-1,1]){
 }
 
 for(const y of [1.34,1.565,1.79]){
- const x=-.125-.112*(1-ease(((2.482-y)/1.67-.15)/.46));
- const button=group([x,y,.469]);
+ const x=-opening(y)-.044;
+ const button=group([x,y,clothZ(x,y)+.01]);
  rod([0,0,-.014],[0,0,0],.021,thread,button);
  mesh(new T.TorusGeometry(.018,.003,8,20),white,[0,0,.002],button);
  for(const k of [-1,1])ball([k*.006,0,.002],[.003,.003,.002],ink,button)
 }
 
+bodyRoot.add(...s.children.slice(trimStart));
 add(new T.DirectionalLight(0x7efad3,1.25),[-4,1,-3]);
 
 const neck=group([0,2.39,.044]),head=group([0,.647,0],neck);
-head.scale.setScalar(.81);
+bodyRoot.add(neck);head.scale.setScalar(.81);
 
 const skull=new T.SphereGeometry(1,80,64),coords=skull.attributes.position;
 for(let i=0;i<coords.count;i++){
@@ -398,6 +414,7 @@ const arms=[-1,1].map(k=>{
  const shoulder=V(.494*k,2.205,.036),hand=group([0,0,0]),fabric=sweep(62,32,white),hem=openHem(),forearm=sweep(26,28,fog);
 
  return {hand,set(w){
+ shoulder.set(.494*k,2.205,.036).applyMatrix4(bodyRoot.matrixWorld);
  const d=w.clone().sub(shoulder),l=d.length(),u=d.normalize(),pole=V(.69*k,-.89,-.19),h=k<0?.79:.715,b=k<0?.81:.785;
  const along=(h*h-b*b+l*l)/(2*l),e=shoulder.clone().addScaledVector(u,along).addScaledVector(pole.addScaledVector(u,-pole.dot(u)).normalize(),Math.sqrt(Math.max(0,h*h-along*along)));
  const axis=w.clone().sub(e).normalize(),at=t=>w.clone().addScaledVector(axis,-t);
@@ -412,7 +429,7 @@ const arms=[-1,1].map(k=>{
    const taper=.071+.043*(1-ease((t-.06)/.68));
    return (taper+.003*Math.cos(2*a+.36*k)*Math.sin(pi*t))*(1-.36*ease((t-.79)/.21))
  },.96);
- const sleevePath=[V(.244*k,2.278,.006),shoulder,shoulder.clone().lerp(inPoint,.52),inPoint,bend.getPoint(.32),bend.getPoint(.66),outPoint,at(.433),at(.394),at(.364)];
+ const sleevePath=[V(.244*k,2.278,.006).applyMatrix4(bodyRoot.matrixWorld),shoulder,shoulder.clone().lerp(inPoint,.52),inPoint,bend.getPoint(.32),bend.getPoint(.66),outPoint,at(.433),at(.394),at(.364)];
  const flex=1-cl(axis.dot(e.clone().sub(shoulder).normalize()));
  fabric(sleevePath,(t,a)=>{
   const fold=(x,width,slope=0)=>Math.exp(-(((t-x+slope*Math.sin(a+.6*k)+.009*Math.cos(2*a+12*t))/width)**2));
@@ -462,37 +479,38 @@ for(let i=0;i<3;i++){
 grip.userData.skin=sculptHand(grip,true,writingPaths);
 // Contact points are on the near and far sides of the pen. The supporting
 // middle finger stays beneath it. The last two fingers curl on the upstroke.
-const thumbGrip=[V(.015,.155,.036),V(.018,.13,-.038),V(-.032,.107,.029)];
+
 const handPose=writingPaths.map(path=>path.map(p=>p.clone()));
+// Solve the bent finger chain in the plane of its original knuckles.
+// A backward/forward pass keeps every phalanx at its bind length.
+function articulate(path,rest,goal){
+ const lengths=rest.slice(1).map((p,i)=>p.distanceTo(rest[i]));
+ for(let n=0;n<6;n++){
+   path[4].copy(goal);
+   for(let j=3;j>=1;j--)path[j].sub(path[j+1]).setLength(lengths[j]).add(path[j+1]);
+   path[1].copy(rest[1]);
+   for(let j=2;j<=4;j++)path[j].sub(path[j-1]).setLength(lengths[j-1]).add(path[j-1])
+ }
+}
+const penBase=V(.194,-.137,.106),penRest=new T.Quaternion().setFromEuler(new T.Euler(-.15,0,.49)).invert();
+const contacts=writingPaths.slice(0,3).map(path=>path[4].clone().sub(penBase).applyQuaternion(penRest));
 function flexGrip(q,row,lift,away,height){
- const raised=cl((height-1.357)/.068),load=(1-away)*(1-raised);
+ const raised=cl((height-1.357)/.068);
  const phase=2*pi*(q*(10+row)+.22*Math.sin(q*19+row)+.095*Math.cos(q*29+row));
- const pressure=load*ease(q/.035)*ease((1-q)/.035);
- const sweep=Math.sin(phase)*pressure,roll=Math.cos(phase)*pressure;
- const change=Math.sin(pi*lift)**2;
- pen.position.set(.192+.008*sweep-.009*change,-.138+.005*roll+.011*raised,.105-.011*roll+.004*sweep);
- pen.rotation.set(-.145+.056*roll+.083*change,0,.49+.048*sweep-.063*raised);
+ const pressure=(1-away)*(1-raised)*ease(q/.035)*ease((1-q)/.035);
+ const wave=Math.sin(phase)*pressure,roll=Math.cos(phase)*pressure;
+ pen.position.copy(penBase).add(V(.005*wave-.004*raised,.004*roll+.006*raised,-.006*roll));
+ pen.rotation.set(-.15+.033*roll+.034*raised,0,.49+.03*wave-.04*raised);
  for(let i=0;i<5;i++){
-   const path=handPose[i],bind=writingPaths[i];
-   if(i<3){
-     const end=thumbGrip[i].clone().applyQuaternion(pen.quaternion).add(pen.position);
-     const delta=end.clone().sub(bind[4]);
-     path[4].copy(end);
-     path[3].copy(bind[3]).addScaledVector(delta,.80);
-     path[2].copy(bind[2]).addScaledVector(delta,.37);
-     path[2].y+=(i===0?.009:.004)*load+.004*roll;
-     path[3].z+=(i===0?.005:-.002)*sweep;
-     if(i===2){path[2].y+=.014;path[3].y+=.014;path[3].z+=.009}
-     if(i===0){path[2].y-=.009;path[3].y-=.008}
-   }else{
-     for(let j=2;j<=4;j++){
-       const curl=(.008*raised+.003*sweep)*(j-1)/3;
-       path[j].copy(bind[j]).add(V(-curl,-.003*load,-curl*.66))
-     }
-   }
+   const path=handPose[i],rest=writingPaths[i];
+   path.forEach((p,j)=>p.copy(rest[j]));
+   const goal=i<3?contacts[i].clone().applyQuaternion(pen.quaternion).add(pen.position):
+      rest[4].clone().add(V(-.006*raised,.002*wave,-.005*raised));
+   articulate(path,rest,goal);
    grip.userData.skin.setFinger(i,path)
  }
 }
+
 const pageHand=arms[1].hand;
 const bindPaths=Array.from({length:5},(_,i)=>{
  const thumb=i===4;
@@ -557,6 +575,9 @@ function draw(sec,active,motion,paused,remaining){
  tip.lerp(V(-.815,1.563,1.252),away);
  grip.rotation.set(-.06*away,.09*Math.sin(q*pi*2)*(1-away)+.12*away,-.13*away+.012*Math.sin(q*pi*6)*(1-away));
  flexGrip(q,row,lift,away,tip.y);
+ const writing=ease(t/1.7),reach=Math.sin(flip*pi);
+ torso.rotation.set(.049*writing+.017*reach,.057*reach-.043*(tip.x+.56)*writing,.017*writing+.014*reach);
+ bodyRoot.updateWorldMatrix(true,false);
  arms[0].set(tip.clone().sub(pen.position.clone().applyQuaternion(grip.quaternion)));
  contact(0,grip.position,(1-away)*(1-lift));
  lines.forEach((g,j)=>g.setDrawRange(0,flip>.98||t<2?0:j<row?samples*2:j===row?2*Math.floor(q*samples):0));
@@ -569,22 +590,28 @@ function draw(sec,active,motion,paused,remaining){
  const resting=ease((t-1.21)/.79)*(1-ease((local-9.02)/.53)+ease((local-11.22)/.78));
  const flat=cl(resting);
  target.x-=.273*flat;
- const palm=target.clone().add(V(.045+.056*flat,.115+.07*Math.sin(release*pi)-.046*flat,-.135));
+
+ // Rotate the whole hand around the page contact instead of shrinking
+ // the fingers to reach a fixed wrist.
+ const pinch=1-flat;
+ pageHand.rotation.set(.27*pinch+.24*Math.sin(pi*release),-.18*pinch,.20*pinch);
+ const poses=bindPaths.map((rest,i)=>{
+   const path=rest.map(p=>p.clone());
+   const curl=[.08,.05,.12,.20,.16][i]*pinch;
+   for(let j=2;j<=4;j++){
+     const direction=rest[j].clone().sub(rest[j-1]);
+     direction.applyAxisAngle(V(1,0,0),curl*(j-1));
+     if(i===4)direction.applyAxisAngle(V(0,1,0),.36*pinch);
+     path[j].copy(path[j-1]).add(direction)
+   }
+   return path
+ });
+ const contactPoint=poses[0][4].clone().applyQuaternion(pageHand.quaternion);
+ const palm=target.clone().sub(contactPoint).add(V(.067*flat,.019+.045*Math.sin(pi*release),.085*flat));
  contact(1,target,flat);
  arms[1].set(palm);
+ poses.forEach((path,i)=>pageHand.userData.skin.setFinger(i,path));
 
- bindPaths.forEach((restPath,i)=>{
-   const thumb=i===4;
-   const end=target.clone().add(thumb?V(-.066,.029,-.051):V(-.012+.042*i,.022,.091-.012*i));
-   if(i===0)end.copy(target).addScaledVector(normal,.034*(1-release)).add(V(-.014,.019*release,.02+.06*release));
-   end.sub(palm);
-   const base=restPath[1].clone();
-   const mid=base.clone().lerp(end,.43).add(V(-.008,.02,.012));
-   const last=base.clone().lerp(end,.74).add(V(-.005,.004,.006));
-   const path=[restPath[0],base,mid,last,end].map((p,j)=>p.clone().lerp(restPath[j],flat));
-   pageHand.userData.skin.setFinger(i,path);
-
- });
  const nod=ease(t/1.27),glance=still?0:Math.sin(pi*cl((local-8.7)/1.3))**2;
  neck.rotation.x=.045+.185*nod+.02*Math.sin(t*1.9)-.12*glance+.035*py;
  neck.rotation.y=.20*tip.x*nod+.09*Math.sin(progress*pi)+.07*px+.032*Math.sin(t*.21)*nod;
