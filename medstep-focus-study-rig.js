@@ -4,7 +4,7 @@
 (() => {
   "use strict";
   const R=window.MedStepNawaJoints;if(!R)return;
-  const VERSION="20261223-joints-v11",folder="/assets/focus-scenes/";
+  const VERSION="20261223-joints-v12",folder="/assets/focus-scenes/";
   const PREP_SECONDS=2.25,FPS=30,HEAD_COLS=13,HEAD_ROWS=10,PAGE_COLS=8,PAGE_ROWS=6;
   const cache=new Map();
   const url=(kind,asset)=>folder+"joint-nawa-"+kind+"-"+asset+".webp?v="+VERSION;
@@ -51,6 +51,25 @@
       el.style.backgroundSize=(R.parts.length*100)+"% 100%";
       el.style.backgroundPosition=(i/(R.parts.length-1)*100)+"% 0%";group.append(el);
       if(i===0){
+        // Cache each row in notebook coordinates, below the sheet and both hands.
+        const ns="http://www.w3.org/2000/svg",ink=document.createElementNS(ns,"svg");
+        ink.setAttribute("viewBox","0 0 "+s.crop[2]+" "+s.crop[3]);
+        ink.setAttribute("preserveAspectRatio","none");ink.setAttribute("aria-hidden","true");
+        ink.style.cssText="position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+        group.inkRows=[];
+        for(let row=0;row<R.LINES;row++){
+          const path=document.createElementNS(ns,"path"),points=[];
+          for(let j=0;j<=96;j++){
+            const t=(row+.78*j/96)*R.LINE_SECONDS;
+            const tip=R.pose(kind,t).tip;
+            points.push(tip.map(v=>v.toFixed(2)).join(" "));
+          }
+          path.setAttribute("fill","none");path.setAttribute("stroke","#493728");
+          path.setAttribute("stroke-width",kind==="classic"?"1.1":".82");
+          path.setAttribute("stroke-linecap","round");ink.append(path);
+          group.inkRows.push({path,points});
+        }
+        group.append(ink);
         const page=document.createElement("div");page.className="nawa-part nawa-body-part";page.dataset.nawaPart="notebookPage";
         page.style.backgroundImage='url("'+url(kind,"page")+'")';page.style.backgroundSize=(PAGE_COLS*100)+"% "+(PAGE_ROWS*100)+"%";
         page.style.visibility="hidden";group.append(page);
@@ -85,6 +104,13 @@
       el.style.transform="translate("+dx/w*100+"%,"+dy/h*100+"%) rotate("+bone.angle+"rad)";
     }
     const page=group.querySelector('[data-nawa-part="notebookPage"]'),pageProgress=pose.pageProgress||0;
+    R.inkRows(p.t,p.stage).forEach(({fraction,fade},i)=>{
+      const {path,points}=group.inkRows[i];
+      if(!fraction||!fade){path.removeAttribute("d");return;}
+      const trace=points.slice(0,1+Math.floor(fraction*96));
+      if(fraction<1)trace.push(pose.tip.join(" "));
+      path.setAttribute("d","M"+trace.join(" L"));path.style.opacity=String(.8*fade);
+    });
     const pageIndex=Math.round(pageProgress*(PAGE_COLS*PAGE_ROWS-1));
     page.style.visibility=pageProgress>0?"visible":"hidden";
     page.style.backgroundPosition=((pageIndex%PAGE_COLS)/(PAGE_COLS-1)*100)+"% "+(Math.floor(pageIndex/PAGE_COLS)/(PAGE_ROWS-1)*100)+"%";

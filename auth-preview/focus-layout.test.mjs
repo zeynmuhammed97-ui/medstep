@@ -158,7 +158,7 @@ test("registered study gestures follow Start, pause, resume and background chang
         assert.ok(rest.equals(await rig.screenshot()),"character stays completely still before Start");
         // Preload the atlas, then prove each phase advances with the actual timer.
         await page.evaluate(async()=>{
-          for(const phase of ["parts","head","page"]){const img=new Image();img.src="/assets/focus-scenes/joint-nawa-mountains-"+phase+".webp?v=20261223-joints-v11";await img.decode();}
+          for(const phase of ["parts","head","page"]){const img=new Image();img.src="/assets/focus-scenes/joint-nawa-mountains-"+phase+".webp?v=20261223-joints-v12";await img.decode();}
         });
         await page.locator(".focus-primary-button").click();
         await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.rigStage==="preparing"&&document.querySelector(".focus-scene-rig .focus-rig-frame")?.dataset.rigAsset==="intro");
@@ -352,4 +352,17 @@ test("individual part and face atlases use the exact bind-pose dimensions",{time
     assert.deepEqual(r.page,[s.crop[2]*8,s.crop[3]*6]);
     assert.ok(r.counts.every(c=>c.opaque>10&&c.transparent>100),name+" each bone has its own nonempty transparent artwork");
   }
+});
+
+test("opening sheet precedes pen contact and ink resets with the next sheet",()=>{
+ for(const scene of Object.keys(Nawa.scenes)){
+  const mid=Nawa.pose(scene,.9,"preparing");
+  assert.ok(mid.pageProgress>.45&&mid.pageProgress<.55);
+  assert.equal(mid.contact,false);
+  assert.deepEqual(Nawa.pose(scene,2.25,"preparing").tip,Nawa.pose(scene,0).tip);
+ }
+ assert.ok(Nawa.inkRows(.9,"preparing").every(r=>!r.fraction));
+ assert.deepEqual(Nawa.inkRows(3,"writing").map(r=>r.fraction),[1,0,0]);
+ assert.ok(Nawa.inkRows(Nawa.CYCLE-.1,"writing").every(r=>!r.fade));
+ assert.ok(Nawa.inkRows(Nawa.CYCLE,"writing").every(r=>!r.fraction));
 });

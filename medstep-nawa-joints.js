@@ -62,8 +62,8 @@
     if(stage==="idle")action={tip:add(bind.tip,[-bind.span*.4,-4]),line:0,contact:false,wristAngle:-.025,pitch:2,yaw:0};
     else if(stage==="still")action={tip:bind.tip,line:0,contact:true,wristAngle:0,pitch:26,yaw:0};
     else if(stage==="preparing"){
-      const t=smooth(seconds/2.25),first=writing(bind,0),idle=add(bind.tip,[-bind.span*.4,-4]);
-      action={tip:[mix(idle[0],first.tip[0],t),mix(idle[1],first.tip[1],t)],line:0,contact:t>=.98,wristAngle:mix(-.025,first.wristAngle,t),pitch:mix(2,first.pitch,t),yaw:mix(0,first.yaw,t)};
+      const t=smooth((seconds-1.68)/.57),opening=clamp((seconds-.12)/1.56),first=writing(bind,0),idle=add(bind.tip,[-bind.span*.4,-4]);
+      action={tip:[mix(idle[0],first.tip[0],t),mix(idle[1],first.tip[1],t)],line:0,contact:seconds>=2.25,pageProgress:opening<1?opening:0,wristAngle:mix(-.025,first.wristAngle,t),pitch:mix(2,first.pitch,smooth(seconds/1.25)),yaw:mix(0,first.yaw,t)};
     }else action=writing(bind,seconds);
     const wristTarget=sub(action.tip,rot(sub(bind.tip,bind.w),action.wristAngle));
     const ik=solveArm(bind,wristTarget);
@@ -94,5 +94,10 @@
       supportFingers:fingerBone(bind.support.fingers,-side*.045*release),
     }};
   }
-  return {scenes,parts,pose,solveArm,LINE_SECONDS,LINES,WRITE_SECONDS,PAGE_SECONDS,CYCLE,rot,add,sub,len};
+  function inkRows(seconds,stage){
+    const t=stage==="writing"?((seconds%CYCLE)+CYCLE)%CYCLE:0;
+    const fade=1-smooth((t-WRITE_SECONDS-PAGE_SECONDS*.44)/(PAGE_SECONDS*.26));
+    return Array.from({length:LINES},(_,i)=>({fraction:clamp((t-i*LINE_SECONDS)/(.78*LINE_SECONDS)),fade}));
+  }
+  return {scenes,parts,pose,inkRows,solveArm,LINE_SECONDS,LINES,WRITE_SECONDS,PAGE_SECONDS,CYCLE,rot,add,sub,len};
 });
