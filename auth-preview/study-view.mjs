@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { browserSessionPersistence, connectAuthEmulator, getIdTokenResult, initializeAuth, onAuthStateChanged, reload } from "firebase/auth";
+import { browserLocalPersistence, connectAuthEmulator, getIdTokenResult, initializeAuth, onAuthStateChanged, reload } from "firebase/auth";
 import { collection, connectFirestoreEmulator, doc, initializeFirestore, memoryLocalCache, onSnapshot, runTransaction, serverTimestamp } from "firebase/firestore";
 import { EMULATOR_ORIGIN, FIRESTORE_HOST, FIRESTORE_PORT, PROJECT_ID, matchesAccountOrigin } from "./preview-config.mjs";
 import { assessmentPayload, isStudyAssessmentId, readAssessments } from "./study-assessments.mjs";
@@ -9,11 +9,12 @@ import { studentFile } from "./student-file-client.mjs";
 import { createStudentPdfQueue } from "./student-pdf-queue.mjs";
 import { isDeviceSyncPaused, watchDeviceSync } from "./device-sync.mjs";
 import { createPreferenceSync, preferenceRecordId, preferencePatch, normalizePreferences } from "./account-preferences.mjs";
+import { createAccountRecordSync, annotationPatch, annotationEdits, applyAnnotationEdits, normalizeFocusSession } from "./account-record-sync.mjs";
 import { validLibraryPdf } from "./library-common.mjs";
 
 const pdfModule = "/study/pdf.mjs";
 const readyClass = "student-study-ready";
-const records = () => ({ cards: [], lectures: [], notes: Object.create(null), summaries: Object.create(null), quizzes: [], results: [], plans: [], subjectCatalog: [], lectureSteps: Object.create(null) });
+const records = () => ({ cards: [], lectures: [], notes: Object.create(null), summaries: Object.create(null), quizzes: [], results: [], plans: [], subjectCatalog: [], lectureSteps: Object.create(null), focusSessions: [] });
 const model = { active: false, ...records() };
 const subjectCatalogId = "subject-catalog";
 const privatePdfEnabled = document.documentElement.hasAttribute("data-account-pdfs");
@@ -34,6 +35,7 @@ function projectStudy(lectureRecords, cards, notes, quizzes, results, planRecord
   const summaries = Object.create(null);
   const lectureSteps = Object.create(null);
   const plans = [];
+  const focusSessions = [];
   let subjectCatalog = [];
   const deleted = new Set();
   function lecture(id, name, subject) {
@@ -91,6 +93,16 @@ function projectStudy(lectureRecords, cards, notes, quizzes, results, planRecord
       lecture(data.lectureId, data.sourceLectureName, data.sourceLectureSubject);
       continue;
     }
+    if (data.kind === "focusSession") {
+      const record = normalizeFocusSession(data.values);
+      if (record && snapshot.id === "focus-session-" + record.id) focusSessions.push(record);
+      continue;
+    }
+    if (data.kind === "readerAnnotations" && isLectureId(data.lectureId) && snapshot.id === "reader-" + data.lectureId) {
+      let values; try { values = annotationPatch({}, JSON.parse(data.serialized || "{}")); } catch { continue; }
+      readerData[data.lectureId] = { ...readerData[data.lectureId], ...values };
+      continue;
+    }
     const plan = readPlan(snapshot);
     if (!plan) continue;
     plans.push(plan);
@@ -116,7 +128,7 @@ function projectStudy(lectureRecords, cards, notes, quizzes, results, planRecord
       }
     }
   }
-  return { cards: accountCards, notes: readerData, summaries, lectures: [...lectures.values()], quizzes, results, plans, lectureSteps, subjectCatalog, deleted };
+  return { cards: accountCards, notes: readerData, summaries, lectures: [...lectures.values()], quizzes, results, plans, lectureSteps, subjectCatalog, focusSessions, deleted };
 }
 
 function loadScript(url) {
@@ -133,7 +145,7 @@ async function start() {
   const staging = __MEDSTEP_STAGING__;
   if (!matchesAccountOrigin(location, staging)) return;
   const app = initializeApp(staging?.firebase ?? { projectId: PROJECT_ID, apiKey: "demo-medstep-local-only" });
-  const auth = initializeAuth(app, { persistence: browserSessionPersistence });
+  const auth = initializeAuth(app, { persistence: browserLocalPersistence });
   if (!staging) connectAuthEmulator(auth, EMULATOR_ORIGIN, { disableWarnings: true });
   connectAccountMenu(auth, staging);
   await auth.authStateReady();
@@ -168,6 +180,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
   const status = document.getElementById("studentStudyStatus");
   window.MedStepStudyPreview = model;
   model.active = embedded;
+  model.uid = user.uid;
   const db = initializeFirestore(auth.app, { localCache: memoryLocalCache() });
   if (!staging) connectFirestoreEmulator(db, FIRESTORE_HOST, FIRESTORE_PORT);
   const listeners = [];
@@ -201,6 +214,71 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
       return result;
     });
   }
+  const committedRecords = new Map();
+  const recordQueue = createAccountRecordSync({
+    uid: user.uid, storage: localStorage,
+    active: () => !stopped && auth.currentUser?.uid === user.uid,
+    changed: () => publish(),
+    report(message) {
+      const target = document.getElementById("studentRecordSyncStatus");
+      if (target) { target.textContent = message; target.hidden = !message; }
+    },
+    async commit(id, entry) {
+      const ref = doc(db, "students", user.uid, "studyPlans", id);
+      const values = await cloudTransaction(async transaction => {
+        const existing = await transaction.get(ref);
+        if (entry.kind === "focusSession") {
+          if (existing.exists()) return existing.get("values");
+          const record = entry.values;
+          if (isPlanId(record.planId)) {
+            const planRef = doc(db, "students", user.uid, "studyPlans", record.planId);
+            const plan = readPlan(await transaction.get(planRef));
+            if (plan) {
+              plan.sessions = Array.isArray(plan.sessions) ? plan.sessions : [];
+              if (!plan.sessions.some(session => session.id === record.id)) {
+                plan.sessions.push({ ...record, title: record.lectureName || record.subjectName || "جلسة تركيز",
+                  mode: record.phase === "focus" ? "study" : "break" });
+                if (record.phase === "focus" && record.actualSeconds >= record.plannedSeconds * .8) {
+                  const task = plan.tasks.find(row => row.id === record.taskId);
+                  if (task) { task.completed = true; plan.lastActivityAt = record.endedAt; }
+                }
+                transaction.update(planRef, { plan: serializePlan(plan), updatedAt: serverTimestamp() });
+              }
+            }
+          }
+          transaction.set(ref, { kind: entry.kind, values: record, updatedAt: serverTimestamp() });
+          return record;
+        }
+        const lectureId = id.slice("reader-".length);
+        const lecture = await transaction.get(doc(db, "students", user.uid, "lectures", lectureId));
+        if (!lecture.exists() || lecture.get("deleted") || lecture.get("deletingPdf")) return {};
+        let previous = {}; try { previous = JSON.parse(existing.get("serialized") || "{}"); } catch {}
+        const values = applyAnnotationEdits(previous, entry.values);
+        if (new TextEncoder().encode(JSON.stringify(values)).length > 800 * 1024) throw Error("Annotation size limit");
+        // Serialize nested arrays: Firestore does not support arrays directly nested in arrays.
+        transaction.set(ref, { kind: entry.kind, lectureId, serialized: JSON.stringify(values), updatedAt: serverTimestamp() });
+        return values;
+      });
+      if (!stopped && auth.currentUser?.uid === user.uid) {
+        const current = snapshots.get("studyPlans")?.find(item => item.id === id);
+        let seen = current?.get("values");
+        if (entry.kind === "readerAnnotations") { try { seen = JSON.parse(current?.get("serialized")); } catch {} }
+        if (JSON.stringify(seen) !== JSON.stringify(values)) committedRecords.set(id, { kind: entry.kind, values, committed: true });
+      }
+    }
+  });
+  model.saveFocusSession = raw => {
+    const record = normalizeFocusSession(raw);
+    return !!record && recordQueue.enqueue("focus-session-" + record.id, "focusSession", record);
+  };
+  model.saveReaderAnnotations = (lectureId, before, after) => {
+    if (!isLectureId(lectureId) || !model.lectures.some(lecture => lecture.id === lectureId)) return false;
+    const patch = annotationEdits(before, after);
+    if (!Object.keys(patch).length) return true;
+    if (new TextEncoder().encode(JSON.stringify(annotationPatch({}, after))).length > 800 * 1024) return false;
+    return recordQueue.enqueue("reader-" + lectureId, "readerAnnotations", patch);
+  };
+  window.addEventListener("online", () => recordQueue.flush(), { signal: fileSession.signal });
   const appearanceRef = doc(db, "students", user.uid, "studyPlans", preferenceRecordId);
   if (embedded) {
     const preferenceStatus = document.getElementById("studentAppearanceSyncStatus");
@@ -526,6 +604,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     disconnectCloud();
     clearTimeout(retryCloud);
     preferenceSync?.disconnect();
+    recordQueue.pause();
     unsubscribeAuth();
     snapshots.clear();
     Object.assign(model, records(), { active: false });
@@ -546,9 +625,22 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     const quizzes = readAssessments("quizzes", rows("quizzes"));
     const results = readAssessments("results", rows("results"));
     const data = projectStudy(rows("lectures"), rows("cards"), rows("notes"), quizzes, results, rows("studyPlans"));
+    const focusById = new Map(data.focusSessions.map(session => [session.id, session]));
+    // Keep the acknowledged patch visible until its snapshot arrives.
+    for (const [id, entry] of [...committedRecords, ...recordQueue.entries()]) {
+      if (entry.kind === "focusSession") {
+        const session = normalizeFocusSession(entry.values);
+        if (session) focusById.set(session.id, session);
+      } else if (entry.kind === "readerAnnotations") {
+        const lectureId = id.slice("reader-".length);
+        if (!data.deleted.has(lectureId)) data.notes[lectureId] = { ...data.notes[lectureId], ...(entry.committed ? entry.values : applyAnnotationEdits(data.notes[lectureId], entry.values)) };
+      }
+    }
+    data.focusSessions = [...focusById.values()];
     if (pdfQueue) data.lectures = pdfQueue.project(data.lectures, data.deleted);
     delete data.deleted;
     Object.assign(model, data, { active: true });
+    window.MedStepFocus?.syncSessions?.(data.focusSessions);
     announce();
     if (embedded) {
       if (pausedSync) { status.hidden = false; status.textContent = "مزامنة الحساب متوقفة على هذا الجهاز. استأنفها من الإعدادات."; }
@@ -571,6 +663,7 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
   window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 
   function disconnectCloud() {
+    recordQueue.pause();
     cloudSession?.abort();
     cloudSession = undefined;
     for (const unsubscribe of listeners.splice(0)) unsubscribe();
@@ -591,11 +684,23 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     cloudSession = new AbortController();
     const { signal } = cloudSession;
     if (appReady) preferenceSync?.connect();
+    recordQueue.resume();
     if (embedded && snapshots.size < datasets.length) { status.hidden = false; status.textContent = "جارٍ تحميل بيانات الحساب…"; }
     for (const dataset of datasets) {
       const path = collection(db, "students", user.uid, dataset);
       listeners.push(onSnapshot(path, { includeMetadataChanges: true }, snapshot => {
         if (signal.aborted || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+        if (dataset === "studyPlans") {
+          for (const item of snapshot.docs) {
+            const ack = committedRecords.get(item.id);
+            if (!ack) continue;
+            let values = item.get("values");
+            if (ack.kind === "readerAnnotations") {
+              try { values = JSON.parse(item.get("serialized")); } catch {}
+            }
+            if (JSON.stringify(values) === JSON.stringify(ack.values)) committedRecords.delete(item.id);
+          }
+        }
         snapshots.set(dataset, snapshot.docs);
         publish();
       }, () => {

@@ -65,7 +65,11 @@ export function connectDeviceSync(auth, staging) {
       signal.throwIfAborted();
       if (token.claims.email_verified !== true || auth.currentUser?.uid !== account.uid) return;
 
-      const saved = JSON.parse(localStorage.getItem(migrationKey) || "null");
+      let saved;
+      try { saved = JSON.parse(localStorage.getItem(migrationKey) || "null"); } catch {
+        showStatus("تعذّر التحقق من ملكية بيانات الجهاز القديمة؛ لم تُنقل لحماية خصوصيتها.", true);
+        return;
+      }
       if (saved && saved.uid !== account.uid) {
         showStatus("بيانات هذا الجهاز مرتبطة بحساب آخر.", true);
         return;

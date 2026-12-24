@@ -1,7 +1,7 @@
 import { initializeApp } from "firebase/app";
 import {
   applyActionCode,
-  browserSessionPersistence,
+  browserLocalPersistence,
   checkActionCode,
   confirmPasswordReset,
   connectAuthEmulator,
@@ -199,7 +199,7 @@ async function start() {
   }
   const config = (staging ?? cloudTest)?.firebase ?? { projectId: PROJECT_ID, apiKey: "demo-medstep-local-only" };
   auth = initializeAuth(initializeApp(config), {
-    persistence: browserSessionPersistence
+    persistence: browserLocalPersistence
   });
   if (staging && !staging.production) {
     element("accountPreviewNote").textContent = "نسخة تجريبية متصلة بخدمات فعلية. استخدم بيانات اختبار وكلمة مرور مخصّصة لهذه النسخة.";

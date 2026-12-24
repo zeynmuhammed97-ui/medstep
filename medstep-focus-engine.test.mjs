@@ -4,7 +4,7 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 
 const source=readFileSync(new URL("./medstep-focus-engine.js",import.meta.url),"utf8");
-function setup({reducedMotion=false}={}){
+function setup({reducedMotion=false, accountUid}={}){
   let now=1_800_000_000_000, nextId=0, alerts=0, notifications=0;
   const scheduled=new Map(), stored=new Map(), arc={style:{}}, progress={style:{}};
   class FakeDate extends Date { static now(){return now;} }
@@ -17,6 +17,7 @@ function setup({reducedMotion=false}={}){
   const button={setAttribute(k,v){this[k]=v;},innerHTML:""};
   const document={readyState:"loading",hidden:false,fullscreenElement:null,body:{classList:classes()},documentElement:{classList:classes()},dialogOpen:false,getElementById(id){return id==="focusArcProgress"?arc:id==="focusProgressBar"?progress:id==="focusView"?root:id==="focusBackgroundName"?label:id==="focusFullscreenButton"?button:null;},querySelector(selector){return selector.startsWith("dialog[open]")&&this.dialogOpen?{}:null;},addEventListener(){}};
   const window={matchMedia:()=>({matches:reducedMotion}),medStepConfirm:async()=>true,medStepAlert(){alerts++;}};
+  const sent=[]; if(accountUid){window.MedStepStudyPreview={uid:accountUid,saveFocusSession: row=>{sent.push(row);return true;}};stored.set("medstep_focus_settings_v1:"+accountUid,stored.get("medstep_focus_settings_v1"));}
   const ctx={window,document,Date:FakeDate,localStorage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v)},setTimeout(fn,ms){const id=++nextId;scheduled.set(id,{fn,at:now+ms});return id;},clearTimeout(id){scheduled.delete(id);},setInterval(){throw new Error("Polling interval must not be used");},clearInterval(){},Notification:{permission:"granted"},showMedStepNotification:async()=>{notifications++;}};
   window.Notification=ctx.Notification;
   vm.runInNewContext(source.replace("  window.MedStepFocus={","  window.__focusTest={startPhase,pause,resume,startTicker,finish,completeIfDue,handleAction,currentTime,toggleFullscreen,onFullscreenChange,onFocusViewChange,onFocusEscape};\n  window.MedStepFocus={"),ctx);
@@ -26,7 +27,7 @@ function setup({reducedMotion=false}={}){
     while(true){let due=[...scheduled].sort((a,b)=>a[1].at-b[1].at).find(([,item])=>item.at<=target);if(!due)break;now=due[1].at;scheduled.delete(due[0]);due[1].fn();}
     now=target;
   }
-  return {api:window.__focusTest,focus:window.MedStepFocus,advance,arc,progress,root,label,button,document,scheduled,stored,get alerts(){return alerts;},get notifications(){return notifications;}};
+  return {sent,api:window.__focusTest,focus:window.MedStepFocus,advance,arc,progress,root,label,button,document,scheduled,stored,get alerts(){return alerts;},get notifications(){return notifications;}};
 }
 test("countdown follows real deadlines, including a throttled/background tab",()=>{
   const t=setup();
@@ -223,4 +224,15 @@ test("plant grows during actual focus, freezes on pause, and preserves earned pr
   assert.equal(t.focus.getStats().today.seconds,15);
   assert.equal(t.focus.getStats().weeklyCompleted,0);
   assert.equal(Number(t.root.dataset.plantProgress),15/1500);
+});
+
+test("verified account focus history and running timer are isolated and remote sessions are deduplicated",async()=>{
+  const t=setup({accountUid:"student-a"});
+  t.api.startPhase("focus");t.advance(12000);await t.api.finish();
+  assert.equal(t.sent.length,1);assert.equal(t.sent[0].actualSeconds,12);
+  assert.equal(t.stored.has("medstep_focus_sessions_v1"),false);
+  assert.equal(t.stored.has("medstep_focus_sessions_v1:student-a"),true);
+  const local=t.sent[0];const remote={...local,id:"focus_remote",actualSeconds:30};
+  t.focus.syncSessions([local,remote]);t.focus.syncSessions([local,remote]);
+  assert.equal(t.focus.getSessions().length,2);
 });

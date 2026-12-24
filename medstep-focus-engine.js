@@ -1,9 +1,11 @@
 /* MedStep Focus Engine — independent Pomodoro timer */
 (() => {
   "use strict";
-  const STATE_KEY = "medstep_focus_engine_v1";
-  const SESSIONS_KEY = "medstep_focus_sessions_v1";
-  const SETTINGS_KEY = "medstep_focus_settings_v1";
+  const accountUid = window.MedStepStudyPreview?.uid;
+  const scope = accountUid ? ":" + accountUid : "";
+  const STATE_KEY = "medstep_focus_engine_v1" + scope;
+  const SESSIONS_KEY = "medstep_focus_sessions_v1" + scope;
+  const SETTINGS_KEY = "medstep_focus_settings_v1" + scope;
   const LEGACY_KEY = "medstep_smart_timer_v1";
   const BACKGROUND_KEY = "medstep_focus_background";
   const backgrounds = Object.freeze({"studio":"مكتبة نَوى 3D","mountains":"الجبال والبحيرة","forest":"الغابة الضبابية","study":"غرفة الدراسة والمطر","coast":"البحر عند الغروب","legacy":"الخلفية السابقة","plain":"لون هادئ"});
@@ -36,7 +38,7 @@
     const remaining=Math.max(0,Number(old.targetSeconds)-elapsed);
     return {phase:old.mode==="break"?"shortBreak":"focus",status:remaining<=0?"awaiting":old.pausedAt?"paused":"running",remaining,planned:Number(old.targetSeconds),startedAt:old.startedAt,resumedAt:old.pausedAt?null:now,elapsedBeforePause:elapsed,cycle:1,subjectId:"",subjectName:"",lectureId:"",lectureName:"",planId:String(old.planId||""),taskId:String(old.taskId||""),taskTitle:String(old.taskTitle||"")};
   }
-  if(!state){state=migrateLegacy()||freshState();save(STATE_KEY,state);}
+  if(!state){state=(!accountUid && migrateLegacy())||freshState();save(STATE_KEY,state);}
   function remainingMilliseconds() {
     if (!state) return 0;
     if (state.status === "running") {
@@ -294,7 +296,8 @@
     const actual = state.status === "awaiting" ? state.planned :
       Math.max(0, Math.min(state.planned, Math.floor((state.planned * 1000 - remainingMilliseconds()) / 1000)));
     const record={id:state.sessionId||"focus_"+end,phase:state.phase,status,startedAt,endedAt:new Date(end).toISOString(),plannedSeconds:state.planned,actualSeconds:actual,subjectId:state.subjectId||"",subjectName:state.subjectName||"",lectureId:state.lectureId||"",lectureName:state.lectureName||"",planId:state.planId||"",taskId:state.taskId||""};sessions.push(record);if(record.phase==="focus")recordedFocusSeconds+=record.actualSeconds;save(SESSIONS_KEY,sessions);
-    if(record.planId){try{const plans=JSON.parse(localStorage.getItem("medstep_smart_planner_v1"))||[];const plan=plans.find(p=>String(p.id)===String(record.planId));if(plan){plan.sessions=Array.isArray(plan.sessions)?plan.sessions:[];plan.sessions.push({id:record.id,taskId:record.taskId,title:state.taskTitle||record.subjectName||record.lectureName||"جلسة تركيز",mode:record.phase==="focus"?"study":"break",startedAt:record.startedAt,endedAt:record.endedAt,plannedSeconds:record.plannedSeconds,actualSeconds:record.actualSeconds,status});if(record.phase==="focus"&&record.taskId&&record.actualSeconds>=record.plannedSeconds*.8){const task=(plan.tasks||[]).find(t=>String(t.id)===String(record.taskId));if(task){task.completed=true;plan.lastActivityAt=record.endedAt;}}localStorage.setItem("medstep_smart_planner_v1",JSON.stringify(plans));window.renderSmartPlannerAnalytics?.();}}catch(_){}}
+    if(accountUid)window.MedStepStudyPreview?.saveFocusSession?.(record);
+    if(record.planId&&!accountUid){try{const plans=JSON.parse(localStorage.getItem("medstep_smart_planner_v1"))||[];const plan=plans.find(p=>String(p.id)===String(record.planId));if(plan){plan.sessions=Array.isArray(plan.sessions)?plan.sessions:[];plan.sessions.push({id:record.id,taskId:record.taskId,title:state.taskTitle||record.subjectName||record.lectureName||"جلسة تركيز",mode:record.phase==="focus"?"study":"break",startedAt:record.startedAt,endedAt:record.endedAt,plannedSeconds:record.plannedSeconds,actualSeconds:record.actualSeconds,status});if(record.phase==="focus"&&record.taskId&&record.actualSeconds>=record.plannedSeconds*.8){const task=(plan.tasks||[]).find(t=>String(t.id)===String(record.taskId));if(task){task.completed=true;plan.lastActivityAt=record.endedAt;}}localStorage.setItem("medstep_smart_planner_v1",JSON.stringify(plans));window.renderSmartPlannerAnalytics?.();}}catch(_){}}
     renderStats();return record;
   }
   async function finish(){
@@ -632,6 +635,15 @@
     const defaultMinutes=settings.focusMinutes;settings.focusMinutes=minutes;state.remaining=minutes*60;state.planned=minutes*60;
     save(STATE_KEY,state);window.showAppView?.("focus");startPhase("focus");settings.focusMinutes=defaultMinutes;state.subjectName=typeof resolveLectureSubject==="function"?resolveLectureSubject(plan.subject):String(plan.subject||"");state.lectureName=String(task.title||"");save(STATE_KEY,state);render();
   }
-  window.MedStepFocus={refresh:()=>{populateLinkSelects();render();},startForTask,setBackground,getState:()=>({...state}),getSessions:()=>sessions.map(s=>({...s})),getStats:focusStats};
+  function syncSessions(remote){
+    if(!accountUid || !Array.isArray(remote))return;
+    const merged=new Map(sessions.map(row=>[row.id,row]));
+    for(const row of remote)if(row?.id)merged.set(row.id,row);
+    sessions=[...merged.values()].sort((a,b)=>Date.parse(a.endedAt)-Date.parse(b.endedAt));
+    recordedFocusSeconds=sessions.reduce((total,row)=>total+(row.phase==="focus"?Math.max(0,Number(row.actualSeconds)||0):0),0);
+    save(SESSIONS_KEY,sessions);renderStats();
+  }
+  window.MedStepFocus={syncSessions,refresh:()=>{populateLinkSelects();render();},startForTask,setBackground,getState:()=>({...state}),getSessions:()=>sessions.map(s=>({...s})),getStats:focusStats};
+
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();

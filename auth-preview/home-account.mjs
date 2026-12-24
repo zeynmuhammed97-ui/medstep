@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { browserSessionPersistence, connectAuthEmulator, initializeAuth, onIdTokenChanged, getIdTokenResult, reload } from "firebase/auth";
+import { browserLocalPersistence, connectAuthEmulator, initializeAuth, onIdTokenChanged, getIdTokenResult, reload } from "firebase/auth";
 import { EMULATOR_ORIGIN, PROJECT_ID, matchesAccountOrigin } from "./preview-config.mjs";
 import { connectAccountMenu } from "./account-menu.mjs";
 
@@ -72,7 +72,7 @@ async function startHome() {
     return;
   }
   const app = initializeApp(staging?.firebase ?? { projectId: PROJECT_ID, apiKey: "demo-medstep-local-only" });
-  const auth = initializeAuth(app, { persistence: browserSessionPersistence });
+  const auth = initializeAuth(app, { persistence: browserLocalPersistence });
   if (!staging) connectAuthEmulator(auth, EMULATOR_ORIGIN, { disableWarnings: true });
   connectAccountMenu(auth, staging);
   if (!embedded) return;

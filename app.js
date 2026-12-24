@@ -3435,10 +3435,6 @@ const PDF_READER_STORAGE_KEY = "medstep_pdf_reader_data";
 function getPdfReaderData() {
   if (medStepStudyPreview) {
     const data = structuredClone(medStepStudyPreview.notes || {});
-    if (activePdfReader?.sessionAnnotations) {
-      const key = String(activePdfReader.lectureId);
-      data[key] = { ...data[key], ...activePdfReader.sessionAnnotations };
-    }
     return data;
   }
   try {
@@ -3450,9 +3446,13 @@ function savePdfReaderData(data) {
   if (medStepStudyPreview) {
     if (!activePdfReader) return false;
     const record = data[String(activePdfReader.lectureId)] || {};
-    const { drawings, textBoxes, bookmarks, highlights, highlightUndo, page } = record;
-    activePdfReader.sessionAnnotations = { drawings, textBoxes, bookmarks, highlights, highlightUndo, page };
-    return true;
+    const id = String(activePdfReader.lectureId);
+    const success = medStepStudyPreview.saveReaderAnnotations?.(id, medStepStudyPreview.notes[id] || {}, record);
+    if (!success) {
+      const status = document.getElementById("pdfReaderStatus");
+      if (status) status.textContent = "تعذّر حفظ علامات القارئ. تحقق من مساحة التخزين وحجم الرسومات.";
+    }
+    return !!success;
   }
   try { localStorage.setItem(PDF_READER_STORAGE_KEY, JSON.stringify(data)); return true; }
   catch (error) {

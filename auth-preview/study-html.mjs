@@ -138,7 +138,7 @@ export function studyPages(siteHtml, libraryLink = "", stagingNote = "", account
       <small>احفظ ملفات المحاضرات والبطاقات والاختبارات والنتائج والخطط والثيم على حسابك تلقائيًا.</small></div>
       <label class="settings-switch"><input id="studentDeviceSyncToggle" type="checkbox" aria-labelledby="studentDeviceSyncTitle" aria-describedby="studentDeviceSyncStatus" checked><span>تشغيل</span></label>
     </div>
-    <p id="studentDeviceSyncStatus" class="settings-help-text" role="status"></p><p id="studentAppearanceSyncStatus" class="settings-help-text" role="status"></p>
+    <p id="studentDeviceSyncStatus" class="settings-help-text" role="status"></p><p id="studentRecordSyncStatus" class="settings-help-text" role="status" hidden></p><p id="studentAppearanceSyncStatus" class="settings-help-text" role="status"></p>
   </section>`;
   const homeBody = embedded ? withLibrary
     .replace('<section class="settings-section-card" aria-labelledby="settingsDataTitle">', syncSettings + '$&')

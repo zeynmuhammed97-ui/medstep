@@ -7,7 +7,7 @@ const fields = {
   theme: ["dark", "light"], palette: ["vibrant", "violet", "bold"],
   fontFamily: ["cairo", "system", "arial"], fontSize: [14, 15, 16, 18, 20],
   lineHeight: [1.5, 1.7, 1.9, 2.1], compact: [true, false], focusMinutes: [15, 25, 40, 50],
-  focusBackground: ["mountains", "forest", "study", "coast", "legacy", "plain"]
+  focusBackground: ["studio", "mountains", "forest", "study", "coast", "legacy", "plain"]
 };
 export function preferencePatch(raw) {
   return Object.fromEntries(Object.entries(fields).filter(([key, valid]) =>

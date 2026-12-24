@@ -25,6 +25,15 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --prefix auth-preview --include=dev
+      - name: Verify account, focus and existing Worker behavior
+        run: |
+          node --check app.js
+          npm test --prefix worker
+          node --test auth-preview/account-preferences.test.mjs auth-preview/account-record-sync.test.mjs medstep-focus-engine.test.mjs
+      - name: Verify focus layout
+        run: |
+          if ! command -v google-chrome >/dev/null; then (cd auth-preview && npx playwright install chromium); fi
+          node --test auth-preview/focus-layout.test.mjs
       - name: Deploy the staging Worker
         env:
           CLOUDFLARE_ACCOUNT_ID: d31e8754972b7ddf0f08f60f398ee9a4
