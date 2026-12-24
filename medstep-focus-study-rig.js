@@ -128,7 +128,7 @@
   let live,loading=false,unavailable=false,releaseTimer=0,lastDraw=0;
   function script(file){
     return new Promise((ok,fail)=>{
-      const tag=document.createElement("script");tag.onload=ok;tag.onerror=fail;
+      const tag=document.createElement("script");tag.async=false;tag.onload=ok;tag.onerror=fail;
       tag.src="/"+file+".js?v=focusfinal";document.head.append(tag);
     });
   }
@@ -136,8 +136,12 @@
     if(loading||unavailable||live)return;
     loading=true;
     (async()=>{
-      if(!window.THREE)await script("three-studio");
-      if(!window.createNawaLive)await script("nawa-live");
+      // Parallel network downloads, deterministic execution order. Both assets
+      // are still requested only on entry into Focus.
+      const scripts=[];
+      if(!window.THREE)scripts.push(script("three-studio"));
+      if(!window.createNawaLive)scripts.push(script("nawa-live"));
+      await Promise.all(scripts);
       if(!visible()||root.dataset.background!=="studio")return;
       live=window.createNawaLive(root.querySelector(".nawa-studio"));
       const instance=live;
@@ -146,53 +150,26 @@
       },{once:true});
     })().catch(()=>{unavailable=true;}).finally(()=>{loading=false;reconcile()});
   }
-  const studioCache=new Map();
-  function sheet(i){
-    if(studioCache.has(i))return studioCache.get(i);
-    const img=new Image();studioCache.set(i,img);
-    img.onload=reconcile;
-    img.onerror=()=>{
-      if(studioCache.get(i)!==img)return;
-      if(!img.retried){img.retried=true;img.src=folder+"nawa-studio-"+i+".webp?retry=1";return;}
-      if(root.dataset.background==="studio")root.dataset.studioError="true";
-    };
-    img.src=folder+"nawa-studio-"+i+".webp";
-    return img;
-  }
   function studio(state,motion){
-    const el=root.querySelector(".studio-pose");
+    const pose=root.querySelector(".studio-pose");
     const active=state?.phase==="focus"&&["running","paused"].includes(state.status);
-    const seconds=elapsed(state),count=Math.floor(seconds*15);
-    const remaining=active?Math.max(0,state.planned-seconds):0;
-    const closing=active&&motion&&remaining<2&&seconds>=2;
-    const frame=!active?0:!motion?43:closing?Math.floor(remaining*15):count<30?count:30+(count-30)%82;
-    root.dataset.rigStage=!active?"idle":!motion?"still":closing?"closing":count<30?"preparing":"writing";
+    const seconds=elapsed(state),remaining=active?Math.max(0,state.planned-seconds):0;
+    const stage=!active?"idle":!motion?"still":remaining<2?"closing":seconds<2?"preparing":"writing";
+    root.dataset.rigStage=stage;
     if(!live)loadLive();
     if(live){
       try{
-        root.dataset.live="true";
+        // The view stays the same size during initialization. Keep the current
+        // model preview until the very first WebGL frame has been rendered.
         live.draw(seconds,active,motion,state?.status==="paused",remaining,Number(root.dataset.plantProgress)||0);
-        root.dataset.rigReady="true";el.dataset.frame=String(frame);
+        root.dataset.live="true";root.dataset.rigReady="true";pose.dataset.frame=String(Math.floor(seconds*24));
         return;
-      }catch(error){live.dispose();live=null;unavailable=true;root.dataset.live="false";delete el.dataset.frame;}
+      }catch(error){const old=live;live=null;unavailable=true;root.dataset.live="false";old.dispose();}
     }
-    if(loading&&!unavailable){return;}
-    if(!frame){
-      el.style.backgroundImage="none";el.dataset.frame="0";root.dataset.rigReady="true";
-      if(motion)sheet(0);
-      return;
-    }
-    const index=Math.floor(frame/16),img=sheet(index),next=closing?0:index===6?1:index+1;
-    if(motion&&state.status==="running")sheet(next);
-    if(motion&&remaining<5&&remaining>=2) {sheet(0);sheet(1);}
-    if(!img.complete||!img.naturalWidth)return;
-    if(el.dataset.frame!==String(frame)){
-      el.style.backgroundImage='url("'+img.src+'")';
-      el.style.backgroundPosition=(frame%4*100/3)+"% "+(Math.floor(frame%16/4)*100/3)+"%";
-      el.dataset.frame=String(frame);
-    }
-    root.dataset.rigReady="true";
-    for(const i of studioCache.keys())if(i!==index&&i!==next&&!(remaining<5&&i<2))studioCache.delete(i);
+    // On a browser without WebGL only the current-model still is used.
+    // Never load the previous 3D character or its older frame atlases again.
+    root.dataset.live="false";root.dataset.rigReady=String(unavailable);
+    pose.dataset.frame="0";root.dataset.rigStage=active?"still":"idle";
   }
   function visible(){return root&&root.classList.contains("active")&&!document.hidden;}
   function tick(timestamp){
@@ -209,13 +186,10 @@
     if(kind==="studio")studio(state,motion);
     else {
       if(live){live.dispose();live=null;root.dataset.live="false";}
-      if(studioCache.size){
-        studioCache.clear();
-        const el=root.querySelector(".studio-pose");el.style.backgroundImage="none";delete el.dataset.frame;
-      }
+      delete root.querySelector(".studio-pose").dataset.frame;
       ready(kind);render(frame,kind,selection(state,motion,kind));
     }
-    if(motion&&state?.phase==="focus"&&state.status==="running"&&root.dataset.optionsOpen!=="true")request=requestAnimationFrame(tick);
+    if(motion&&state?.phase==="focus"&&state.status==="running"&&root.dataset.optionsOpen!=="true"&&(kind!=="studio"||live))request=requestAnimationFrame(tick);
   }
   function reconcile(){
     if(!root)return;if(request)cancelAnimationFrame(request);request=0;

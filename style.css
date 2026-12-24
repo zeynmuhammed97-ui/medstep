@@ -13070,42 +13070,31 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 #focusView .nawa-part[data-nawa-part="eyes"]{z-index:3}
 #focusView .nawa-part:is([data-nawa-part="upperArm"],[data-nawa-part="forearm"],[data-nawa-part="hand"],[data-nawa-part="pencil"],[data-nawa-part^="support"]){will-change:transform}
 
-/* Blender library. Keep the original backdrop choices intact. */
+/* The library uses the same composition before and after WebGL starts.
+   The preview is rendered from the current 3D model and only fetched inside
+   the focus view. No previous-generation character or atlas is shown. */
 #focusView .nawa-studio{display:none}
 #focusView.active[data-background="studio"] .focus-scene-artwork{
- background:radial-gradient(ellipse at 28% 52%,#344b50,#132937 57%,#091927);
-}
-#focusView.active[data-background="studio"] .nawa-studio{
- display:block;position:absolute;width:min(54vw,91dvh,900px);aspect-ratio:640/540;
- top:54%;left:29%;transform:translate(-50%,-50%);
- background:url("/assets/focus-scenes/nawa-studio-idle.webp") center/100% 100% no-repeat;
- border-radius:clamp(14px,2vw,30px);overflow:hidden;box-shadow:0 18px 60px #0004;
-}
-#focusView .studio-pose{position:absolute;inset:0;background-size:400% 400%;background-repeat:no-repeat}
-#focusView.active[data-background="studio"] .focus-scene-composition{
- inset:0;width:100%;height:100%;aspect-ratio:auto;background:none;--plant-left:9%;--plant-bottom:12%;
-}
-#focusView[data-background="studio"] :is(.focus-scene-rig,.focus-scene-occlusion){display:none!important}
-#focusView[data-background="studio"] .focus-scene-plant{width:min(6vw,10dvh);height:min(10vw,15dvh);left:calc(29% - min(21vw,35.4dvh,350px));bottom:calc(46% - min(18.3vw,30.8dvh,305px))}
-@media(max-aspect-ratio:4/5){
- #focusView.active[data-background="studio"] .nawa-studio{width:min(94vw,55dvh);top:auto;bottom:4dvh;left:50%;transform:translateX(-50%)}
- #focusView[data-background="studio"] .focus-scene-plant{left:calc(50% - min(36.6vw,21.4dvh));bottom:calc(4dvh + min(7.9vw,4.6dvh));width:10vw;height:14vw}
-}
-#focusView .nawa-studio canvas{display:none}
-#focusView.active[data-background="studio"][data-live="true"] .focus-scene-artwork{
  background:linear-gradient(90deg,transparent 43%,#07142147),url("/assets/focus-scenes/study.webp") center 53%/cover no-repeat;
 }
-#focusView.active[data-background="studio"][data-live="true"] .nawa-studio{
- inset:0;transform:none;width:100%;height:100%;aspect-ratio:auto;background:none;box-shadow:none;border-radius:0;
+#focusView.active[data-background="studio"] .nawa-studio{
+ display:block;position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;transform:none;background:none;box-shadow:none;border-radius:0;overflow:hidden;
 }
+#focusView.active[data-background="studio"] .studio-pose{position:absolute;inset:0;background-size:100% 100%;background-repeat:no-repeat;background-position:center}
+#focusView.active[data-background="studio"]:not([data-live="true"]) .studio-pose{background-image:url("/assets/focus-scenes/nawa-live-wide-0.webp")}
+#focusView.active[data-background="studio"]:not([data-live="true"])[data-plant-stage="1"] .studio-pose{background-image:url("/assets/focus-scenes/nawa-live-wide-1.webp")}
+#focusView.active[data-background="studio"]:not([data-live="true"])[data-plant-stage="2"] .studio-pose{background-image:url("/assets/focus-scenes/nawa-live-wide-2.webp")}
+#focusView.active[data-background="studio"] .focus-scene-composition{inset:0;width:100%;height:100%;aspect-ratio:auto;background:none}
+#focusView[data-background="studio"] :is(.focus-scene-rig,.focus-scene-occlusion,.focus-scene-plant){display:none!important}
+#focusView .nawa-studio canvas{display:none}
 #focusView[data-live="true"] .studio-pose{display:none}
 #focusView[data-live="true"] .nawa-studio canvas{display:block;width:100%;height:100%}
 #focusView[data-library-only] #focusBackgroundButton{display:none!important}
-#focusView[data-background="studio"][data-live="true"] .focus-scene-plant{
- left:var(--pot-x);bottom:var(--pot-y);width:var(--pot-size);height:calc(var(--pot-size)*1.55);transform:translateX(-50%);transition:none;
-}
 @media(max-aspect-ratio:4/5){
- #focusView.active[data-background="studio"][data-live="true"] .focus-scene-artwork{background-position:13% center}
+ #focusView.active[data-background="studio"] .focus-scene-artwork{background-position:13% center}
+ #focusView.active[data-background="studio"]:not([data-live="true"]) .studio-pose{background-image:url("/assets/focus-scenes/nawa-live-portrait-0.webp")}
+ #focusView.active[data-background="studio"]:not([data-live="true"])[data-plant-stage="1"] .studio-pose{background-image:url("/assets/focus-scenes/nawa-live-portrait-1.webp")}
+ #focusView.active[data-background="studio"]:not([data-live="true"])[data-plant-stage="2"] .studio-pose{background-image:url("/assets/focus-scenes/nawa-live-portrait-2.webp")}
 }
 
 /* Real 3D plant shares the library's lighting and desk. The static fallback
@@ -13126,3 +13115,23 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 @media(max-width:390px){#statsSection .focus-analytics-totals span{font-size:.66rem}}
 
 body:has(#statsView.active) .focus-widget[data-timer-active="false"]{display:none}
+
+
+/* Nawa is clickable only over the visible silhouette. */
+#medstepSiteGuide{transform:translateY(calc(-1 * var(--nawa-lift,0px)));transition:transform .2s ease-out}
+#medstepSiteGuide[data-nawa-no-space="true"]{visibility:hidden!important}
+#medstepGuideToggle.medstep-guide-fab{
+ position:absolute!important;inset:auto!important;left:-33.333%!important;bottom:0!important;
+ height:100%!important;width:auto!important;aspect-ratio:919/1710!important;
+ overflow:visible!important;pointer-events:auto!important;outline:none!important;box-shadow:none!important;
+ -webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;
+ clip-path:polygon(48% 8%,59% 8%,64% 12%,67.5% 19%,68% 26%,66.8% 32%,63.5% 37%,59.7% 41%,56.3% 44%,58.4% 47%,62.2% 50.5%,65.8% 54%,67% 60%,66.4% 65%,65.3% 72%,63.9% 78%,61.8% 84%,59.1% 88%,53% 92%,52.7% 100%,30% 100%,30% 42%,40.4% 39%,38.2% 35%,36.9% 29%,37% 23%,39.5% 16%,42.5% 12%);
+ animation:medstepMascotIdle 4.8s cubic-bezier(.45,0,.55,1) infinite;
+ transform-origin:56% 27%;
+}
+#medstepGuideToggle.medstep-guide-fab:is(:hover,:active,:focus,:focus-visible){outline:none!important;border:0!important;background:transparent!important;box-shadow:none!important;transform:none!important}
+#medstepGuideToggle .medstep-mascot-art{left:0!important;bottom:0!important;width:100%!important;height:100%!important;animation:none!important;transform:none!important}
+#medstepGuideToggle:focus-visible .medstep-guide-mascot{filter:brightness(1.12) saturate(1.12)!important}
+#medstepSiteGuide .medstep-nuwa-hint.is-visible{pointer-events:none}
+#medstepSiteGuide .medstep-nuwa-hint.is-visible button{pointer-events:auto}
+@media(prefers-reduced-motion:reduce){#medstepSiteGuide{transition:none}#medstepGuideToggle.medstep-guide-fab{animation:none}}

@@ -370,48 +370,50 @@ test("opening sheet precedes pen contact and ink resets with the next sheet",()=
  assert.ok(Nawa.inkRows(Nawa.CYCLE,"writing").every(r=>!r.fraction));
 });
 
-test("Studio fallback opens once, pauses precisely, loops writing and respects reduced motion", {timeout:60000},async t=>{
+test("Studio shows only the current model preview on browsers without WebGL", {timeout:30000},async t=>{
   const browser=await chromium.launch(browserOptions);t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:1024,height:700},reducedMotion:"no-preference"});
   t.after(()=>page.close());
+  const requested=[];page.on("request",request=>requested.push(request.url()));
   await page.route("**/*",async route=>{
     const url=new URL(route.request().url());
-    if(url.origin!==origin)return route.abort();
+    if(url.origin!==origin||url.pathname==="/three-studio.js")return route.abort();
     if(url.pathname==="/")return route.fulfill({contentType:"text/html; charset=utf-8",body:html});
     const file=resolve(rootDir,"."+decodeURIComponent(url.pathname));
     if(!file.startsWith(resolve(rootDir)+"/")||!mime[ext(file)])return route.abort();
     try{return route.fulfill({contentType:mime[ext(file)],body:await readFile(file)});}catch{return route.abort();}
   });
-  await page.route("**/three-studio.js*",route=>route.abort());
   await page.addInitScript(()=>{localStorage.setItem("medstep_focus_background","forest");window.prepareMedStepChoiceList=()=>{};});
   await page.goto(origin+"/");
   const pose=page.locator(".studio-pose");
-  await page.waitForFunction(()=>document.querySelector(".studio-pose")?.dataset.frame==="0");
+  await page.waitForFunction(()=>document.querySelector("#focusView")?.dataset.rigReady==="true");
   for(const viewport of [{width:1366,height:768},{width:740,height:390},{width:393,height:808},{width:320,height:568}]){
     await page.setViewportSize(viewport);
-    await page.waitForTimeout(120);
-    const bounds=await page.evaluate(()=>[".nawa-studio",".focus-main-controls"].map(sel=>document.querySelector(sel).getBoundingClientRect().toJSON()));
-    assert.ok(bounds[0].width>200&&bounds[0].bottom<=viewport.height+1);
-    assert.ok(!overlap(...bounds),JSON.stringify(bounds));
+    const kind=viewport.width/viewport.height<=.8?"portrait":"wide";
+    await page.waitForFunction(kind=>getComputedStyle(document.querySelector(".studio-pose")).backgroundImage.includes("nawa-live-"+kind+"-0.webp"),kind);
+    const reachable=await page.locator(".focus-primary-button").evaluate(el=>{
+      const b=el.getBoundingClientRect(),target=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
+      return el.contains(target);
+    });
+    assert.equal(reachable,true,"the full-view artwork never intercepts the timer controls");
   }
   await page.locator(".focus-primary-button").click();
-  await page.waitForFunction(()=>Number(document.querySelector(".studio-pose").dataset.frame)>2);
+  await page.waitForFunction(()=>document.querySelector("#focusView").dataset.rigStage==="still");
+  const oldTime=await page.evaluate(()=>MedStepFocus.getState().deadlineAt);
+  assert.ok(oldTime>Date.now());
+  assert.equal(await pose.getAttribute("data-frame"),"0");
   await page.locator(".focus-primary-button").click();
-  await page.waitForTimeout(150);
-  const paused=await pose.getAttribute("data-frame");
-  await page.waitForTimeout(250);assert.equal(await pose.getAttribute("data-frame"),paused);
+  assert.equal(await page.evaluate(()=>MedStepFocus.getState().status),"paused");
   await page.locator(".focus-primary-button").click();
-  await page.waitForFunction(()=>Number(document.querySelector(".studio-pose").dataset.frame)>=98);
-  await page.waitForFunction(()=>Number(document.querySelector(".studio-pose").dataset.frame)<55);
-  assert.ok(Number(await pose.getAttribute("data-frame"))>=30);
   await page.emulateMedia({reducedMotion:"reduce"});
-  await page.waitForFunction(()=>document.querySelector(".studio-pose").dataset.frame==="43"&&document.querySelector("#focusView").dataset.rigStage==="still");
+  await page.waitForFunction(()=>document.querySelector("#focusView").dataset.rigStage==="still");
   const deadline=await page.evaluate(()=>window.MedStepFocus.getState().deadlineAt);
   await page.evaluate(()=>window.MedStepFocus.setBackground("forest"));
   assert.equal(await page.locator("#focusView").getAttribute("data-background"),"studio");
   assert.equal(await page.locator("#focusBackgroundButton").isVisible(),false);
   assert.equal(await page.evaluate(()=>window.MedStepFocus.getState().deadlineAt),deadline);
   assert.equal(await pose.isVisible(),true);
+  assert.equal(requested.some(url=>/nawa-studio-(?:idle|[0-6])\.webp/.test(url)),false,"obsolete studio artwork is never downloaded");
 });
 
 test("completed study appears in the main statistics, and Nawa only loads on demand", {timeout:30000}, async t=>{
@@ -453,4 +455,52 @@ test("completed study appears in the main statistics, and Nawa only loads on dem
   assert.equal(await page.locator("#analyticsFocusWeek").textContent(),"01:00");
   assert.equal(await page.locator("#analyticsFocusCount").textContent(),"1");
   assert.equal(await page.locator(".focus-week-day").count(),7);
+});
+
+
+test("Nawa mascot only catches its silhouette and yields to window controls", {timeout:30000},async t=>{
+  const browser=await chromium.launch(browserOptions);t.after(()=>browser.close());
+  const raw=await readFile(join(rootDir,"index.html"),"utf8");
+  const mascot=raw.slice(raw.indexOf('<div class="medstep-guide-root"'),raw.indexOf('<script src="medstep-site-guide.js'));
+  const fixture='<!doctype html><html dir="rtl"><head><link rel="stylesheet" href="/style.css"></head><body><div class="app-view active" id="homeView"></div>'+mascot+'<script src="/medstep-site-guide.js"></script></body></html>';
+  for(const viewport of [{width:1280,height:720},{width:390,height:820}]){
+    const page=await browser.newPage({viewport,reducedMotion:"reduce"});
+    try{
+      await page.route("**/*",async route=>{
+        const url=new URL(route.request().url());
+        if(url.origin!==origin)return route.abort();
+        if(url.pathname==="/")return route.fulfill({contentType:"text/html; charset=utf-8",body:fixture});
+        const file=resolve(rootDir,"."+decodeURIComponent(url.pathname));
+        if(!file.startsWith(resolve(rootDir)+"/")||!mime[ext(file)])return route.abort();
+        try{return route.fulfill({contentType:mime[ext(file)],body:await readFile(file)});}catch{return route.abort();}
+      });
+      await page.addInitScript(()=>{window.opens=0;window.openMedStepAI=()=>window.opens++;sessionStorage.setItem("medstep_nuwa_hint_seen_homeView","1");});
+      await page.goto(origin+"/");
+      const root=page.locator("#medstepSiteGuide"),button=page.locator("#medstepGuideToggle");
+      await page.waitForFunction(()=>document.querySelector("#medstepSiteGuide").style.getPropertyValue("--nawa-lift")==="0px");
+      const base=await root.boundingBox();
+      const x=Math.floor(base.width*.60),y=Math.floor(base.y+base.height*.55);
+      await page.evaluate(({x,y})=>{
+        const b=document.createElement("button");b.id="nearMascot";b.textContent="Nearby";b.style.cssText="position:fixed;z-index:1000;left:"+(x-9)+"px;top:"+(y-10)+"px;width:18px;height:20px;padding:0";
+        window.nearClicks=0;b.onclick=()=>window.nearClicks++;document.body.append(b);
+      },{x,y});
+      await page.mouse.click(x,y);
+      assert.deepEqual(await page.evaluate(()=>[window.nearClicks,window.opens]),[1,0],"transparent area leaves the nearby button clickable");
+      await page.mouse.click(Math.floor(base.width*.2),Math.floor(base.y+base.height*.25));
+      assert.equal(await page.evaluate(()=>window.opens),1,"visible face opens Nawa");
+      assert.equal(await button.evaluate(el=>getComputedStyle(el).outlineStyle),"none","mouse focus never draws a square");
+      await page.evaluate(base=>{
+        const panel=document.createElement("section");panel.id="testWindow";panel.setAttribute("role","dialog");
+        panel.style.cssText="position:fixed;z-index:1100;inset:0;pointer-events:none";
+        const b=document.createElement("button");b.id="windowControl";b.textContent="×";b.style.cssText="position:absolute;pointer-events:auto;left:3px;top:"+(base.y+base.height*.7)+"px;width:35px;height:32px;padding:0";
+        window.windowClicks=0;b.onclick=()=>window.windowClicks++;panel.append(b);document.body.append(panel);
+      },base);
+      await page.waitForFunction(()=>parseFloat(document.querySelector("#medstepSiteGuide").style.getPropertyValue("--nawa-lift"))>0);
+      const raised=await root.boundingBox();assert.ok(raised.y<base.y);
+      await page.locator("#windowControl").click();assert.equal(await page.evaluate(()=>window.windowClicks),1);
+      await page.evaluate(()=>document.querySelector("#testWindow").remove());
+      await page.waitForFunction(()=>document.querySelector("#medstepSiteGuide").style.getPropertyValue("--nawa-lift")==="0px");
+      assert.ok(Math.abs((await root.boundingBox()).y-base.y)<1);
+    }finally{await page.close();}
+  }
 });
