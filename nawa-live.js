@@ -134,6 +134,17 @@ function sculptHand(parent,writing,rest){
      if(field[i]<0)triangles.push(id,u,v,id,v,w);else triangles.push(id,w,v,id,v,u)
    }
  }
+ // Smooth only sub-voxel contour noise; keep the thumb/fingers and nails individually articulated.
+ const neighbours=Array.from({length:vertices.length/3},()=>new Set());
+ for(let i=0;i<triangles.length;i+=3){const a=triangles[i],b=triangles[i+1],c=triangles[i+2];neighbours[a].add(b).add(c);neighbours[b].add(a).add(c);neighbours[c].add(a).add(b);}
+ for(const factor of [.36,-.33,.28,-.25]){
+   const next=vertices.slice();
+   for(let i=0;i<neighbours.length;i++){
+     const list=neighbours[i];if(!list.size)continue;
+     for(let axis=0;axis<3;axis++){let sum=0;for(const j of list)sum+=vertices[j*3+axis];next[i*3+axis]+=factor*(sum/list.size-vertices[i*3+axis]);}
+   }
+   for(let j=0;j<vertices.length;j++)vertices[j]=next[j];
+ }
  const weights=[],indices=[];
  for(let i=0;i<vertices.length;i+=3){
    let near=boneData.map((b,j)=>[j,distance(b,vertices[i],vertices[i+1],vertices[i+2])]).sort((a,b)=>a[1]-b[1]);
@@ -173,7 +184,7 @@ function sculptHand(parent,writing,rest){
    const nail=nails[i],end=path[4],axis=end.clone().sub(path[3]).normalize();
    const normal=writing?(i===0?V(.46,.36,1):V(1,0,.36)):V(0,1,.32);
    const side=axis.clone().cross(normal).normalize();normal.crossVectors(side,axis).normalize();
-   const r=writing?[.031,.033,.027,.025,.022][i]:radii[i];
+   const r=writing?[.029,.032,.023,.021,.019][i]:radii[i];
    nail.position.copy(end).addScaledVector(axis,-r*.52).addScaledVector(normal,r*.703);
    nail.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side,axis,normal));
    nail.scale.set(.44*r,.57*r,.087*r)
@@ -200,6 +211,48 @@ const shadeTex=map(128,128,c=>{let g=c.createRadialGradient(64,64,3,64,64,64);g.
 function shadow(x,z,w,d){let o=mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:shadeTex,transparent:true,depthWrite:false}),[x,1.249,z]);o.rotation.x=-pi/2;o.castShadow=false;return o}
 shadow(1.66,1.24,1.55,1.13);shadow(0,1.25,2.46,1.58);
 const potShadow=shadow(-1.56,1.14,.58,.36);
+const plant=group([-1.67,1.245,1.14]);
+const ceramic=mat(0xc5a27d,{roughness:.69}),rimMat=mat(0xdbc4a5);
+mesh(new T.LatheGeometry([[.125,0],[.164,.025],[.178,.10],[.195,.255],[.205,.277],[.203,.304],[.188,.309],[.172,.28],[.154,.075],[.122,.06]].map(p=>new T.Vector2(...p)),48),ceramic,[0,0,0],plant);
+const lip=mesh(new T.TorusGeometry(.193,.014,12,48),rimMat,[0,.292,0],plant);lip.rotation.x=pi/2;
+mesh(new T.CylinderGeometry(.177,.167,.021,40),mat(0x54402e,{roughness:1}),[0,.265,0],plant);
+// Leaves are shaped surfaces with a raised midrib and shaded margins.
+// Each branch emerges independently from the same soil level.
+const leafGreen=mat(0x4c843b,{side:T.DoubleSide,roughness:.57,vertexColors:true});
+const stemGreen=mat(0x507339);
+function blade(length,breadth){
+ const g=new T.BufferGeometry(),v=[],colors=[],index=[],N=20,M=8;
+ for(let i=0;i<=N;i++)for(let j=0;j<=M;j++){
+   const t=i/N,u=2*j/M-1;
+   const width=breadth*Math.sin(pi*t)**.83*(1-.25*t);
+   v.push(u*width,t*length,.055*Math.sin(pi*t)*(1-.65*u*u)-.085*t*t);
+   const shade=.78+.22*(1-Math.abs(u))+.08*Math.sin(t*8);colors.push(shade,shade,shade*.95);
+   if(i<N&&j<M){const a=i*(M+1)+j;index.push(a,a+1,a+M+1,a+1,a+M+2,a+M+1);}
+ }
+ g.setAttribute("position",new T.Float32BufferAttribute(v,3));g.setAttribute("color",new T.Float32BufferAttribute(colors,3));g.setIndex(index);g.computeVertexNormals();return g;
+}
+const shoots=[];
+for(let i=0;i<9;i++){
+ const angle=i*2.39996,radial=V(Math.cos(angle),0,Math.sin(angle));
+ const height=[.26,.34,.40,.48,.54,.63,.72,.78,.84][i];
+ const spread=[.13,.22,.23,.29,.31,.24,.24,.14,.1][i];
+ const shoot=group([radial.x*.023,.271,radial.z*.023],plant);
+ const end=radial.clone().multiplyScalar(spread);end.y=height*.69;
+ const mid=radial.clone().multiplyScalar(spread*.36);mid.y=end.y*.59;
+ curve([[0,0,0],mid.toArray(),end.toArray()],.009-i*.00032,stemGreen,shoot);
+ const frond=group(end.toArray(),shoot);
+ const leafLength=.23+.026*(i%4),breadth=.086+.008*(i%3);
+ const dir=radial.clone().multiplyScalar(.74-.035*i).add(V(0,.79+.04*i,0)).normalize();
+ frond.quaternion.setFromUnitVectors(up,dir);
+ mesh(blade(leafLength,breadth),leafGreen,[0,0,0],frond);
+ curve([[0,0,0],[0,leafLength*.45,.04],[0,leafLength*.9,-.04]],.0025,stemGreen,frond);
+ shoots.push({shoot,start:i<2?0:(i-1)/9,span:i<2?.56:.30,seed:i<2?.35:0});
+}
+function growPlant(progress){
+ plant.position.x=potShadow.position.x;
+ for(const {shoot,start,span,seed} of shoots){const amount=seed+(1-seed)*ease((progress-start)/span);shoot.visible=amount>.01;shoot.scale.setScalar(Math.max(.001,amount));}
+}
+growPlant(0);
 ball([0,1.65,-.47],[.79,.8,.18],oak);ball([0,1.76,-.34],[.74,.68,.17],mat(0x45534b));
 
 
@@ -215,7 +268,7 @@ function front(x,y){
 function opening(y){return .033+.148*ease((y-1.46)/.785)}
 function clothZ(x,y){
  const along=(Math.abs(x)-opening(y))/Math.max(.001,width(y)-opening(y));
- const wrinkle=.007*Math.sin(39*x+6*y)+.004*Math.sin(69*x-9*y);
+ const wrinkle=.006*Math.sin(31*x+6*y)+.003*Math.sin(61*x-9*y)+.011*Math.sin(19*y+12*Math.abs(x))*Math.exp(-((y-1.52)**2)/.14);
  return front(x,y)+.014+wrinkle*Math.sin(pi*cl(along))+.006*Math.exp(-(((along-.06)/.05)**2));
 }
 const coat=white.clone();coat.side=T.DoubleSide;
@@ -546,28 +599,32 @@ const lines=[0,1,2].map(j=>{
  s.add(new T.LineSegments(g,new T.LineBasicMaterial({color:0x173caa})));return g
 });
 
-let px=0,py=0,w=0,h=0,prev=-1,held=false;
-function pointer(e){if(!held){px=cl(e.clientX/innerWidth)*2-1;py=cl(e.clientY/innerHeight)*2-1}}
-window.addEventListener('pointermove',pointer,{passive:true});
-function draw(sec,active,motion,paused,remaining){
+let w=0,h=0,prev=-1,previousGrowth=-1;
+function draw(sec,active,motion,paused,remaining,growth=0){
  let W=host.clientWidth,H=host.clientHeight;if(!W||!H)return;
- const still=!motion||!active,frame=still?(active?-2:-3):Math.floor(sec*30);
- held=paused||still;
- if(frame===prev&&W===w&&H===h)return;prev=frame;
+ const still=!motion||!active,frame=still?(active?-2:-3):Math.floor(sec*(W<850?24:30));
+ const plantProgress=cl(Number(growth)||0);
+ if(frame===prev&&W===w&&H===h&&previousGrowth===plantProgress)return;prev=frame;previousGrowth=plantProgress;
  if(W!==w||H!==h){
-  w=W;h=H;r.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(2100000/(w*h))));r.setSize(w,h,false);
+  w=W;h=H;r.setPixelRatio(Math.min(devicePixelRatio||1,W<850?1.35:1.8,Math.sqrt(1500000/(w*h))));r.setSize(w,h,false);
   const portrait=w/h<=.8,unit=portrait?Math.min(w/4.55,h/8.35):Math.min(w/8.3,h/4.33);
   const view=unit*4.88;
   cam.position.set(0,4.91,7.53);cam.lookAt(0,2.32,.6);
   cam.setViewOffset(view,view,view/2-w*(portrait?.46:.29),view/2-(portrait?h-unit*1.99:h*.55),w,h);
   cam.updateMatrixWorld();
   potShadow.position.x=portrait?-1.49:-1.67;
-  const pot=potShadow.position.clone().project(cam),root=host.closest('#focusView')||host;
-  root.style.setProperty('--pot-x',((pot.x+1)*w/2)+'px');
-  root.style.setProperty('--pot-y',((1+pot.y)*h/2-3)+'px');
-  root.style.setProperty('--pot-size',(unit*.72)+'px');
+  
  }
- const t=!active?0:!motion?3:remaining<2?remaining:sec,open=ease((t-.17)/1.55),start=ease((t-1.56)/.44),cycle=Math.floor(Math.max(0,t-2)/12),local=Math.max(0,t-2)%12;
+ growPlant(plantProgress);
+ // Allocate complete writing/page-turn cycles to the available time, so the
+ // end of a session naturally meets the closing motion. Each cycle spends
+ // most of its time on actual writing rather than repeatedly flipping.
+ const duration=Math.max(4.01,sec+remaining),studySpan=duration-4;
+ const loops=Math.max(1,Math.round(studySpan/24));
+ const elapsed=Math.max(0,sec-2),raw=(elapsed*loops/studySpan*24)%24;
+ const t=!active?0:!motion?3:remaining<2?remaining:sec;
+ const open=ease((t-.17)/1.55),start=ease((t-1.56)/.44);
+ const local=t<2?0:!motion?.6:raw<21?raw*9.1/21:9.1+(raw-21)*2.9/3;
  const flip=ease((local-9.55)/1.98),away=1-start+ease((local-9.10)/.45)-ease((local-11.53)/.47),z=Math.min(2.84,local/3.2),row=Math.floor(z),part=z-row,q=cl(part/.84),lift=cl((part-.84)/.16);
  const tip=mark(row,q).lerp(mark((row+1)%3,0),ease(lift));
  tip.y+=.085*Math.sin(pi*lift)**2;
@@ -613,12 +670,12 @@ function draw(sec,active,motion,paused,remaining){
  poses.forEach((path,i)=>pageHand.userData.skin.setFinger(i,path));
 
  const nod=ease(t/1.27),glance=still?0:Math.sin(pi*cl((local-8.7)/1.3))**2;
- neck.rotation.x=.045+.185*nod+.02*Math.sin(t*1.9)-.12*glance+.035*py;
- neck.rotation.y=.20*tip.x*nod+.09*Math.sin(progress*pi)+.07*px+.032*Math.sin(t*.21)*nod;
+ neck.rotation.x=.065+.245*nod+.012*Math.sin(t*.75)-.09*glance;
+ neck.rotation.y=.22*tip.x*nod+.09*Math.sin(progress*pi)+.022*Math.sin(t*.21)*nod;
  const blink=still?1:1-.95*Math.exp(-Math.pow(((t+1.2)%4.7-2.35)/.074,2));
  eyes.forEach(o=>o.scale.y=.135*blink);r.render(s,cam)
 }
 host.appendChild(r.domElement);
-return {draw,dispose(){window.removeEventListener('pointermove',pointer);s.traverse(o=>{o.skeleton?.dispose();o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});r.dispose();r.domElement.remove();if(!r.getContext().isContextLost())r.forceContextLoss()}}
+return {draw,dispose(){s.traverse(o=>{o.skeleton?.dispose();o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});r.dispose();r.domElement.remove();if(!r.getContext().isContextLost())r.forceContextLoss()}}
 };
 })();

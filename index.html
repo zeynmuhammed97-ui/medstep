@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="assets/medstep-app-192.png?v=20261215-ring" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" />
-  <link rel="stylesheet" href="style.css?v=20261223-library2" />
+  <link rel="stylesheet" href="style.css?v=20261224-focusfinal" />
   <link rel="stylesheet" href="/medstep-nuwa-map.css?v=20261215-maps" />
   <style>
     #medstepAIDialog #medstepAIPreparationProgress {
@@ -315,6 +315,15 @@
       <section class="stats-simple-section stats-activity-section">
         <div class="stats-simple-heading"><h3>نشاط المراجعة</h3><span>آخر 7 أيام</span></div>
         <div id="analyticsWeeklyChart" class="analytics-week-chart"></div>
+      </section>
+      <section class="stats-simple-section stats-focus-section" aria-label="إحصائيات التركيز">
+        <div class="stats-simple-heading"><h3>وقت التركيز</h3><span>آخر 7 أيام · هذا الجهاز</span></div>
+        <div class="focus-analytics-totals">
+          <div><strong id="analyticsFocusToday">00:00</strong><span>اليوم (دقيقة:ثانية)</span></div>
+          <div><strong id="analyticsFocusWeek">00:00</strong><span>آخر 7 أيام (دقيقة:ثانية)</span></div>
+          <div><strong id="analyticsFocusCount">0</strong><span>جلسات مكتملة هذا الأسبوع</span></div>
+        </div>
+        <div id="analyticsFocusChart" class="focus-week-chart" role="group" aria-label="دقائق التركيز لكل يوم"></div>
       </section>
       <section class="stats-simple-section stats-progress-section">
         <div class="stats-simple-heading"><h3>تقدمك الدراسي</h3></div>
@@ -642,6 +651,7 @@
           <aside class="focus-session-side" id="focusOptionsPanel" aria-label="إعدادات التركيز" hidden><button class="focus-context-link" type="button" data-focus-action="toggle-settings"><span>المادة والمحاضرة</span><strong id="focusContextLabel">جلسة مستقلة</strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button type="button" id="focusBackgroundButton" hidden class="focus-context-link focus-background-trigger" data-focus-action="choose-background" aria-haspopup="dialog" aria-expanded="false" aria-controls="focusBackgroundDialog"><span>خلفية التركيز</span><strong id="focusBackgroundName">مكتبة نَوى</strong><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 6"/></svg></button><section class="focus-goals"><h3>أهداف الجلسة</h3><div id="focusGoalList"></div><form id="focusGoalForm"><input name="goal" maxlength="120" placeholder="أضف هدفاً للجلسة" aria-label="هدف الجلسة"><button type="submit" aria-label="إضافة هدف"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></form></section><section class="focus-stats-grid" aria-label="إحصائيات التركيز">
             <div class="focus-stat"><strong id="focusTodayTime">00:00</strong><span>وقت التركيز اليوم</span></div>
             <div class="focus-stat"><strong id="focusTodaySessions">0</strong><span>جلسات مكتملة اليوم</span></div>
+            <div class="focus-stat focus-plant-stat"><span>نمو نبتة التركيز</span><progress id="focusPlantMeter" min="0" max="1500" value="0" aria-label="نمو النبتة"></progress><strong id="focusPlantProgress">0%</strong></div>
           </section>
           <details id="focusSettingsPanel" class="focus-settings-panel">
             <summary>إعدادات الجلسات والتنبيهات</summary>
@@ -1013,9 +1023,9 @@
   <script src="medstep-ai-layout-engine.js?v=20261216-caption-positions"></script>
   <script src="smart-planner.js?v=20261215-study-access"></script>
   <script src="smart-planner-workflow.js?v=20261215-study-access"></script>
-  <script src="medstep-focus-engine.js?v=20261223-library2"></script>
+  <script src="medstep-focus-engine.js?v=20261224-focusfinal"></script>
   <script src="medstep-nawa-joints.js?v=20261223-library2"></script>
-  <script src="medstep-focus-study-rig.js?v=20261223-fit9"></script>
+  <script src="medstep-focus-study-rig.js?v=20261224-focusfinal"></script>
   <script src="smart-planner-calendar.js?v=20261205-planner-tabs1"></script>
   <script src="smart-planner-analytics.js?v=20261215-controls"></script>
   <script src="smart-planner-support.js?v=20261214-notification-icon"></script>

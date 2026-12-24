@@ -194,3 +194,33 @@ test("circular countdown starts full, shrinks proportionally, freezes and emptie
   assert.equal(Number(t.arc.style.strokeDashoffset),0);
   assert.equal(t.arc.style.opacity,"1");
 });
+
+test("the completed phase is saved at its deadline even before choosing a break",()=>{
+  const t=setup();
+  t.api.startPhase("focus");t.advance(60000,true);
+  assert.equal(t.focus.getState().status,"awaiting");
+  assert.equal(t.focus.getSessions().length,1);
+  assert.equal(t.focus.getSessions()[0].actualSeconds,60);
+  assert.equal(t.root.dataset.plantProgress,"0.04");
+  assert.equal(t.focus.getStats().today.seconds,60);
+  assert.equal(t.focus.getStats().weeklyCompleted,1);
+  t.advance(180000,true);
+  t.api.handleAction("start-break",{dataset:{value:"shortBreak"}});
+  assert.equal(t.focus.getSessions().length,1);
+  t.advance(60000);
+  assert.equal(t.focus.getSessions().length,2);
+  assert.equal(t.focus.getStats().weeklySeconds,60);
+  assert.equal(t.root.dataset.plantProgress,"0.04");
+});
+
+test("plant grows during actual focus, freezes on pause, and preserves earned progress after completion",async()=>{
+  const t=setup();t.api.startPhase("focus");t.advance(15030);
+  const growing=Number(t.root.dataset.plantProgress);
+  assert.ok(growing>0&&growing<.04);
+  t.api.pause();t.advance(200000);
+  assert.equal(Number(t.root.dataset.plantProgress),growing);
+  await t.api.finish();
+  assert.equal(t.focus.getStats().today.seconds,15);
+  assert.equal(t.focus.getStats().weeklyCompleted,0);
+  assert.equal(Number(t.root.dataset.plantProgress),15/1500);
+});

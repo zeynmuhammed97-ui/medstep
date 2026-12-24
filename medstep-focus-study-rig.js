@@ -125,18 +125,19 @@
     root.dataset.rigStage=p.stage;
   }
   // 0..29 open the notebook once. 30..111 write and turn to a clean sheet.
-  let live,loading=false,unavailable=false;
+  let live,loading=false,unavailable=false,releaseTimer=0,lastDraw=0;
   function script(file){
     return new Promise((ok,fail)=>{
       const tag=document.createElement("script");tag.onload=ok;tag.onerror=fail;
-      tag.src="/"+file+".js?v=fit9";document.head.append(tag);
+      tag.src="/"+file+".js?v=focusfinal";document.head.append(tag);
     });
   }
   function loadLive(){
     if(loading||unavailable||live)return;
     loading=true;
     (async()=>{
-      if(!window.createNawaLive){await script("three-studio");await script("nawa-live");}
+      if(!window.THREE)await script("three-studio");
+      if(!window.createNawaLive)await script("nawa-live");
       if(!visible()||root.dataset.background!=="studio")return;
       live=window.createNawaLive(root.querySelector(".nawa-studio"));
       const instance=live;
@@ -170,11 +171,12 @@
     if(live){
       try{
         root.dataset.live="true";
-        live.draw(seconds,active,motion,state?.status==="paused",remaining);
+        live.draw(seconds,active,motion,state?.status==="paused",remaining,Number(root.dataset.plantProgress)||0);
         root.dataset.rigReady="true";el.dataset.frame=String(frame);
         return;
       }catch(error){live.dispose();live=null;unavailable=true;root.dataset.live="false";delete el.dataset.frame;}
     }
+    if(loading&&!unavailable){return;}
     if(!frame){
       el.style.backgroundImage="none";el.dataset.frame="0";root.dataset.rigReady="true";
       if(motion)sheet(0);
@@ -193,8 +195,15 @@
     for(const i of studioCache.keys())if(i!==index&&i!==next&&!(remaining<5&&i<2))studioCache.delete(i);
   }
   function visible(){return root&&root.classList.contains("active")&&!document.hidden;}
-  function tick(){
-    request=0;if(!visible())return;
+  function tick(timestamp){
+    request=0;if(!visible()||root.dataset.optionsOpen==="true")return;
+    // Cap expensive geometry and shadow updates, particularly on phones.
+    // The timer still uses its real absolute deadline.
+    const interval=innerWidth<850?1000/24:1000/30;
+    if(Number.isFinite(timestamp)&&lastDraw&&timestamp-lastDraw<interval-3){
+      request=requestAnimationFrame(tick);return;
+    }
+    lastDraw=Number.isFinite(timestamp)?timestamp:0;
     const state=window.MedStepFocus?.getState(),motion=root.dataset.motion==="true";
     const kind=root.dataset.sceneLayout==="integrated"?root.dataset.background:"classic",frame=kind==="classic"?classicFrame:sceneFrame;
     if(kind==="studio")studio(state,motion);
@@ -210,7 +219,17 @@
   }
   function reconcile(){
     if(!root)return;if(request)cancelAnimationFrame(request);request=0;
-    if(!visible()||root.dataset.optionsOpen==="true")return;tick();
+    if(!visible()){
+      if(live&&!releaseTimer)releaseTimer=setTimeout(()=>{
+        releaseTimer=0;if(visible()||!live)return;
+        const old=live;live=null;root.dataset.live="false";old.dispose();
+        delete root.querySelector(".studio-pose").dataset.frame;
+      },45000);
+      return;
+    }
+    if(releaseTimer){clearTimeout(releaseTimer);releaseTimer=0;}
+    if(root.dataset.optionsOpen==="true")return;
+    lastDraw=0;tick();
   }
   function init(){
     root=document.getElementById("focusView");sceneFrame=root?.querySelector(".focus-scene-rig .focus-rig-frame");classicFrame=root?.querySelector(".focus-classic-rig");

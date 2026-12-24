@@ -413,3 +413,44 @@ test("Studio fallback opens once, pauses precisely, loops writing and respects r
   assert.equal(await page.evaluate(()=>window.MedStepFocus.getState().deadlineAt),deadline);
   assert.equal(await pose.isVisible(),true);
 });
+
+test("completed study appears in the main statistics, and Nawa only loads on demand", {timeout:30000}, async t=>{
+  const browser=await chromium.launch(browserOptions);t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:820},reducedMotion:"reduce"});
+  t.after(()=>page.close());
+  const requested=[];
+  page.on("request",r=>requested.push(r.url()));
+  const homeHtml=html.replace('class="app-view home-minimal"','class="app-view active home-minimal"').replace('class="app-view medstep-focus-view active"','class="app-view medstep-focus-view"');
+  await page.route("**/*",async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin||url.pathname==="/three-studio.js")return route.abort();
+    if(url.pathname==="/")return route.fulfill({contentType:"text/html; charset=utf-8",body:homeHtml});
+    const path=resolve(rootDir,"."+decodeURIComponent(url.pathname));
+    if(!path.startsWith(resolve(rootDir)+"/")||!mime[ext(path)])return route.abort();
+    try{return route.fulfill({contentType:mime[ext(path)],body:await readFile(path)});}catch{return route.abort();}
+  });
+  await page.addInitScript(()=>{
+    const real=Date.now.bind(Date);window.focusTestOffset=0;Date.now=()=>real()+window.focusTestOffset;
+    window.showAppView=name=>{
+      document.querySelectorAll(".app-view.active").forEach(el=>el.classList.remove("active"));
+      document.getElementById(name+"View")?.classList.add("active");
+    };
+    window.prepareMedStepChoiceList=()=>{};
+    localStorage.setItem("medstep_focus_settings_v1",JSON.stringify({focusMinutes:1,sound:false}));
+  });
+  await page.goto(origin+"/");
+  await page.waitForFunction(()=>!!window.MedStepFocus);
+  assert.equal(requested.some(url=>url.includes("three-studio.js")||url.includes("nawa-live.js")),false);
+  await page.evaluate(()=>showAppView("focus"));
+  await page.waitForFunction(()=>document.querySelector(".studio-pose")?.dataset.frame==="0");
+  await page.locator(".focus-primary-button").click();
+  await page.evaluate(()=>{window.focusTestOffset+=61000;document.dispatchEvent(new Event("visibilitychange"));});
+  await page.waitForFunction(()=>MedStepFocus.getState().status==="awaiting");
+  assert.equal(await page.evaluate(()=>MedStepFocus.getSessions().length),1);
+  assert.equal(await page.locator("#focusView").getAttribute("data-plant-progress"),"0.04");
+  await page.evaluate(()=>showAppView("stats"));
+  assert.equal(await page.locator("#analyticsFocusToday").textContent(),"01:00");
+  assert.equal(await page.locator("#analyticsFocusWeek").textContent(),"01:00");
+  assert.equal(await page.locator("#analyticsFocusCount").textContent(),"1");
+  assert.equal(await page.locator(".focus-week-day").count(),7);
+});

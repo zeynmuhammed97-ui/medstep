@@ -13107,3 +13107,22 @@ body.focus-active :is(.top-header,#mainNavigation,#mainNavigationBackdrop,.focus
 @media(max-aspect-ratio:4/5){
  #focusView.active[data-background="studio"][data-live="true"] .focus-scene-artwork{background-position:13% center}
 }
+
+/* Real 3D plant shares the library's lighting and desk. The static fallback
+   keeps the existing illustrated plant for browsers without WebGL. */
+#focusView[data-background="studio"][data-live="true"] .focus-scene-plant{display:none!important}
+#focusView .focus-plant-stat{grid-column:1/-1;gap:.35rem}
+#focusView .focus-plant-stat progress{width:100%;height:.55rem;accent-color:#77bd99;border:0;border-radius:1rem;overflow:hidden}
+#focusView .focus-plant-stat strong{font-size:.85rem;font-variant-numeric:tabular-nums}
+#statsSection .stats-focus-section .focus-analytics-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 16px}
+#statsSection .focus-analytics-totals>div{display:flex;flex-direction:column;text-align:center;gap:3px;padding:12px 4px;border:1px solid var(--border-color,#788a9a35);border-radius:12px}
+#statsSection .focus-analytics-totals strong{color:var(--accent-orange,#eaa65c);font-size:clamp(18px,3vw,25px);font-variant-numeric:tabular-nums;direction:ltr}
+#statsSection .focus-analytics-totals span,#statsSection .focus-week-day{color:var(--text-muted);font-size:.73rem}
+#statsSection .focus-week-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;direction:rtl}
+#statsSection .focus-week-day{display:grid;justify-items:center;min-width:0;gap:6px;font-variant-numeric:tabular-nums}
+#statsSection .focus-week-day strong{font-size:.75rem;color:var(--text-main,inherit)}
+#statsSection .focus-week-track{width:min(24px,85%);height:83px;display:flex;align-items:end;background:#788a9a21;border-radius:6px;overflow:hidden}
+#statsSection .focus-week-track span{width:100%;border-radius:6px;background:linear-gradient(#ffc17e,#cf8041)}
+@media(max-width:390px){#statsSection .focus-analytics-totals span{font-size:.66rem}}
+
+body:has(#statsView.active) .focus-widget[data-timer-active="false"]{display:none}
