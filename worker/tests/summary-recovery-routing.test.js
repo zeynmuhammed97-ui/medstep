@@ -102,3 +102,17 @@ test("source-coverage protocol falls back if the first auditor omits an evidence
   assert.deepEqual(models,[COMPARE_MODEL,DEFAULT_AI_MODEL]);
   assert.match((await response.json()).answer,/\[\[evidence:1,2\]\]/);
 });
+
+test("ordinary assistant timeout advances to a configured alternate model", async t => {
+  const timer=globalThis.setTimeout;
+  t.mock.method(globalThis,"setTimeout",(callback,ms,...args)=>timer(callback,ms>=8000?5:ms,...args));
+  const calls=[];
+  const response=await run({question:"اشرح مفهوم الانتشار"},async model=>{
+    calls.push(model);
+    if(calls.length===1) return new Promise(()=>{});
+    return {response:"الانتشار حركة الجزيئات وفق تدرج التركيز."};
+  });
+  assert.equal(response.ok,true);
+  assert.deepEqual(calls,[DEFAULT_AI_MODEL,COMPARE_MODEL]);
+  assert.equal(response.headers.get("X-MedStep-AI-Model"),COMPARE_MODEL);
+});

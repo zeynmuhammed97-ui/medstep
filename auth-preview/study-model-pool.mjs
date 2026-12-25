@@ -297,6 +297,15 @@ export async function runStudyGenerator(endpoint, body, env) {
     async run(_model, input) {
       let lastError;
       let partial;
+      // Reserve time for fallback within the browser's request deadline.
+      // Structured summaries retain their separate long-running budget.
+      const extended = Boolean(route.summaryPages || route.rewriteNumbers);
+      const deadline = Date.now() + (extended ? 69000 : route.quiz ? 44000 : 36000);
+      const bounded = (operation, maxMs) => {
+        const remaining = deadline - Date.now();
+        if (remaining < 500) return Promise.reject(Object.assign(new Error("Study request deadline"), { code: "MODEL_DEADLINE", status: 504 }));
+        return withModelDeadline(operation, Math.min(maxMs, remaining));
+      };
       const accept = (result, model) => {
         if (usableAnswer(result, route)) {
           usedModel = model;
@@ -316,12 +325,12 @@ export async function runStudyGenerator(endpoint, body, env) {
       if (route.deep && env.GROQ_API_KEY) {
         analysisAttempted = true;
         try {
-          const result = await runAI({ GROQ_API_KEY: env.GROQ_API_KEY, GROQ_MODEL: ANALYSIS_MODEL }, endpoint,
-            modelInput(input, DEFAULT_AI_MODEL, false));
+          const result = await bounded(() => runAI({ GROQ_API_KEY: env.GROQ_API_KEY, GROQ_MODEL: ANALYSIS_MODEL }, endpoint,
+            modelInput(input, DEFAULT_AI_MODEL, false)), 15000);
           if (accept(result, ANALYSIS_MODEL)) return result;
         } catch {}
       }
-      for (const model of route.models) {
+      for (const [index, model] of route.models.entries()) {
         // Do not repeatedly wait for an already timed-out model in a long
         // lecture. Circuit breaking is temporary and scoped to summary calls.
         if (route.summaryPages && (summaryCoolingUntil.get(model) || 0) > Date.now()) {
@@ -330,9 +339,9 @@ export async function runStudyGenerator(endpoint, body, env) {
         }
         try {
           const invoke = () => env.AI.run(model, modelInput(input, model, route.short));
-          const result = route.summaryPages
-            ? await withModelDeadline(invoke, model === COMPARE_MODEL ? 14000 : 30000)
-            : await invoke();
+          const allowance = extended ? (model === COMPARE_MODEL ? 14000 : 30000)
+            : route.quiz ? (index === 0 ? 21000 : 11000) : (index === 0 ? 14000 : 9000);
+          const result = await bounded(invoke, allowance);
           if (accept(result, model)) return result;
           lastError = new Error("Study model returned an incomplete answer");
         } catch (error) {
@@ -351,8 +360,8 @@ export async function runStudyGenerator(endpoint, body, env) {
       }
       if (env.GROQ_API_KEY && !analysisAttempted) {
         try {
-          const result = await runAI({ GROQ_API_KEY: env.GROQ_API_KEY, GROQ_MODEL: groqModel }, endpoint,
-            modelInput(input, DEFAULT_AI_MODEL, route.short));
+          const result = await bounded(() => runAI({ GROQ_API_KEY: env.GROQ_API_KEY, GROQ_MODEL: groqModel }, endpoint,
+            modelInput(input, DEFAULT_AI_MODEL, route.short)), extended ? 15000 : 12000);
           if (accept(result, groqModel)) return result;
         } catch {
           // A rejected provider request can still be handled by the next provider.
@@ -360,7 +369,7 @@ export async function runStudyGenerator(endpoint, body, env) {
       }
       if (route.openRouterQuestion && env.OPENROUTER_ENABLED === "true" && env.OPENROUTER_API_KEY) {
         try {
-          const result = await runOpenRouter(route.openRouterQuestion, env.OPENROUTER_API_KEY, route.short ? 700 : 2000);
+          const result = await bounded(() => runOpenRouter(route.openRouterQuestion, env.OPENROUTER_API_KEY, route.short ? 700 : 2000), 10000);
           if (accept(result, OPENROUTER_MODEL)) return result;
         } catch {
           // Keep provider errors and credential details out of student responses.

@@ -5296,7 +5296,7 @@ async function medStepFetchStudentTool(tool, legacyUrl, options) {
   });
 }
 
-async function medStepAIReadPageImage({ page, image, region, purpose, signal }) {
+async function medStepAIReadPageImage({ page, image, region, purpose, target, signal }) {
   signal?.throwIfAborted();
   const controller = new AbortController();
   const cancel = () => controller.abort();
@@ -5306,7 +5306,7 @@ async function medStepAIReadPageImage({ page, image, region, purpose, signal }) 
   const response = await medStepFetchStudentTool("vision", null, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ page, image, ...(region ? { region } : {}), ...(purpose ? { purpose } : {}) }),
+    body: JSON.stringify({ page, image, ...(region ? { region } : {}), ...(purpose ? { purpose } : {}), ...(target ? { target } : {}) }),
     signal: controller.signal
   });
   const result = await response.json().catch(() => null);
@@ -7050,7 +7050,7 @@ async function medStepAICallAssistant(question, context, subject = "", options =
 function medStepAINormalizeTaskText(value) {
   return String(value || "").normalize("NFKC").toLocaleLowerCase("ar")
     .replace(/[إأآٱ]/g, "ا").replace(/ة/g, "ه")
-    .replace(/[ًٌٍَُِّْـ]/g, "").replace(/[٠-٩]/g, digit => "٠١٢٣٤٥٦٧٨٩".indexOf(digit));
+    .replace(/[ًٌٍَُِّْـ]/g, "").replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) >= 0x6f0 ? digit.charCodeAt(0) - 0x6f0 : digit.charCodeAt(0) - 0x660));
 }
 
 function medStepAIGetTaskDirective(question, task, patterns) {
@@ -8119,10 +8119,41 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
 // Visual interpretation is opt-in and never enters the verified text index.
 function medStepAIVisualPageRequest(question) {
   const normalized = medStepAINormalizeTaskText(question).trim();
-  const match = /^(?:صف|اشرح|حلل|اقرا) (?:لي )?(?:الصوره|الصور|الرسم|المخطط|الجدول) (?:في|من) (?:الصفحه|صفحه)\s*(\d{1,4})[.!؟?]?$/u.exec(normalized);
-  return match && Number(match[1]) > 0 ? Number(match[1]) : null;
+  const match = /^(?:صف|اشرح|حلل|اقرا|استخرج) (?:لي )?(الصوره|الصور|الرسم|الرسومات|المخطط|المخططات|الجدول|الجداول) (?:في|من) ((?:الصفحه|صفحه|الصفحات|صفحات)\s*(?:رقم\s*)?[\s\S]+)$/u.exec(normalized);
+  if (!match) return null;
+  const target = /جدول|جداول/u.test(match[1]) ? "table" : /مخطط|رسم/u.test(match[1]) ? "diagram" : "image";
+  const selector = match[2].replace(/[.!؟?]+$/u, "").trim();
+  // Reject a partial parse: the explicit visual route must not silently
+  // process only the first page of a mixed or malformed instruction.
+  const valid = /^(?:الصفحه|صفحه|الصفحات|صفحات)\s*(?:رقم\s*)?\d{1,4}(?:(?:\s*(?:[,،]|و)\s*\d{1,4})+|\s*(?:الى|حتى|لغايه|[-–—])\s*(?:(?:الصفحه|صفحه)\s*)?\d{1,4})?$/u.test(selector);
+  const range = valid ? window.MedStepAIEngine?.parsePageRange(selector) : null;
+  if (!range) return { target, pages: [], error: "حدّد أرقام الصفحات بوضوح، مثل «اشرح الجدول في الصفحات ٢ و٤»." };
+  if (range.count > 4) return { target, pages: [], error: "حدّد أربع صفحات مصوّرة كحد أقصى في كل طلب، حفاظًا على سرعة الاستجابة والحصة المتاحة." };
+  return { target, pages: range.pages || Array.from({length:range.count}, (_, index)=>range.from+index) };
 }
-async function medStepAIDescribeLecturePage(lecture, pageNumber, signal) {
+function medStepAIFormatVisualResult(result, pageNumber, target) {
+  const list = (heading, items) => items.length ? "### " + heading + "\n" + items.map(item => "- " + item).join("\n") : "";
+  const cell = value => value === null ? "غير مقروء" : String(value).replace(/\|/g, "∣").replace(/\r?\n/g, " ");
+  const parts = ["## قراءة بصرية · الصفحة " + pageNumber,
+    "تنبيه: قراءة آلية للصورة الأصلية وليست تدقيقًا علميًا أو تشخيصًا. راجع PDF."];
+  if (target === "table") {
+    if (result.target !== target || !["complete","partial","not_found"].includes(result.tableStatus) ||
+        !Array.isArray(result.tables)) throw new Error("لم تكتمل قراءة الجدول.");
+    if (result.tableStatus === "not_found") parts.push("لم يُرصد جدول علمي في الصفحة.");
+    if (result.tableStatus === "partial") parts.push("تنبيه: قراءة الجدول جزئية؛ لم تُستكمل الخانات أو الأجزاء غير الواضحة.");
+    for (const [index, table] of result.tables.entries()) {
+      if (!Array.isArray(table.columns) || table.columns.length < 2 || !Array.isArray(table.rows) ||
+          !table.rows.every(row => Array.isArray(row) && row.length === table.columns.length)) throw new Error("بنية الجدول غير صالحة.");
+      parts.push("### " + (table.caption || "الجدول " + (index + 1)),
+        [ "| " + table.columns.map(cell).join(" | ") + " |",
+          "| " + table.columns.map(() => "---").join(" | ") + " |",
+          ...table.rows.map(row => "| " + row.map(cell).join(" | ") + " |") ].join("\n"));
+    }
+  }
+  return [...parts, list("ما يظهر بصريًا", result.observations), list("الأوسمة والنصوص المرئية", result.labels),
+    list("حدود القراءة", result.limitations)].filter(Boolean).join("\n\n");
+}
+async function medStepAIDescribeLecturePage(lecture, pageNumber, signal, target) {
   const scope = medStepAIReadingScope(), id = String(lecture.id);
   const ensureCurrent = () => {
     signal.throwIfAborted();
@@ -8151,7 +8182,7 @@ async function medStepAIDescribeLecturePage(lecture, pageNumber, signal) {
     if (pageNumber > pdf.numPages) throw new Error("المحاضرة تحتوي " + pdf.numPages + " صفحة فقط.");
     page = await pdf.getPage(pageNumber);
     const vp = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: Math.min(3, 2000 / Math.max(vp.width, vp.height)) });
+    const viewport = page.getViewport({ scale: Math.min(3, (target === "table" ? 2400 : 2000) / Math.max(vp.width, vp.height)) });
     canvas = document.createElement("canvas");
     canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
     const ctx = canvas.getContext("2d", { alpha: false });
@@ -8162,21 +8193,42 @@ async function medStepAIDescribeLecturePage(lecture, pageNumber, signal) {
     let image = canvas.toDataURL("image/jpeg", .85);
     if (image.length > 1900000) image = canvas.toDataURL("image/jpeg", .60);
     if (image.length > 1900000) throw new Error("صورة الصفحة كبيرة جدًا للقراءة.");
-    const result = await medStepAIReadPageImage({ page: pageNumber, image, purpose: "describe", signal });
+    const result = await medStepAIReadPageImage({ page: pageNumber, image, purpose: "describe", target, signal });
     ensureCurrent();
-    if (result.purpose !== "describe" || result.page !== pageNumber || !Array.isArray(result.observations) ||
+    if (result.purpose !== "describe" || result.page !== pageNumber || result.target !== target || !Array.isArray(result.observations) ||
         !Array.isArray(result.labels) || !Array.isArray(result.limitations)) throw new Error("لم تكتمل القراءة البصرية.");
-    const list = (heading, items) => items.length ? "### " + heading + "\n" + items.map(item => "- " + item).join("\n") : "";
-    return ["## قراءة بصرية · الصفحة " + pageNumber,
-      "تنبيه: وصف آلي للصورة الأصلية، غير معتمد كتدقيق علمي أو تشخيص. راجع الصورة في PDF.",
-      list("ما يظهر في الصورة", result.observations), list("الأوسمة والنصوص المرئية", result.labels),
-      list("حدود القراءة", result.limitations)].filter(Boolean).join("\n\n");
+    return medStepAIFormatVisualResult(result, pageNumber, target);
   } finally {
     signal.removeEventListener("abort", cancel);
     if (canvas) { canvas.width = 0; canvas.height = 0; }
     try { page?.cleanup?.(); } catch (_) {}
     try { await loading.destroy?.(); } catch (_) {}
   }
+}
+
+async function medStepAIDescribeLecturePages(lecture, visual, signal, onProgress, read = medStepAIDescribeLecturePage) {
+  const scope = medStepAIReadingScope();
+  const completed = [], failures = [], sections = [];
+  let blocked = false;
+  for (const pageNumber of visual.pages) {
+    signal.throwIfAborted();
+    if (!scope || scope !== medStepAIReadingScope()) throw new DOMException("تغيّرت جلسة الدخول.", "AbortError");
+    if (blocked) { failures.push(pageNumber); continue; }
+    onProgress?.(completed.length + failures.length + 1, visual.pages.length, pageNumber);
+    try {
+      const text = await read(lecture, pageNumber, signal, visual.target);
+      signal.throwIfAborted();
+      if (scope !== medStepAIReadingScope()) throw new DOMException("تغيّرت جلسة الدخول.", "AbortError");
+      sections.push(text); completed.push(pageNumber);
+    } catch (error) {
+      if (signal.aborted || scope !== medStepAIReadingScope() || error?.name === "AbortError") throw error;
+      failures.push(pageNumber);
+      if (["daily_quota","account_required"].includes(error?.code)) blocked = true;
+    }
+  }
+  if (failures.length) sections.push("تنبيه: تعذّرت القراءة البصرية للصفحات " + failures.join("، ") +
+    (blocked ? "؛ توقفت المحاولة بسبب الحصة أو جلسة الحساب." : "؛ تأكد من أرقام الصفحات أو أعد طلبها منفردة."));
+  return { answer: sections.join("\n\n"), completed, failures };
 }
 
 // Preserve confirmed image-only pages as a distinct class. Missing records or
@@ -8306,6 +8358,78 @@ function medStepAISharedMatchText(match, knowledge) {
   return source + (terms.length ? "\nمصطلحات مأخوذة من النص أعلاه: " + terms.join("، ") : "");
 }
 
+function medStepAIReviewIntent(question) {
+  const normalized = medStepAINormalizeTaskText(question).replace(/[.!؟?]+$/u, "").trim();
+  if (/^(?:اختبرني|دربني|اعمل لي اختبار)\s+(?:(?:ب|على|في|من)\s*)?(?:اخطائي|اخطايي|نقاط ضعفي)(?:\s+في الاختبارات)?$/u.test(normalized)) return "practice";
+  if (/^(?:راجع(?: لي)?|راجعني في|حلل(?: لي)?|ما(?: هي)?|اعرض(?: لي)?|حدد(?: لي)?)\s+(?:اخطائي|اخطايي|نقاط ضعفي)(?:\s+في الاختبارات)?$/u.test(normalized)) return "review";
+  return null;
+}
+
+// The latest attempt of the same quiz supersedes its old mistakes. Only
+// actual saved questions are used; low scores alone cannot identify a topic.
+function medStepAIBuildMistakeReview(results, selectedIds = []) {
+  const selected = new Set(selectedIds.map(String));
+  const valid = (Array.isArray(results) ? results : []).filter(r => {
+    const total = Number(r?.total), score = Number(r?.score);
+    return r && Number.isInteger(total) && total > 0 && Number.isInteger(score) && score >= 0 && score <= total &&
+      (!selected.size || selected.has(String(r.lectureId || "")));
+  }).slice().sort((a,b) => (Date.parse(b.completedAt) || 0) - (Date.parse(a.completedAt) || 0));
+  const latest = new Map();
+  for (const r of valid) {
+    const key = r.quizId ? JSON.stringify([String(r.lectureId || ""), String(r.quizId)]) : "result:" + String(r.id || latest.size);
+    if (!latest.has(key)) latest.set(key, r);
+  }
+  const subjects = new Map(), items = new Map();
+  let missingDetails = 0;
+  for (const r of latest.values()) {
+    const subject = String(r.subject || "غير مصنف").slice(0, 150);
+    const stats = subjects.get(subject) || { subject, score: 0, total: 0, attempts: 0 };
+    stats.score += Number(r.score); stats.total += Number(r.total); stats.attempts++;
+    subjects.set(subject, stats);
+    const misses = Number(r.total) - Number(r.score);
+    if (!misses) continue;
+    const questions = (Array.isArray(r.missedQuestions) ? r.missedQuestions : []).filter(q =>
+      typeof q?.prompt === "string" && q.prompt.trim() &&
+      ["a","b","c","d"].includes(q.correctOption) &&
+      ["a","b","c","d"].every(k => typeof q.options?.[k] === "string" && q.options[k].trim())).slice(0, misses);
+    const seen = new Set();
+    for (const q of questions) {
+      const key = JSON.stringify([String(r.lectureId || ""), subject, q.prompt.trim(), ...["a","b","c","d"].map(k=>q.options[k]), q.correctOption]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const entry = items.get(key) || { question: { prompt: q.prompt, options: {...q.options}, correctOption: q.correctOption, explanation: String(q.explanation || "") },
+        subject, title: String(r.title || "اختبار"), occurrences: 0, weakness: 0 };
+      entry.occurrences++;
+      entry.weakness = Math.max(entry.weakness, misses / Number(r.total));
+      items.set(key, entry);
+    }
+    missingDetails += Math.max(0, misses - seen.size);
+  }
+  return { attempts: latest.size, missingDetails,
+    subjects: [...subjects.values()].sort((a,b) => a.score/a.total - b.score/b.total),
+    items: [...items.values()].sort((a,b) => b.occurrences-a.occurrences || b.weakness-a.weakness).slice(0, 8) };
+}
+function medStepAIFormatMistakeReview(review, practice = false) {
+  if (!review.attempts) return "لا توجد نتائج اختبارات محفوظة ضمن المصادر المحددة. أكمل اختبارًا أولًا، أو أزل تحديد المحاضرات لتراجع نتائج جميع موادك.";
+  if (practice && review.items.length) return "جهّزت تدريبًا من " + review.items.length + " أسئلة تحتاج مراجعة وفق آخر محاولة لكل اختبار. ستظهر الإجابة بعد تثبيت اختيارك. هذا تدريب مستقل لا يغيّر نتائج اختباراتك المحفوظة.";
+  const clean = value => String(value || "").replace(/\s+/gu," ").trim().slice(0,600);
+  const parts = ["## أولويات المراجعة حسب آخر نتيجة لكل اختبار",
+    ...review.subjects.slice(0,8).map(s => "- " + clean(s.subject) + ": " + s.score + " من " + s.total + " (" + Math.round(s.score/s.total*100) + "%)")];
+  if (review.items.length) {
+    parts.push("## أسئلة تحتاج مراجعة", ...review.items.map((item, i) => {
+      const q = item.question;
+      return "### " + (i + 1) + ". " + clean(q.prompt) + "\n" +
+        "للحفظ: الإجابة المسجلة في الاختبار: " + clean(q.options[q.correctOption]) + "\n" +
+        (q.explanation ? "تفصيل: " + clean(q.explanation) + "\n" : "") +
+        "المادة: " + clean(item.subject) + " · " + clean(item.title) +
+        (item.occurrences > 1 ? " · تكررت في " + item.occurrences + " اختبارات" : "");
+    }), "للتدرّب على هذه الأسئلة دون كشف الإجابات مسبقًا، اكتب «اختبرني بأخطائي».");
+  } else parts.push("لا توجد أسئلة خاطئة محفوظة بالتفصيل في أحدث النتائج؛ لا يعني ذلك بالضرورة إتقان جميع الموضوعات.");
+  if (review.missingDetails) parts.push("تنبيه: توجد " + review.missingDetails + " إجابة غير صحيحة أو غير مجابة دون تفاصيل محفوظة؛ لم أخترع محتواها.");
+  parts.push("هذه مراجعة للنتائج والإجابات المسجلة في الاختبارات، وليست تدقيقًا طبيًا مستقلاً.");
+  return parts.join("\n\n");
+}
+
 async function medStepAISearchLecture(lectureId) {
   if (!medStepRequireStudent(() => void medStepAISearchLecture(lectureId))) return;
   const selectedIds = medStepAISelectedLectureIds.filter(id => lectures.some(item => String(item.id) === String(id)));
@@ -8326,7 +8450,8 @@ async function medStepAISearchLecture(lectureId) {
   const request = medStepAIClassifyRequest(question);
   let localEvidence = null;
   const visualPage = medStepAIVisualPageRequest(question);
-  const historyScope = JSON.stringify([selectedIds.slice().sort(), request.pageRange || null, ...(visualPage ? ["visual-only"] : [])]);
+  const reviewIntent = medStepAIReviewIntent(question);
+  const historyScope = JSON.stringify([selectedIds.slice().sort(), request.pageRange || null, ...(visualPage ? ["visual-only"] : reviewIntent ? ["local-review-only"] : [])]);
   timing.historyScope = historyScope;
   const localOrganize = Boolean(id && id === medStepAICurrentLectureId && request.organize && request.tasks.length === 1 && window.MedStepAIEngine);
   const fullSummaryIntent = !request.verbatim && (request.memorize || (request.tasks.length === 1 &&
@@ -8351,15 +8476,35 @@ async function medStepAISearchLecture(lectureId) {
 
   try {
     if (visualPage) {
-      if (!id) {
-        await medStepAIAddAssistantMessage({ text: "اختر محاضرة واحدة أولًا لقراءة الصورة في الصفحة." }, timing);
+      if (visualPage.error || !id) {
+        await medStepAIAddAssistantMessage({ text: visualPage.error || "اختر محاضرة واحدة أولًا لقراءة الصور أو الجداول." }, timing);
         return;
       }
-      medStepAISetThinkingState("يفحص صورة الصفحة الأصلية…");
       const lecture = lectures.find(item => String(item.id) === id);
-      const answer = await medStepAIDescribeLecturePage(lecture, visualPage, requestController.signal);
-      if (isCurrentRequest()) await medStepAIAddAssistantMessage({ text: answer, aiGenerated: true, studySheet: true,
-        sourceLectureId: id, sourcePages: [visualPage], sourceNote: "قراءة بصرية مستقلة · راجع الأصل" }, timing);
+      const result = await medStepAIDescribeLecturePages(lecture, visualPage, requestController.signal,
+        (done, total, page) => medStepAISetThinkingState("يفحص الصفحة " + page + " · " + done + " من " + total));
+      if (isCurrentRequest()) await medStepAIAddAssistantMessage({ text: result.answer, aiGenerated: true, studySheet: true,
+        sourceLectureId: id, sourcePages: result.completed, sourceNote: "قراءة بصرية مستقلة · " + result.completed.length + " من " + visualPage.pages.length + " صفحات · راجع الأصل" }, timing);
+      return;
+    }
+    if (reviewIntent) {
+      const scope = medStepAIReadingScope();
+      if (!scope || (medStepStudyPreview && (!medStepStudyPreview.active || medStepStudyPreview.uid !== scope))) {
+        await medStepAIAddAssistantMessage({ text: "سجّل الدخول إلى حسابك أولًا لعرض نتائج اختباراتك." }, timing);
+        return;
+      }
+      if (reviewIntent === "practice" && focusQuiz) {
+        await medStepAIAddAssistantMessage({ text: "أنهِ الاختبار المفتوح أولًا ثم اطلب تدريب نَوَى على أخطائك." }, timing);
+        return;
+      }
+      const review = medStepAIBuildMistakeReview(getLectureQuizResults(), selectedIds);
+      const answer = medStepAIFormatMistakeReview(review, reviewIntent === "practice");
+      await medStepAIAddAssistantMessage({ text: answer, studySheet: true, sourceNote: "من نتائج اختباراتك المحفوظة · دون استدعاء مزوّد ذكاء اصطناعي" }, timing);
+      if (reviewIntent === "practice" && review.items.length && isCurrentRequest() && scope === medStepAIReadingScope() && !focusQuiz) {
+        closeMedStepAI();
+        startFocusQuiz({ title: "تدريب نَوَى على أخطائك", subject: "", lectureId: id,
+          durationMinutes: Math.max(5, review.items.length * 2), questions: review.items.map(item => item.question) }, "nuwa-review");
+      }
       return;
     }
     const pastedNote = /^مفاتيح الحفظ\s*[:：]\s*(\S[\s\S]*)/u.exec(question)?.[1];
@@ -8373,7 +8518,7 @@ async function medStepAISearchLecture(lectureId) {
       return;
     }
     if (request.invalidPageRange) {
-      await medStepAIAddAssistantMessage({ text: "حدّد رقم صفحة أو نطاقًا متصلًا وصالحًا، مثل «الصفحة ٢» أو «الصفحات ٢ إلى ٤»." }, timing);
+      await medStepAIAddAssistantMessage({ text: "حدّد رقم صفحة أو نطاقًا أو قائمة صفحات صالحة، مثل «الصفحة ٢» أو «الصفحات ٢ و٤» أو «الصفحات ٢ إلى ٤»." }, timing);
       return;
     }
     if (request.verbatim && selectedIds.length !== 1) {
@@ -10021,7 +10166,7 @@ let focusQuizConfirmed = [];
 let accountQuizCompletion = null;
 
 function getSelectedQuizMode(source = focusQuizSource) {
-  if (source === "study-review") return "training";
+  if (source === "study-review" || source === "nuwa-review") return "training";
   const selectorId = document.body.classList.contains("student-study") ? "studentQuizRunMode" : source === "manual" ? "manualQuizRunMode" : "quizRunMode";
   return document.getElementById(selectorId)?.value === "exam" ? "exam" : "training";
 }
@@ -10084,7 +10229,7 @@ function renderFocusQuizQuestion() {
   overlay.innerHTML = `
     <div class="focus-quiz-shell">
       <header class="focus-quiz-header">
-        <div><span class="focus-quiz-eyebrow">${mode === "exam" ? "وضع امتحاني" : "وضع تدريبي"}</span><h2>${escapeHTML(focusQuiz.title || "اختبار MedStep")}</h2><p>${escapeHTML(focusQuiz.subject ? resolveLectureSubject(focusQuiz.subject) : focusQuizSource === "manual" ? "اختبار يدوي" : focusQuizSource === "study-review" ? "مراجعة دراسية" : "اختبار ذكي")}</p></div>
+        <div><span class="focus-quiz-eyebrow">${mode === "exam" ? "وضع امتحاني" : "وضع تدريبي"}</span><h2>${escapeHTML(focusQuiz.title || "اختبار MedStep")}</h2><p>${escapeHTML(focusQuiz.subject ? resolveLectureSubject(focusQuiz.subject) : focusQuizSource === "manual" ? "اختبار يدوي" : ["study-review", "nuwa-review"].includes(focusQuizSource) ? "مراجعة دراسية" : "اختبار ذكي")}</p></div>
         <button type="button" class="btn-small-ghost" onclick="closeFocusQuiz(true)"><span class="medstep-close-icon" aria-hidden="true"></span> إنهاء</button>
       </header>
       <div class="focus-quiz-progress-meta"><span>السؤال ${focusQuizIndex + 1} من ${focusQuiz.questions.length}</span><span>${answeredCount} إجابة منجزة</span></div>
@@ -11119,6 +11264,7 @@ function medStepAIUseQuickAction(action) {
     summarize: "لخّص المحاضرة المحددة كاملة اعتماداً على نصها المستخرج، ولا تطلب مني لصق فقرة. رتّب الملخص إلى فكرة عامة، عناوين رئيسية وفرعية، أهم النقاط والتفاصيل، ثم خلاصة للمراجعة. حافظ على المصطلحات العلمية ولا تخترع معلومات غير موجودة بالمصدر.",
     rewrite: "أعد صياغة الفقرة التي سأرسلها بلغة عربية واضحة وسلسة مناسبة لطالب الطب، مع الحفاظ الكامل على المعنى العلمي والمصطلحات الأساسية. لا تحذف فكرة مهمة ولا تضف معلومة جديدة. بعد الصياغة، أضف توضيحاً قصيراً للمصطلحات الصعبة عند الحاجة.",
     compare: "قارن بين أهم مفهومين مرتبطين بسؤالي في جدول أو نقاط واضحة.",
+    mistakes: "راجع أخطائي",
     quiz: "أنشئ جلسة تدريب من محتوى المحاضرة بأسئلة متنوعة تقيس الفهم والتذكر والتطبيق. اطرح سؤالاً واحداً فقط في كل رسالة، وانتظر إجابتي، ثم قيّمها واشرح سبب صحة الإجابة مع الإشارة إلى صفحة المصدر إن توفرت. لا تكشف الإجابة قبل أن أجيب.",
     flashcards: "استخرج أهم المعلومات وحوّلها إلى بطاقات مراجعة بصيغة سؤال وجواب واضحة.",
     plan: "اقترح خطة مذاكرة عملية لهذا الموضوع مع تقسيمه إلى جلسات ومراجعة."

@@ -784,17 +784,73 @@ test("image-only coverage does not block text tasks and never hides a truly miss
   assert.match(appSource,/coverage\.missingPages\.length && !wantsFullSummary/);
   assert.match(appSource,/context = textPages\.map/);
 });
-test("visual requests are explicit single-page commands, isolated from the ordinary text route", () => {
+test("visual requests are explicit, page-specific, typed and isolated from the ordinary text route", () => {
   const norm = appSource.slice(appSource.indexOf("function medStepAINormalizeTaskText("),appSource.indexOf("function medStepAIGetTaskDirective("));
   const visual = appSource.slice(appSource.indexOf("function medStepAIVisualPageRequest("),appSource.indexOf("async function medStepAIDescribeLecturePage("));
-  const parse = new Script(norm+"\n"+visual+"\nmedStepAIVisualPageRequest").runInNewContext({});
-  assert.equal(parse("صف الصورة في الصفحة ٨"),8);
-  assert.equal(parse("اشرح الجدول في الصفحة ٤"),4);
+  const ctx = {window:{}};
+  new Script(readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8")).runInNewContext(ctx);
+  const {parse,format} = new Script(norm+"\n"+visual+"\n({parse:medStepAIVisualPageRequest,format:medStepAIFormatVisualResult})").runInNewContext(ctx);
+  assert.equal(parse("صف الصورة في الصفحة ٨").target,"image");
+  assert.deepEqual(Array.from(parse("صف الصورة في الصفحة ٨").pages),[8]);
+  assert.equal(parse("اشرح الجدول في الصفحة ۴").target,"table");
+  assert.deepEqual(Array.from(parse("اشرح الجداول في الصفحات ٢ و٤").pages),[2,4]);
+  assert.deepEqual(Array.from(parse("حلل المخطط في الصفحات ٨ إلى ٩").pages),[8,9]);
   assert.equal(parse("لخص المحاضرة كاملة"),null);
-  assert.equal(parse("صف الصورة في الصفحة ٨ إلى ٩"),null);
-  assert.equal(parse("صف الصورة في الصفحة 0"),null);
+  assert.ok(parse("صف الصورة في الصفحة 0").error);
+  assert.ok(parse("اشرح الصور في الصفحات 1 إلى 5").error);
+  assert.ok(parse("اشرح الجدول في الصفحات ٢ و٤ مع التلخيص").error);
   assert.match(appSource,/visualPage \? \["visual-only"\]/);
-  assert.match(appSource,/purpose: "describe", signal/);
+  assert.match(appSource,/purpose: "describe", target, signal/);
+  const text = format({target:"table",tableStatus:"partial",tables:[{caption:"قيم",columns:["A","B"],rows:[["1.5",null],["2|3","4"]]}],observations:[],labels:[],limitations:["خلية غير واضحة"]},4,"table");
+  assert.match(text,/\| 1\.5 \| غير مقروء \|/);
+  assert.match(text,/\| 2∣3 \| 4 \|/);
+  assert.match(text,/جزئية/);
+});
+test("visual batch preserves completed pages and stops after a quota failure without claiming coverage", async () => {
+  const source = appSource.slice(appSource.indexOf("async function medStepAIDescribeLecturePages("),appSource.indexOf("// Preserve confirmed image-only pages"));
+  let scope = "student-a";
+  const batch = new Script(source+"\nmedStepAIDescribeLecturePages").runInNewContext({medStepAIReadingScope:()=>scope,DOMException});
+  const calls=[];
+  const result=await batch({id:"a"},{target:"table",pages:[2,4,6,8]},new AbortController().signal,null,async(_lecture,p,signal,target)=>{
+    calls.push(p); assert.equal(target,"table");
+    if(p===6) throw Object.assign(new Error("quota"),{code:"daily_quota"});
+    return "الصفحة "+p;
+  });
+  assert.deepEqual(calls,[2,4,6]);
+  assert.deepEqual(Array.from(result.completed),[2,4]);
+  assert.deepEqual(Array.from(result.failures),[6,8]);
+  assert.match(result.answer,/تعذّرت القراءة البصرية للصفحات 6، 8/);
+  await assert.rejects(batch({id:"a"},{target:"image",pages:[2,4]},new AbortController().signal,null,async()=>{scope="student-b";return "private";}),/تغيّرت جلسة/);
+});
+test("mistake review uses the newest result per quiz and filters by selected lectures", () => {
+  const norm = appSource.slice(appSource.indexOf("function medStepAINormalizeTaskText("),appSource.indexOf("function medStepAIGetTaskDirective("));
+  const source = appSource.slice(appSource.indexOf("function medStepAIReviewIntent("),appSource.indexOf("async function medStepAISearchLecture("));
+  const {intent,build,format} = new Script(norm+"\n"+source+"\n({intent:medStepAIReviewIntent,build:medStepAIBuildMistakeReview,format:medStepAIFormatMistakeReview})").runInNewContext({});
+  assert.equal(intent("راجع أخطائي"),"review");
+  assert.equal(intent("ما نقاط ضعفي؟"),"review");
+  assert.equal(intent("اختبرني بأخطائي"),"practice");
+  assert.equal(intent("اشرح نقاط ضعفي في الفيزيولوجيا"),null);
+  const q=(prompt)=>({prompt,options:{a:"صحيح",b:"خطأ",c:"خيار ثالث",d:"خيار رابع"},correctOption:"a",explanation:"شرح محفوظ"});
+  const results=[
+    {id:"1",quizId:"q1",lectureId:"a",title:"قديم",subject:"طب",score:0,total:1,completedAt:"2026-01-01",missedQuestions:[q("أصبح متقنًا")]},
+    {id:"2",quizId:"q1",lectureId:"a",title:"جديد",subject:"طب",score:1,total:1,completedAt:"2026-01-02",missedQuestions:[]},
+    {id:"3",quizId:"q2",lectureId:"a",title:"اختبار ثان",subject:"طب",score:1,total:3,completedAt:"2026-01-02",missedQuestions:[q("يحتاج مراجعة")]},
+    {id:"4",quizId:"q3",lectureId:"b",title:"اختبار آخر",subject:"أدوية",score:0,total:1,completedAt:"2026-01-03",missedQuestions:[q("مصدر آخر")]}];
+  const report=build(results,["a"]);
+  assert.equal(report.attempts,2);
+  assert.equal(report.subjects[0].score,2);
+  assert.equal(report.subjects[0].total,4);
+  assert.equal(report.items.length,1);
+  assert.equal(report.items[0].question.prompt,"يحتاج مراجعة");
+  assert.equal(report.missingDetails,1);
+  assert.match(format(report),/إجابة غير صحيحة أو غير مجابة دون تفاصيل/);
+  assert.doesNotMatch(format(report),/أصبح متقنًا|مصدر آخر/);
+  assert.doesNotMatch(format(report,true),/شرح محفوظ|الإجابة المسجلة/);
+  assert.equal(build(results,[]).items.length,2);
+  assert.equal(build(results,["unknown"]).attempts,0);
+  assert.match(appSource,/\["local-review-only"\]/);
+  assert.match(appSource,/medStepStudyPreview\.uid !== scope/);
+  assert.match(appSource,/source === "nuwa-review"/);
 });
 test("offline work keeps its existing checkpoint and allows the same job to resume on reconnection", () => {
   const source = appSource.slice(appSource.indexOf("function medStepAIReadingFailureState("),appSource.indexOf("function medStepAIReadingCurrent("));

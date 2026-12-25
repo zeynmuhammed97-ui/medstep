@@ -284,3 +284,30 @@ test("visual classifier accepts bounded educational crops only and does not alte
   assert.equal((await read({...classified,regions:[]})).status,502);
   assert.equal((await runLectureVision(JSON.stringify({page:2,image,purpose:"classify",context:"x".repeat(1201)}),{})).status,400);
 });
+
+test("table reading preserves rows, column labels, exact numeric strings and unreadable cells", async () => {
+  const result = {page:4,observations:[],labels:[],limitations:[],tableStatus:"complete",
+    tables:[{caption:"قياسات",columns:["المعامل","mg/dL"],rows:[["A","12.50"],["B",null]]}]};
+  const response=await runLectureVision(JSON.stringify({page:4,image,purpose:"describe",target:"table"}),{AI:{run:async(_m,payload)=>{
+    assert.equal(payload.max_completion_tokens,3200);
+    assert.match(payload.messages[0].content[0].text,/ترتيب الأعمدة والصفوف/);
+    return {response:JSON.stringify(result)};
+  }}});
+  const data=await response.json();
+  assert.equal(response.ok,true);
+  assert.equal(data.tableStatus,"partial");
+  assert.deepEqual(data.tables,result.tables);
+  assert.equal(data.target,"table");
+  assert.equal("text" in data,false);
+});
+test("table reader rejects shifted cells and invented tables in not-found responses", async () => {
+  const base={page:4,observations:[],labels:[],limitations:[],tableStatus:"complete",
+    tables:[{caption:"",columns:["A","B"],rows:[["1","2"]]}]};
+  const read=data=>runLectureVision(JSON.stringify({page:4,image,purpose:"describe",target:"table"}),{AI:{run:async()=>({response:JSON.stringify(data)})}});
+  assert.equal((await read({...base,tables:[{...base.tables[0],rows:[["1"]]}]})).status,502);
+  assert.equal((await read({...base,tables:[{...base.tables[0],rows:[[1,"2"]]}]})).status,502);
+  assert.equal((await read({...base,tableStatus:"not_found"})).status,502);
+  assert.equal((await read({...base,tableStatus:"not_found",tables:[]})).status,200);
+  assert.equal((await read({...base,tableStatus:"partial",tables:[]})).status,502);
+  assert.equal((await runLectureVision(JSON.stringify({page:4,image,target:"table"}),{})).status,400);
+});
