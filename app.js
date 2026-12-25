@@ -4057,6 +4057,13 @@ function persistPdfReaderAnnotations(message) {
   const status=document.getElementById("pdfReaderStatus");
   if(status)status.textContent=message;
 }
+function refreshAccountPdfReaderDrawings() {
+  if (!activePdfReader || !medStepStudyPreview?.active) return;
+  const record = medStepStudyPreview.notes?.[String(activePdfReader.lectureId)] || {};
+  const signature = JSON.stringify((record.drawings || []).filter(item => item.page === activePdfReader.page));
+  if (signature !== activePdfReader.accountDrawingsSignature) drawPdfReaderAnnotations();
+  updatePdfReaderBookmarkButton();
+}
 function drawPdfReaderAnnotations() {
   if (!activePdfReader) return;
   const canvas=document.getElementById("pdfReaderAnnotationCanvas");
@@ -4065,6 +4072,7 @@ function drawPdfReaderAnnotations() {
   const w=canvas.clientWidth||canvas.width/ratio,h=canvas.clientHeight||canvas.height/ratio;
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
   const record=getCurrentPdfReaderRecord(),drawings=(record.drawings||[]).filter(item=>item.page===activePdfReader.page);
+  activePdfReader.accountDrawingsSignature = JSON.stringify(drawings);
   if(activePdfReader.movingDrawing){const index=drawings.findIndex(item=>item.id===activePdfReader.movingDrawing.id);if(index>=0)drawings[index]=activePdfReader.movingDrawing.item}
   if(activePdfReader.drawing)drawings.push(activePdfReader.drawing);
   // Raster strokes are isolated from geometric shapes so the normal eraser never removes shapes.
@@ -11301,6 +11309,7 @@ if (medStepStudyPreview) {
       updateAccountLectureSteps();
       if (activePdfReader && !lectures.some(lecture => lecture.id === activePdfReader.lectureId && !lecture.deletingPdf)) closeLectureReader();
       updatePdfReaderNotesList();
+      refreshAccountPdfReaderDrawings();
       void restoreLecturePreparation();
     } else {
       const manager = document.getElementById("medstepSubjectDialog");

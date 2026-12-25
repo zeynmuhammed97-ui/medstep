@@ -842,3 +842,22 @@ test("verified Nuwa account restores cloud history, sends only new messages and 
   await run("medStepAIConversation.push(fresh);medStepAISaveConversation()");
   assert.equal(uploads.length,1);
 });
+
+test("account snapshot repaints current PDF drawings without resetting the page or active drawing", () => {
+  const source=appSource.slice(appSource.indexOf("function refreshAccountPdfReaderDrawings()"),appSource.indexOf("function drawPdfReaderAnnotations()"));
+  const state={lectureId:"lecture-1",page:1,accountDrawingsSignature:"[]",drawing:{id:"local-in-progress"}};
+  const account={active:true,notes:{"lecture-1":{drawings:[{id:"remote",page:1},{id:"other-page",page:2}]}}};
+  let renders=0,bookmarks=0;
+  const ctx={activePdfReader:state,medStepStudyPreview:account,
+    drawPdfReaderAnnotations(){renders++;state.accountDrawingsSignature=JSON.stringify(account.notes["lecture-1"].drawings.filter(item=>item.page===state.page));},
+    updatePdfReaderBookmarkButton(){bookmarks++;}};
+  const run=()=>new Script(source+"\nrefreshAccountPdfReaderDrawings();").runInNewContext(ctx);
+  run(); assert.equal(renders,1);
+  run(); assert.equal(renders,1);
+  assert.equal(bookmarks,2);
+  assert.equal(state.page,1);
+  assert.equal(state.drawing.id,"local-in-progress");
+  account.notes["lecture-1"].drawings=[{id:"other-page",page:2}];
+  run(); assert.equal(renders,2);
+  assert.match(appSource,/updatePdfReaderNotesList\(\);\s*refreshAccountPdfReaderDrawings\(\);/);
+});
