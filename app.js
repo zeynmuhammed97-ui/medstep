@@ -5023,17 +5023,73 @@ const MEDSTEP_AI_ASSISTANT_URL = "https://medstep-quiz.zeynmuhammed97.workers.de
 
 let medStepAIMode = "guide";
 let medStepAIStudentUid = "";
+const medStepAIAccountChats = new Map();
 function medStepAIConversationKey(lectureId) {
   const key = String(lectureId || "__general__");
   return medStepAIStudentUid ? "student:" + medStepAIStudentUid + ":" + key : key;
 }
 
+function medStepAIAccountChatActive() {
+  return Boolean(typeof medStepStudyPreview !== "undefined" && medStepStudyPreview?.active && medStepAIStudentUid && medStepStudyPreview.uid === medStepAIStudentUid &&
+    window.MedStepStudentAccess?.userId() === medStepAIStudentUid && medStepStudyPreview.saveNuwaChat);
+}
+function medStepAIChatGenerationKey(id) { return "medstep_nuwa_generation:" + medStepAIConversationKey(id); }
+function medStepAIChatGeneration(id) {
+  try { return localStorage.getItem(medStepAIChatGenerationKey(id)) || "initial"; } catch { return "initial"; }
+}
+function medStepAIRememberGeneration(id, generation) {
+  try { localStorage.setItem(medStepAIChatGenerationKey(id), generation); } catch {}
+}
+function medStepAIChatAdditions(before, after) {
+  const signature = message => JSON.stringify([message.role, message.savedAt, message.text]);
+  const seen = new Set(before.map(signature));
+  return after.filter(message => !seen.has(signature(message)));
+}
+function medStepAIAccountSaveChat(id, messages, clear = false) {
+  if (!medStepAIAccountChatActive()) return true;
+  const previous = medStepAIAccountChats.get(id);
+  if (!previous && !clear) return true; // wait for the initial local read before migrating
+  const generation = clear ? crypto.randomUUID() : previous.generation;
+  const seed = clear || previous.seeded ? [] : previous.messages;
+  const additions = clear ? [] : medStepAIChatAdditions(previous.messages, messages);
+  if (!clear && !seed.length && !additions.length && previous.seeded) return true;
+  if (!clear && !seed.length && !additions.length) return true;
+  const next = {generation, messages, seeded:true};
+  // Enqueue publishes synchronously; install the baseline before that notification.
+  medStepAIAccountChats.set(id, next);
+  const saved = medStepStudyPreview.saveNuwaChat(id, {generation, seed, additions, clear});
+  if (saved) medStepAIRememberGeneration(id, generation);
+  else {
+    medStepAIAccountChats.set(id, {...(previous || next), unsynced:true});
+    const status = document.getElementById("medstepAIStatus");
+    if (status) status.textContent = "حُفظت المحادثة محليًا، لكن تعذّر حفظها في قائمة مزامنة الحساب.";
+  }
+  return saved;
+}
+function medStepAIReceiveAccountChat() {
+  if (!medStepAIAccountChatActive() || !medStepStudyPreview.nuwaChatsReady) return;
+  const id = medStepAICurrentLectureId;
+  const previous = medStepAIAccountChats.get(id);
+  if (!previous || previous.unsynced || !medStepAILoadedConversationIds.has(medStepAIConversationKey(id))) return;
+  const remote = medStepStudyPreview.nuwaChats?.[id];
+  if (!remote) return;
+  if (remote.generation !== previous.generation) medStepAICancelActiveRequest();
+  medStepAIRememberGeneration(id, remote.generation);
+  medStepAIAccountChats.set(id, {generation:remote.generation, messages:remote.messages, seeded:true});
+  if (JSON.stringify(medStepAIConversation) === JSON.stringify(remote.messages)) return;
+  medStepAIConversation = remote.messages.slice(-30);
+  medStepAIConversationsByLecture[id] = medStepAIConversation.slice();
+  medStepAIRenderConversation();
+  void medStepAISaveConversation(id);
+}
 function medStepAISaveConversation(lectureId = medStepAICurrentLectureId) {
   const key = medStepAIConversationKey(lectureId);
   const snapshot = (lectureId === medStepAICurrentLectureId
     ? medStepAIConversation
     : (medStepAIConversationsByLecture[lectureId] || [])).slice(-30);
   medStepAIConversationsByLecture[lectureId] = snapshot;
+  if (medStepAIAccountChatActive() && !medStepAILoadedConversationIds.has(key)) return Promise.resolve(false);
+  medStepAIAccountSaveChat(lectureId, snapshot);
   if (!window.MedStepAIEngine?.saveChatConversation) return Promise.resolve(false);
   const previous = medStepAIConversationSaveQueues.get(key) || Promise.resolve();
   const next = previous.catch(() => {}).then(() =>
@@ -5070,6 +5126,7 @@ async function medStepAIClearConversation() {
     if (input) input.value = "";
     medStepAISyncSendButton();
     medStepAIRenderConversation();
+    const cloudClearSaved = medStepAIAccountSaveChat(id, [], true);
     const previous = medStepAIConversationSaveQueues.get(key) || Promise.resolve();
     const next = previous.catch(() => {}).then(() => {
       if (!window.MedStepAIEngine?.deleteChatConversation) throw new Error("Storage unavailable");
@@ -5079,7 +5136,7 @@ async function medStepAIClearConversation() {
     await next;
     if (id === medStepAICurrentLectureId && key === medStepAIConversationKey(id)) {
       const status = document.getElementById("medstepAIStatus");
-      if (status && !medStepAIConversation.length && !medStepAIActiveAbortController) status.textContent = "تم مسح المحادثة. يمكنك بدء محادثة جديدة.";
+      if (status && !medStepAIConversation.length && !medStepAIActiveAbortController) status.textContent = cloudClearSaved ? "تم مسح المحادثة. يمكنك بدء محادثة جديدة." : "تم المسح على الجهاز، لكن تعذّرت مزامنة المسح مع الحساب.";
     }
   } catch (error) {
     console.warn("Nuwa conversation clear failed:", error);
@@ -5098,6 +5155,7 @@ function medStepAISwitchConversation(lectureId) {
   const conversationKey = medStepAIConversationKey(id);
   if (previousId === id && medStepAILoadedConversationIds.has(conversationKey)) {
     medStepAIConversation = (medStepAIConversationsByLecture[id] || medStepAIConversation || []).slice(-30);
+    medStepAIReceiveAccountChat();
     medStepAIRenderConversation();
     return;
   }
@@ -5129,6 +5187,16 @@ function medStepAISwitchConversation(lectureId) {
       }).slice(-30);
     } else {
       medStepAIConversation = restored;
+    }
+    if (medStepAIAccountChatActive()) {
+      const remote = medStepStudyPreview.nuwaChats?.[id];
+      if (remote) {
+        medStepAIAccountChats.set(id, {generation:remote.generation, messages:remote.messages, seeded:true});
+        medStepAIRememberGeneration(id, remote.generation);
+        medStepAIConversation = remote.messages.concat(medStepAIChatAdditions(remote.messages, medStepAIChatAdditions(initialSnapshot, live))).slice(-30);
+      } else {
+        medStepAIAccountChats.set(id, {generation:medStepAIChatGeneration(id), messages:restored, seeded:false});
+      }
     }
     medStepAIConversationsByLecture[id] = medStepAIConversation.slice();
     medStepAILoadedConversationIds.add(conversationKey);
@@ -5258,6 +5326,7 @@ window.addEventListener("medstep-student-locked", () => {
   medStepAIConversation = [];
   medStepAICurrentLectureId = "";
   medStepAILoadedConversationIds.clear();
+  medStepAIAccountChats.clear();
   medStepAIRenderConversation();
   void closeFocusQuiz(false, true);
   closeManualQuestionModal();
@@ -5266,7 +5335,17 @@ window.addEventListener("medstep-student-locked", () => {
 
 function openMedStepAI(preferredLectureId) {
   if (!medStepRequireStudent(() => openMedStepAI(preferredLectureId))) return;
-  medStepAIStudentUid = window.MedStepStudentAccess?.userId() || "";
+  const nextUid = window.MedStepStudentAccess?.userId() || "";
+  if (nextUid !== medStepAIStudentUid) {
+    medStepAICancelActiveRequest();
+    ++medStepAIConversationLoadToken;
+    for (const key of Object.keys(medStepAIConversationsByLecture)) delete medStepAIConversationsByLecture[key];
+    medStepAILoadedConversationIds.clear();
+    medStepAIAccountChats.clear();
+    medStepAIConversation = [];
+    medStepAICurrentLectureId = "";
+  }
+  medStepAIStudentUid = nextUid;
   const modal = document.getElementById("medstepAIModal");
   const select = document.getElementById("medstepAILectureSelect");
   if (!modal || !select) return;
@@ -11192,6 +11271,7 @@ function closeManualQuestionModal() {
 if (medStepStudyPreview) {
   document.getElementById("studentQuizResults")?.removeAttribute("hidden");
   window.addEventListener("medstep-study-records", () => {
+    queueMicrotask(medStepAIReceiveAccountChat);
     const nextCatalog = medStepStudyPreview.subjectCatalog;
     const subjectListChanged = JSON.stringify([...subjectCatalog]) !== JSON.stringify(nextCatalog);
     subjectCatalog = subjectRegistry.catalog(nextCatalog);

@@ -806,3 +806,39 @@ test("offline work keeps its existing checkpoint and allows the same job to resu
   assert.match(appSource,/interruptedReview\?\.waitingForNetwork/);
   assert.match(appSource,/window\.addEventListener\("online", \(\) => \{ void restoreLecturePreparation\(\)/);
 });
+
+test("verified Nuwa account restores cloud history, sends only new messages and honors a remote clear", async () => {
+  const code=appSource.slice(appSource.indexOf("let medStepAIConversation ="),appSource.indexOf("function getMedStepAIPageContext("));
+  const old={role:"user",text:"stale local",savedAt:"2026-12-25T08:00:00Z"};
+  const remote={role:"assistant",text:"account reply",savedAt:"2026-12-25T09:00:00Z"};
+  const fresh={role:"user",text:"new question",savedAt:"2026-12-25T10:00:00Z"};
+  const uploads=[], local=new Map(), controls={};
+  let uid="one";
+  const account={active:true,uid:"one",nuwaChatsReady:true,nuwaChats:{"":{generation:"initial",revision:1,messages:[remote]}},
+    saveNuwaChat(id,edit){uploads.push({id,edit});return true;}};
+  const context={
+    medStepStudyPreview:account,
+    localStorage:{getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,v)},
+    document:{getElementById:id=>controls[id]??={value:"",classList:{toggle(){}}}},
+    window:{MedStepStudentAccess:{userId:()=>uid},MedStepAIEngine:{
+      getChatConversation:async()=>[old],saveChatConversation:async()=>true,deleteChatConversation:async()=>true}},
+    medStepAIRenderConversation(){},medStepAISetThinkingState(){},medStepConfirm:async()=>true,
+    medStepAlert:async()=>assert.fail("unexpected alert"),crypto:{randomUUID:()=>"new-generation"},console,AbortController,fresh
+  };
+  const run=script=>new Script(script).runInNewContext(context);
+  run(code+"\nmedStepAIStudentUid='one';medStepAISwitchConversation('');");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(run("medStepAIConversation[0].text"),"account reply");
+  assert.equal(uploads.length,0);
+  await run("medStepAIConversation.push(fresh);medStepAISaveConversation();");
+  assert.equal(uploads.length,1);
+  assert.equal(uploads[0].edit.additions.length,1);
+  assert.equal(uploads[0].edit.additions[0].text,"new question");
+  account.nuwaChats[""]={generation:"remote-clear",revision:3,messages:[]};
+  run("medStepAIReceiveAccountChat()");
+  assert.equal(run("medStepAIConversation.length"),0);
+  assert.equal(uploads.length,1);
+  uid="two";
+  await run("medStepAIConversation.push(fresh);medStepAISaveConversation()");
+  assert.equal(uploads.length,1);
+});

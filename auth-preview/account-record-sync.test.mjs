@@ -60,3 +60,23 @@ test("concurrent strokes and bookmarks from two devices merge without reviving d
  const undo=annotationEdits({drawings:[{id:"new-a"}]},{drawings:[]});
  assert.deepEqual(applyAnnotationEdits(first,combineAnnotationEdits(deviceA,undo)).drawings,[]);
 });
+
+test("pending Nuwa clear and additions survive reload without crossing accounts", async () => {
+  const local=storage(), writes=[];
+  let online=false;
+  const device=uid=>createAccountRecordSync({uid,storage:local,active:()=>true,online:()=>online,
+    changed(){},report(){},commit:async(id,entry)=>writes.push({uid,id,entry})});
+  const first=device("a");
+  first.resume();
+  first.enqueue("nuwa-chat-general","nuwaChat",{generation:"new",clear:true,lectureId:"",seed:[],additions:[]});
+  first.enqueue("nuwa-chat-general","nuwaChat",{generation:"new",lectureId:"",additions:[{role:"user",text:"hello",savedAt:"2026-12-26T00:00:00Z"}]});
+  first.pause();
+  assert.equal(device("b").entries().length,0);
+  const second=device("a");
+  online=true;second.resume();await tick();second.pause();
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].uid,"a");
+  assert.equal(writes[0].entry.values.clear,true);
+  assert.equal(writes[0].entry.values.additions[0].text,"hello");
+  assert.equal(second.entries().length,0);
+});

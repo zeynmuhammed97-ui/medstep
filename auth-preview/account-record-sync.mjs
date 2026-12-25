@@ -1,3 +1,4 @@
+import { combineNuwaEdits } from "./nuwa-account-sync.mjs";
 // Pending changes belong to one verified UID, survive reload and are retried
 // only while its cloud session is active. Acknowledged writes are idempotent.
 export function createAccountRecordSync({ uid, storage, active, commit, changed, report, online = () => navigator.onLine }) {
@@ -12,7 +13,7 @@ export function createAccountRecordSync({ uid, storage, active, commit, changed,
   function enqueue(id, kind, values) {
     if (!active()) return false;
     const previous = pending[id];
-    const next = { ...pending, [id]: { kind, values: kind === "readerAnnotations" ? combineAnnotationEdits(previous?.values || {}, values) : { ...(previous?.values || {}), ...values } } };
+    const next = { ...pending, [id]: { kind, values: kind === "readerAnnotations" ? combineAnnotationEdits(previous?.values || {}, values) : kind === "nuwaChat" ? combineNuwaEdits(previous?.values, values) : { ...(previous?.values || {}), ...values } } };
     if (!persist(next)) return false;
     changed();
     report("تغييرات محفوظة على الجهاز بانتظار المزامنة.");

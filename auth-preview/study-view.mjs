@@ -10,11 +10,12 @@ import { createStudentPdfQueue } from "./student-pdf-queue.mjs";
 import { isDeviceSyncPaused, watchDeviceSync } from "./device-sync.mjs";
 import { createPreferenceSync, preferenceRecordId, preferencePatch, normalizePreferences } from "./account-preferences.mjs";
 import { createAccountRecordSync, annotationPatch, annotationEdits, applyAnnotationEdits, normalizeFocusSession } from "./account-record-sync.mjs";
+import { applyNuwaEdit, nuwaRecordId, normalizeNuwaRecord, normalizeNuwaMessages, maxNuwaBytes } from "./nuwa-account-sync.mjs";
 import { validLibraryPdf } from "./library-common.mjs";
 
 const pdfModule = "/study/pdf.mjs";
 const readyClass = "student-study-ready";
-const records = () => ({ cards: [], lectures: [], notes: Object.create(null), summaries: Object.create(null), quizzes: [], results: [], plans: [], subjectCatalog: [], lectureSteps: Object.create(null), focusSessions: [] });
+const records = () => ({ cards: [], lectures: [], notes: Object.create(null), summaries: Object.create(null), quizzes: [], results: [], plans: [], subjectCatalog: [], lectureSteps: Object.create(null), focusSessions: [], nuwaChats: Object.create(null), nuwaChatsReady: false });
 const model = { active: false, ...records() };
 const subjectCatalogId = "subject-catalog";
 const privatePdfEnabled = document.documentElement.hasAttribute("data-account-pdfs");
@@ -36,6 +37,7 @@ function projectStudy(lectureRecords, cards, notes, quizzes, results, planRecord
   const lectureSteps = Object.create(null);
   const plans = [];
   const focusSessions = [];
+  const nuwaChats = Object.create(null);
   let subjectCatalog = [];
   const deleted = new Set();
   function lecture(id, name, subject) {
@@ -93,6 +95,13 @@ function projectStudy(lectureRecords, cards, notes, quizzes, results, planRecord
       lecture(data.lectureId, data.sourceLectureName, data.sourceLectureSubject);
       continue;
     }
+    if (data.kind === "nuwaChat") {
+      if (nuwaRecordId(data.lectureId) === snapshot.id) {
+        let record; try { record = normalizeNuwaRecord(JSON.parse(data.serialized || "null")); } catch {}
+        if (record) nuwaChats[data.lectureId] = record;
+      }
+      continue;
+    }
     if (data.kind === "focusSession") {
       const record = normalizeFocusSession(data.values);
       if (record && snapshot.id === "focus-session-" + record.id) focusSessions.push(record);
@@ -128,7 +137,7 @@ function projectStudy(lectureRecords, cards, notes, quizzes, results, planRecord
       }
     }
   }
-  return { cards: accountCards, notes: readerData, summaries, lectures: [...lectures.values()], quizzes, results, plans, lectureSteps, subjectCatalog, focusSessions, deleted };
+  return { cards: accountCards, notes: readerData, summaries, lectures: [...lectures.values()], quizzes, results, plans, lectureSteps, subjectCatalog, focusSessions, nuwaChats, deleted };
 }
 
 function loadScript(url) {
@@ -227,6 +236,13 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
       const ref = doc(db, "students", user.uid, "studyPlans", id);
       const values = await cloudTransaction(async transaction => {
         const existing = await transaction.get(ref);
+        if (entry.kind === "nuwaChat") {
+          let previous; try { previous = JSON.parse(existing.get("serialized") || "null"); } catch {}
+          if (nuwaRecordId(entry.values.lectureId) !== id) throw Error("Invalid conversation");
+          const result = applyNuwaEdit(previous, entry.values);
+          if (result && JSON.stringify(result) !== JSON.stringify(previous)) transaction.set(ref, {kind:entry.kind, lectureId:entry.values.lectureId, serialized:JSON.stringify(result), updatedAt:serverTimestamp()});
+          return result;
+        }
         if (entry.kind === "focusSession") {
           if (existing.exists()) return existing.get("values");
           const record = entry.values;
@@ -262,8 +278,8 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
       if (!stopped && auth.currentUser?.uid === user.uid) {
         const current = snapshots.get("studyPlans")?.find(item => item.id === id);
         let seen = current?.get("values");
-        if (entry.kind === "readerAnnotations") { try { seen = JSON.parse(current?.get("serialized")); } catch {} }
-        if (JSON.stringify(seen) !== JSON.stringify(values)) committedRecords.set(id, { kind: entry.kind, values, committed: true });
+        if (entry.kind === "readerAnnotations" || entry.kind === "nuwaChat") { try { seen = JSON.parse(current?.get("serialized")); } catch {} }
+        if (JSON.stringify(seen) !== JSON.stringify(values)) committedRecords.set(id, { kind: entry.kind, values, lectureId:entry.values.lectureId, committed: true });
       }
     }
   });
@@ -277,6 +293,15 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
     if (!Object.keys(patch).length) return true;
     if (new TextEncoder().encode(JSON.stringify(annotationPatch({}, after))).length > 800 * 1024) return false;
     return recordQueue.enqueue("reader-" + lectureId, "readerAnnotations", patch);
+  };
+  model.saveNuwaChat = (lectureId, edit) => {
+    const id = nuwaRecordId(lectureId);
+    if (!id || !model.active || auth.currentUser?.uid !== user.uid || !edit ||
+        typeof edit.generation !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(edit.generation)) return false;
+    const values = {generation:edit.generation, clear:edit.clear === true, lectureId,
+      seed:normalizeNuwaMessages(edit.seed), additions:normalizeNuwaMessages(edit.additions)};
+    if (new TextEncoder().encode(JSON.stringify(values)).length > maxNuwaBytes) return false;
+    return recordQueue.enqueue(id, "nuwaChat", values);
   };
   window.addEventListener("online", () => recordQueue.flush(), { signal: fileSession.signal });
   const appearanceRef = doc(db, "students", user.uid, "studyPlans", preferenceRecordId);
@@ -631,12 +656,19 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
       if (entry.kind === "focusSession") {
         const session = normalizeFocusSession(entry.values);
         if (session) focusById.set(session.id, session);
+      } else if (entry.kind === "nuwaChat") {
+        const lectureId = entry.committed ? entry.lectureId : entry.values.lectureId;
+        if (nuwaRecordId(lectureId) === id) {
+          const record = entry.committed ? entry.values : applyNuwaEdit(data.nuwaChats[lectureId], entry.values);
+          if (record) data.nuwaChats[lectureId] = record;
+        }
       } else if (entry.kind === "readerAnnotations") {
         const lectureId = id.slice("reader-".length);
         if (!data.deleted.has(lectureId)) data.notes[lectureId] = { ...data.notes[lectureId], ...(entry.committed ? entry.values : applyAnnotationEdits(data.notes[lectureId], entry.values)) };
       }
     }
     data.focusSessions = [...focusById.values()];
+    data.nuwaChatsReady = snapshots.has("studyPlans");
     if (pdfQueue) data.lectures = pdfQueue.project(data.lectures, data.deleted);
     delete data.deleted;
     Object.assign(model, data, { active: true });
@@ -695,10 +727,11 @@ export function attachAccountStudy(auth, user, staging, embedded = false) {
             const ack = committedRecords.get(item.id);
             if (!ack) continue;
             let values = item.get("values");
-            if (ack.kind === "readerAnnotations") {
+            if (ack.kind === "readerAnnotations" || ack.kind === "nuwaChat") {
               try { values = JSON.parse(item.get("serialized")); } catch {}
             }
-            if (JSON.stringify(values) === JSON.stringify(ack.values)) committedRecords.delete(item.id);
+            if (JSON.stringify(values) === JSON.stringify(ack.values) ||
+                (ack.kind === "nuwaChat" && values?.revision >= ack.values?.revision)) committedRecords.delete(item.id);
           }
         }
         snapshots.set(dataset, snapshot.docs);

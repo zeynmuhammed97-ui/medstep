@@ -29,7 +29,7 @@ jobs:
         run: |
           node --check app.js
           npm test --prefix worker
-          node --test auth-preview/account-preferences.test.mjs auth-preview/account-record-sync.test.mjs medstep-focus-engine.test.mjs
+          node --test auth-preview/account-preferences.test.mjs auth-preview/account-record-sync.test.mjs auth-preview/nuwa-account-sync.test.mjs medstep-focus-engine.test.mjs
       - name: Verify focus layout
         run: |
           if ! command -v google-chrome >/dev/null; then (cd auth-preview && npx playwright install chromium); fi
