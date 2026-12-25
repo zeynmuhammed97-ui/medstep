@@ -861,3 +861,27 @@ test("account snapshot repaints current PDF drawings without resetting the page 
   run(); assert.equal(renders,2);
   assert.match(appSource,/updatePdfReaderNotesList\(\);\s*refreshAccountPdfReaderDrawings\(\);/);
 });
+
+test("disjoint page coverage excludes unrequested intervening pages", () => {
+  const source = appSource.slice(appSource.indexOf("function medStepAIRequestedPageNumbers("), appSource.indexOf("async function medStepAISearchLecture("));
+  const { coverage, label, numbers } = new Script(source+"\n({coverage:medStepAITextCoverage,label:medStepAIPageRangeLabel,numbers:medStepAIRequestedPageNumbers})").runInNewContext({});
+  const range = { from: 2, to: 8, count: 4, pages: [2,4,6,8] };
+  const pages = [2,3,4,5,6,7,8].map(n => ({ pageNumber:n, text: n === 6 ? "" : "نص" }));
+  const result = coverage(pages, range.from, range.to, numbers(range));
+  assert.deepEqual(Array.from(result.textPages, x => x.pageNumber), [2,4,8]);
+  assert.deepEqual(Array.from(result.missingPages), [6]);
+  assert.equal(label(range), "2، 4، 6، 8");
+});
+
+test("a mostly copied summary with an original intro is rejected and retried", async () => {
+  const sources = lecture(1);
+  const original = "تعمل الخلية على تنظيم عمليات النقل عبر الغشاء باستخدام قنوات نوعية وتضمن هذه الآلية محافظة الأنسجة على توازن الماء والشوارد داخل البيئة الخلوية.";
+  sources[0].pages[0].text = original;
+  let n = 0;
+  const run = summaryHarness(() => "[[page:1]]\n" + (++n === 1 ? "خلاصة مفيدة للطالب: " + original : "أساسي: تساهم القنوات الغشائية في ضبط التوازن المائي والشواردي للخلايا.") + "\n[[MEDSTEP_END]]");
+  const result = await run.summarize(sources);
+  assert.equal(n, 2);
+  assert.equal(result.failedPages, 0);
+  assert.match(result.answer, /القنوات الغشائية/);
+  assert.ok(!result.answer.includes(original));
+});

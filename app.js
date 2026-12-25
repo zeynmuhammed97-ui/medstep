@@ -7796,6 +7796,23 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     const lines = body.split("\n").map(line => clean(line.replace(/^[-*•\s]*(?:أساسي|تعريف|للحفظ|تنبيه|مخطط|تفصيل|استثناء)\s*:/u, ""))).filter(line => line.length >= 45);
     if (!memorize && lines.length >= 2 && lines.every(line => source.includes(line))) return false;
     if (memorize) return true;
+    // A model may prepend an original sentence to otherwise copied paragraphs.
+    // Detect substantial verbatim overlap across line breaks and punctuation,
+    // while allowing unavoidable names, definitions and short technical terms.
+    const sourceWords = source.split(/\s+/u).filter(Boolean);
+    const outputWords = prose.split(/\s+/u).filter(Boolean);
+    const windowSize = 8;
+    if (outputWords.length >= 16 && sourceWords.length >= windowSize) {
+      const phrases = new Set();
+      for (let i = 0; i <= sourceWords.length - windowSize; i++) phrases.add(sourceWords.slice(i, i + windowSize).join(" "));
+      const copiedPositions = new Set();
+      for (let i = 0; i <= outputWords.length - windowSize; i++) {
+        if (phrases.has(outputWords.slice(i, i + windowSize).join(" "))) {
+          for (let j = i; j < i + windowSize; j++) copiedPositions.add(j);
+        }
+      }
+      if (copiedPositions.size >= 16 && copiedPositions.size / outputWords.length >= .7) return false;
+    }
     // Preserve scientifically meaningful numeric tokens, not bullets or
     // page numbers. Arabic digits and typographic minus signs are equivalent.
     const values = (raw, all = false) => {
@@ -7822,7 +7839,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
 
   const cacheScope = typeof medStepAIStudentUid === "string" ? medStepAIStudentUid : "";
   const unitCacheKey = (source, unit) => "page:" + medStepAISummaryCacheHash(JSON.stringify({
-    v: 11, evidence: requireEvidence, account: cacheScope, name: source.name, subject: source.subject || subject,
+    v: 12, evidence: requireEvidence, account: cacheScope, name: source.name, subject: source.subject || subject,
     page: unit.pageNumber, text: unit.sourceText, question, memorize, outputPages
   }));
   function oneUnitChunk(source, unit) {
@@ -7853,7 +7870,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       requestedPages ? "الحجم التقريبي المطلوب لهذا الجزء " + Math.max(0.2, requestedPages * chunk.text.length / totalChars).toFixed(1) + " صفحة." : "",
       "طلب الطالب: " + medStepAITruncateUtf8Bytes(question, 1350)
     ].filter(Boolean).join("\n\n");
-    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 11, evidence: requireEvidence, account: cacheScope, prompt, subject: lectureSubject, text: chunk.text }));
+    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 12, evidence: requireEvidence, account: cacheScope, prompt, subject: lectureSubject, text: chunk.text }));
     let pageAnswers = parseSections(medStepAIGetCachedSummaryChunk(cacheKey), chunk.pages, !memorize, chunk.units);
     let drafts = new Map();
     let serviceFailed = false;
@@ -8164,14 +8181,22 @@ async function medStepAIDescribeLecturePage(lecture, pageNumber, signal) {
 
 // Preserve confirmed image-only pages as a distinct class. Missing records or
 // empty pages without explicit image-only metadata are still coverage gaps.
-function medStepAITextCoverage(pages, from, to) {
+function medStepAIRequestedPageNumbers(range) {
+  return Array.isArray(range.pages) ? range.pages.slice() :
+    Array.from({ length: range.to - range.from + 1 }, (_, index) => range.from + index);
+}
+function medStepAIPageRangeLabel(range) {
+  return Array.isArray(range.pages) ? range.pages.join("، ") :
+    range.from === range.to ? String(range.from) : range.from + "–" + range.to;
+}
+function medStepAITextCoverage(pages, from, to, requestedNumbers = null) {
   const records = new Map();
   for (const page of pages || []) {
     const n = Number(page.pageNumber);
     if (n >= from && n <= to && !records.has(n)) records.set(n, page);
   }
   const textPages = [], imageOnlyPages = [], missingPages = [], uncertainPages = [];
-  for (let n = from; n <= to; n++) {
+  for (const n of requestedNumbers || Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index)) {
     const page = records.get(n);
     if (page && String(page.text || "").trim()) {
       textPages.push(page);
@@ -8438,23 +8463,24 @@ async function medStepAISearchLecture(lectureId) {
       const verifiedContent = await window.MedStepAIEngine.getLectureContent(lectureToReindex.id);
       if (!isCurrentRequest()) return;
       const requestedRange = request.pageRange;
-      const requestedPages = requestedRange
-        ? verifiedContent.pages.filter(page => page.pageNumber >= requestedRange.from && page.pageNumber <= requestedRange.to)
+      const requestedNumbers = requestedRange ? medStepAIRequestedPageNumbers(requestedRange) : null;
+      const requestedPages = requestedNumbers
+        ? verifiedContent.pages.filter(page => requestedNumbers.includes(Number(page.pageNumber)))
         : verifiedContent.pages;
       const emptyRequestedPages = requestedPages.filter(page => !String(page.text || "").trim()).map(page => page.pageNumber);
       const missingRequestedPages = requestedRange
-        ? Array.from({ length: requestedRange.to - requestedRange.from + 1 }, (_, index) => requestedRange.from + index)
+        ? requestedNumbers
             .filter(pageNumber => !requestedPages.some(page => Number(page.pageNumber) === pageNumber))
         : [];
       const uncertainRequestedPages = requestedPages.filter(page => page.extractionUncertain).map(page => page.pageNumber);
       const rangeExceedsPdf = Boolean(requestedRange && requestedRange.to > Number(verifiedContent.pageCount || 0));
       const coverageComplete = !rangeExceedsPdf && !missingRequestedPages.length &&
         !emptyRequestedPages.length && !uncertainRequestedPages.length &&
-        (!requestedRange || requestedPages.length === requestedRange.to - requestedRange.from + 1);
+        (!requestedRange || requestedPages.length === requestedNumbers.length);
       await medStepAIAddAssistantMessage({
         text: "نتيجة إعادة فهرسة «" + (lectureToReindex.name || "المحاضرة") + "» من ملف PDF الأصلي:\n\n" +
           "• صفحات الملف المسجلة: " + verifiedContent.pageCount + "\n" +
-          "• الصفحات المطلوبة: " + (requestedRange ? requestedRange.from + "–" + requestedRange.to : "كامل المحاضرة") + "\n" +
+          "• الصفحات المطلوبة: " + (requestedRange ? medStepAIPageRangeLabel(requestedRange) : "كامل المحاضرة") + "\n" +
           "• الصفحات التي تحتوي نصاً: " + requestedPages.filter(page => String(page.text || "").trim()).length + " من " + requestedPages.length + "\n" +
           "• الصفحات التي اجتازت فحص القراءة: " + requestedPages.filter(page => String(page.text || "").trim() && !page.extractionUncertain).length + " من " + requestedPages.length + "\n" +
           "• المقاطع المحفوظة: " + verifiedContent.chunkCount +
@@ -8586,29 +8612,31 @@ async function medStepAISearchLecture(lectureId) {
                 if (!isCurrentRequest()) return;
                 const from = request.pageRange.from;
                 const to = request.pageRange.to;
+                const requestedNumbers = medStepAIRequestedPageNumbers(request.pageRange);
+                const rangeLabel = medStepAIPageRangeLabel(request.pageRange);
                 if (to > Number(full.pageCount || 0)) {
                   pageRangeError = "النطاق المطلوب ينتهي عند الصفحة " + to + "، بينما يحتوي فهرس المحاضرة على " + Number(full.pageCount || 0) + " صفحة فقط.";
-                } else if (to - from + 1 > 200) {
+                } else if (requestedNumbers.length > 200) {
                   pageRangeError = "النطاق المطلوب واسع جداً لطلب واحد. قسّمه إلى نطاقات لا تتجاوز 200 صفحة.";
                 } else {
-                  const rangePages = full.pages.filter(page => page.pageNumber >= from && page.pageNumber <= to);
+                  const rangePages = full.pages.filter(page => requestedNumbers.includes(Number(page.pageNumber))).sort((a,b) => a.pageNumber - b.pageNumber);
                   const textPages = rangePages.filter(page => String(page.text || "").trim());
                   const emptyPages = rangePages.filter(page => !String(page.text || "").trim()).map(page => page.pageNumber);
-                  const coverage = medStepAITextCoverage(rangePages, from, to);
-                  if (rangePages.length !== to - from + 1) {
-                    pageRangeError = "الفهرس لا يحتوي سجلاً لكل صفحات النطاق " + from + "–" + to + ". أعد فهرسة الملف قبل المتابعة.";
+                  const coverage = medStepAITextCoverage(rangePages, from, to, requestedNumbers);
+                  if (rangePages.length !== requestedNumbers.length) {
+                    pageRangeError = "الفهرس لا يحتوي سجلاً لكل صفحات النطاق " + rangeLabel + ". أعد فهرسة الملف قبل المتابعة.";
                   } else if (coverage.missingPages.length && !wantsFullSummary) {
                     pageRangeError = "لم يكتمل استخراج النص من الصفحات " + coverage.missingPages.join("، ") +
-                      " ضمن النطاق " + from + "–" + to + ". لم أرسل نطاقاً ناقصاً للتلخيص أو الشرح؛ أعد فهرسة الملف أو افحص الصفحات المذكورة.";
+                      " ضمن النطاق " + rangeLabel + ". لم أرسل نطاقاً ناقصاً للتلخيص أو الشرح؛ أعد فهرسة الملف أو افحص الصفحات المذكورة.";
                   } else if (!textPages.length) {
-                    pageRangeError = "لم يُستخرج نص من أي صفحة ضمن النطاق " + from + "–" + to + ". أعد فحص استخراج PDF لهذه الصفحات.";
+                    pageRangeError = "لم يُستخرج نص من أي صفحة ضمن النطاق " + rangeLabel + ". أعد فحص استخراج PDF لهذه الصفحات.";
                   } else {
                     context = (wantsFullSummary ? rangePages : coverage.textPages).map(page =>
                       "— الصفحة " + page.pageNumber + " —\n" + String(page.text || "").trim()
                     ).join("\n\n");
                     sourcePages = textPages.map(page => Number(page.pageNumber));
                     pageRangeResult = {
-                      from, to, requestedCount: to - from + 1,
+                      from, to, rangeLabel, requestedCount: requestedNumbers.length,
                       textPageCount: textPages.length, emptyPages: coverage.missingPages,
                       imageOnlyPages: coverage.imageOnlyPages, uncertainPages: coverage.uncertainPages
                     };
@@ -8617,7 +8645,7 @@ async function medStepAISearchLecture(lectureId) {
                       name: rangeLecture.name || "المحاضرة المحددة",
                       lectureId: String(rangeLecture.id), indexedAt: full.indexedAt,
                       subject: resolveLectureSubject(rangeLecture.subject),
-                      pageCount: to - from + 1,
+                      pageCount: requestedNumbers.length,
                       staleExtraction: Number(full.engineVersion) < (window.MedStepAIEngine.compatibleExtractionVersion || window.MedStepAIEngine.extractionVersion),
                       pages: textPages,
                       imageOnlyPages: rangePages.filter(page => page.imageOnly && !String(page.text || "").trim()).map(page => page.pageNumber),
@@ -8750,8 +8778,9 @@ async function medStepAISearchLecture(lectureId) {
           if (!wantsFullSummary && !request.pageRange && !wantsFullLectureTasks && !context && eligibleLectures.length) {
             const perLectureResults = await Promise.all(eligibleLectures.map(async item => {
               const { matches, knowledge, uncertainPages } = await medStepAISearchSharedKnowledge(item.id, question);
+              const annotatedMatches = matches.map(match => ({ ...match, extractionUncertain: uncertainPages.includes(Number(match.pageNumber)) }));
               const relevant = window.MedStepAIEngine.filterRelevantResults
-                ? window.MedStepAIEngine.filterRelevantResults(matches, { limit: id ? 6 : 4 })
+                ? window.MedStepAIEngine.filterRelevantResults(annotatedMatches, { limit: id ? 10 : 8 })
                 : (matches || []).filter(match => Number(match.queryCoverage) >= 0.2).slice(0, id ? 6 : 4);
               return relevant.map(match => Object.assign({}, match, {
                 lectureId: String(item.id),
@@ -8761,9 +8790,9 @@ async function medStepAISearchLecture(lectureId) {
               }));
             }));
             if (!isCurrentRequest()) return;
-            const relevantMatches = perLectureResults.flat()
-              .sort((a, b) => Number(b.relevance || b.queryCoverage || 0) - Number(a.relevance || a.queryCoverage || 0))
-              .slice(0, id ? 6 : 8);
+            // The final context assembler balances all subquestions across
+            // lectures before enforcing its own total budget.
+            const relevantMatches = perLectureResults.flat();
             if (window.MedStepAIEngine.assembleLectureContext) {
               const assembled = window.MedStepAIEngine.assembleLectureContext(relevantMatches, {
                 maxChunks: id ? 6 : 8, maxChars: 10500
@@ -8948,7 +8977,7 @@ async function medStepAISearchLecture(lectureId) {
         studySheet: Boolean(context) || medStepAIMode === "study", sourceLectureId: id,
         pageCount: fullLectureTaskResult ? fullLectureTaskResult.pageCount : 0,
         sourceNote: pageRangeResult
-          ? ("الصفحات " + pageRangeResult.from + "–" + pageRangeResult.to +
+          ? ("الصفحات " + pageRangeResult.rangeLabel +
             " · نص مستخرج في " + pageRangeResult.textPageCount + " من " + pageRangeResult.requestedCount + " صفحات" +
             (pageRangeResult.emptyPages.length ? " · بلا نص: " + pageRangeResult.emptyPages.join("، ") : "") +
             (compoundResult?.coverage ? " · عولجت فعلياً: " + compoundResult.coverage.processedPages.length + " صفحة (" + (compoundResult.coverage.processedPages.join("، ") || "لا شيء") + ")" +

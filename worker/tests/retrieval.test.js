@@ -428,3 +428,51 @@ test("context assembly keeps per-part evidence metrics and original page citatio
   assert.equal(assembled.selected[0].pageNumber, 6);
   assert.deepEqual(Array.from(assembled.sourcePages), [6]);
 });
+
+test("explicit disjoint Arabic page lists keep only requested pages", () => {
+  const parse = browserWindow.MedStepAIEngine.parsePageRange;
+  const result = parse("اشرح الصفحات ٢ و٤ و٦ و٨");
+  assert.equal(result.count, 4);
+  assert.deepEqual(Array.from(result.pages), [2, 4, 6, 8]);
+  assert.deepEqual(Array.from(parse("صفحات ٨، ٢، ٨").pages), [2, 8]);
+  assert.equal(parse("صفحات ٠ و٢"), null);
+  assert.equal(parse("صفحات ٢ و٣ و٤").pages, undefined);
+});
+
+function coverageCandidate(n, part, score = 1, uncertain = false, size = 30) {
+  const metrics = { originalMatchCount: 3, queryCoverage: 0.9, relevanceScore: score };
+  return { chunkId: "sample:" + n + ":0", pageNumber: n, text: "X".repeat(size),
+    ...metrics, score, extractionUncertain: uncertain,
+    matchedQueryParts: [{ index: part, text: "جزء " + part, ...metrics }] };
+}
+
+test("multi-part evidence reserves space for each part despite high ranked duplicates", () => {
+  const engine = browserWindow.MedStepAIEngine;
+  const matches = [coverageCandidate(1,1,1), coverageCandidate(2,1,.99), coverageCandidate(3,1,.98),
+    coverageCandidate(4,2,.8), coverageCandidate(5,3,.7)];
+  const filtered = engine.filterRelevantResults(matches, { limit: 3 });
+  assert.deepEqual(Array.from(filtered, x => x.pageNumber), [1,4,5]);
+  const assembled = engine.assembleLectureContext(matches, { maxChunks: 3 });
+  assert.deepEqual(Array.from(assembled.sourcePages), [1,4,5]);
+  assert.match(assembled.context, /—\nX/);
+  assert.ok(!assembled.context.includes("\\n"));
+});
+
+test("oversized evidence does not falsely reserve a covered question part", () => {
+  const engine = browserWindow.MedStepAIEngine;
+  const matches = [coverageCandidate(1,1,1,false,1500), coverageCandidate(2,1,.95),
+    coverageCandidate(3,2,.8)];
+  const assembled = engine.assembleLectureContext(matches, { maxChunks: 2, maxChars: 500 });
+  assert.deepEqual(Array.from(assembled.sourcePages), [2,3]);
+  assert.ok(assembled.context.length <= 500);
+});
+
+test("uncertain OCR evidence cannot establish strong coverage", () => {
+  const engine = browserWindow.MedStepAIEngine;
+  const uncertain = coverageCandidate(8,1,1,true);
+  assert.equal(engine.hasStrongEvidence(uncertain, uncertain.matchedQueryParts[0]), false);
+  const coverage = engine.evaluateEvidenceCoverage("اشرح فقر الدم", [uncertain]);
+  assert.equal(coverage.isComplete, false);
+  assert.deepEqual(Array.from(coverage.parts[0].weakPages), [8]);
+  assert.match(engine.assembleLectureContext([uncertain]).context, /قراءة غير مؤكدة/);
+});

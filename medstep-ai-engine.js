@@ -383,9 +383,12 @@
     const makeRange = (from, to) => from > 0 && to >= from ? { from, to, count: to - from + 1 } : null;
     const list = source.match(new RegExp(pageNumber + "(\\d{1,4}(?:\\s*(?:[,،]|و)\\s*\\d{1,4})+)", "u"));
     if (list) {
-      const numbers = list[1].split(/[,،و]/).map(Number);
-      return numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1)
-        ? makeRange(numbers[0], numbers[numbers.length - 1]) : null;
+      const raw = list[1].split(/[,،و]/).map(Number);
+      if (raw.some(number => number < 1)) return null;
+      const numbers = [...new Set(raw)].sort((a, b) => a - b);
+      const range = makeRange(numbers[0], numbers[numbers.length - 1]);
+      // A disjoint list is not an interval: never silently include intervening pages.
+      return numbers.length === range.count ? range : { ...range, count: numbers.length, pages: numbers };
     }
     const interval = source.match(new RegExp("(?:" + pageNumber + "|من\\s*)(\\d{1,4})" +
       rangeSeparator + "(?:" + pageNumber + ")?(\\d{1,4})(?!\\d)", "u"));
@@ -1924,10 +1927,11 @@
         }
       });
     }
-    return Array.from(merged.values()).sort(function (a, b) {
+    const ranked = Array.from(merged.values()).sort(function (a, b) {
       return b.matchedQueryParts.length - a.matchedQueryParts.length ||
         b.score - a.score || a.pageNumber - b.pageNumber;
-    }).slice(0, Math.max(1, Math.min(20, Number(options && options.limit) || 12)));
+    });
+    return diversifyEvidence(ranked).slice(0, Math.max(1, Math.min(20, Number(options && options.limit) || 12)));
   }
 
   async function searchLecture(lectureId, query, options) {
@@ -2096,7 +2100,7 @@
     const minCoverage = Math.max(0, Math.min(1, Number(settings.minCoverage) || 0.35));
     const minSemanticCoverage = Math.max(0, Math.min(1, Number(settings.minSemanticCoverage) || 0.12));
     const limit = Math.max(1, Math.min(20, Number(settings.limit) || 6));
-    return (Array.isArray(results) ? results : [])
+    const ranked = (Array.isArray(results) ? results : [])
       .filter(function (item) {
         if (!item) return false;
         const originalMatchCount = Number(item.originalMatchCount) || 0;
@@ -2116,14 +2120,35 @@
         return (Number(b.relevanceScore) || Number(b.queryCoverage) || 0) -
           (Number(a.relevanceScore) || Number(a.queryCoverage) || 0) ||
           (Number(b.score) || 0) - (Number(a.score) || 0);
-      })
-      .slice(0, limit);
+      });
+    return diversifyEvidence(ranked).slice(0, limit);
   }
 
+  // Reserve evidence for distinct subquestions before filling the remaining
+  // budget with repeated matches. Use only per-part metrics, not merged scores.
+  function diversifyEvidence(ranked, accept = () => true) {
+    const remaining = ranked.slice();
+    const covered = new Set();
+    const selected = [];
+    const partsFor = item => (item.matchedQueryParts || [])
+      .filter(part => hasStrongEvidence(item, part)).map(part => Number(part.index)).filter(index => index > 0);
+    while (remaining.length) {
+      let bestIndex = 0, bestGain = -1;
+      for (let i = 0; i < remaining.length; i++) {
+        const gain = new Set(partsFor(remaining[i]).filter(part => !covered.has(part))).size;
+        if (gain > bestGain) { bestIndex = i; bestGain = gain; }
+      }
+      const item = remaining.splice(bestIndex, 1)[0];
+      if (!accept(item)) continue;
+      selected.push(item);
+      partsFor(item).forEach(part => covered.add(part));
+    }
+    return selected;
+  }
 
   // Evidence must have meaningful query support, not merely appear in a ranked result.
   function hasStrongEvidence(item, evidence) {
-    if (!item || !String(item.text || "").trim()) return false;
+    if (!item || item.extractionUncertain === true || !String(item.text || "").trim()) return false;
     const support = evidence && typeof evidence === "object" ? evidence : item;
     const originalCount = Math.max(0, Number(support.originalMatchCount) || 0);
     const coverage = Math.max(0, Number(support.queryCoverage) || 0);
@@ -2216,7 +2241,7 @@
       });
     const selected = [];
     let usedChars = 0;
-    ranked.forEach(function (item) {
+    diversifyEvidence(ranked, function (item) {
       const text = String(item.text || "").trim();
       const pageNumber = Math.max(1, Number(item.pageNumber) || 1);
       const chunkId = String(item.chunkId || "");
@@ -2225,7 +2250,7 @@
       const partLabel = item.matchedQueryParts && item.matchedQueryParts.length
         ? " — جزء السؤال: " + item.matchedQueryParts.map(function (part) { return String(part.text || "").slice(0, 90); }).join(" / ")
         : "";
-      const header = "— الصفحة " + pageNumber + partLabel + " —";
+      const header = "— الصفحة " + pageNumber + partLabel + (item.extractionUncertain ? " — قراءة غير مؤكدة" : "") + " —";
       const addition = (selected.length ? 2 : 0) + header.length + 1 + text.length;
       if (usedChars + addition > maxChars) return;
       seen.add(identity);
@@ -2238,6 +2263,7 @@
         matchedQueryParts: Array.isArray(item.matchedQueryParts) ? item.matchedQueryParts : []
       }));
       usedChars += addition;
+      return true;
     });
     selected.sort(function (a, b) {
       if (a.pageNumber !== b.pageNumber) return a.pageNumber - b.pageNumber;
@@ -2250,8 +2276,8 @@
         const partLabel = item.matchedQueryParts && item.matchedQueryParts.length
           ? " — جزء السؤال: " + item.matchedQueryParts.map(function (part) { return String(part.text || "").slice(0, 90); }).join(" / ")
           : "";
-        return "— الصفحة " + item.pageNumber + partLabel + " —\\n" + item.text;
-      }).join("\\n\\n"),
+        return "— الصفحة " + item.pageNumber + partLabel + (item.extractionUncertain ? " — قراءة غير مؤكدة" : "") + " —\n" + item.text;
+      }).join("\n\n"),
       sourcePages: Array.from(new Set(selected.map(function (item) { return item.pageNumber; }))),
       sources: selected.map(function (item) { return { chunkId: item.chunkId, pageNumber: item.pageNumber }; }),
       selected: selected,
