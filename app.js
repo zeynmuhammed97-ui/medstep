@@ -10047,7 +10047,7 @@ function renderFocusQuizQuestion() {
   overlay.innerHTML = `
     <div class="focus-quiz-shell">
       <header class="focus-quiz-header">
-        <div><span class="focus-quiz-eyebrow">${mode === "exam" ? "وضع امتحاني" : "وضع تدريبي"}</span><h2>${escapeHTML(focusQuiz.title || "اختبار MedStep")}</h2><p>${escapeHTML(focusQuiz.subject ? resolveLectureSubject(focusQuiz.subject) : "اختبار ذكي")}</p></div>
+        <div><span class="focus-quiz-eyebrow">${mode === "exam" ? "وضع امتحاني" : "وضع تدريبي"}</span><h2>${escapeHTML(focusQuiz.title || "اختبار MedStep")}</h2><p>${escapeHTML(focusQuiz.subject ? resolveLectureSubject(focusQuiz.subject) : focusQuizSource === "manual" ? "اختبار يدوي" : focusQuizSource === "study-review" ? "مراجعة دراسية" : "اختبار ذكي")}</p></div>
         <button type="button" class="btn-small-ghost" onclick="closeFocusQuiz(true)"><span class="medstep-close-icon" aria-hidden="true"></span> إنهاء</button>
       </header>
       <div class="focus-quiz-progress-meta"><span>السؤال ${focusQuizIndex + 1} من ${focusQuiz.questions.length}</span><span>${answeredCount} إجابة منجزة</span></div>
