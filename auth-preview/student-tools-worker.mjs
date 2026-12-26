@@ -1,8 +1,10 @@
 import { RequestError } from "./library-http.mjs";
+import { runNuwaBenchmark } from "./nuwa-benchmark.mjs";
 import { runStudyGenerator } from "./study-model-pool.mjs";
 import { runLectureVision, VISION_MAX_BYTES } from "./lecture-vision.mjs";
 
 const tools = new Map([
+  ["/api/student/nuwa-benchmark", { endpoint: "nuwa-benchmark", maxBytes: 100 }],
   ["/api/student/assistant", { endpoint: "assistant", maxBytes: 24000 }],
   ["/api/student/quiz", { endpoint: "generate", maxBytes: 190000 }],
   ["/api/student/vision", { endpoint: "vision", maxBytes: VISION_MAX_BYTES }]
@@ -53,9 +55,18 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
     const tool = tools.get(new URL(request.url).pathname);
     if (!tool) throw new RequestError(404, "الأداة غير متاحة.");
     if (request.method !== "POST") throw new RequestError(405, "طريقة الطلب غير مدعومة.");
-    await verifyStudent(request, env, remote);
+    const uid = await verifyStudent(request, env, remote);
+    if (tool.endpoint === "nuwa-benchmark" && (new URL(request.url).hostname !== "medstep-staging.zeynmuhammed97.workers.dev" || !env.MEDSTEP_PUBLISHER_UID || uid !== env.MEDSTEP_PUBLISHER_UID)) {
+      throw new RequestError(403, "هذا الفحص مخصص لمدير النسخة التجريبية.");
+    }
     const body = await readBody("application/json", tool.maxBytes);
     upstream = true;
+    if (tool.endpoint === "nuwa-benchmark") {
+      let payload;
+      try {payload=JSON.parse(new TextDecoder().decode(body));} catch {}
+      if (!payload || Array.isArray(payload) || typeof payload !== "object" || Object.keys(payload).length) throw new RequestError(400,"طلب فحص غير صالح.");
+      return Response.json({success:true,results:await runNuwaBenchmark(env,remote)},{headers:responseHeaders});
+    }
     if (tool.endpoint === "vision") return await runLectureVision(body, env);
     let preparation = false;
     if (tool.endpoint === "assistant") {

@@ -43,6 +43,22 @@ function mount() {
       result.textContent="تعذر الاختبار. تأكد من جلسة الحساب والاتصال ثم أعد المحاولة.";
     } finally {button.disabled=false;}
   });
+  append("hr", "");
+  append("h2", "مقارنة المزودين");
+  append("p", "اختبار اصطناعي ثابت للإجابة والتلخيص والاختبارات والبطاقات. محاولة واحدة لكل مزود دون احتياطيات.");
+  const benchmarkButton=append("button","قارن المزودين");benchmarkButton.type="button";
+  const comparison=append("pre","");comparison.dir="auto";comparison.style.whiteSpace="pre-wrap";comparison.setAttribute("role","status");
+  benchmarkButton.addEventListener("click",async()=>{
+    benchmarkButton.disabled=true;comparison.textContent="جاري مقارنة المزودين…";
+    try{
+      const token=await window.MedStepStudentAccess?.token();if(!token)throw Error();
+      const response=await fetch("/api/student/nuwa-benchmark",{method:"POST",cache:"no-store",signal:AbortSignal.timeout(45000),headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:"{}"});
+      const body=await response.json();
+      if(!response.ok||!Array.isArray(body.results)){comparison.textContent="تعذر المقارنة (HTTP "+response.status+"). هذا الفحص مخصص لمدير النسخة التجريبية.";return;}
+      comparison.textContent=body.results.map(row=>[row.provider+" | "+row.model+" | "+row.status+" | "+row.ms+" ms",row.structure?"JSON: "+row.structure+" | Tokens: "+(row.tokens??"—"):"",row.text||""].filter(Boolean).join("\n")).join("\n\n────────\n\n");
+    }catch{comparison.textContent="تعذرت المقارنة. تحقق من جلسة الحساب أو الاتصال.";}
+    finally{benchmarkButton.disabled=false;}
+  });
   document.body.append(panel);
 }
 if(typeof window!=="undefined"&&typeof document!=="undefined"){
