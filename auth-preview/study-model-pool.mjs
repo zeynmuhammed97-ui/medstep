@@ -202,6 +202,17 @@ export async function withModelDeadline(operation, timeoutMs) {
   } finally { clearTimeout(timer); }
 }
 const summaryCoolingUntil = new Map();
+// Quota and transient failures should not re-trigger the same Groq model on
+// every request. This cooldown is per isolate/model; no student data is stored.
+const groqCoolingUntil = new Map();
+function rememberGroqFailure(model,error){
+  const status=Number(error?.status||0);
+  let delay=0;
+  if(status===429)delay=Math.max(1000,Math.min(86400000,Number(error?.retryMs)||60000));
+  else if(status===401||status===403)delay=300000;
+  else if(status>=500||error?.code==="MODEL_DEADLINE"||["TimeoutError","AbortError"].includes(error?.name))delay=15000;
+  if(delay)groqCoolingUntil.set(model,Date.now()+delay);
+}
 const SUMMARY_COOLDOWN_MS = 120000;
 
 // A separate, small inference task. Only the verified student endpoint may
@@ -308,7 +319,7 @@ export async function runStudyGenerator(endpoint, body, env) {
   let zaiStatus = nuwaTask(route) + "/not-attempted";
   let cloudflareQuotaReached = false;
   const configuredGroqModel = typeof env.GROQ_MODEL === "string" ? env.GROQ_MODEL.trim() : "";
-  const groqModel = configuredGroqModel || (route.short ? SHORT_GROQ_MODEL : ANALYSIS_GROQ_MODEL);
+  const groqModel = route.deep ? ANALYSIS_MODEL : configuredGroqModel || ANALYSIS_GROQ_MODEL;
   const ai = {
     async run(_model, input) {
       let lastError;
@@ -335,24 +346,32 @@ export async function runStudyGenerator(endpoint, body, env) {
         }
         return false;
       };
-      // Prefer the dedicated analysis model for long, grounded writing. Keep
-      // ordinary chat/quiz routing and independent GLM audit unchanged.
-      let analysisAttempted = false;
-      if (route.deep && env.GROQ_API_KEY) {
-        analysisAttempted = true;
-        try {
-          const result = await bounded(() => runAI({ GROQ_API_KEY: env.GROQ_API_KEY, GROQ_MODEL: ANALYSIS_MODEL }, endpoint,
-            modelInput(input, DEFAULT_AI_MODEL, false)), 15000);
-          if (accept(result, ANALYSIS_MODEL)) return result;
-        } catch {}
-      }
+      // The staging benchmarks favored Groq 120B for both short and multi-page
+      // generation. Use it first, preserving Workers AI capacity for reading
+      // and independent audits, and the other configured providers as fallback.
+      let groqAttempted=false;
+      const tryGroq=async()=>{
+        if(!env.GROQ_API_KEY||groqAttempted||(groqCoolingUntil.get(groqModel)||0)>Date.now())return null;
+        groqAttempted=true;
+        try{
+          const result=await bounded(()=>runAI({GROQ_API_KEY:env.GROQ_API_KEY,GROQ_MODEL:groqModel},endpoint,
+            modelInput(input,groqModel,route.short)),extended||route.quiz?15000:12000);
+          if(accept(result,groqModel))return result;
+        }catch(error){rememberGroqFailure(groqModel,error);}
+        return null;
+      };
+      if(!route.audit){const preferred=await tryGroq();if(preferred)return preferred;}
       const flash=async()=>{
         const remaining=deadline-Date.now();
         if(remaining<1500)return null;
         const task=nuwaTask(route);
         const general=task==="general";
         const timeout=general?(route.short?SHORT_FLASH_TIMEOUT_MS:GENERAL_FLASH_TIMEOUT_MS):12000;
-        const candidate=await directFlash(env,task,general?generalFlashInput(input,route):input,Math.min(remaining-500,timeout),outcome=>{zaiStatus=task+"/"+outcome;});
+        // If the primary provider has already used part of the deadline,
+        // leave time for the existing Workers AI fallback.
+        const reserve=general&&groqAttempted?7000:500;
+        if(remaining<reserve+1000)return null;
+        const candidate=await directFlash(env,task,general?generalFlashInput(input,route):input,Math.min(remaining-reserve,timeout),outcome=>{zaiStatus=task+"/"+outcome;});
         if(candidate){
           if(accept(candidate.result,candidate.model)){zaiStatus=task+"/accepted";return candidate.result;}
           zaiStatus=task+"/rejected-answer";
@@ -400,15 +419,8 @@ export async function runStudyGenerator(endpoint, body, env) {
         const result=await flash();
         if(result)return result;
       }
-      if (env.GROQ_API_KEY && !analysisAttempted) {
-        try {
-          const result = await bounded(() => runAI({ GROQ_API_KEY: env.GROQ_API_KEY, GROQ_MODEL: groqModel }, endpoint,
-            modelInput(input, DEFAULT_AI_MODEL, route.short)), extended ? 15000 : 12000);
-          if (accept(result, groqModel)) return result;
-        } catch {
-          // A rejected provider request can still be handled by the next provider.
-        }
-      }
+      const remainingGroq=await tryGroq();
+      if(remainingGroq)return remainingGroq;
       if (route.openRouterQuestion && env.OPENROUTER_ENABLED === "true" && env.OPENROUTER_API_KEY) {
         try {
           const result = await bounded(() => runOpenRouter(route.openRouterQuestion, env.OPENROUTER_API_KEY, route.short ? 700 : 2000), 10000);
