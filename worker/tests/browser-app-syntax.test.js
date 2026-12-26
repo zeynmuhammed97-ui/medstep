@@ -783,7 +783,7 @@ test("image-only coverage does not block text tasks and never hides a truly miss
   assert.match(notice(result),/صف الصورة في الصفحة 2/);
   assert.match(notice(result),/غير مؤكدة في الصفحات 5/);
   assert.match(appSource,/coverage\.missingPages\.length && !wantsFullSummary/);
-  assert.match(appSource,/context = textPages\.map/);
+  assert.match(appSource,/context = \(request\.verbatim \? textPages : medStepStudyPages\(textPages\)\)\.map/);
 });
 test("visual requests are explicit, page-specific, typed and isolated from the ordinary text route", () => {
   const norm = appSource.slice(appSource.indexOf("function medStepAINormalizeTaskText("),appSource.indexOf("function medStepAIGetTaskDirective("));
@@ -1009,4 +1009,20 @@ test("legacy OCR gives a labelled partial explanation, never a false missing-fil
   const calls=run.requests.length;
   await run.explain("اشرح ٤",sources);
   assert.ok(run.requests.length>calls);
+});
+
+test("study text removes watermarks and administrative lines without altering the original or scientific context",()=>{
+  const code=appSource.slice(appSource.indexOf("function medStepStudyText("),appSource.indexOf("function medStepAIEvidencePassages("));
+  const clean=new Script(code+"\nmedStepStudyText").runInNewContext({});
+  const source="جامعة إدلب\nكلية الطب البشري\nإعداد فريق التفريغ\n[علامة مائية: مكتبة الأمل] الخلايا تستعمل الأكسجين.\nدرست جامعة إدلب عينات سريرية بنسبة 12.5%.";
+  const output=clean(source);
+  assert.equal(output,"الخلايا تستعمل الأكسجين.\nدرست جامعة إدلب عينات سريرية بنسبة 12.5%.");
+  assert.match(source,/علامة مائية/);
+  assert.equal(clean("جامعة إدلب، كلية الطب البشري، تستخدم الخلايا الطاقة."),"تستخدم الخلايا الطاقة.");
+});
+test("mixed page retains a scientific diagram and drops a mislabeled university logo",()=>{
+  const code=appSource.slice(appSource.indexOf("function medStepAIClassifiedRegions("),appSource.indexOf("async function medStepAIRenderClassifiedRegions("));
+  const regions=new Script(code+"\nmedStepAIClassifiedRegions").runInNewContext({});
+  const rows=regions([{state:"done",pdfDigest:"a".repeat(64),page:4,result:{classification:"educational",regions:["شعار جامعة إدلب","مخطط الدورة الدموية"].map(caption=>({kind:"diagram",caption,observation:"رسم ملون",box:[0,0,300,300]}))}}]);
+  assert.equal(rows.length,1);assert.equal(rows[0].caption,"مخطط الدورة الدموية");
 });

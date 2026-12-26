@@ -2811,6 +2811,11 @@ async function medStepAICloudOrganization(job, revision, units, pending, complet
 }
 
 function medStepAIStartOrganization(lecture, { explicit = false, restoreJob } = {}) {
+  // Page indexing and retrieval are sufficient until a study request arrives.
+  if(medStepAICloudOcrEnabled()){
+    if(restoreJob)medStepAIForgetReading(restoreJob);
+    return Promise.resolve({skipped:true});
+  }
   const scope = medStepAIReadingScope(), id = String(lecture?.id || "");
   if (!id || lecture.deletingPdf || lectureDeleteRequests.has(id) || !isLecturePdf(lecture) || !medStepAIOrganizationSupported()) return Promise.resolve({ skipped: true });
   if (medStepAIOrganizationJobs.has(id)) return medStepAIOrganizationJobs.get(id).promise;
@@ -5497,9 +5502,14 @@ async function showDocumentReading(id,start=false,details=false) {
       return;
     }
     if(data.legacyError&&!start)return showDocumentReading(id,true);
-    if((data.state==="done"||data.state==="error"&&data.completed)&&!details)return showDocumentReading(id,false,true);
+    if((data.state==="indexed"||data.state==="done"||data.state==="error"&&data.completed)&&!details)return showDocumentReading(id,false,true);
     panel.hidden=false;
-    label.textContent=data.state==="queued"?(data.waiting==="quota"?"الخدمة محدودة · المحاولة التالية "+new Date(data.retryAt).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"}):data.waiting==="retry"?"التجهيز السحابي مستمر · إعادة تلقائية للأجزاء المتعثرة":"المسودة مستمرة بالخلفية · الصور تحتاج الموقع")+(data.total?" · "+data.completed+"/"+data.total:""):
+    if(data.state==="indexed"){
+      label.textContent="النص السحابي متاح · "+data.total+" مقطع";
+      body.textContent="نص مستخرج للمراجعة، قد تغيب الصور وبعض الصفحات.\n\n"+medStepStudyText(data.parts.join("\n"));
+      return;
+    }
+    label.textContent=data.state==="queued"?(data.waiting==="quota"?"الخدمة محدودة · المحاولة التالية "+new Date(data.retryAt).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"}):data.waiting==="retry"?"التجهيز السحابي مستمر · إعادة تلقائية للأجزاء المتعثرة":"استخراج النص بالخلفية · الصور تحتاج الموقع")+(data.total?" · "+data.completed+"/"+data.total:""):
       data.state==="done"?"عرض المسودة السحابية · "+data.completed+" مقطع":
       data.state==="review"?"يحتاج الملف إلى قراءة الصفحات على الجهاز":"تعذّر تجهيز بعض المقاطع · "+data.completed+"/"+data.total+" · اضغط تجهيز للمحاولة";
     body.textContent=data.state==="queued"?"تستمر قراءة النص على الخادم. أبقِ الموقع مفتوحًا لاستكمال فهرسة الصفحات والصور.":
@@ -5759,7 +5769,7 @@ async function medStepAIUnifiedRun(lecture,{explicit=false}={}) {
       if(batch>=160)recoveryError="بلغت القراءة الخلفية الحد التجريبي؛ راجع نتائجها.";
     }
     check();
-    update("المرحلة 3 · تجهيز المعلومات المعتمدة وحفظ الأجزاء المنجزة.");
+    update("حفظ الفهرس ونتائج القراءة.");
     const result=await organize();
     check();
     let textJobs=[],visualJobs=[];
@@ -6093,7 +6103,8 @@ function medStepAIClassifiedRegions(rows) {
     /^[a-f0-9]{64}$/.test(p.pdfDigest||"")&&Number.isInteger(p.page)&&p.page>0).flatMap(p=>
     (p.result.regions||[]).filter(r=>Array.isArray(r.box)&&r.box.length===4&&r.box.every(n=>Number.isInteger(n)&&n>=0&&n<=1000)&&
       r.box[2]-r.box[0]>=50&&r.box[3]-r.box[1]>=50&&["image","diagram","table"].includes(r.kind)&&
-      typeof r.caption==="string"&&typeof r.observation==="string").map(r=>({...r,page:p.page,pdfDigest:p.pdfDigest}))).slice(0,16);
+      typeof r.caption==="string"&&typeof r.observation==="string"&&
+      !/(?:شعار|علامة مائية|فريق التفريغ|إعلان تجاري|للطباعة|watermark|\blogo\b)/iu.test(r.caption+" "+r.observation)).map(r=>({...r,page:p.page,pdfDigest:p.pdfDigest}))).slice(0,16);
 }
 async function medStepAIRenderClassifiedRegions(container,view,regions) {
   if(!container?.isConnected||!regions.length||!medStepAIOcrCurrent(view))return;
@@ -7650,6 +7661,7 @@ function medStepAISaveSummaryChunk(cacheKey, value) {
 
 // Use whole snippets from the source when inference is unavailable. Spread the
 // selection across the page so a long introduction does not hide later topics.
+
 function medStepAIExtractSummaryPoints(source, limit = 4) {
   const candidates = String(source || "").split(/\r?\n/u)
     .filter(line => !/^\s*(?:#{1,6}\s|\[\[|—\s*الصفحة|(?:ملاحظة|تنبيه|مخطط)\s*:|\|)/u.test(line))
@@ -7676,6 +7688,20 @@ function medStepAIExtractSummaryPoints(source, limit = 4) {
 // Stable evidence passages are derived from the exact indexed source, never
 // from a model's reconstruction. All text (including tables) remains attached
 // to its PDF page. The audit may map several passages to one rewritten block.
+// A study view only. Original page records remain intact for exact quotations.
+function medStepStudyText(raw) {
+  const brand=/^(?:جامعة\s+(?:إدلب|ادلب|دمشق|حلب|[\p{L}]+(?: [\p{L}]+)?)|كلية (?:الطب|الصيدلة|العلوم|الهندسة|طب الأسنان)(?: البشري)?|(?:إعداد|اعداد|تدقيق|تنسيق|تفريغ|إشراف|اشراف)\s*[:：-]?\s*(?:فريق|د\.|الدكتور|الطالب|الطالبة|الدكتورة|مكتب)[\p{L} .:ـ-]{0,55}|(?:شعار (?:جامعة|مكتبة|فريق)|فريق (?:التفريغ|الطباعة|المحاضرات)|مكتبة [\p{L}]+ للطباعة|الدكتور(?:ة)?\s*[:：]|د\.)[\p{L} .:ـ-]{0,45}|(?:علامة مائية|watermark|شعار الجامعة|جميع الحقوق محفوظة|university of idlib|idlib university)\s*[:：-]?.{0,35}|(?:https?:\/\/)?(?:t\.me|telegram\.me|wa\.me)\/\S+)$/iu;
+  return String(raw||"").replace(/\[(?:علامة مائية|watermark|شعار الجامعة)\s*[:：][^\]\n]{1,80}\]/giu," ")
+    .split(/\r?\n/u).map(line=>{
+      const clean=line.replace(/[\u200b-\u200f\u0640\u064b-\u065f]/gu,"").replace(/^[#>*•\s«]+|[»*\s]+$/gu,"").trim();
+      if(brand.test(clean)||/^هذا العمل جهد طلابي تطوعي.{0,300}مسؤوليتها الأكاديمية.{0,35}$/u.test(clean))return "";
+      return line.replace(/^(?:(?:جامعة إدلب|جامعة ادلب|كلية الطب البشري|إعداد فريق التفريغ)\s*[،|–—-]\s*)+/u,"");
+    }).join("\n").replace(/\n{3,}/g,"\n\n").trim();
+}
+function medStepStudyPages(pages){
+  return pages.map(page=>({...page,text:medStepStudyText(page.text)})).filter(page=>page.text);
+}
+
 function medStepAIEvidencePassages(value) {
   const text = String(value || "").trim();
   if (!text) return [];
@@ -7765,7 +7791,8 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     const visualPages = new Set(source.imageOnlyPages || []);
     for (const page of source.pages) {
       if (page.imageOnly && !String(page.text || "").trim()) { visualPages.add(page.pageNumber); continue; }
-      const original = String(page.text || "").trim();
+      const original = medStepStudyText(page.text);
+      if(!original && String(page.text||"").trim())continue;
       const damaged = original.match(damagedGlyph)?.length || 0;
       const readable = original.replace(damagedGlyph, "");
       const letters = readable.match(/\p{L}/gu)?.length || 0;
@@ -7793,7 +7820,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   }
   const chunks = sources.flatMap(source => medStepAIBuildLectureSummaryChunks(source, source.pages, explain ? 1900 : 3400, explain ? 1 : 2)
     .map(chunk => ({ ...chunk, source })));
-  if (!chunks.length) throw new Error("لم أعثر على صفحات مفهرسة تحتوي نصاً صالحاً للتلخيص. أعد استخراج المحاضرة عبر OCR وراجع النص قبل المحاولة مجدداً.");
+  if (!chunks.length) throw new Error("لم أجد نصًا دراسيًا صالحًا بعد استبعاد الترويسات والشعارات. راجع الصفحة الأصلية أو جرّب صفحة أخرى.");
 
   const pageCount = sources.reduce((sum, source) => sum + (Number(source.pageCount) || 0), 0);
   const textPageCount = sources.reduce((sum, source) => sum + source.pages.length, 0);
@@ -7919,6 +7946,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       return { source: chunk.source, parts, serviceFailed: false };
     }
     const prompt = [
+      "استخلص المفاهيم ونظّمها حسب الموضوع واربط الأفكار المتصلة. استبعد العلامات المائية وشعارات الجامعات والمكاتب وفرق التفريغ وأسماء المحاضرين والترويسات وإخلاء المسؤولية والإعلانات، واحتفظ بالأسماء المرتبطة بمفهوم علمي. لا تنقل النص حرفيًا.",
       "نفّذ طلب الطالب باستخدام نص المحاضرة المرفق فقط. اكتب لكل صفحة أهم أفكارها وتعريفاتها والأسباب والنتائج والتفاصيل اللازمة للمذاكرة، مع المصطلحات العلمية والأرقام والشروط المهمة. حافظ على ترتيب المصدر؛ عند ظهور [موضع غير مقروء] اترك الجزء المفقود دون تخمين ولخّص المعنى المقروء فقط. إن وجدت كلمات عربية ملتصقة بسبب PDF فافصلها إذا كان معناها واضحًا دون تخمين أي حقيقة أو رمز.",
       "لكل صفحة متاحة ابدأ بسطر مستقل بالصيغة [[page:N]] حيث N رقمها في النص، ثم عنوان موضوعي بصيغة ### وفقرة أو نقاط قصيرة. لا تكرر المقدمة أو الخلاصة لكل صفحة. بعد آخر صفحة اختم بسطر مستقل " + endMarker + ".",
       !memorize ? "أعد بناء المعنى بأسلوبك، لا تنسخ جملاً ولا تكتفِ بالعناوين. اختصر التكرار فقط. راجع كل فقرة وجدول قبل الإنهاء واحفظ كل فكرة مستقلة والنفي والاستثناءات والقيم والوحدات. اكتب الفكرة المركزية بسطر «أساسي:» ثم نقاط قصيرة. استخدم «تعريف:» للمفهوم و«تفصيل:» للتوضيح و«للحفظ:» لقيمة مهمة و«استثناء:» للقيود. مثّل السببية الصريحة بسطر «مخطط: السبب ← الآلية ← النتيجة». لا تفرض تصنيفاً أو علاقة غير موجودة. عند وجود أعمدة موسومة [يمين] و[يسار]، اعتبرها مواضع مرئية لا قائمة واحدة؛ حافظ على عنوان كل عمود وعناصره والنفي في التصنيفات. تجاهل الإعلانات والشعارات. لا تخمّن محتوى صورة غير موصوفة." : "",
@@ -7949,7 +7977,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     if (pageAnswers.size < chunk.pages.length && aiAvailable) {
       let verifiedAnswer = "";
       try {
-        const preparedDrafts = !memorize && !explain && !requestedPages && !retry && chunk.source.preparedDrafts &&
+        const preparedDrafts = !globalThis.window?.MedStepStudentAccess && !memorize && !explain && !requestedPages && !retry && chunk.source.preparedDrafts &&
           typeof medStepAIOrganizationSignature === "function" ? chunk.units.map(unit =>
             chunk.source.preparedDrafts.get(medStepAIOrganizationSignature(unit.pageNumber, unit.sourceText))) : [];
         // Only the draft-generation step is skipped. The second model still
@@ -7981,7 +8009,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
             const auditPrompt = [
               "مراجعة علمية مستقلة: قارن المسودة بالنص الأصلي صفحة بصفحة. صحّح الأخطاء وأضف الأفكار العلمية الفريدة المحذوفة. احفظ النفي والتصنيفات وعناوين الأعمدة والأسماء والقيم والوحدات والأمثلة والشروط. لا تخمّن النص أو الصور غير المقروءة. لخّص المعلومات المقروءة فقط عند ظهور [موضع غير مقروء].",
               "أعد النص الدراسي المصحح بأسلوبك مع عناوين وبطاقات «أساسي:»، «تعريف:»، «تفصيل:»، «للحفظ:»، «تنبيه:». لكل صفحة ابدأ بسطر [[page:N]] واختتمها بسطر [[verified:N]] فقط إذا طابقت المصدر. عند نقص المصدر لا تضع وسم التحقق. بعد آخر صفحة اختم بسطر [[MEDSTEP_END]]. لا تكتب أي تقرير أو خاتمة خارج الوسوم.",
-              requireEvidence ? "كل [دليل N] جزء من المصدر يجب تغطيته. استخدم الأرقام الإنجليزية والفاصلة الإنجليزية في وسوم الأدلة؛ إذا كان الدليل إداريًا بحتًا فعرّفه بجملة موجزة بدل تحويله إلى معلومة دراسية. بعد كل فقرة أو مجموعة نقاط أو جدول متصل في الرد اكتب سطرًا مستقلًا [[evidence:1,2]] يشير إلى أرقام الأدلة التي تسند ذلك النص في الصفحة نفسها (أربعة أدلة بحد أقصى لكل كتلة، ويجوز تكرار الدليل). اربط جميع الأدلة بلا استثناء، ولا تربط رقمًا بمعلومة لا يثبتها النص. لا تضع أي نص دراسي بلا سطر أدلة؛ حافظ على عنوان واسم علمي مميز من الدليل عند إعادة الصياغة. أرقام الأدلة تبدأ من 1 في كل صفحة. استخدم الجداول Markdown للمقارنة المتقابلة فقط، ومخطط: خطوة ← خطوة للتسلسل الصريح فقط. اختم الصفحة بوسم verified فقط بعد تغطيتها. لا تنسخ الأدلة حرفيًا." : "",
+              requireEvidence ? "كل [دليل N] جزء من المصدر يجب تغطيته. استخدم الأرقام الإنجليزية والفاصلة الإنجليزية في وسوم الأدلة؛ إذا كان الدليل إداريًا بحتًا فتجاهله ولا تحوّله إلى معلومة دراسية. بعد كل فقرة أو مجموعة نقاط أو جدول متصل في الرد اكتب سطرًا مستقلًا [[evidence:1,2]] يشير إلى أرقام الأدلة التي تسند ذلك النص في الصفحة نفسها (أربعة أدلة بحد أقصى لكل كتلة، ويجوز تكرار الدليل). اربط جميع الأدلة بلا استثناء، ولا تربط رقمًا بمعلومة لا يثبتها النص. لا تضع أي نص دراسي بلا سطر أدلة؛ حافظ على عنوان واسم علمي مميز من الدليل عند إعادة الصياغة. أرقام الأدلة تبدأ من 1 في كل صفحة. استخدم الجداول Markdown للمقارنة المتقابلة فقط، ومخطط: خطوة ← خطوة للتسلسل الصريح فقط. اختم الصفحة بوسم verified فقط بعد تغطيتها. لا تنسخ الأدلة حرفيًا." : "",
               explain ? "حافظ على الشرح المفهومي المبسّط ولا تستبدله باختصار مخل؛ صحح محتواه وفق النص فقط." : "",
               "راجع الصفحات التالية فقط: " + chunk.pages.join("، "),
               "راعِ طلب الطالب في ترتيب العرض دون إضافة معلومات من خارج المصدر: " + medStepAITruncateUtf8Bytes(question, requireEvidence ? 400 : 1000)
@@ -8827,7 +8855,7 @@ async function medStepAISearchLecture(lectureId) {
                   } else if (!textPages.length) {
                     pageRangeError = "لم يُستخرج نص من أي صفحة ضمن النطاق " + rangeLabel + ". أعد فحص استخراج PDF لهذه الصفحات.";
                   } else {
-                    context = (wantsFullSummary ? rangePages : coverage.textPages).map(page =>
+                    context = (request.verbatim || wantsFullSummary ? rangePages : medStepStudyPages(coverage.textPages)).map(page =>
                       "— الصفحة " + page.pageNumber + " —\n" + String(page.text || "").trim()
                     ).join("\n\n");
                     sourcePages = textPages.map(page => Number(page.pageNumber));
@@ -8873,7 +8901,7 @@ async function medStepAISearchLecture(lectureId) {
                     (emptyPages.length ? "الصفحات التي لم يُستخرج منها نص: " + emptyPages.join("، ") + ". " : "") +
                     "المتاح نصياً " + textPages.length + " من " + expectedPageCount + " صفحة. أعد فهرسة الملف قبل المتابعة.";
                 } else {
-                  context = textPages.map(page =>
+                  context = (request.verbatim ? textPages : medStepStudyPages(textPages)).map(page =>
                     "— الصفحة " + page.pageNumber + " —\n" + String(page.text || "").trim()
                   ).join("\n\n");
                   sourcePages = textPages.map(page => Number(page.pageNumber));
@@ -8972,10 +9000,10 @@ async function medStepAISearchLecture(lectureId) {
           if (!wantsFullSummary && !request.pageRange && !wantsFullLectureTasks && !context && eligibleLectures.length) {
             const perLectureResults = await Promise.all(eligibleLectures.map(async item => {
               const { matches, knowledge, uncertainPages } = await medStepAISearchSharedKnowledge(item.id, question);
-              const annotatedMatches = matches.map(match => ({ ...match, extractionUncertain: uncertainPages.includes(Number(match.pageNumber)) }));
+              const annotatedMatches = matches.map(match => ({ ...match, text:medStepStudyText(match.text), extractionUncertain: uncertainPages.includes(Number(match.pageNumber)) })).filter(match=>match.text);
               const relevant = window.MedStepAIEngine.filterRelevantResults
                 ? window.MedStepAIEngine.filterRelevantResults(annotatedMatches, { limit: id ? 10 : 8 })
-                : (matches || []).filter(match => Number(match.queryCoverage) >= 0.2).slice(0, id ? 6 : 4);
+                : annotatedMatches.filter(match => Number(match.queryCoverage) >= 0.2).slice(0, id ? 6 : 4);
               return relevant.map(match => Object.assign({}, match, {
                 lectureId: String(item.id),
                 lectureName: item.name || "محاضرة بلا عنوان",
@@ -9015,7 +9043,7 @@ async function medStepAISearchLecture(lectureId) {
             for (const item of eligibleLectures) {
               const full = await medStepAIReadSharedKnowledge(item.id, { includeTerms: false });
               if (!isCurrentRequest()) return;
-              const pages = full.coverage.textPages;
+              const pages = medStepStudyPages(full.coverage.textPages);
               if (!pages.length) continue;
               const pageText = pages.map(page => "— الصفحة " + page.pageNumber + " —\n" + page.text).join("\n\n");
               const excerpt = pageText.slice(0, perLectureBudget);
@@ -9105,7 +9133,7 @@ async function medStepAISearchLecture(lectureId) {
         if (!isCurrentRequest()) return;
         let visualRegions=[];
         if(id&&medStepAICloudOcrEnabled()) {
-          try {visualRegions=medStepAIClassifiedRegions(await medStepAICloudOcrRequest(medStepAIRecoveryView(id),null,"visual"));}catch{}
+          try {visualRegions=medStepAIClassifiedRegions(await medStepAICloudOcrRequest(medStepAIRecoveryView(id),null,"visual")).filter(region=>!request.pageRange||medStepAIRequestedPageNumbers(request.pageRange).includes(region.page));}catch{}
         }
         if (!isCurrentRequest()) return;
         await medStepAIAddAssistantMessage({
@@ -11085,7 +11113,7 @@ async function prepareSmartQuizSource(lecture, refreshOcr) {
     prepared = await medStepAIAutoIndexLecture(lecture, { retry: true });
     indexed = await medStepAIReadSharedKnowledge(lecture.id);
   }
-  const pages = indexed.coverage.textPages;
+  const pages = typeof medStepStudyPages==="function" ? medStepStudyPages(indexed.coverage.textPages).map(page=>({...page,evidence:medStepAIEvidencePassages(page.text)})) : indexed.coverage.textPages;
   if (pages.reduce((length, page) => length + page.text.length, 0) < 100) {
     throw new Error("ما توفر نص كافٍ بعد محاولة OCR. جرّب إعادة قراءة الصفحات المصوّرة أو استخدم نسخة أوضح من الملف.");
   }

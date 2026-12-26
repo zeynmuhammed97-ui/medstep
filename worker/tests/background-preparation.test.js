@@ -140,46 +140,32 @@ test("client passes original signatures to the queue and restores its local sour
 });
 
 import {readDocument,documentStatus,queueDocument,forgetDocument} from "../../auth-preview/document-reading.mjs";
-test("uploaded PDF produces account drafts after the client closes, with bounded parallel generation",async t=>{
+test("uploaded PDF retains full text after browser closure without generating drafts",async t=>{
   const {storage,db}=setup(t);
   const upload=new Request("https://staging.example/api/student/files/fresh",{method:"PUT",body:"%PDF-1.7\n%%EOF"});
   const response=await studentFileOperation(upload,storage,body);
   assert.equal(response.status,201);
   const digest=db.prepare("SELECT digest FROM student_pdfs WHERE id='fresh'").get().digest;
   const env={AI:{toMarkdown:async({blob})=>{assert.equal(blob.type,"application/pdf");return {data:"محتوى دراسي للمراجعة من المحاضرة. ".repeat(130)};}}};
-  const tick=async()=>{db.exec("UPDATE student_document_jobs SET next_at=0");await readDocument(storage,env,generated);};
+  const tick=async()=>{db.exec("UPDATE student_document_jobs SET next_at=0");await readDocument(storage,env,()=>assert.fail("unexpected model call"));};
   await tick();
   assert.equal(documentStatus(storage.sql,"fresh",digest,false).total,2);
   await tick();
   const result=documentStatus(storage.sql,"fresh",digest,true);
-  assert.equal(result.state,"done");assert.equal(result.drafts.length,2);
+  assert.equal(result.state,"indexed");assert.equal(result.parts.length,2);assert.equal(result.drafts,undefined);
   queueDocument(storage.sql,"fresh",digest,true);
-  assert.equal(documentStatus(storage.sql,"fresh",digest,false).state,"done");
+  assert.equal(documentStatus(storage.sql,"fresh",digest,false).state,"indexed");
   assert.equal(documentStatus(storage.sql,"fresh","other",true).state,"absent");
   forgetDocument(storage.sql,"fresh");
   assert.equal(documentStatus(storage.sql,"fresh",digest,true).state,"absent");
 });
 
-test("14 parts continue offline after first rejection; retry only missing slots",async t=>{
+test("previously stalled 14-part jobs reuse extracted text without inference",async t=>{
   const {storage,db}=setup(t);
   queueDocument(storage.sql,"lecture","digest");
-  db.prepare("UPDATE student_document_jobs SET parts=?").run(JSON.stringify(Array(14).fill("نص")));
-  const calls=[];
-  const tick=async()=>{
-    db.exec("UPDATE student_document_jobs SET next_at=0");
-    await readDocument(storage,{},async p=>{
-      const id=p.units[0].id;calls.push(id);
-      if(id===1)throw Error("offline");
-      return generated(p);
-    });
-  };
-  for(let i=0;i<9;i++)await tick();
-  const result=documentStatus(storage.sql,"lecture","digest",true);
-  assert.equal(result.completed,13);assert.equal(result.state,"error");
-  assert.equal(result.drafts[0],null);assert.equal(calls.filter(n=>n===2).length,1);
-  queueDocument(storage.sql,"lecture","digest",true);
-  await readDocument(storage,{},generated);
-  assert.equal(documentStatus(storage.sql,"lecture","digest").completed,14);
+  db.prepare("UPDATE student_document_jobs SET parts=?,next_at=0").run(JSON.stringify(Array(14).fill("نص")));
+  await readDocument(storage,{});
+  assert.equal(documentStatus(storage.sql,"lecture","digest",true).parts.length,14);
 });
 
 sqlite("temporary throttling respects retry hint and resumes remaining units before midnight",async t=>{
