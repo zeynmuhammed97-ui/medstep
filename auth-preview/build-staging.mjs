@@ -132,6 +132,9 @@ async function buildSite(account, library, production) {
     };
     const entryPoints = { "account/account": "account.mjs", "account/home": "home-account.mjs", "study/view": "study-view.mjs" };
     const additional = [];
+    const nuwaCheck = !production && restrictStudentTools;
+    if (nuwaCheck) additional.push(copyFile(join(directory, "nuwa-check.mjs"), join(site, "nuwa-check.mjs")));
+    const homeWithCheck = nuwaCheck ? studyHtml.replace("</body>", '<script type="module" src="/nuwa-check.mjs"></script></body>') : studyHtml;
     if (libraryEnabled) {
       entryPoints["admin/admin"] = "publisher/admin.mjs";
       config.assets.binding = "ASSETS";
@@ -195,7 +198,7 @@ async function buildSite(account, library, production) {
         legalComments: "inline",
         define: { __MEDSTEP_CLOUD_TEST__: "null", __MEDSTEP_STAGING__: JSON.stringify({ ...account, libraryEnabled, production }) }
       }),
-      writeFile(join(site, "index.html"), restrictStudentTools ? studyHtml.replace("<html ", "<html data-student-tools data-account-study-home data-account-pdfs ") : studyHtml),
+      writeFile(join(site, "index.html"), restrictStudentTools ? homeWithCheck.replace("<html ", "<html data-student-tools data-account-study-home data-account-pdfs ") : homeWithCheck),
       writeFile(join(site, "account/index.html"), accountHtml),
       writeFile(join(site, "account/action/index.html"), accountHtml),
       writeFile(join(site, "study/index.html"), restrictStudentTools ? studentStudyHtml.replace("<html ", "<html data-student-tools data-account-pdfs ") : studentStudyHtml),
