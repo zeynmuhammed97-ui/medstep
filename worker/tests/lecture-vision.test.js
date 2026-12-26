@@ -311,3 +311,26 @@ test("table reader rejects shifted cells and invented tables in not-found respon
   assert.equal((await read({...base,tableStatus:"partial",tables:[]})).status,502);
   assert.equal((await runLectureVision(JSON.stringify({page:4,image,target:"table"}),{})).status,400);
 });
+
+test("combined OCR validates the text and visual result in one call, without allowing decorative crops",async()=>{
+  let calls=0;
+  const visual={page:2,classification:"educational",regions:[
+    {box:[100,100,800,700],kind:"diagram",caption:"رسم خلية",observation:"سهم",relevance:"علم الأحياء"},
+    {box:[100,800,250,950],kind:"image",caption:"شعار الجامعة",observation:"شعار",relevance:"زخرفة"}],limitations:[]};
+  const request=JSON.stringify({page:2,image,autoClassify:true,context:"علم الأحياء"});
+  const env={AI:{run:async(model,payload)=>{
+    calls++;assert.equal(model,VISION_MODEL);
+    assert.match(payload.messages[0].content[0].text,/visual/);
+    assert.match(payload.messages[0].content[0].text,/دون اختصاره/);
+    assert.equal(payload.messages[0].content.filter(x=>x.type==="image_url").length,1);
+    return {response:JSON.stringify({...good,visual})};
+  }}};
+  const data=await (await runLectureVision(request,env)).json();
+  assert.equal(calls,1);assert.equal(data.text,good.text);assert.equal(data.visual.regions.length,1);
+  assert.equal(data.visual.regions[0].caption,"رسم خلية");
+  const invalid=await (await runLectureVision(request,{AI:{run:async()=>({response:JSON.stringify({...good,visual:{...visual,page:9}})})}})).json();
+  assert.equal(invalid.text,good.text);assert.equal(invalid.visual,undefined);
+  assert.equal((await runLectureVision(JSON.stringify({page:2,image,autoClassify:true}),env)).status,400);
+  assert.equal((await runLectureVision(JSON.stringify({page:2,image,autoClassify:true,context:"x",region:{index:1,total:2}}),env)).status,400);
+  assert.equal(calls,1);
+});

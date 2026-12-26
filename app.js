@@ -6056,7 +6056,7 @@ async function medStepAICloudOcrSmart(view=medStepAIOcrView, explicit=true, scan
     // For existing lectures, the explicit smart scan also detects embedded
     // figures on text-bearing pages, without resending already classified pages.
     if(scan&&work.length<8) {
-      const candidates=await medStepAIScanVisualCandidates(view,record,visualJobs,work,8-work.length,explicit);
+      const candidates=await medStepAIScanVisualCandidates(view,record,visualJobs,work,8-work.length,explicit,textJobs);
       work.push(...candidates);
     }
     if(!work.length) {
@@ -6069,9 +6069,9 @@ async function medStepAICloudOcrSmart(view=medStepAIOcrView, explicit=true, scan
     return {sent:0,error:error?.message||"تعذّر بدء الاستعادة."};
   } finally {medStepAIOcrPlanning.delete(view.key);}
 }
-async function medStepAIScanVisualCandidates(view,record,visualJobs,work,limit,retry=true) {
+async function medStepAIScanVisualCandidates(view,record,visualJobs,work,limit,retry=true,textJobs=[]) {
   if(!limit||!window.MedStepAILectureView?.figureBounds)return [];
-  const seen=new Set([...visualJobs.filter(p=>!retry||p.state!=="error").map(p=>p.page),...work.filter(p=>p.kind==="visual").map(p=>p.page)]);
+  const seen=new Set([...visualJobs.filter(p=>!retry||p.state!=="error").map(p=>p.page),...work.map(p=>p.page),...textJobs.filter(p=>p.state==="queued").map(p=>p.page)]);
   const found=[];let loading;
   try {
     const lecture=lectures.find(item=>String(item.id)===view.id);

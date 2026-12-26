@@ -192,3 +192,42 @@ test("smart recovery automatically classifies an image-only result using the alr
   });
   assert.equal((await (await h.get(url+"?kind=visual")).json()).pages[0].result.classification,"uncertain");
 });
+
+test("combined recovery stores text and a validated visual draft with one request even when a visual job was queued earlier",async t=>{
+  const h=setup(t);
+  await h.post(2,{context:"علم الأحياء",autoClassify:true});
+  await h.post(2,{context:"علم الأحياء"},url+"?kind=visual");
+  let calls=0;
+  await h.tick(body=>{
+    calls++;const input=JSON.parse(body);assert.equal(input.autoClassify,true);assert.equal(input.context,"علم الأحياء");
+    return Response.json({success:true,page:2,status:"partial",text:"النص العلمي",warnings:["غير واضح"],
+      visual:{page:2,classification:"educational",regions:[{box:[100,120,800,700],kind:"diagram",caption:"رسم خلية",observation:"السهم يظهر بوضوح",relevance:"علم الأحياء"}],limitations:[]}});
+  });
+  const text=await(await h.get()).json(),visual=await(await h.get(url+"?kind=visual")).json();
+  assert.equal(calls,1);assert.equal(text.pages[0].result.text,"النص العلمي");assert.equal(text.pages[0].result.extractionUncertain,true);
+  assert.equal(visual.pages[0].state,"done");assert.equal(visual.pages[0].result.regions[0].caption,"رسم خلية");
+  assert.equal(nextLectureWork(h.storage),undefined);
+  assert.equal(h.db.prepare("SELECT length(image) AS n FROM student_ocr_visuals").get().n,0);
+});
+test("a combined image-only result with invalid visual crop falls back to existing server classification",async t=>{
+  const h=setup(t);await h.post(8,{context:"علم الأحياء",autoClassify:true});
+  await h.tick(()=>Response.json({success:true,page:8,status:"image_only",text:"",warnings:[],visual:{page:8,classification:"educational",regions:[],limitations:[]}}));
+  assert.equal((await(await h.get()).json()).pages[0].state,"done");
+  assert.equal((await(await h.get(url+"?kind=visual")).json()).pages[0].state,"queued");
+});
+test("failed combined recovery retries only the essential OCR text instead of repeatedly requesting both outputs",async t=>{
+  const h=setup(t);await h.post(8,{context:"علم الأحياء",autoClassify:true});
+  await h.tick(body=>{assert.equal(JSON.parse(body).autoClassify,true);return Response.json({success:false},{status:502});});
+  await h.tick(body=>{assert.equal(JSON.parse(body).autoClassify,undefined);return answer(body);});
+  assert.equal((await(await h.get()).json()).pages[0].state,"done");
+});
+test("visual candidate scan never resends pages queued or planned for combined OCR",async()=>{
+  const app=readFileSync(new URL("../../app.js",import.meta.url),"utf8");
+  const source=app.slice(app.indexOf("async function medStepAIScanVisualCandidates("),app.indexOf("// Cloud results are bound"));
+  const scanned=[];
+  const pdf={numPages:4,getPage:async n=>{scanned.push(n);return {getViewport:()=>({}),getOperatorList:async()=>({}),cleanup(){}};}};
+  const ctx={lectures:[{id:"lecture"}],getLectureSourceUrl:async()=>"mock",medStepAIOcrCurrent:()=>true,window:{pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf),destroy:async()=>{}}),OPS:{},Util:{}},MedStepAILectureView:{figureBounds:()=>[{}]}}};
+  new Script(source).runInNewContext(ctx);
+  const results=await ctx.medStepAIScanVisualCandidates({id:"lecture"},{pageCount:4},[{page:3,state:"done"}],[{page:1,kind:"text"}],8,false,[{page:2,state:"queued"}]);
+  assert.deepEqual(scanned,[4]);assert.equal(JSON.stringify(results),JSON.stringify([{page:4,kind:"visual"}]));
+});

@@ -3,7 +3,7 @@
 import { RequestError } from "./library-http.mjs";
 import { isLectureId } from "./study-plans.mjs";
 import { verifyStudent } from "./student-tools-worker.mjs";
-import { runLectureVision } from "./lecture-vision.mjs";
+import { runLectureVision, validatedClassification } from "./lecture-vision.mjs";
 import { hasLectureTable, scheduleLectureAlarm } from "./student-lecture-alarm.mjs";
 
 const prefix = "/api/student/ocr/";
@@ -105,10 +105,13 @@ export async function runStudentOcrAlarm(storage,env,{now=Date.now,read=runLectu
   }
   sql.exec("UPDATE " + table + " SET attempts=attempts+1,next_at=? WHERE id=? AND page=? AND job=?",now()+120000,row.id,row.page,row.job);
   await scheduleLectureAlarm(storage,now());
-  let result,quota=false,material;
+  let result,classified,quota=false,material;
   try {
     material=row.image.startsWith("{")?JSON.parse(row.image):{image:row.image};
-    const input=visual?{page:row.page,purpose:"classify",...material}:{page:row.page,image:material.image};
+    const alreadyClassified=!visual&&hasLectureTable(sql,OCR_TABLES[1])&&sql.exec("SELECT state FROM "+OCR_TABLES[1]+" WHERE id=? AND page=? AND digest=?",row.id,row.page,row.digest).toArray()[0]?.state==="done";
+    // Retry failed combined inference in the smaller text-only mode first.
+    const combined=!visual&&row.attempts===0&&!alreadyClassified&&typeof material.context==="string";
+    const input=visual?{page:row.page,purpose:"classify",...material}:{page:row.page,image:material.image,...(combined?{autoClassify:true,context:material.context}:{})};
     const response=await read(JSON.stringify(input),env);
     quota=response.status===429;
     const value=await response.json();
@@ -119,6 +122,7 @@ export async function runStudentOcrAlarm(storage,env,{now=Date.now,read=runLectu
     if(!visual&&response.ok&&value.success&&value.page===row.page&&["complete","partial","image_only"].includes(value.status)&&
        typeof value.text==="string"&&Array.isArray(value.warnings)) {
       result={page:row.page,status:value.status,text:value.text,warnings:value.warnings,extractionUncertain:true};
+      if(combined)try{classified={...validatedClassification(value.visual,row.page),extractionUncertain:true};}catch{}
     }
   } catch {}
   storage.transactionSync(()=>{
@@ -126,15 +130,23 @@ export async function runStudentOcrAlarm(storage,env,{now=Date.now,read=runLectu
     if(latest?.job!==row.job||latest.attempts!==row.attempts+1||digest(sql,row.id)!==row.digest)return;
     if(result) {
       sql.exec("UPDATE " + table + " SET state='done',image='',result=?,message='',next_at=0 WHERE id=? AND page=? AND job=?",JSON.stringify(result),row.id,row.page,row.job);
-      // Smart text recovery carries the lecture context. If the model finds a
-      // visual-only page, reuse its already-uploaded image and schedule visual
-      // classification without any browser or extra upload.
-      if(!visual&&result.status==="image_only"&&typeof material?.context==="string") {
+      // Store both results for the same original PDF version atomically. No
+      // second inference or upload is needed if classification validated.
+      // Preserve an independent existing result or an already running job.
+      if(!visual&&typeof material?.context==="string"&&(classified||result.status==="image_only")) {
         const target=OCR_TABLES[1];ensure(storage,target);
-        const existing=sql.exec("SELECT page FROM "+target+" WHERE id=? AND page=?",row.id,row.page).toArray()[0];
+        const existing=sql.exec("SELECT page,state,attempts,digest FROM "+target+" WHERE id=? AND page=?",row.id,row.page).toArray()[0];
         const count=sql.exec("SELECT COUNT(*) AS count FROM "+target).toArray()[0].count;
-        if(!existing&&count<MAX_STORED)
+        if(classified) {
+          if(!existing&&count<MAX_STORED)
+            sql.exec("INSERT INTO "+target+" VALUES (?,?,?,?, 'done', '', ?, 0, 0, '')",row.id,row.page,row.digest,crypto.randomUUID(),JSON.stringify(classified));
+          else if(existing?.digest===row.digest&&existing.state==="queued"&&existing.attempts===0)
+            sql.exec("UPDATE "+target+" SET state='done',image='',result=?,message='',next_at=0 WHERE id=? AND page=? AND digest=? AND state='queued' AND attempts=0",JSON.stringify(classified),row.id,row.page,row.digest);
+        }else if(!existing&&count<MAX_STORED) {
+          // Compatible with previous model responses: preserve image-only
+          // recovery if the optional result was absent or invalid.
           sql.exec("INSERT INTO "+target+" VALUES (?,?,?,?, 'queued', ?, '', 0, ?, '')",row.id,row.page,row.digest,crypto.randomUUID(),JSON.stringify(material),now()+1000);
+        }
       }
     } else {
       const stopped=latest.attempts>=MAX_ATTEMPTS;
