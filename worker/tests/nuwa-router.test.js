@@ -144,3 +144,30 @@ test("Qwen quota automatically switches general questions to Groq 120B, then avo
   }
   assert.deepEqual(models,["qwen/qwen3.8-27b","openai/gpt-oss-120b","openai/gpt-oss-120b"]);
 });
+
+test("authenticated assistant preserves compact format and temporary quota errors without exposing provider data",async()=>{
+  const now=Math.floor(Date.now()/1000),uid="mock-student",project="mock-project";
+  const token="a."+Buffer.from(JSON.stringify({aud:project,iss:"https://securetoken.google.com/"+project,sub:uid,exp:now+60,auth_time:now-1})).toString("base64url")+".b";
+  const config={MEDSTEP_FIREBASE_PROJECT_ID:project,MEDSTEP_FIREBASE_WEB_KEY:"mock"};
+  const body=async()=>new TextEncoder().encode(JSON.stringify({question:"تلخيص دراسي موجز للمقاطع المحددة: [[MEDSTEP_END]]",context:"— الصفحة 1 —\nمعلومات عن التنفس."}));
+  for(const [status,code,retryMs] of [[502,"summary_format"],[503,"summary_unavailable"],[429,"rate_limit",45000],[502,"untrusted_code"]]){
+    const remote=async url=>String(url).includes("identitytoolkit.googleapis.com")?Response.json({users:[{localId:uid,emailVerified:true}]}):
+      Response.json({success:false,code,error:"raw private provider error",retryMs,alternateAvailable:true},{status});
+    const response=await routeStudentTool(new Request("https://medstep-staging.zeynmuhammed97.workers.dev/api/student/assistant",{method:"POST",headers:{Authorization:"Bearer "+token}}),config,body,remote);
+    const result=await response.json();
+    assert.equal(response.status,status);
+    assert.equal(result.code,code==="untrusted_code"?"generator_unavailable":code);
+    assert.doesNotMatch(result.error,/raw private/);
+    if(code==="rate_limit"){assert.equal(result.retryMs,45000);assert.equal(response.headers.get("Retry-After"),"45");}
+  }
+});
+
+test("real study generator and authenticated assistant proxy distinguish malformed compact output end to end",async()=>{
+  const now=Math.floor(Date.now()/1000),uid="mock-student",project="mock-project";
+  const token="a."+Buffer.from(JSON.stringify({aud:project,iss:"https://securetoken.google.com/"+project,sub:uid,exp:now+60,auth_time:now-1})).toString("base64url")+".b";
+  const config={MEDSTEP_FIREBASE_PROJECT_ID:project,MEDSTEP_FIREBASE_WEB_KEY:"mock",AI:{run:async()=>({response:"رد بلا وسم"})}};
+  const body=async()=>new TextEncoder().encode(JSON.stringify({question:"تلخيص دراسي موجز للمقاطع المحددة: [[MEDSTEP_END]]",context:"— الصفحة 1 —\nمعلومات عن التنفس."}));
+  const response=await routeStudentTool(new Request("https://medstep-staging.zeynmuhammed97.workers.dev/api/student/assistant",{method:"POST",headers:{Authorization:"Bearer "+token}}),config,body,async()=>Response.json({users:[{localId:uid,emailVerified:true}]}));
+  assert.equal(response.status,502);
+  assert.equal((await response.json()).code,"summary_format");
+});

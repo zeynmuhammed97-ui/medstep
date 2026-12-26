@@ -97,6 +97,26 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
         return Response.json({ success: false, code: "daily_quota", alternateAvailable:data?.alternateAvailable===true, error: "نفدت حصة التوليد المجانية لليوم." },
           { status: 429, headers: { ...responseHeaders, ...diagnosticHeaders, "Retry-After": reset.toUTCString() } });
       }
+      // Preserve only allowlisted, task-specific error codes. The browser
+      // must distinguish a malformed batch from a service-wide outage and
+      // respect real rate-limit backoff. Never forward raw provider errors.
+      if(tool.endpoint==="assistant"){
+        if(result.status===429&&data?.code==="rate_limit"){
+          const rawRetry=Number(data.retryMs);
+          const retryMs=Number.isFinite(rawRetry)&&rawRetry>0?Math.max(1000,Math.min(86400000,rawRetry)):60000;
+          return Response.json({success:false,code:"rate_limit",alternateAvailable:data.alternateAvailable===true,retryMs,
+            error:"الحصة المتاحة مشغولة مؤقتًا؛ حُفظت الأجزاء المكتملة."},
+            {status:429,headers:{...responseHeaders,...diagnosticHeaders,"Retry-After":String(Math.ceil(retryMs/1000))}});
+        }
+        if(result.status===502&&data?.code==="summary_format"){
+          return Response.json({success:false,code:"summary_format",error:"تعذّر تنسيق هذا المقطع؛ ستُستكمل المقاطع الأخرى."},
+            {status:502,headers:{...responseHeaders,...diagnosticHeaders}});
+        }
+        if(result.status===503&&data?.code==="summary_unavailable"){
+          return Response.json({success:false,code:"summary_unavailable",error:"تعذّر الاتصال بخدمة هذا المقطع مؤقتًا."},
+            {status:503,headers:{...responseHeaders,...diagnosticHeaders}});
+        }
+      }
       const unavailable = result.status >= 500;
       return Response.json({ success: false, code: unavailable ? "generator_unavailable" : "generator_request_failed",
         error: unavailable ? "توليد المحتوى متعذّر مؤقتًا." : error || "لم تقبل خدمة التوليد هذا الطلب." },
