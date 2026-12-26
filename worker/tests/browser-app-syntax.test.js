@@ -1115,7 +1115,7 @@ test("long ordinary summaries skip automatic OCR on partial or outdated readable
   assert.equal(compact({...request,pageRange:{from:1,to:12}},"لخص",34),false);
   assert.equal(compact({...request,reindex:true},"لخص",34),false);
   assert.match(appSource,/if \(fullSummaryIntent && Number\(record\?\.chunkCount \|\| 0\) > 0 && medStepAIUsesCompactSummary\(request, question, record.pageCount\)\) continue;/);
-  assert.match(appSource,/if \(!full \|\| !pages.length\) \{/);
+  assert.match(appSource,/if \(!full \|\| \(!pages.length && !\(full.pageCount && full.sourceDigest && medStepAICloudOcrEnabled\(\)\)\)\) \{/);
 });
 
 test("compact summary continues after two format failures, then repairs missing pages only",async()=>{
@@ -1271,4 +1271,76 @@ test("Nuwa general responses support a clean Markdown hierarchy, separators and 
   assert.doesNotMatch(html,/[٠-٩۰-۹]/u);
   assert.match(appSource,/thematic: Boolean\(message\.pageCount && !message\.organized\)/);
   assert.match(appSource,/Boolean\(readingView && !message\.verbatim\)/);
+});
+
+test("PDF document consensus excludes repeated damaged running headers but preserves body corruption and unique marginal text",async()=>{
+  const source=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  const body="المعلومة العلمية الأساسية عن وظائف الرئة وقياسات التنفس 12.5%.";
+  const item=(str,x,y,fontName="body")=>({str,fontName,transform:[12,0,0,12,x,y],width:80,height:12,dir:"rtl"});
+  const pdf={numPages:6,getPage:async n=>({
+    getTextContent:async()=>({items:[item("اسم الد�تور",70,780,"header"),item(String(n),90,20,"footer"),
+      item(n===4?"نص م�وه عن القياسات 12.5%":body,100,650),...(n===3?[item("استثناء تجريبي مهم",200,780)]:[])]}),
+    getViewport:()=>({width:600,height:800}),cleanup(){}}),destroy:async()=>{}};
+  const window={pdfjsLib:{getDocument:()=>({promise:Promise.resolve(pdf)})}};
+  new Script(source).runInNewContext({window,Uint8Array});
+  const r=await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{deferOcr:true});
+  assert.deepEqual([...r.failedOcrPages],[4]);
+  assert.ok(r.pages.every(p=>!p.text.includes("الد�تور")&&!p.text.includes("اسم الد")));
+  assert.ok(r.pages[2].text.includes("استثناء تجريبي مهم"));
+  assert.ok(r.pages[3].text.includes("[موضع غير مقروء]"));
+  assert.ok(r.pages[3].text.includes("12.5%"));
+});
+
+test("a completely scanned PDF has a complete empty manifest for durable OCR, and a broken page cannot stop later pages",async()=>{
+  const source=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  const window={pdfjsLib:{getDocument:()=>({promise:Promise.resolve({
+    numPages:3,getPage:async n=>{if(n===2)throw Error("bad page");return {getTextContent:async()=>({items:[]}),getViewport:()=>({width:600,height:800})};},destroy:async()=>{}})})}};
+  new Script(source).runInNewContext({window,Uint8Array});
+  const result=await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{deferOcr:true});
+  assert.equal(result.pageCount,3);
+  assert.deepEqual([...result.pages.map(p=>p.pageNumber)],[1,2,3]);
+  assert.deepEqual([...result.failedOcrPages],[1,2,3]);
+  assert.equal(result.characterCount,0);
+  assert.match(source,/allowEmptyIndex:Boolean\(options\?\.deferOcr\)/);
+});
+
+test("full-page raster plus sparse native text requires OCR; a diagram with sound digital study text does not",async()=>{
+  const source=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  const ops={save:1,restore:2,transform:3,paintImageXObject:4};
+  const vp={width:600,height:800,convertToViewportPoint:(x,y)=>[x,800-y]};
+  const body="المحتوى الرقمي العلمي يتناول التهوية السنخية وآلية تبادل الأكسجين وثاني أكسيد الكربون. ".repeat(8);
+  const page=n=>({getTextContent:async()=>({items:[{str:n===1?"عنوان الدراسة":body}]}),getViewport:()=>vp,
+    getOperatorList:async()=>({fnArray:[1,3,4,2],argsArray:[[],n===1?[600,0,0,800,0,0]:[400,0,0,330,90,280],[],[]]})});
+  const window={pdfjsLib:{OPS:ops,Util:{transform:(_a,b)=>b},getDocument:()=>({promise:Promise.resolve({numPages:2,getPage:async n=>page(n),destroy:async()=>{}})})}};
+  new Script(source).runInNewContext({window,Uint8Array});
+  const result=await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{deferOcr:true});
+  assert.deepEqual([...result.failedOcrPages],[1]);
+  assert.equal(result.pages[1].extractionUncertain,false);
+});
+
+test("completed background drafts are digest-bound and atomically preserve native and manually reviewed content",async()=>{
+  let source=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  source=source.replace("async function getLectureStatus(lectureId) {","async function getLectureStatus(lectureId) { return readRecord();")
+    .replace("async function indexExtractedPages(lectureId, pages, metadata, sourceSize) {","async function indexExtractedPages(lectureId, pages, metadata, sourceSize) { return saveRecord(pages,metadata,sourceSize);");
+  const digest="a".repeat(64), good="النص الرقمي الأصلي يحفظ قيمة الضغط 12.5% دون تغيير.";
+  const damaged="يقاس ضغط الدم الشري[موضع غير مقروء] خلال الدورة القلبية بقيمة 12.5%.";
+  const correction="يقاس ضغط الدم الشرياني خلال الدورة القلبية بقيمة 12.5%.";
+  let record={sourceDigest:digest,pageCount:4,pageTexts:[good,"",damaged,""],pageMethods:["text","text","text","text"],
+    uncertainPages:[2,3,4],failedOcrPages:[2,3,4],indexedAt:"r1",sourceSize:123};
+  let saved;
+  const window={};
+  new Script(source).runInNewContext({window,readRecord:()=>record,saveRecord:(pages,meta,size)=>{saved={pages,meta,size};return saved;}});
+  const row=(page,text,pdfDigest=digest)=>({page,pdfDigest,state:"done",result:{status:"complete",text,warnings:[]}});
+  await window.MedStepAIEngine.mergeRecoveredDrafts("L",[row(1,correction),row(2,correction),row(3,correction),row(4,correction,"wrong")]);
+  assert.equal(saved.pages[0].text,good);
+  assert.equal(saved.pages[1].text,correction);
+  assert.equal(saved.pages[1].extractionUncertain,true);
+  assert.equal(saved.pages[2].text,correction);
+  assert.equal(saved.pages[3].text,"");
+  assert.equal(saved.meta.expectedIndexedAt,"r1");
+  assert.deepEqual([...saved.meta.nativePageTexts],record.pageTexts);
+  assert.equal(window.MedStepAIEngine.chooseRecoveredText(damaged,row(3,correction.replace("12.5%","99%"))),damaged);
+  record={...record,manuallyReviewed:true};saved=null;
+  assert.equal(await window.MedStepAIEngine.mergeRecoveredDrafts("L",[row(2,correction)]),null);
+  assert.equal(saved,null);
 });

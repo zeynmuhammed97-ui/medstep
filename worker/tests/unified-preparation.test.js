@@ -44,23 +44,23 @@ test("one toolbar preparation button replaces the three legacy controls; manual 
 test("an indexed lecture never re-extracts; one click reuses the index, submits recovery and organizes once",async()=>{
   const h=setup({steps:[{sent:2},{sent:3},{sent:0}]});
   await h.ctx.medStepAIUnifiedRun(h.lecture,{explicit:true});
-  assert.deepEqual(h.calls,[["recovery",true,true],"organize",["recovery",false,true],["recovery",false,true]]);
+  assert.deepEqual(h.calls,[["recovery",true,false],"organize",["recovery",false,false],["recovery",false,false]]);
   const saved=h.ctx.medStepAIUnifiedSaved("student","lecture");assert.equal(saved.state,"done");assert.equal(saved.revision,"revision");
 });
 test("new lecture is indexed before invoking the recovery and organization stages",async()=>{
   const h=setup({indexed:false});
   await h.ctx.medStepAIUnifiedRun(h.lecture,{explicit:true});
-  assert.deepEqual(h.calls,["index",["recovery",true,true],"organize"]);
+  assert.deepEqual(h.calls,["index",["recovery",true,false],"organize"]);
 });
 test("already-running extraction is joined, and rapid duplicate clicks do not queue another job",async()=>{
   const h=setup({indexed:false,indexing:true});
   await Promise.all([h.ctx.medStepAIUnifiedRun(h.lecture,{explicit:true}),h.ctx.medStepAIUnifiedRun(h.lecture,{explicit:true})]);
-  assert.deepEqual(h.calls,["existing-index",["recovery",true,true],"organize"]);
+  assert.deepEqual(h.calls,["existing-index",["recovery",true,false],"organize"]);
 });
 test("a recovery failure preserves the index and leaves organization usable",async()=>{
   const h=setup({steps:[{sent:0,error:"quota or failed upload"}]});
   await h.ctx.medStepAIUnifiedRun(h.lecture,{explicit:true});
-  assert.deepEqual(h.calls,[["recovery",true,true],"organize"]);
+  assert.deepEqual(h.calls,[["recovery",true,false],"organize"]);
   assert.equal(h.ctx.medStepAIUnifiedSaved("student","lecture").state,"error");
   const unavailable=setup({failRequest:true});
   await unavailable.ctx.medStepAIUnifiedRun(unavailable.lecture,{explicit:true});
@@ -82,14 +82,14 @@ test("account change during index prevents recovery and organization",async()=>{
 test("a full account queue is transient; preparation retries without another click",async()=>{
   const h=setup({steps:[{sent:0,error:"queue full",queueFull:true},{sent:3},{sent:0}]});
   await h.ctx.medStepAIUnifiedRun(h.lecture,{explicit:true});
-  assert.deepEqual(h.calls,[["recovery",true,true],"organize",["recovery",false,true],["recovery",false,true]]);
+  assert.deepEqual(h.calls,[["recovery",true,false],"organize",["recovery",false,false],["recovery",false,false]]);
   assert.equal(h.ctx.medStepAIUnifiedSaved("student","lecture").state,"done");
 });
 
 test("reopen admits remaining pages even while an earlier batch is queued",async()=>{
   const h=setup({existingPending:true,steps:[{sent:2},{sent:0}]});
   await h.ctx.medStepAIUnifiedRun(h.lecture);
-  assert.deepEqual(h.calls[0],["recovery",false,true]);
+  assert.deepEqual(h.calls[0],["recovery",false,false]);
   assert.equal(h.ctx.medStepAIUnifiedSaved("student","lecture").state,"done");
 });
 test("old incomplete native index is upgraded once before cloud recovery",async()=>{

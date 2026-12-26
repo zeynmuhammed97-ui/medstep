@@ -334,3 +334,15 @@ test("combined OCR validates the text and visual result in one call, without all
   assert.equal((await runLectureVision(JSON.stringify({page:2,image,autoClassify:true,context:"x",region:{index:1,total:2}}),env)).status,400);
   assert.equal(calls,1);
 });
+
+test("staging uses bounded local OCR for repairable digital glyph damage before the cloud queue",async()=>{
+  const native="يقاس ضغط الدم الشري\ufffd خلال الدورة القلبية وفق قيمة 12.5%.";
+  const correction="يقاس ضغط الدم الشرياني خلال الدورة القلبية وفق قيمة 12.5%.";
+  const engine=makeEngine([native, ""],correction);
+  const result=await engine.extract({deferOcr:true,localRecoveryBudgetMs:25000});
+  assert.ok(engine.ocrCalls()>0);
+  assert.equal(result.pages[0].text,correction);
+  assert.equal(result.pages[0].extractionUncertain,false);
+  assert.equal(result.pages[1].extractionUncertain,true);
+  assert.deepEqual([...result.failedOcrPages],[2]);
+});

@@ -8,7 +8,7 @@ import { hasLectureTable, scheduleLectureAlarm } from "./student-lecture-alarm.m
 
 const prefix = "/api/student/ocr/";
 const OCR_TABLES = ["student_ocr_pages", "student_ocr_visuals"];
-const MAX_IMAGE = 1200000, MAX_ACTIVE = 64, MAX_STORED = 80, MAX_ATTEMPTS = 3;
+const MAX_IMAGE = 1200000, MAX_ACTIVE = 64, MAX_STORED = 1200, MAX_ATTEMPTS = 3;
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const reply = (data,status=200) => Response.json(data,{status,headers});
 const failure = error => reply({success:false,...(error.code?{code:error.code}:{}),error:error instanceof RequestError ? error.message :
@@ -66,21 +66,37 @@ export async function studentOcrOperation(request,storage,readBody,now=Date.now)
     let data;
     try { data=JSON.parse(new TextDecoder().decode(await readBody(request,"application/json",MAX_IMAGE+12000))); }
     catch(error) {if(error instanceof RequestError) throw error;throw new RequestError(400,"بيانات الصفحة غير صالحة.");}
-    const {page,image,pdfDigest,retry,context,autoClassify}=data||{};
+    if(Array.isArray(data?.discardQueuedPages)){
+      const pages=[...new Set(data.discardQueuedPages)];
+      if(visual||data.pdfDigest!==version||pages.length>5000||pages.some(page=>!Number.isInteger(page)||page<1||page>5000))
+        throw new RequestError(422,"بيانات مطابقة الفهرس غير صالحة.");
+      storage.transactionSync(()=>{
+        if(digest(sql,id)!==version)throw new RequestError(404,"تغير الملف أو حُذف.");
+        for(const page of pages)sql.exec("DELETE FROM "+table+" WHERE id=? AND page=? AND digest=? AND state='queued' AND attempts=0 AND result=''",id,page,version);
+      });
+      await scheduleLectureAlarm(storage,now());
+      return reply(snapshot(sql,id,version,table));
+    }
+    const {page,image,pdfDigest,retry,retryPartial,context,autoClassify}=data||{};
     if ((visual||autoClassify===true) && retry!==true && (typeof context!=="string" || context.length>1200)) throw new RequestError(422,"سياق الصورة غير صالح.");
-    if (!Number.isInteger(page)||page<1||page>5000||pdfDigest!==version||
+    if ((retry===true&&retryPartial===true)||!Number.isInteger(page)||page<1||page>5000||pdfDigest!==version||
        (retry!==true&&(typeof image!=="string"||image.length>MAX_IMAGE||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(image))))
       throw new RequestError(422,"صورة الصفحة أو نسخة الملف غير صالحة.");
     storage.transactionSync(()=>{
       if (digest(sql,id)!==version) throw new RequestError(404,"تغير الملف أو حُذف.");
-      const existing=sql.exec("SELECT state,digest FROM " + table + " WHERE id = ? AND page = ?",id,page).toArray()[0];
-      if(existing?.digest===version && (existing.state!=="error"||retry!==true)) return;
+      const existing=sql.exec("SELECT state,digest,result FROM " + table + " WHERE id = ? AND page = ?",id,page).toArray()[0];
+      const partialRetry=retryPartial===true&&!visual&&existing?.digest===version&&existing.state==="done"&&
+        existing.result&&JSON.parse(existing.result).status==="partial";
+      if(existing?.digest===version && !partialRetry && (existing.state!=="error"||retry!==true)) return;
       if(retry===true&&existing?.state!=="error") throw new RequestError(409,"لا توجد صفحة متوقفة لإعادة قراءتها.");
       const active=tables.reduce((n,name)=>n+sql.exec("SELECT COUNT(*) AS count FROM "+name+" WHERE state = 'queued'").toArray()[0].count,0);
       if(active>=MAX_ACTIVE) {const error=new RequestError(409,"طابور القراءة الخلفية ممتلئ مؤقتًا؛ ستُرسل بقية الصفحات عند توفر مساحة.");error.code="queue_full";throw error;}
       const quotaDue=Math.max(0,...tables.map(name=>Number(sql.exec("SELECT MAX(next_at) AS due FROM "+name+" WHERE state='queued' AND message=?", "بانتظار تجدد الحصة المجانية.").toArray()[0]?.due)||0));
       const startAt=Math.max(now(),Number(quotaDue)||0);
-      if(retry===true) {
+      if(partialRetry) {
+        sql.exec("UPDATE " + table + " SET state='queued',image=?,attempts=0,next_at=?,message='',job=? WHERE id=? AND page=?",
+          autoClassify===true?JSON.stringify({image,context}):image,startAt,crypto.randomUUID(),id,page);
+      } else if(retry===true) {
         sql.exec("UPDATE " + table + " SET state='queued',attempts=0,next_at=?,message='',job=? WHERE id=? AND page=?",startAt,crypto.randomUUID(),id,page);
       } else {
         const count=sql.exec("SELECT COUNT(*) AS count FROM "+table).toArray()[0].count;
@@ -149,11 +165,14 @@ export async function runStudentOcrAlarm(storage,env,{now=Date.now,read=runLectu
         }
       }
     } else {
-      const stopped=latest.attempts>=MAX_ATTEMPTS;
+      const stopped=!quota&&latest.attempts>=MAX_ATTEMPTS;
       const date=new Date(now());date.setUTCHours(24,1,0,0);
       const next=quota?date.getTime():now()+30000*latest.attempts;
       const message=stopped?"تعذّرت القراءة؛ يمكنك إعادة المحاولة.":quota?"بانتظار تجدد الحصة المجانية.":"تعذرت قراءة الصفحة؛ ستتم إعادة المحاولة.";
       sql.exec("UPDATE " + table + " SET state=?,next_at=?,message=? WHERE id=? AND page=? AND job=?",stopped?"error":"queued",next,message,row.id,row.page,row.job);
+      // A quota denial is a wait, not a failed recognition attempt. Preserve
+      // the retry allowance while respecting the provider reset window.
+      if(quota)sql.exec("UPDATE " + table + " SET attempts=? WHERE id=? AND page=? AND job=?",row.attempts,row.id,row.page,row.job);
       // A known exhausted daily quota applies to all pending OCR pages.
       if(quota) for(const name of OCR_TABLES) if(hasLectureTable(sql,name)) sql.exec("UPDATE "+name+" SET next_at=?,message=? WHERE state='queued' AND next_at<?",next,"بانتظار تجدد الحصة المجانية.",next);
     }

@@ -234,3 +234,34 @@ test("visual candidate scan never resends pages queued or planned for combined O
   const results=await ctx.medStepAIScanVisualCandidates({id:"lecture"},{pageCount:4},[{page:3,state:"done"}],[{page:1,kind:"text"}],8,false,[{page:2,state:"queued"}]);
   assert.deepEqual(scanned,[4]);assert.equal(JSON.stringify(results),JSON.stringify([{page:4,kind:"visual"}]));
 });
+
+test("partial background OCR can be retried with a fresh image; the prior complete page is never reread",async t=>{
+  const h=setup(t);
+  await h.post(1);await h.post(2);
+  await h.tick(b=>answer(b,"partial"));await h.tick(b=>answer(b));
+  assert.equal((await h.post(1,{retryPartial:true})).status,202);
+  assert.equal((await h.post(2,{retryPartial:true})).status,202);
+  const rows=(await (await h.get()).json()).pages;
+  assert.equal(rows[0].state,"queued");assert.equal(rows[1].state,"done");
+  await h.tick(b=>answer(b));
+  assert.equal((await (await h.get()).json()).pages[0].result.status,"complete");
+});
+
+test("reconciling an updated native index removes only untouched queued text work for the exact PDF",async t=>{
+  const h=setup(t);
+  await h.post(1);await h.post(2);await h.post(3);
+  await h.tick(b=>answer(b));
+  assert.equal((await h.post(1,{discardQueuedPages:[1,2],pdfDigest:"different"})).status,422);
+  assert.equal((await h.post(1,{discardQueuedPages:[1,2]})).status,200);
+  const rows=(await (await h.get()).json()).pages;
+  assert.deepEqual(rows.map(r=>[r.page,r.state]),[[1,"done"],[3,"queued"]]);
+});
+
+test("a quota wait does not consume the finite recognition retry count",async t=>{
+  const h=setup(t);await h.post(1);
+  for(let i=0;i<4;i++)await h.tick(()=>Response.json({success:false,code:"daily_quota"},{status:429}));
+  assert.equal(h.db.prepare("SELECT attempts FROM student_ocr_pages").get().attempts,0);
+  assert.equal((await (await h.get()).json()).pages[0].state,"queued");
+  await h.tick(b=>answer(b));
+  assert.equal((await (await h.get()).json()).pages[0].state,"done");
+});
