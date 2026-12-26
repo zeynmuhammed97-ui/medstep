@@ -469,13 +469,13 @@ test("manual review preserves uncertainty and avoids automatic overwriting durin
   const engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
   assert.match(appSource,/extractionUncertain: Boolean\(originalPages\[index\]\?\.extractionUncertain\)/);
   assert.match(appSource,/indexReviewedPages\(id, reviewedPages,/);
-  assert.match(appSource,/!\(record\?\.manuallyReviewed \|\| record\?\.sourceSize === 0\) &&\s*\(stale \|\| needsVision \|\| \(incomplete && !record\?\.visionAttempted\) \|\| upgradedRecovery\)/);
+  assert.match(appSource,/!\(record\?\.manuallyReviewed \|\| \(record\?\.sourceSize === 0 && record\?\.manuallyReviewed !== false\)\) &&\s*\(stale \|\| needsVision \|\| \(incomplete && !record\?\.visionAttempted\) \|\| upgradedRecovery\)/);
   assert.match(engine,/manuallyReviewed: Boolean\(metadata\?\.manuallyReviewed\)/);
   assert.match(engine,/indexExtractedPages\(lectureId, pages, \{ \.\.\.metadata, manuallyReviewed: true \}, 0\)/);
 });
 
 test("summary preflight does not restart OCR merely because a reviewed or partially readable PDF has a damaged glyph", () => {
-  assert.match(appSource,/const reviewedIndex = currentIndex.manuallyReviewed \|\| currentIndex.sourceSize === 0/);
+  assert.match(appSource,/const reviewedIndex = currentIndex.manuallyReviewed \|\| \(currentIndex.sourceSize === 0 && currentIndex.manuallyReviewed !== false\)/);
   assert.match(appSource,/needsIndex = !hasAnyText \|\| \(!reviewedIndex && \(pageCountMismatch \|\|/);
   assert.match(appSource,/!fullSummaryIntent && storedPages.some/);
 });
@@ -982,4 +982,31 @@ test("page explanation uses an explanatory prompt and lists only successfully pr
   assert.match(answer.answer,/تعذّر شرح هذه الصفحات بالكامل/);
   assert.doesNotMatch(answer.answer,/\[\[page:(?:1|3|5|6)\]\]/);
   assert.match(appSource,/sourcePages: summary\.hasContent \? summary\.processedPages : \[\]/);
+});
+
+test("explanation accepts Arabic evidence notation without accepting nonexistent evidence IDs", async()=>{
+  const sources=[{name:"مصدر",pageCount:1,pages:[{pageNumber:1,text:"الخلايا تتطلب الأكسجين لعملها الطبيعي. الضغط يبلغ 40 mmHg في الظروف المحددة."}],emptyPages:[]}];
+  const draft="[[page:١]]\n### الوظيفة والضغط\nأساسي: تعتمد الخلايا على الأكسجين، ويبلغ الضغط 40 mmHg وفق الشروط.\n[[MEDSTEP_END]]";
+  const make=ids=>summaryHarness(()=>draft,{requireEvidence:true,audit:()=>draft.replace("[[MEDSTEP_END]]","[[evidence: "+ids+" ]]\n[[verified: ١ ]]\n[[MEDSTEP_END]]")});
+  const valid=await make("١").explain("اشرح ١",sources);
+  assert.equal(valid.verifiedPageCount,1);
+  const invalid=await make("٩").explain("اشرح ١",sources);
+  assert.equal(invalid.verifiedPageCount,0);
+  assert.match(invalid.answer,/مسودة أولية/);
+});
+
+test("legacy OCR gives a labelled partial explanation, never a false missing-file diagnosis or verified cache", async()=>{
+  const sources=[{name:"مصدر",staleExtraction:true,pageCount:1,pages:[{pageNumber:4,text:"تؤثر الجراثيم على الخلايا الحية وتحتاج بعض الأنواع إلى شروط محددة للنمو.",extractionUncertain:true}],emptyPages:[]}];
+  const response="[[page:4]]\n### شروط النمو\nتفصيل: تختلف الظروف الضرورية لنمو الجراثيم بحسب النوع وتأثيره في الخلايا.\n[[MEDSTEP_END]]";
+  const run=summaryHarness(()=>response,{requireEvidence:true,audit:()=>response});
+  const result=await run.explain("اشرح ٤",sources);
+  assert.equal(result.hasContent,true);
+  assert.equal(result.verifiedPageCount,0);
+  assert.deepEqual(Array.from(result.processedPages),[4]);
+  assert.match(result.answer,/الفهرس من إصدار سابق/);
+  assert.match(result.answer,/مسودة أولية/);
+  assert.doesNotMatch(result.answer,/لم يتوفر الملف الأصلي|خلاصة للمراجعة/);
+  const calls=run.requests.length;
+  await run.explain("اشرح ٤",sources);
+  assert.ok(run.requests.length>calls);
 });

@@ -3144,12 +3144,12 @@ async function restoreLecturePreparation() {
 
 async function medStepAIRunAutoIndexLecture(lecture, signal, vision = false, job) {
   const id = String(lecture.id);
-  const savedSource = await window.MedStepAIEngine?.getLectureSource(id);
-  const source = lecture._sourceFile || savedSource?.blob || lecture.sessionUrl || sessionLectureUrls.get(id) || lecture.dataUrl ||
-    (lecture.hasPrivatePdf && await getLectureSourceUrl(lecture));
-  if (!source || !window.MedStepAIEngine?.indexPdf) {
-    throw new Error("تعذّر بدء الفهرسة التلقائية؛ تحقق من توفر الملف ومحرك PDF.");
-  }
+  // Use the same authenticated source resolver as the PDF reader. A pending
+  // upload or a lecture whose metadata has not yet caught up can still have
+  // its original PDF in the account queue. Do not gate retrieval on flags.
+  const source = lecture._sourceFile || await getLectureSourceUrl(lecture);
+  if (!source) throw new Error("لم يُعثر على ملف PDF الأصلي في الحساب أو الجهاز. افتح المحاضرة أو أعد رفع نفس الملف دون حذف الفهرس.");
+  if (!window.MedStepAIEngine?.indexPdf) throw new Error("محرك فهرسة PDF غير متاح. حدّث الصفحة وأعد المحاولة.");
   signal.throwIfAborted();
   if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
   if (!window.pdfjsLib && document.documentElement.hasAttribute("data-student-tools")) {
@@ -3344,7 +3344,7 @@ async function getLectureSourceUrl(lecture) {
   if (lectureSourceRequests.has(key)) return lectureSourceRequests.get(key);
   const request = (async () => {
     const file = medStepStudyPreview
-      ? (lecture.hasPrivatePdf || lecture.pdfSync) && await medStepStudyPreview.getPdf?.(id)
+      ? await medStepStudyPreview.getPdf?.(id)
       : (await window.MedStepAIEngine?.getLectureSource(id))?.blob;
     if (scope !== lectureSourceSession() || lectureDeleteRequests.has(id) ||
         !lectures.some(item => String(item.id) === id && !item.deletingPdf)) {
@@ -5543,6 +5543,13 @@ function medStepAIPreparationProgressLabel({review, preparation, upload, plannin
   if (saved?.state === "error" || saved?.state === "pending") return compact(saved.label);
   if (preparation?.state === "error") return compact(preparation.label);
   if (recoveryOpen && /(?:[1-9]\d* قيد الانتظار|[1-9]\d* متوقفة|تعذّر|توقّف)/.test(recoveryMeta || "")) return compact(recoveryMeta);
+  // A saved preparation job can finish while the underlying OCR remains
+  // uncertain. Showing "ready" here would contradict the actual page flags.
+  const indexWarning = compact(meta).match(/(?:فهرس قديم يحتاج مراجعة|نص يحتاج مراجعة: \d+ صفحة)/);
+  if (indexWarning) {
+    const count = compact(meta).match(/^\d+ صفحة/);
+    return [indexWarning[0], count?.[0]].filter(Boolean).join(" · ");
+  }
   if (saved?.state === "done") {
     const pages = compact(meta).match(/^\d+ صفحة/);
     const partial = compact(organizationMeta).match(/\d+ صفحة غير قابلة للتجهيز/);
@@ -6429,7 +6436,10 @@ async function medStepAIRefreshLectureStatus(lectureId) {
     const question = document.getElementById("medstepAIQuestion");
     if (record && Number(record.engineVersion || 1) >= 32) {
       if (status) status.textContent = "";
-      if (meta) meta.textContent = record.pageCount + " صفحة · " + record.chunkCount + " مقطع" + (record.visionAttempted ? " · قراءة الصورة: " + (record.visionPages || 0) + " · OCR: " + (record.ocrPages || 0) + (record.regionRecoveredPages ? " · مستعادة بالمناطق: " + record.regionRecoveredPages : "") : "") + " · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
+      const legacyIndex = Number(record.engineVersion) < (window.MedStepAIEngine.compatibleExtractionVersion || window.MedStepAIEngine.extractionVersion);
+      const uncertainCount = new Set([...(record.uncertainPages || []), ...(record.failedOcrPages || [])]).size;
+      const indexWarning = legacyIndex ? " · فهرس قديم يحتاج مراجعة" : uncertainCount ? " · نص يحتاج مراجعة: " + uncertainCount + " صفحة" : "";
+      if (meta) meta.textContent = record.pageCount + " صفحة" + indexWarning + " · " + record.chunkCount + " مقطع" + (record.visionAttempted ? " · قراءة الصورة: " + (record.visionPages || 0) + " · OCR: " + (record.ocrPages || 0) + (record.regionRecoveredPages ? " · مستعادة بالمناطق: " + record.regionRecoveredPages : "") : "") + " · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
       medStepAISyncSendButton();
       if (question) question.disabled = false;
     } else if (record) {
@@ -7666,7 +7676,9 @@ function medStepAICheckEvidence(unit, answer) {
   let block = [];
   const marker = /^\[\[evidence:([1-9]\d*(?:,[1-9]\d*)*)\]\]$/u;
   for (const line of String(answer || "").split(/\r?\n/u)) {
-    const ids = line.trim().match(marker);
+    const normalizedLine = line.trim().replace(/^\[\[evidence:\s*([0-9٠-٩۰-۹,، \t]+)\s*\]\]$/iu, (_, ids) =>
+      "[[evidence:" + ids.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660)).replace(/،/g, ",").replace(/[ \t]/g, "") + "]]");
+    const ids = normalizedLine.match(marker);
     if (!ids) {
       if (/\[\[evidence:/iu.test(line)) return null;
       block.push(line);
@@ -7741,7 +7753,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     }));
     ensureCurrent();
   }
-  const chunks = sources.flatMap(source => medStepAIBuildLectureSummaryChunks(source, source.pages, 3400, 2)
+  const chunks = sources.flatMap(source => medStepAIBuildLectureSummaryChunks(source, source.pages, explain ? 1900 : 3400, explain ? 1 : 2)
     .map(chunk => ({ ...chunk, source })));
   if (!chunks.length) throw new Error("لم أعثر على صفحات مفهرسة تحتوي نصاً صالحاً للتلخيص. أعد استخراج المحاضرة عبر OCR وراجع النص قبل المحاولة مجدداً.");
 
@@ -7760,8 +7772,8 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   const parseSections = (answer, pages, requireAudit = false, units = []) => {
     const results = new Map();
     const normalized = String(answer || "").trim().replace(/^```(?:markdown|md|text)?[ \t]*\r?\n/i, "").replace(/\n```[ \t]*$/, "").trim()
-      .replace(/(\[\[(?:page|verified):)([٠-٩۰-۹]+)(\]\])/g, (_, head, digits, tail) =>
-        head + digits.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660)) + tail);
+      .replace(/^\s*\[\[(page|verified):[ \t]*([0-9٠-٩۰-۹]+)[ \t]*\]\][ \t]*$/gim, (_, kind, digits) =>
+        "[[" + kind.toLowerCase() + ":" + digits.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660)) + "]]");
     if (!normalized.endsWith(endMarker)) return results;
     const body = normalized.slice(0, -endMarker.length).trim();
     const tags = Array.from(body.matchAll(/^\[\[page:(\d+)\]\]\s*$/gm));
@@ -7845,7 +7857,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
 
   const cacheScope = typeof medStepAIStudentUid === "string" ? medStepAIStudentUid : "";
   const unitCacheKey = (source, unit) => "page:" + medStepAISummaryCacheHash(JSON.stringify({
-    v: 13, explain, evidence: requireEvidence, account: cacheScope, name: source.name, subject: source.subject || subject,
+    v: 14, explain, evidence: requireEvidence, account: cacheScope, name: source.name, subject: source.subject || subject,
     page: unit.pageNumber, text: unit.sourceText, question, memorize, outputPages
   }));
   function oneUnitChunk(source, unit) {
@@ -7854,7 +7866,9 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
 
   async function summarizeChunk(chunk, retry = false, fineRetry = false) {
     const lectureSubject = chunk.source.subject || subject;
-    const cached = chunk.units.map(unit => ({ unit, text: medStepAIGetCachedSummaryChunk(unitCacheKey(chunk.source, unit)) }));
+    const sourceConfirmed = unit => !chunk.source.staleExtraction &&
+      !chunk.source.pages.find(item => item.pageNumber === unit.pageNumber)?.extractionUncertain;
+    const cached = chunk.units.map(unit => ({ unit, text: sourceConfirmed(unit) ? medStepAIGetCachedSummaryChunk(unitCacheKey(chunk.source, unit)) : "" }));
     const remaining = cached.filter(item => !usable(item.unit, item.text));
     if (remaining.length < cached.length) {
       // Every accepted segment is checkpointed separately. If one page in a
@@ -7877,8 +7891,8 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       requestedPages ? "الحجم التقريبي المطلوب لهذا الجزء " + Math.max(0.2, requestedPages * chunk.text.length / totalChars).toFixed(1) + " صفحة." : "",
       "طلب الطالب: " + medStepAITruncateUtf8Bytes(question, 1350)
     ].filter(Boolean).join("\n\n");
-    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 13, explain, evidence: requireEvidence, account: cacheScope, prompt, subject: lectureSubject, text: chunk.text }));
-    let pageAnswers = parseSections(medStepAIGetCachedSummaryChunk(cacheKey), chunk.pages, !memorize, chunk.units);
+    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 14, explain, evidence: requireEvidence, account: cacheScope, prompt, subject: lectureSubject, text: chunk.text }));
+    let pageAnswers = parseSections(chunk.units.every(sourceConfirmed) ? medStepAIGetCachedSummaryChunk(cacheKey) : "", chunk.pages, !memorize, chunk.units);
     let drafts = new Map();
     let serviceFailed = false;
     const recordError = (error, phase) => {
@@ -7929,7 +7943,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
             const auditPrompt = [
               "مراجعة علمية مستقلة: قارن المسودة بالنص الأصلي صفحة بصفحة. صحّح الأخطاء وأضف الأفكار العلمية الفريدة المحذوفة. احفظ النفي والتصنيفات وعناوين الأعمدة والأسماء والقيم والوحدات والأمثلة والشروط. لا تخمّن النص أو الصور غير المقروءة. لخّص المعلومات المقروءة فقط عند ظهور [موضع غير مقروء].",
               "أعد النص الدراسي المصحح بأسلوبك مع عناوين وبطاقات «أساسي:»، «تعريف:»، «تفصيل:»، «للحفظ:»، «تنبيه:». لكل صفحة ابدأ بسطر [[page:N]] واختتمها بسطر [[verified:N]] فقط إذا طابقت المصدر. عند نقص المصدر لا تضع وسم التحقق. بعد آخر صفحة اختم بسطر [[MEDSTEP_END]]. لا تكتب أي تقرير أو خاتمة خارج الوسوم.",
-              requireEvidence ? "كل [دليل N] جزء من المصدر يجب تغطيته. بعد كل فقرة أو مجموعة نقاط أو جدول متصل في الرد اكتب سطرًا مستقلًا [[evidence:1,2]] يشير إلى أرقام الأدلة التي تسند ذلك النص في الصفحة نفسها (أربعة أدلة بحد أقصى لكل كتلة، ويجوز تكرار الدليل). اربط جميع الأدلة بلا استثناء، ولا تربط رقمًا بمعلومة لا يثبتها النص. لا تضع أي نص دراسي بلا سطر أدلة؛ حافظ على عنوان واسم علمي مميز من الدليل عند إعادة الصياغة. أرقام الأدلة تبدأ من 1 في كل صفحة. استخدم الجداول Markdown للمقارنة المتقابلة فقط، ومخطط: خطوة ← خطوة للتسلسل الصريح فقط. اختم الصفحة بوسم verified فقط بعد تغطيتها. لا تنسخ الأدلة حرفيًا." : "",
+              requireEvidence ? "كل [دليل N] جزء من المصدر يجب تغطيته. استخدم الأرقام الإنجليزية والفاصلة الإنجليزية في وسوم الأدلة؛ إذا كان الدليل إداريًا بحتًا فعرّفه بجملة موجزة بدل تحويله إلى معلومة دراسية. بعد كل فقرة أو مجموعة نقاط أو جدول متصل في الرد اكتب سطرًا مستقلًا [[evidence:1,2]] يشير إلى أرقام الأدلة التي تسند ذلك النص في الصفحة نفسها (أربعة أدلة بحد أقصى لكل كتلة، ويجوز تكرار الدليل). اربط جميع الأدلة بلا استثناء، ولا تربط رقمًا بمعلومة لا يثبتها النص. لا تضع أي نص دراسي بلا سطر أدلة؛ حافظ على عنوان واسم علمي مميز من الدليل عند إعادة الصياغة. أرقام الأدلة تبدأ من 1 في كل صفحة. استخدم الجداول Markdown للمقارنة المتقابلة فقط، ومخطط: خطوة ← خطوة للتسلسل الصريح فقط. اختم الصفحة بوسم verified فقط بعد تغطيتها. لا تنسخ الأدلة حرفيًا." : "",
               explain ? "حافظ على الشرح المفهومي المبسّط ولا تستبدله باختصار مخل؛ صحح محتواه وفق النص فقط." : "",
               "راجع الصفحات التالية فقط: " + chunk.pages.join("، "),
               "راعِ طلب الطالب في ترتيب العرض دون إضافة معلومات من خارج المصدر: " + medStepAITruncateUtf8Bytes(question, requireEvidence ? 400 : 1000)
@@ -7950,7 +7964,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
             }
           }
         }
-        if (verifiedAnswer && chunk.units.every(unit => usable(unit, pageAnswers.get(unit.pageNumber)))) medStepAISaveSummaryChunk(cacheKey, verifiedAnswer);
+        if (verifiedAnswer && chunk.units.every(unit => sourceConfirmed(unit) && usable(unit, pageAnswers.get(unit.pageNumber)))) medStepAISaveSummaryChunk(cacheKey, verifiedAnswer);
       } catch (error) {
         recordError(error, "generation");
         serviceFailed = true;
@@ -7964,7 +7978,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       const text = pageAnswers.get(page);
       if (usable(unit, text)) {
         parts.push({ page, text, verified: true });
-        medStepAISaveSummaryChunk(unitCacheKey(chunk.source, unit), text);
+        if (sourceConfirmed(unit)) medStepAISaveSummaryChunk(unitCacheKey(chunk.source, unit), text);
       } else if (requireEvidence && !retry && aiAvailable && !serviceFailed && usable(unit, drafts.get(page))) {
         // Retry only this unlinked part. If the service still cannot establish
         // coverage, keep a clearly labelled draft, never count it as checked.
@@ -7975,7 +7989,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
           provisional.get(chunk.source).add(page);
           parts.push({ page, text: drafts.get(page), verified: false });
         }
-      } else if (!memorize && !chunk.source.staleExtraction &&
+      } else if (!memorize && (!chunk.source.staleExtraction || explain) &&
         (!chunk.source.pages.find(item => item.pageNumber === page)?.extractionUncertain ||
           chunk.source.pages.find(item => item.pageNumber === page)?.partialReadable) &&
         usable(unit, drafts.get(page))) {
@@ -8096,7 +8110,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     formatPages(source, source.pages.filter(page => page.extractionUncertain).map(page => page.pageNumber))
   ).join("؛ ") + ". راجع الأصل أو أعد القراءة عبر OCR.");
   const unverifiedExtraction = sources.filter(source => source.staleExtraction);
-  if (unverifiedExtraction.length) notes.push("لم يتوفر الملف الأصلي لإعادة فحص الفهرس السابق؛ لا يمكن تأكيد اكتمال الاستخراج.");
+  if (unverifiedExtraction.length) notes.push("الفهرس من إصدار سابق ولم يُعد التحقق منه من الملف الأصلي؛ لا يمكن تأكيد اكتمال الاستخراج.");
   const incomplete = notes.length > 0;
   const visualSources = sources.filter(source => source.imageOnlyPages.length);
   const visualNote = visualSources.length ? "صفحات مصورة بلا نص دراسي مستخرج (راجع الصور في الأصل): " +
@@ -8105,7 +8119,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     incomplete ? "النتيجة جزئية. راجع الصفحات المحددة في التنبيه." :
     memorize ? "مفاتيح الحفظ جاهزة." : requireEvidence ? "اكتمل فحص الربط الآلي بالمصدر؛ راجع المعلومات العلمية عند الحاجة." : "تمت معالجة جميع الأجزاء المفهرسة.";
   const warning = notes.length ? "تنبيه: " + notes.join(" ") +
-    (unclear.length ? " لإعادة قراءة الملف الأصلي اكتب «أصلح الصفحات غير المقروءة» بعد اختيار محاضرة واحدة." : "") : "";
+    (unclear.length || unverifiedExtraction.length ? " افتح ملف المحاضرة للتأكد من توفره، ثم اكتب «أصلح الصفحات غير المقروءة» بعد اختيار محاضرة واحدة." : "") : "";
   const answer = !details.length ? [warning, visualNote].filter(Boolean).join("\n") : [
     warning, visualNote ? "ملاحظة: " + visualNote : "",
     memorize ? "## مفاتيح الحفظ" : overview.length ? "## الفكرة العامة\n\n" +
@@ -8558,7 +8572,7 @@ async function medStepAISearchLecture(lectureId) {
             // Explicitly approved indexes must not be overwritten. A summary
             // also handles isolated damaged glyphs itself, with page warnings,
             // instead of restarting a long OCR pass before it can answer.
-            const reviewedIndex = currentIndex.manuallyReviewed || currentIndex.sourceSize === 0;
+            const reviewedIndex = currentIndex.manuallyReviewed || (currentIndex.sourceSize === 0 && currentIndex.manuallyReviewed !== false);
             needsIndex = !hasAnyText || (!reviewedIndex && (pageCountMismatch ||
               (!fullSummaryIntent && storedPages.some(page => window.MedStepAIEngine.countBrokenGlyphs?.(page.text) > 0))));
           }
@@ -8596,7 +8610,7 @@ async function medStepAISearchLecture(lectureId) {
         return;
       }
       const existingIndex = await window.MedStepAIEngine.getLectureStatus(lectureToReindex.id);
-      if ((existingIndex?.manuallyReviewed || existingIndex?.sourceSize === 0) &&
+      if ((existingIndex?.manuallyReviewed || (existingIndex?.sourceSize === 0 && existingIndex?.manuallyReviewed !== false)) &&
           !await medStepConfirm("إعادة الاستخراج من PDF ستستبدل النص الذي اعتمدته سابقًا. هل تريد المتابعة؟")) {
         await medStepAIAddAssistantMessage({ text: "أبقيت النص الذي اعتمدته سابقًا دون تغيير." }, timing);
         return;
@@ -8704,24 +8718,14 @@ async function medStepAISearchLecture(lectureId) {
             let record = row.record;
             // Repair missing/empty local indexes automatically when the PDF is still available.
             if ((!record || Number(record.chunkCount || 0) < 1) && !visionAttemptedHere.has(String(item.id)) && typeof medStepAIAutoIndexLecture === "function") {
-              let savedSource = null;
-              try {
-                if (window.MedStepAIEngine.getLectureSource) {
-                  savedSource = await window.MedStepAIEngine.getLectureSource(item.id);
-                }
-              } catch (sourceReadError) {
-                console.warn("MedStep lecture source recovery failed:", sourceReadError);
-              }
-              const source = item._sourceFile || savedSource?.blob || item.sessionUrl ||
-                sessionLectureUrls.get(String(item.id)) || item.dataUrl || item.hasPrivatePdf;
-              if (source) {
-                const indexingStartedAt = medStepAINow();
-                const indexed = await medStepAIAutoIndexLecture(item, { vision: useVision, requestSignal: requestController.signal });
-                if (useVision) visionAttemptedHere.add(String(item.id));
-                timing.indexingMs += medStepAINow() - indexingStartedAt;
-                if (!isCurrentRequest()) return;
-                if (!indexed?.error && !indexed?.skipped) record = await window.MedStepAIEngine.getLectureStatus(item.id);
-              }
+              // The resolver can recover the authenticated PDF even before
+              // hasPrivatePdf/pdfSync metadata appears. Let it check the source.
+              const indexingStartedAt = medStepAINow();
+              const indexed = await medStepAIAutoIndexLecture(item, { vision: useVision, requestSignal: requestController.signal });
+              if (useVision) visionAttemptedHere.add(String(item.id));
+              timing.indexingMs += medStepAINow() - indexingStartedAt;
+              if (!isCurrentRequest()) return;
+              if (!indexed?.error && !indexed?.skipped) record = await window.MedStepAIEngine.getLectureStatus(item.id);
             }
             // Older indexes remain searchable; engineVersion alone must not hide valid stored chunks.
             if (record && Number(record.chunkCount || 0) > 0) eligibleLectures.push(item);
@@ -8739,7 +8743,7 @@ async function medStepAISearchLecture(lectureId) {
               const upgradedRecovery = Boolean(incomplete && Number(record?.engineVersion) < window.MedStepAIEngine.extractionVersion);
               // Never silently replace text that the student explicitly reviewed
               // and approved. A fresh extraction remains available on demand.
-              if (!(record?.manuallyReviewed || record?.sourceSize === 0) &&
+              if (!(record?.manuallyReviewed || (record?.sourceSize === 0 && record?.manuallyReviewed !== false)) &&
                   (stale || needsVision || (incomplete && !record?.visionAttempted) || upgradedRecovery)) {
                 medStepAISetThinkingState("يعيد فحص الصفحات غير المؤكدة من الملف الأصلي…");
                 const started = medStepAINow();
@@ -8871,11 +8875,9 @@ async function medStepAISearchLecture(lectureId) {
               // Repair an empty or unreadable local index from the original PDF before giving up.
               if (!full || !pages.length) {
                 const lectureRecord = lectures.find(item => String(item.id) === String(source.id));
-                const pdfSource = lectureRecord &&
-                  (lectureRecord.sessionUrl || sessionLectureUrls.get(String(lectureRecord.id)) || lectureRecord.dataUrl);
-                if (pdfSource && typeof medStepAIAutoIndexLecture === "function") {
+                if (lectureRecord && typeof medStepAIAutoIndexLecture === "function") {
                   const indexingStartedAt = medStepAINow();
-                  const repaired = await medStepAIAutoIndexLecture(lectureRecord);
+                  const repaired = await medStepAIAutoIndexLecture(lectureRecord, { retry: true, vision: useVision, requestSignal: requestController.signal });
                   timing.indexingMs += medStepAINow() - indexingStartedAt;
                   if (!isCurrentRequest()) return;
                   if (!repaired?.error && !repaired?.skipped) {

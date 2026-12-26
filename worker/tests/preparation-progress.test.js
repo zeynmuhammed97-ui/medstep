@@ -45,3 +45,8 @@ test("progress row replaces previous text, clears when switching to general chat
   assert.equal(slot.textContent,"قراءة الصفحة 2 من 8…");assert.equal(slot.hidden,false);
   current="";ctx.medStepAIRenderPreparationProgress();assert.equal(slot.textContent,"");assert.equal(slot.hidden,true);
 });
+
+test("an old or uncertain index cannot be presented as fully ready",()=>{
+  assert.equal(label({meta:"7 صفحة · فهرس قديم يحتاج مراجعة · 20 مقطع",saved:{state:"done"}}),"فهرس قديم يحتاج مراجعة · 7 صفحة");
+  assert.equal(label({meta:"7 صفحة · نص يحتاج مراجعة: 4 صفحة · 20 مقطع",preparation:{state:"ready",label:"جاهزة لنَوَى · 7 صفحة"}}),"نص يحتاج مراجعة: 4 صفحة · 7 صفحة");
+});

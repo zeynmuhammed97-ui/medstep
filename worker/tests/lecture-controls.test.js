@@ -75,3 +75,34 @@ test("file retrieval stops when the account session ends even if auth is still w
   controller.abort(new Error("session ended"));
   await assert.rejects(pending, /session ended/);
 });
+
+test("account PDF resolver tries the authorized file service even without a synced metadata flag", async () => {
+  const source=app.slice(app.indexOf("const lectureSourceRequests ="),app.indexOf("// قارئ PDF الداخلي للمحاضرات"));
+  const lecture={id:"pdf-local-queue",type:"application/pdf"};
+  let calls=0,scope="student";
+  const ctx={lectures:[lecture],sessionLectureUrls:new Map(),medStepStudyPreview:{getPdf:async id=>{
+    assert.equal(id,lecture.id);calls++;return new Blob(["%PDF-1.7"]);
+  }},medStepAIReadingScope:()=>scope,URL:{createObjectURL:()=> "blob:queued"}};
+  new Script(source).runInNewContext(ctx);
+  assert.equal(await ctx.getLectureSourceUrl(lecture),"blob:queued");
+  assert.equal(calls,1);
+  assert.equal(await ctx.getLectureSourceUrl(lecture),"blob:queued");
+  assert.equal(calls,1);
+  const indexer=app.slice(app.indexOf("async function medStepAIRunAutoIndexLecture("),app.indexOf("async function deletePreparedLecture("));
+  assert.match(indexer,/lecture\._sourceFile \|\| await getLectureSourceUrl\(lecture\)/);
+  assert.doesNotMatch(indexer,/lecture\.hasPrivatePdf &&/);
+});
+
+test("account PDF resolver never creates a source URL after the account changes", async()=>{
+  const source=app.slice(app.indexOf("const lectureSourceRequests ="),app.indexOf("// قارئ PDF الداخلي للمحاضرات"));
+  const lecture={id:"pdf-old",type:"application/pdf"};
+  let scope="student-a",release;
+  const ctx={lectures:[lecture],sessionLectureUrls:new Map(),medStepStudyPreview:{getPdf:()=>new Promise(resolve=>{release=resolve;})},
+    medStepAIReadingScope:()=>scope,URL:{createObjectURL:()=>assert.fail("cross-account PDF URL")}};
+  new Script(source).runInNewContext(ctx);
+  const pending=ctx.getLectureSourceUrl(lecture);
+  scope="student-b";
+  release(new Blob(["%PDF-1.7"]));
+  await assert.rejects(pending,/لم تعد المحاضرة متاحة/);
+  assert.equal(ctx.sessionLectureUrls.size,0);
+});
