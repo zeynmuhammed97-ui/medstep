@@ -5331,6 +5331,7 @@ window.addEventListener("medstep-student-locked", () => {
   for (const key of Object.keys(medStepAIConversationsByLecture)) delete medStepAIConversationsByLecture[key];
   ++medStepAIConversationLoadToken;
   medStepAIStudentUid = "";
+  void showDocumentReading("");
   medStepAIConversation = [];
   medStepAICurrentLectureId = "";
   medStepAILoadedConversationIds.clear();
@@ -5473,6 +5474,40 @@ function medStepAIChangeLectureSource(input) {
   medStepAISelectLecture("", [...next]);
 }
 
+let documentReadingTimer, documentReadingToken=0;
+async function showDocumentReading(id,start=false,details=false) {
+  clearTimeout(documentReadingTimer);
+  const token=++documentReadingToken,scope=medStepAIReadingScope();
+  const panel=document.getElementById("nuwaCloudDraft");
+  if(!panel)return;
+  const label=panel.querySelector("summary"), body=panel.querySelector("div");
+  panel.hidden=true;panel.open=false;body.textContent="";
+  if(!id||!scope||!medStepAICloudOcrEnabled())return;
+  const current=()=>token===documentReadingToken&&scope===medStepAIReadingScope()&&id===medStepAICurrentLectureId;
+  try{
+    const path="preparation/"+encodeURIComponent(id)+"?document=1"+(details?"&details=1":"");
+    const res=await medStepFetchStudentTool(path,null,{method:start?"POST":"GET",cache:"no-store",signal:AbortSignal.timeout(20000)});
+    const data=await res.json();
+    if(!current())return;
+    if(!res.ok||data.state==="absent"){
+      if(res.status===404&&lectures.some(l=>String(l.id)===id&&l.pdfSync)){
+        label.textContent="بانتظار رفع الملف · أبقِ الموقع مفتوحًا";panel.hidden=false;
+        documentReadingTimer=setTimeout(()=>showDocumentReading(id),6000);
+      }
+      return;
+    }
+    if(data.state==="done"&&!details)return showDocumentReading(id,false,true);
+    panel.hidden=false;
+    label.textContent=data.state==="queued"?"المسودة مستمرة بالخلفية · الصور تحتاج الموقع"+(data.total?" · "+data.completed+"/"+data.total:""):
+      data.state==="done"?"عرض المسودة السحابية · "+data.completed+" مقطع":
+      data.state==="review"?"يحتاج الملف إلى قراءة الصفحات على الجهاز":"توقفت المسودة السحابية · اضغط تجهيز لإعادة المحاولة";
+    body.textContent=data.state==="queued"?"تستمر قراءة النص على الخادم. أبقِ الموقع مفتوحًا لاستكمال فهرسة الصفحات والصور.":
+      data.state==="done"?"مسودة غير مدققة للنص المتاح، قد تغيب الصور وبعض الصفحات. راجع الأصل.\n\n"+data.drafts.join("\n\n"):
+      "استخدم تجهيز المحاضرة لفحص النص والصور على هذا الجهاز.";
+    if(data.state==="queued")documentReadingTimer=setTimeout(()=>showDocumentReading(id),10000);
+  }catch{if(current()){panel.hidden=false;label.textContent="تعذّر التحقق من حالة المسودة السحابية";}}
+}
+
 function medStepAISelectLecture(lectureId, sourceIds) {
   const sources = sourceIds || (lectureId ? [String(lectureId)] : []);
   const chosen = lectures.filter(item => sources.includes(String(item.id)));
@@ -5493,6 +5528,7 @@ function medStepAISelectLecture(lectureId, sourceIds) {
   const select = document.getElementById("medstepAILectureSelect");
   if (select) select.value = id;
   medStepAIUpdateLectureSourcePicker();
+  void showDocumentReading(id);
   medStepAICurrentResults = []; medStepAICurrentIndex = 0;
   const lecture = id ? chosen[0] : null;
   const name = document.getElementById("medstepAILectureName");
@@ -5775,6 +5811,7 @@ async function medStepAIUnifiedPrepareLecture() {
   const review=medStepAIReviewJobs.get(id);
   if(review?.state==="review"||review?.state==="pending") {medStepAIOcrPanelReset();medStepAIRenderReviewJob(id);return;}
   if(review?.state==="approving")return;
+  void showDocumentReading(id,true);
   medStepAICloudOcrOpen();
   medStepAIUpdateUnifiedButton(id);
   if(medStepAIUnifiedActive(id))return;

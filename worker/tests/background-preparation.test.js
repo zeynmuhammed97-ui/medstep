@@ -138,3 +138,24 @@ test("client passes original signatures to the queue and restores its local sour
   assert.equal(saves[0][0],"student:lecture");assert.equal(saves[0][1],revision);
   assert.equal(saves[0][2][0].evidence[0].source,"النص الأصلي");
 });
+
+import {readDocument,documentStatus,queueDocument,forgetDocument} from "../../auth-preview/document-reading.mjs";
+test("uploaded PDF produces account drafts after the client closes, with bounded parallel generation",async t=>{
+  const {storage,db}=setup(t);
+  const upload=new Request("https://staging.example/api/student/files/fresh",{method:"PUT",body:"%PDF-1.7\n%%EOF"});
+  const response=await studentFileOperation(upload,storage,body);
+  assert.equal(response.status,201);
+  const digest=db.prepare("SELECT digest FROM student_pdfs WHERE id='fresh'").get().digest;
+  const env={AI:{toMarkdown:async({blob})=>{assert.equal(blob.type,"application/pdf");return {data:"محتوى دراسي للمراجعة من المحاضرة. ".repeat(130)};}}};
+  const tick=async()=>{db.exec("UPDATE student_document_jobs SET next_at=0");await readDocument(storage,env,generated);};
+  await tick();
+  assert.equal(documentStatus(storage.sql,"fresh",digest,false).total,2);
+  await tick();
+  const result=documentStatus(storage.sql,"fresh",digest,true);
+  assert.equal(result.state,"done");assert.equal(result.drafts.length,2);
+  queueDocument(storage.sql,"fresh",digest,true);
+  assert.equal(documentStatus(storage.sql,"fresh",digest,false).state,"done");
+  assert.equal(documentStatus(storage.sql,"fresh","other",true).state,"absent");
+  forgetDocument(storage.sql,"fresh");
+  assert.equal(documentStatus(storage.sql,"fresh",digest,true).state,"absent");
+});

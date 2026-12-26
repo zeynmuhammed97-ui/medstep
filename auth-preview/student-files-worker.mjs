@@ -1,3 +1,5 @@
+import {queueDocument,forgetDocument} from "./document-reading.mjs";
+import {scheduleLectureAlarm} from "./student-lecture-alarm.mjs";
 import { MAX_PDF_BYTES, validLibraryPdf } from "./library-common.mjs";
 import { RequestError } from "./library-http.mjs";
 import { isLectureId } from "./study-plans.mjs";
@@ -88,6 +90,7 @@ export async function studentFileOperation(request, storage, readBody) {
         sql.exec("DELETE FROM student_pdf_parts WHERE id = ?", id);
         sql.exec("DELETE FROM student_pdfs WHERE id = ?", id);
         deleteStudentPreparation(storage, id);
+        forgetDocument(sql,id);
         deleteStudentOcr(storage, id);
       });
       return Response.json({ deleted: true }, { headers: privateHeaders });
@@ -114,9 +117,11 @@ export async function studentFileOperation(request, storage, readBody) {
         sql.exec("INSERT INTO student_pdf_parts (id, part, data) VALUES (?, ?, ?)",
           id, offset / partSize, bytes.slice(offset, offset + partSize).buffer);
       }
+      queueDocument(sql,id,digest);
       if (marker?.deleted) sql.exec("UPDATE student_pdf_deletions SET deleted = 0 WHERE id = ?", id);
       return true;
     });
+    await scheduleLectureAlarm(storage);
     return Response.json({ bytes: bytes.byteLength }, { status: created ? 201 : 200, headers: privateHeaders });
   } catch (error) {
     return errorResponse(error, "file_storage");

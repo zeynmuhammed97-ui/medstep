@@ -1,3 +1,4 @@
+import {readDocument} from "./document-reading.mjs";
 import { DurableObject } from "cloudflare:workers";
 import { adminError, adminOperation, ADMIN_API, json, pdfResponse, RequestError, verifyBodyHeaders } from "./library-http.mjs";
 import { validLibraryId } from "./library-common.mjs";
@@ -49,6 +50,7 @@ export class StagingLibrary extends DurableObject {
   async alarm() {
     const work = nextLectureWork(this.storage);
     if (work?.due > Date.now()) { await scheduleLectureAlarm(this.storage); return; }
+    if(work?.table==="student_document_jobs")return readDocument(this.storage,this.preparationEnv);
     if (["student_ocr_pages", "student_ocr_visuals"].includes(work?.table)) await runStudentOcrAlarm(this.storage, this.preparationEnv, { table: work.table });
     else if (work) await runStudentPreparationAlarm(this.storage, this.preparationEnv);
   }

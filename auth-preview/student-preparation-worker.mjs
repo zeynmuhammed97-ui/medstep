@@ -1,5 +1,6 @@
 // Private, durable queue for already extracted lecture text. Never touches the
 // original PDF or the verified summary. One alarm processes one small batch.
+import {queueDocument,documentStatus} from "./document-reading.mjs";
 import { RequestError } from "./library-http.mjs";
 import { isLectureId } from "./study-plans.mjs";
 import { verifyStudent } from "./student-tools-worker.mjs";
@@ -22,6 +23,7 @@ function requestInfo(request) {
   let id;
   try { id = decodeURIComponent(url.pathname.slice(prefix.length)); } catch {}
   if (!url.pathname.startsWith(prefix) || !isLectureId(id)) throw new RequestError(404, "المحاضرة غير متاحة.");
+  if(url.searchParams.get("document")==="1"&&["GET","POST"].includes(request.method))return {id,revision:"document"};
   const revision = url.searchParams.get("revision");
   if (typeof revision !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(revision))
     throw new RequestError(400, "نسخة النص غير صالحة.");
@@ -87,6 +89,14 @@ export async function studentPreparationOperation(request, storage, readBody, no
     const {id, revision} = requestInfo(request);
     // Only files already saved to this student's account are eligible.
     if (!hasPdf(storage.sql, id)) throw new RequestError(404, "احفظ الملف في حسابك قبل التجهيز الخلفي.");
+    if(revision==="document"){
+      const sql=storage.sql;
+      const digest=sql.exec("SELECT digest FROM student_pdfs WHERE id=?",id).toArray()[0].digest;
+      if(request.method==="POST")queueDocument(sql,id,digest,true);
+      const status=documentStatus(sql,id,digest,new URL(request.url).searchParams.has("details"));
+      if(status.state==="queued")await schedule(storage);
+      return reply(status);
+    }
     ensure(storage);
     if (request.method === "GET") {
       const row = get(storage, id);
