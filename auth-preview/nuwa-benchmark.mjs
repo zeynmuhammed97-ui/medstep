@@ -1,4 +1,5 @@
-// Staging publisher-only diagnostic. No student content or arbitrary prompts.
+// Verified staging-only diagnostic. No student content or arbitrary prompts.
+import { LONG_BENCHMARK_PROMPT, scoreLongSummary } from "./nuwa-long-benchmark.mjs";
 import { directFlash } from "./nuwa-router.mjs";
 import { DEFAULT_AI_MODEL } from "../worker/src/ai/provider.js";
 import { withModelDeadline } from "./study-model-pool.mjs";
@@ -14,6 +15,7 @@ const MESSAGES = [{role:"system",content:"أنت مساعد دراسي طبي. �
 const MODELS=Object.freeze({cloudflare:DEFAULT_AI_MODEL,groq:"openai/gpt-oss-120b",openrouter:"qwen/qwen3.6-plus:free",zai:"glm-4.5-flash"});
 const LIMIT=30000;
 const INPUT={messages:MESSAGES,max_completion_tokens:1400,temperature:0.25};
+const LONG_INPUT={messages:[{role:"system",content:"أنت نَوى، مساعد دراسي. لخّص النص التجريبي بدقة وبالبنية المطلوبة، ولا تضف معلومات غير موجودة فيه."},{role:"user",content:LONG_BENCHMARK_PROMPT}],max_completion_tokens:2600,temperature:0.25};
 function outcome(error){
   if(["TimeoutError","AbortError"].includes(error?.name)||error?.code==="MODEL_DEADLINE")return "timeout";
   if(/\b(?:4006|3036)\b|daily free allocation|neurons.*exhausted/i.test(String(error?.message||"")))return "quota";
@@ -29,35 +31,36 @@ function extract(data){
     return {text:text.slice(0,6500),structure:shape?"valid":"invalid"};
   }catch{return {text:text.slice(0,6500),structure:"invalid"};}
 }
-async function external(provider,key,remote){
+async function external(provider,key,remote,input,model,limit){
   const isRouter=provider==="openrouter";
   const url=isRouter?"https://openrouter.ai/api/v1/chat/completions":"https://api.groq.com/openai/v1/chat/completions";
-  const payload={model:MODELS[provider],messages:MESSAGES,stream:false,temperature:0.25,...(isRouter?{max_tokens:1400,provider:{data_collection:"deny",zdr:true,max_price:{prompt:0,completion:0,request:0}}}:{max_completion_tokens:1400})};
-  const response=await remote(url,{method:"POST",redirect:"error",signal:AbortSignal.timeout(LIMIT),headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},body:JSON.stringify(payload)});
+  const payload={model,messages:input.messages,stream:false,temperature:0.25,...(isRouter?{max_tokens:input.max_completion_tokens,provider:{data_collection:"deny",zdr:true,max_price:{prompt:0,completion:0,request:0}}}:{max_completion_tokens:input.max_completion_tokens})};
+  const response=await remote(url,{method:"POST",redirect:"error",signal:AbortSignal.timeout(limit),headers:{"Content-Type":"application/json",Authorization:"Bearer "+key},body:JSON.stringify(payload)});
   if(!response.ok)throw Object.assign(new Error("Provider unavailable"),{status:response.status});
   const data=await response.json();if(data.error)throw Error("Provider error");return data;
 }
-export async function runNuwaBenchmark(env,remote=fetch){
+export async function runNuwaBenchmark(env,remote=fetch,kind="short"){
+  const long=kind==="long",input=long?LONG_INPUT:INPUT,limit=long?42000:LIMIT;
   return Promise.all(Object.keys(MODELS).map(async provider=>{
-    const model=MODELS[provider],started=performance.now();
+    const model=long&&provider==="zai"?"glm-4.7-flash":MODELS[provider],started=performance.now();
     const report=(status,extra={})=>({provider,model,status,ms:Math.round(performance.now()-started),...extra});
     try{
       let data;
       if(provider==="cloudflare"){
         if(typeof env.AI?.run!=="function")return report("not-configured");
-        data=await withModelDeadline(()=>env.AI.run(model,{...INPUT,chat_template_kwargs:{enable_thinking:false}}),LIMIT);
+        data=await withModelDeadline(()=>env.AI.run(model,{...input,chat_template_kwargs:{enable_thinking:false}}),limit);
       }else if(provider==="zai"){
         let reason="unavailable";
-        const candidate=await directFlash(env,"general",INPUT,LIMIT,value=>{reason=value;});
+        const candidate=await directFlash(env,long?"synthetic-study":"general",input,limit,value=>{reason=value;});
         if(!candidate)return report(reason);
         data=candidate.result;
       }else{
         const key=env[provider==="groq"?"GROQ_API_KEY":"OPENROUTER_API_KEY"]?.trim();
         if(!key)return report("not-configured");
-        if(provider==="openrouter"&&env.OPENROUTER_ENABLED!=="true")return report("flag-off");
-        data=await external(provider,key,remote);
+        if(provider==="openrouter"&&!long&&env.OPENROUTER_ENABLED!=="true")return report("flag-off");
+        data=await external(provider,key,remote,input,model,limit);
       }
-      const result=extract(data);
+      const result=long?scoreLongSummary(data?.choices?.[0]?.message?.content??data?.response):extract(data);
       return report(result.text?"received":"empty-answer",{...result,tokens:Number(data?.usage?.total_tokens)||null});
     }catch(error){return report(outcome(error));}
   }));
@@ -65,17 +68,18 @@ export async function runNuwaBenchmark(env,remote=fetch){
 // One shared fixed benchmark per ten minutes across staging. The cached report
 // contains synthetic text and provider status only, never account identifiers.
 const BENCHMARK_INTERVAL=600000;
-export async function cachedNuwaBenchmark(storage,env,run=runNuwaBenchmark,now=Date.now()){
+export async function cachedNuwaBenchmark(storage,env,run=runNuwaBenchmark,now=Date.now(),kind="short"){
+  const suffix=kind==="long"?"-long":"";
   const reservation=await storage.transaction(async tx=>{
-    const cached=await tx.get("nuwa-benchmark-result");
+    const cached=await tx.get("nuwa-benchmark-result"+suffix);
     if(cached&&now-cached.testedAt<BENCHMARK_INTERVAL)return {cached};
-    const last=await tx.get("nuwa-benchmark-last");
+    const last=await tx.get("nuwa-benchmark-last"+suffix);
     if(typeof last==="number"&&now-last<BENCHMARK_INTERVAL)return {pending:true};
-    await tx.put("nuwa-benchmark-last",now);return {reserved:true};
+    await tx.put("nuwa-benchmark-last"+suffix,now);return {reserved:true};
   });
   if(reservation.cached)return Response.json({success:true,...reservation.cached,cached:true},{headers:{"Cache-Control":"no-store"}});
   if(reservation.pending)return Response.json({success:false,code:"benchmark_cooldown"},{status:429,headers:{"Cache-Control":"no-store"}});
-  const report={testedAt:now,results:await run(env)};
-  await storage.put("nuwa-benchmark-result",report);
+  const report={testedAt:now,results:await run(env,fetch,kind)};
+  await storage.put("nuwa-benchmark-result"+suffix,report);
   return Response.json({success:true,...report,cached:false},{headers:{"Cache-Control":"no-store"}});
 }

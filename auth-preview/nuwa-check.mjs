@@ -47,18 +47,21 @@ function mount() {
   append("h2", "مقارنة المزودين");
   append("p", "اختبار اصطناعي ثابت للإجابة والتلخيص والاختبارات والبطاقات. محاولة واحدة لكل مزود دون احتياطيات.");
   const benchmarkButton=append("button","قارن المزودين");benchmarkButton.type="button";
+  const longButton=append("button","اختبار تلخيص 7 صفحات");longButton.type="button";longButton.style.marginInlineStart="12px";
   const comparison=append("pre","");comparison.dir="auto";comparison.style.whiteSpace="pre-wrap";comparison.setAttribute("role","status");
-  benchmarkButton.addEventListener("click",async()=>{
-    benchmarkButton.disabled=true;comparison.textContent="جاري مقارنة المزودين…";
+  const compare=async(kind)=>{
+    benchmarkButton.disabled=longButton.disabled=true;comparison.textContent="جاري مقارنة المزودين…";
     try{
       const token=await window.MedStepStudentAccess?.token();if(!token)throw Error();
-      const response=await fetch("/api/student/nuwa-benchmark",{method:"POST",cache:"no-store",signal:AbortSignal.timeout(45000),headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:"{}"});
+      const response=await fetch("/api/student/nuwa-benchmark",{method:"POST",cache:"no-store",signal:AbortSignal.timeout(55000),headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:kind==="long"?'{"kind":"long"}':"{}"});
       const body=await response.json();
       if(!response.ok||!Array.isArray(body.results)){comparison.textContent="تعذر المقارنة (HTTP "+response.status+"). الفحص متاح للحساب المؤكد في النسخة التجريبية، مرة مشتركة كل عشر دقائق.";return;}
-      comparison.textContent=(body.cached?"نتيجة مقارنة محفوظة حديثاً\n\n":"")+body.results.map(row=>[row.provider+" | "+row.model+" | "+row.status+" | "+row.ms+" ms",row.structure?"JSON: "+row.structure+" | Tokens: "+(row.tokens??"—"):"",row.text||""].filter(Boolean).join("\n")).join("\n\n────────\n\n");
+      comparison.textContent=(body.cached?"نتيجة مقارنة محفوظة حديثاً\n\n":"")+body.results.map(row=>[row.provider+" | "+row.model+" | "+row.status+" | "+row.ms+" ms",row.structure?"Structure: "+row.structure+" | Tokens: "+(row.tokens??"—"):"",row.expectedPages?"Pages: "+row.coverage+"/"+row.expectedPages+" | Anchors: "+row.anchorsFound+"/"+row.anchorsTotal+" | Branding: "+row.branding:"",row.text||""].filter(Boolean).join("\n")).join("\n\n────────\n\n");
     }catch{comparison.textContent="تعذرت المقارنة. تحقق من جلسة الحساب أو الاتصال.";}
-    finally{benchmarkButton.disabled=false;}
-  });
+    finally{benchmarkButton.disabled=longButton.disabled=false;}
+  };
+  benchmarkButton.addEventListener("click",()=>compare("short"));
+  longButton.addEventListener("click",()=>compare("long"));
   document.body.append(panel);
 }
 if(typeof window!=="undefined"&&typeof document!=="undefined"){

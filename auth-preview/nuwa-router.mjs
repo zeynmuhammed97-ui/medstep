@@ -1,16 +1,20 @@
+import { LONG_BENCHMARK_PROMPT } from "./nuwa-long-benchmark.mjs";
 // Server-only allowlist. A secret alone never enables transfer to a new processor.
-const models=Object.freeze({general:"glm-4.5-flash",study:"glm-4.7-flash",quiz:"glm-4.7-flash",vision:"glm-4.6v-flash"});
+const models=Object.freeze({general:"glm-4.5-flash",study:"glm-4.7-flash",quiz:"glm-4.7-flash",vision:"glm-4.6v-flash","synthetic-study":"glm-4.7-flash"});
 const cooling=new Map();
 export function nuwaTask(route){
   return route.quiz?"quiz":route.openRouterQuestion&&!route.grounded?"general":"study";
 }
 export function enabled(env,task){
-  const scope=task==="quiz"?"study":task;
+  const scope=task==="synthetic-study"?"general":task==="quiz"?"study":task;
   return Object.hasOwn(models,task)&&env.ZAI_API_KEY?.trim()?.length>0&&env["ZAI_"+scope.toUpperCase()+"_ENABLED"]==="true";
 }
 export async function directFlash(env,task,input,timeout=12000,report=()=>{}){
   if(!Object.hasOwn(models,task)){report("unsupported-task");return null;}
-  const scope=task==="quiz"?"study":task;
+  // This scope may test a study model without enabling private study transfer.
+  // No user-supplied prompt, context, history or image can enter this path.
+  if(task==="synthetic-study"&&(input.messages?.length!==2||input.messages[0]?.role!=="system"||input.messages[0]?.content!=="أنت نَوى، مساعد دراسي. لخّص النص التجريبي بدقة وبالبنية المطلوبة، ولا تضف معلومات غير موجودة فيه."||input.messages[1]?.role!=="user"||input.messages[1]?.content!==LONG_BENCHMARK_PROMPT)){report("invalid-synthetic-fixture");return null;}
+  const scope=task==="synthetic-study"?"general":task==="quiz"?"study":task;
   if(env["ZAI_"+scope.toUpperCase()+"_ENABLED"]!=="true"){report("flag-off");return null;}
   if(!env.ZAI_API_KEY?.trim()?.length){report("missing-key");return null;}
   const model=models[task];
