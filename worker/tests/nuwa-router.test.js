@@ -82,3 +82,16 @@ test("diagnostic header is forwarded only on authenticated staging requests",asy
     assert.equal(response.headers.get("X-MedStep-AI-Model"),"zai/glm-4.5-flash");
   }
 });
+test("staging diagnostic survives total provider failure without raw errors",async t=>{
+  t.mock.method(globalThis,"fetch",async()=>Response.json({error:{code:"1214",message:"raw failure"}},{status:400}));
+  const now=Math.floor(Date.now()/1000),uid="mock-student",project="mock-project";
+  const token="a."+Buffer.from(JSON.stringify({aud:project,iss:"https://securetoken.google.com/"+project,sub:uid,exp:now+60,auth_time:now-1})).toString("base64url")+".b";
+  const config={...env,MEDSTEP_FIREBASE_PROJECT_ID:project,MEDSTEP_FIREBASE_WEB_KEY:"mock",AI:{run:async()=>{throw Error("mock raw private failure");}}};
+  const remote=async()=>Response.json({users:[{localId:uid,emailVerified:true}]});
+  const body=async()=>new TextEncoder().encode(JSON.stringify({question:"ما هو علم الخلايا؟"}));
+  for(const [host,expected] of [["medstep-staging.zeynmuhammed97.workers.dev","general/http-400-1214"],["medstep.example",null]]){
+    const response=await routeStudentTool(new Request("https://"+host+"/api/student/assistant",{method:"POST",headers:{Authorization:"Bearer "+token}}),config,body,remote);
+    assert.equal(response.status,500);assert.equal(response.headers.get("X-MedStep-ZAI-Status"),expected);
+    assert.doesNotMatch(await response.text(),/mock raw private failure|raw failure/);
+  }
+});

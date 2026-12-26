@@ -17,7 +17,7 @@ export async function runNuwaCheck(access, request = fetch) {
   });
   const body = await response.json().catch(() => null);
   return { http: response.status, model: response.headers.get("X-MedStep-AI-Model") || "—",
-    route: response.headers.get("X-MedStep-ZAI-Status") || "—", elapsedMs: Math.round(performance.now() - started),
+    route: response.headers.get("X-MedStep-ZAI-Status") || "—", code: typeof body?.code === "string" && /^[a-z_]{1,60}$/.test(body.code) ? body.code : "—", elapsedMs: Math.round(performance.now() - started),
     answer: response.ok && typeof body?.answer === "string" ? body.answer : "" };
 }
 function mount() {
@@ -37,7 +37,7 @@ function mount() {
     button.disabled=true;answer.textContent="";result.textContent="جاري الاختبار…";
     try {
       const report=await runNuwaCheck(window.MedStepStudentAccess);
-      result.textContent=["HTTP: "+report.http,"Model: "+report.model,"Z.ai: "+report.route,"Time: "+report.elapsedMs+" ms"].join("\n");
+      result.textContent=["HTTP: "+report.http,"Model: "+report.model,"Z.ai: "+report.route,"Code: "+report.code,"Time: "+report.elapsedMs+" ms"].join("\n");
       answer.textContent=report.answer;
     } catch {
       result.textContent="تعذر الاختبار. تأكد من جلسة الحساب والاتصال ثم أعد المحاولة.";

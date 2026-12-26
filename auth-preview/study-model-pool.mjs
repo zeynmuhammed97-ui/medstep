@@ -418,14 +418,12 @@ export async function runStudyGenerator(endpoint, body, env) {
     event:"nuwa_request",task:route.audit?"audit":route.deep?"summary":nuwaTask(route),
     model:usedModel||"unavailable",status:cloudflareQuotaReached&&!result.ok?429:result.status,ms:Date.now()-requestStarted
   }));
-  if (!result.ok) {
-    return cloudflareQuotaReached
-      ? Response.json({ success: false, code: "daily_quota", alternateAvailable:Boolean(env.GROQ_API_KEY||enabled(env,nuwaTask(route))) }, { status: 429 })
-      : result;
-  }
-  const headers = new Headers(result.headers);
+  const finalResult = !result.ok && cloudflareQuotaReached
+    ? Response.json({ success: false, code: "daily_quota", alternateAvailable:Boolean(env.GROQ_API_KEY||enabled(env,nuwaTask(route))) }, { status: 429 })
+    : result;
+  const headers = new Headers(finalResult.headers);
   if (usedModel) headers.set("X-MedStep-AI-Model", usedModel);
   headers.set("X-MedStep-ZAI-Status", zaiStatus);
-  return new Response(result.body, { status: result.status, headers });
+  return new Response(finalResult.body, { status: finalResult.status, headers });
 }
 

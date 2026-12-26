@@ -70,6 +70,11 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
         redirect: "error",
         signal: AbortSignal.timeout(50000)
       });
+    const diagnosticHeaders = {};
+    const zaiStatus = result.headers.get("X-MedStep-ZAI-Status");
+    if (zaiStatus && new URL(request.url).hostname === "medstep-staging.zeynmuhammed97.workers.dev") {
+      diagnosticHeaders["X-MedStep-ZAI-Status"] = zaiStatus;
+    }
     if (!result.ok) {
       const data = await result.json().catch(() => null);
       const error = typeof data?.error === "string" ? data.error : "";
@@ -77,21 +82,16 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
         const reset = new Date();
         reset.setUTCHours(24, 0, 0, 0);
         return Response.json({ success: false, code: "daily_quota", alternateAvailable:data?.alternateAvailable===true, error: "نفدت حصة التوليد المجانية لليوم." },
-          { status: 429, headers: { ...responseHeaders, "Retry-After": reset.toUTCString() } });
+          { status: 429, headers: { ...responseHeaders, ...diagnosticHeaders, "Retry-After": reset.toUTCString() } });
       }
       const unavailable = result.status >= 500;
       return Response.json({ success: false, code: unavailable ? "generator_unavailable" : "generator_request_failed",
         error: unavailable ? "توليد المحتوى متعذّر مؤقتًا." : error || "لم تقبل خدمة التوليد هذا الطلب." },
-      { status: result.status, headers: responseHeaders });
+      { status: result.status, headers: { ...responseHeaders, ...diagnosticHeaders } });
     }
-    const headers = new Headers({ ...responseHeaders, "Content-Type": "application/json; charset=utf-8" });
+    const headers = new Headers({ ...responseHeaders, ...diagnosticHeaders, "Content-Type": "application/json; charset=utf-8" });
     const model = result.headers.get("X-MedStep-AI-Model");
     if (model) headers.set("X-MedStep-AI-Model", model);
-    // Fixed diagnostic status only, limited to authenticated requests on staging.
-    const zaiStatus = result.headers.get("X-MedStep-ZAI-Status");
-    if (zaiStatus && new URL(request.url).hostname === "medstep-staging.zeynmuhammed97.workers.dev") {
-      headers.set("X-MedStep-ZAI-Status", zaiStatus);
-    }
     return new Response(result.body, { status: result.status, headers });
   } catch (error) {
     if (error instanceof RequestError) {
