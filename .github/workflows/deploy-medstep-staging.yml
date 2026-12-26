@@ -34,8 +34,24 @@ jobs:
         run: |
           if ! command -v google-chrome >/dev/null; then (cd auth-preview && npx playwright install chromium); fi
           node --test auth-preview/focus-layout.test.mjs
+      - name: Prepare pinned local document assets
+        run: |
+          set -eu
+          root="$RUNNER_TEMP/medstep-document-deps"
+          mkdir -p "$root/models"
+          npm install --prefix "$root" --no-save --no-package-lock --no-audit --no-fund --ignore-scripts pdf-lib@1.17.1 pdfjs-dist@5.6.205 tesseract.js@7.0.0 tesseract.js-core@7.0.0
+          base=https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd
+          curl -fsSL --retry 3 "$base/ara.traineddata" -o "$root/models/ara.traineddata"
+          curl -fsSL --retry 3 "$base/eng.traineddata" -o "$root/models/eng.traineddata"
+          curl -fsSL --retry 3 "$base/LICENSE" -o "$root/models/LICENSE"
+          (cd "$root/models" && printf '%s\n' 'e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729  ara.traineddata' '7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2  eng.traineddata' | sha256sum -c -)
+      - name: Verify same-origin document engines in Chromium
+        env:
+          MEDSTEP_DOCUMENT_DEPS: ${{ runner.temp }}/medstep-document-deps
+        run: node --test auth-preview/document-assets.test.mjs
       - name: Deploy the staging Worker
         env:
+          MEDSTEP_DOCUMENT_DEPS: ${{ runner.temp }}/medstep-document-deps
           CLOUDFLARE_ACCOUNT_ID: d31e8754972b7ddf0f08f60f398ee9a4
           CLOUDFLARE_API_TOKEN: ${{ secrets.MEDSTEP_STAGING_CLOUDFLARE_TOKEN }}
           MEDSTEP_STAGING_CONFIG: ${{ secrets.MEDSTEP_STAGING_CONFIG }}

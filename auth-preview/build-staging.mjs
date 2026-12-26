@@ -6,6 +6,7 @@ import { installCsp, preparePublicPages } from "../scripts/prepare-public-pages.
 import { studyPages } from "./study-html.mjs";
 import { renderLibraryPage } from "./library-panels.mjs";
 import { credentialPanels } from "./account-credentials-html.mjs";
+import {copyDocumentAssets} from "./document-assets.mjs";
 
 const directory = fileURLToPath(new URL("./", import.meta.url));
 const productionOrigin = "https://medstep.zeynmuhammed97.workers.dev";
@@ -109,6 +110,8 @@ async function buildSite(account, library, production) {
     const homeHtml = await readFile(join(site, "index.html"), "utf8");
     const stagingNote = production ? "" : '<span class="student-staging-note">نسخة تجريبية</span>';
     const restrictStudentTools = libraryEnabled;
+    const documentAssetRoot=!production&&restrictStudentTools?process.env.MEDSTEP_DOCUMENT_DEPS:"";
+    const documentAttribute=documentAssetRoot?"data-document-ocr ":"";
     const { studyHtml, studentStudyHtml } = studyPages(homeHtml, libraryLink, stagingNote, true, restrictStudentTools);
     if (production) {
       const scripts = studyHtml.match(/<script type="application\/x-medstep-workspace" src="[^"]+">/g) || [];
@@ -132,6 +135,7 @@ async function buildSite(account, library, production) {
     };
     const entryPoints = { "account/account": "account.mjs", "account/home": "home-account.mjs", "study/view": "study-view.mjs" };
     const additional = [];
+    if(documentAssetRoot)additional.push(copyDocumentAssets(site,documentAssetRoot,join(directory,"..")));
     const nuwaCheck = !production && restrictStudentTools;
     if (nuwaCheck) additional.push(copyFile(join(directory, "nuwa-check.mjs"), join(site, "nuwa-check.mjs")));
     const homeWithCheck = nuwaCheck ? studyHtml.replace("</body>", '<script type="module" src="/nuwa-check.mjs"></script></body>') : studyHtml;
@@ -198,10 +202,10 @@ async function buildSite(account, library, production) {
         legalComments: "inline",
         define: { __MEDSTEP_CLOUD_TEST__: "null", __MEDSTEP_STAGING__: JSON.stringify({ ...account, libraryEnabled, production }) }
       }),
-      writeFile(join(site, "index.html"), restrictStudentTools ? homeWithCheck.replace("<html ", "<html data-student-tools data-account-study-home data-account-pdfs ") : homeWithCheck),
+      writeFile(join(site, "index.html"), restrictStudentTools ? homeWithCheck.replace("<html ", "<html "+documentAttribute+"data-student-tools data-account-study-home data-account-pdfs ") : homeWithCheck),
       writeFile(join(site, "account/index.html"), accountHtml),
       writeFile(join(site, "account/action/index.html"), accountHtml),
-      writeFile(join(site, "study/index.html"), restrictStudentTools ? studentStudyHtml.replace("<html ", "<html data-student-tools data-account-pdfs ") : studentStudyHtml),
+      writeFile(join(site, "study/index.html"), restrictStudentTools ? studentStudyHtml.replace("<html ", "<html "+documentAttribute+"data-student-tools data-account-pdfs ") : studentStudyHtml),
       copyFile(join(directory, "account.css"), join(site, "account/account.css")),
       copyFile(join(directory, "study-view.css"), join(site, "study/view.css")),
       ...["pdf.mjs", "pdf.worker.mjs"].map(file => copyFile(

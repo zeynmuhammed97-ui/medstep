@@ -167,14 +167,14 @@ async function start() {
 
   const markReady = attachAccountStudy(auth, user, staging);
   if (privatePdfEnabled) {
-    await Promise.all([loadScript("/medstep-ai-layout-engine.js?v=20261227-document13"),
-      loadScript("/medstep-ai-engine.js?v=20261227-document49"),
+    await Promise.all([loadScript("/medstep-ai-layout-engine.js?v=20261227-document14"),
+      loadScript("/medstep-ai-engine.js?v=20261227-document50"),
       loadScript("/medstep-ai-lecture-view.js?v=20261216-relevant-figures"),
       loadScript("/medstep-backup.js?v=study-reliability")]);
-    void loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js").catch(() => {});
+    if(!document.documentElement.hasAttribute("data-document-ocr"))void loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js").catch(() => {});
   }
   await Promise.all([
-    loadScript("/medstep-subjects.js").then(() => loadScript("/app.js?v=20261227-document49")),
+    loadScript("/medstep-subjects.js").then(() => loadScript("/app.js?v=20261227-document50")),
     import(pdfModule).then(pdf => {
       pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";
       window.pdfjsLib = pdf;

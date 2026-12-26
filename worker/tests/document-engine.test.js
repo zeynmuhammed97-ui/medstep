@@ -60,3 +60,35 @@ test("a high average OCR confidence cannot certify a scanned page with low-confi
   const r=await w.MedStepAIEngine.extractPdfPages(new Uint8Array([1]));
   assert.equal(r.pages[0].text,text);assert.equal(r.pages[0].extractionUncertain,true);
 });
+
+test("a damaged Arabic font is repaired before layout, while original source bytes remain intact",async()=>{
+  const decodeCalls=[],repairCalls=[];
+  const item=(str,fontName="arabic")=>({str,fontName,dir:"rtl",transform:[12,0,0,12,20,400],width:420,height:12});
+  const page=text=>({getTextContent:async()=>({items:[item(text),item("α", "science")]}),getViewport:()=>({width:600,height:800}),cleanup(){}});
+  const good="لمحة تشريحية وظيفية عن الرئتين والجهاز التنفسي وتشكل الرئة جزءاً مهماً من الجسم";
+  const engine={getDocument:({data})=>{decodeCalls.push(data[0]);return{promise:Promise.resolve({numPages:1,fingerprints:["original"],getPage:async()=>page(data[0]===1?"Δϴϔϴو وظ ΔϴΤϳήθΗ ΔΤϤϟ العربية العربية":good),destroy:async()=>{}})};}};
+  const w=load({MedStepDocumentTools:{pdf:async()=>engine,repair:async bytes=>{repairCalls.push(bytes[0]);return{bytes:new Uint8Array([2]),mapChanges:12,fontCount:1,peerRepairs:0};}}});
+  const r=await w.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{deferOcr:true});
+  assert.deepEqual(decodeCalls,[1,2]);assert.deepEqual(repairCalls,[1]);
+  assert.equal(r.fontRepair.mapChanges,12);assert.match(r.pages[0].text,/لمحة تشريحية وظيفية/);
+  assert.match(r.pages[0].text,/α/);
+});
+
+test("isolated scientific Greek symbols do not activate Arabic font repair",async()=>{
+  let repaired=false;
+  const page={getTextContent:async()=>({items:[{str:"المستقبلات الأدرينالية α و β لها وظائف مهمة في تنظيم نشاط الجسم",fontName:"valid",dir:"rtl",transform:[12,0,0,12,20,400],width:420,height:12}]}),getViewport:()=>({width:600,height:800})};
+  const w=load({MedStepDocumentTools:{pdf:async()=>({getDocument:()=>({promise:Promise.resolve({numPages:1,getPage:async()=>page,destroy:async()=>{}})})}),repair:async()=>{repaired=true;}}});
+  const r=await w.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{deferOcr:true});
+  assert.equal(repaired,false);assert.match(r.pages[0].text,/α/);assert.match(r.pages[0].text,/β/);
+});
+
+test("embedded font substitutions recover only directly supported glyphs and blank spaces",async()=>{
+  const {recoverCidMaps}=await import("../../medstep-document-fonts.mjs");
+  const data={units:1000,glyphCount:100,comps:[[1,2,3],[4,5],[6,7,8]],ligs:[[9,1,4]],glyphInfo:id=>({empty:id===10,advance:250})};
+  const font={base:new Map([[1,"ل"],[4,"ا"],[6,"ت"],[7,"ث"],[10,"ً"]]),data};
+  recoverCidMaps([font]);
+  assert.equal(font.map.get(2),"ل");assert.equal(font.map.get(5),"ا");
+  assert.equal(font.map.get(9),"ﻻ");assert.equal(font.map.get(10)," ");
+  assert.equal(font.map.has(8),false);
+  assert.equal(font.map.get(7),"ث");
+});

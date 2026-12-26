@@ -5,8 +5,8 @@
 
   const DB_NAME = "medstep_ai_local";
   const DB_VERSION = 4;
-  const EXTRACTION_VERSION = 49;
-  const COMPATIBLE_EXTRACTION_VERSION = 49;
+  const EXTRACTION_VERSION = 50;
+  const COMPATIBLE_EXTRACTION_VERSION = 50;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
   const SOURCE_STORE = "lecture_sources";
@@ -48,7 +48,7 @@
   // PDF.js may emit NUL/control characters for broken ToUnicode maps.
   // Keep legitimate whitespace and Arabic bidi marks out of this check.
   function countBrokenGlyphs(value) {
-    return (String(value || "").match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/gu) || []).length;
+    return (String(value || "").match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}\p{Cs}\p{Cn}]/gu) || []).length;
   }
 
   // Office PDFs often encode standalone list markers in a separate symbol
@@ -79,7 +79,7 @@
   }
 
   const unreadableMarker = "[موضع غير مقروء]";
-  const brokenPattern = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]+/gu;
+  const brokenPattern = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}\p{Cs}\p{Cn}]+/gu;
 
   function pageMarginKey(item, viewport, pageNumber) {
     const text = String(item?.str || "").normalize("NFKC").trim();
@@ -162,7 +162,7 @@
   function repairNativeItemFromCrop(value, recognized, confidence, wordEvidence=[]) {
     const original=String(value||"").replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]/gu,c=>c.normalize("NFKC"));
     if(!countBrokenGlyphs(original))return original;
-    const wordPattern=/[\p{L}\p{M}\uFFFD\p{Co}\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]+/gu;
+    const wordPattern=/[\p{L}\p{M}\uFFFD\p{Co}\p{Cs}\p{Cn}\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]+/gu;
     const source=[...original.matchAll(wordPattern)];
     const observed=String(recognized||"").normalize("NFKC").replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/gu,"");
     const candidates=[...observed.matchAll(/[\p{L}\p{M}]+/gu)].map(m=>m[0]);
@@ -480,7 +480,7 @@
   // value. Compare the reliable digital evidence before replacing it.
   function preservesNativeEvidence(native, candidate, severelyDamaged = false) {
     if (!isReadablePageText(candidate)) return false;
-    const nativeClean = String(native || "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/gu, " ");
+    const nativeClean = String(native || "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}\p{Cs}\p{Cn}]/gu, " ");
     const nativeLetters = (nativeClean.match(/\p{L}/gu) || []).length;
     if (severelyDamaged && nativeLetters < 12) return true;
     const values = new Set(scientificNumbers(candidate));
@@ -534,7 +534,7 @@
             /^\p{L}+[،؛:.)]?$/u.test(candidateWords[j])) anchors.push(candidateWords[j]);
       }
       if (anchors.length !== 1) continue;
-      const pieces = token.split(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]+/gu);
+      const pieces = token.split(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}\p{Cs}\p{Cn}]+/gu);
       const proposed = norm(anchors[0]);
       if (pieces[0] && !proposed.startsWith(norm(pieces[0]))) continue;
       if (pieces.at(-1) && !proposed.endsWith(norm(pieces.at(-1)))) continue;
@@ -1187,13 +1187,45 @@
     });
   }
 
+  // Mixed Greek-looking glyph IDs in an Arabic font are a common symptom of
+  // Windows Print-to-PDF omitting shaped glyphs from ToUnicode. Genuine isolated
+  // Greek scientific symbols are not a reason to rebuild a file.
+  function suspectFontEncoding(items) {
+    const groups=new Map();
+    for(const item of items||[]){
+      if(!item?.str)continue;
+      const key=item.fontName||"";
+      const g=groups.get(key)||{arabic:0,greek:0,mixed:0,invalid:0};
+      const a=(item.str.match(/\p{Script=Arabic}/gu)||[]).length,b=(item.str.match(/\p{Script=Greek}/gu)||[]).length;
+      g.arabic+=a;g.greek+=b;if(a&&b)g.mixed+=b;
+      g.invalid+=[...item.str].filter(c=>{const n=c.codePointAt(0);return (n&65535)>=65534||n===65533;}).length;
+      groups.set(key,g);
+    }
+    return new Set([...groups].filter(([,g])=>(g.greek>=12&&g.arabic>=5&&g.mixed>=4)||(g.greek>=4&&g.mixed>=3&&g.invalid>=1)).map(([key])=>key));
+  }
+  async function detectFontCorruption(pdf,signal) {
+    const n=pdf.numPages,sample=[...new Set([1,2,3,Math.ceil(n/2),Math.max(1,n-1)])].filter(p=>p<=n);
+    for(const number of sample){
+      signal?.throwIfAborted();
+      let page;
+      try{page=await pdf.getPage(number);const data=await page.getTextContent({disableNormalization:true});
+        if(suspectFontEncoding(data.items).size)return true;
+      }catch(error){signal?.throwIfAborted();}finally{page?.cleanup?.();}
+    }
+    return false;
+  }
+
   // Shared PDF extraction pipeline used by both preview/review and indexing.
   // The layout engine is the single source of truth for Arabic/English reading order.
   async function extractPdfPages(source, options) {
-    if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
-    if (!window.pdfjsLib) throw new Error("مكتبة PDF غير جاهزة. أعد تحميل الصفحة وحاول مجدداً.");
-
     const settings = options || {};
+    let documentTools=window.MedStepDocumentTools||null;
+    if(!documentTools&&typeof document!=="undefined"&&document.documentElement?.hasAttribute("data-document-ocr")){
+      documentTools=await import("/study/document/load.mjs");
+    }
+    if(!documentTools&&!window.pdfjsLib&&window.MedStepTools)await window.MedStepTools.pdf().catch(()=>{});
+    const pdfLib=documentTools?await documentTools.pdf():window.pdfjsLib;
+    if(!pdfLib)throw new Error("مكتبة PDF غير جاهزة. أعد تحميل الصفحة وحاول مجدداً.");
     const onProgress = typeof settings.onProgress === "function" ? settings.onProgress : function () {};
     const bytes = await toPdfBytes(source);
     const originalSourceSize=bytes.byteLength;
@@ -1201,10 +1233,28 @@
     // again during a study request. Hash before PDF.js transfers the buffer.
     const sourceDigest=typeof crypto!=="undefined"&&crypto.subtle?
       await crypto.subtle.digest("SHA-256",bytes).then(hash=>Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")).catch(()=>""):"";
-    const loadingTask = window.pdfjsLib.getDocument({ data: bytes, isEvalSupported: false });
-    const pdf = await loadingTask.promise;
-    const pageCount = pdf.numPages;
-    const documentFingerprint = pdf.fingerprints?.[0] || "";
+    const pdfOptions=documentTools?.pdfOptions?.()||{};
+    // PDF.js takes ownership of its buffer. Keep a bounded spare only when
+    // the local font repairer can use it. Never modify the source file.
+    const canRepair=Boolean(documentTools?.repair&&bytes.length<=30*1024*1024);
+    const loadingTask=pdfLib.getDocument({data:canRepair?bytes.slice():bytes,isEvalSupported:false,...pdfOptions});
+    let pdf=await loadingTask.promise;
+    const pageCount=pdf.numPages,documentFingerprint=pdf.fingerprints?.[0]||"";
+    let fontRepair=null;
+    try{
+      if(canRepair&&await detectFontCorruption(pdf,settings.signal)){
+        onProgress({stage:"font-repair",page:0,pageCount,message:"إصلاح خريطة الخط العربي المضمّنة…"});
+        const repaired=await documentTools.repair(bytes,settings.signal);
+        if(repaired?.bytes){
+          const task=pdfLib.getDocument({data:repaired.bytes,isEvalSupported:false,...pdfOptions});
+          try{const candidate=await task.promise;
+            if(candidate.numPages===pageCount){await pdf.destroy();pdf=candidate;fontRepair={mapChanges:repaired.mapChanges,fontCount:repaired.fontCount,peerRepairs:repaired.peerRepairs};}
+            else await candidate.destroy();
+          }catch{await task.destroy().catch(()=>{});}
+        }
+      }
+    }catch(error){if(settings.signal?.aborted){await pdf.destroy().catch(()=>{});settings.signal.throwIfAborted();}/* original remains available */}
+
     const pages = [];
     let characterCount = 0;
     let ocrWorker = null, ocrWorkerLanguage="";
@@ -1243,10 +1293,10 @@
       if(workerInitFailures>=2)throw new Error("تعذّر تشغيل محرك OCR مرتين.");
       try{
         const initTimeout=()=>settings.deferOcr?Math.max(1,Math.min(30000,localRemaining())):ocrTimeout;
-        if(!window.Tesseract?.createWorker&&window.MedStepTools)
+        if(!documentTools&&!window.Tesseract?.createWorker&&window.MedStepTools)
           await boundedOcr(window.MedStepTools.ocr(),initTimeout(),settings.signal);
-        if(!window.Tesseract?.createWorker)throw new Error("مكتبة OCR غير متاحة.");
-        ocrWorker=await boundedOcr(window.Tesseract.createWorker(language),initTimeout(),
+        if(!documentTools&&!window.Tesseract?.createWorker)throw new Error("مكتبة OCR غير متاحة.");
+        ocrWorker=await boundedOcr(documentTools?documentTools.createOcrWorker(language):window.Tesseract.createWorker(language),initTimeout(),
           settings.signal,worker=>{void disposeWorker(worker);});
         workerInitFailures=0;ocrWorkerLanguage=language;return ocrWorker;
       }catch(error){workerInitFailures++;throw error;}
@@ -1265,12 +1315,13 @@
       const margins = await sampleDocumentMargins(pdf,settings.signal);
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
         settings.signal?.throwIfAborted();
-        const checkpoint = settings.checkpointAll && saved.get(pageNumber);
+        const savedCheckpoint=settings.checkpointAll&&saved.get(pageNumber);
+        const checkpoint=savedCheckpoint&&(!settings.retryUncertain||(!savedCheckpoint.extractionUncertain&&!savedCheckpoint.failedOcr))?savedCheckpoint:null;
         const priorPage = recovered.get(pageNumber);
         const priorConfirmed = priorPage && ((priorPage.imageOnly && !priorPage.failedOcr) ||
           (!priorPage.extractionUncertain && isReadablePageText(priorPage.text)));
         const savedPage = checkpoint || (priorConfirmed ? priorPage : null) ||
-          (!settings.forceOcr ? (saved.get(pageNumber) || settings.verifiedPriorPages?.get(pageNumber)) : null);
+          (!settings.forceOcr ? ((!settings.retryUncertain||(!saved.get(pageNumber)?.extractionUncertain&&!saved.get(pageNumber)?.failedOcr)?saved.get(pageNumber):null) || settings.verifiedPriorPages?.get(pageNumber)) : null);
         if (savedPage && (checkpoint || priorConfirmed || ((!regionPreferredPages.has(pageNumber) || savedPage.extractionVersion === EXTRACTION_VERSION) &&
             (!visionReader || priorVisionAttempted || savedPage.extractionMethod === "vision" || !savedPage.needsImageReading)))) {
           pages.push(savedPage);
@@ -1311,8 +1362,18 @@
             !margins.keys.has(pageMarginKey(item,nativeViewport,pageNumber))))};
           // Read only damaged native text regions first. Native glyphs in
           // intact items and scientific values never go through replacement.
+          const badFonts=suspectFontEncoding(content.items);
+          if(badFonts.size)content={...content,items:content.items.map(item=>badFonts.has(item.fontName||"")?{...item,str:String(item.str||"").replace(/\p{Script=Greek}/gu,"�")}:item)};
+          // Unresolved final sigma/Greek glyphs embedded in Arabic words are
+          // still damage after a successful font repair. Preserve standalone
+          // Greek medical notation; never accept mixed-script gibberish silently.
+          if(fontRepair)content={...content,items:content.items.map(item=>{
+            const str=String(item.str||"").replace(/(?<=[\p{Script=Arabic}])\p{Script=Greek}+(?=[\p{Script=Arabic}])/gu,m=>"�".repeat(m.length))
+              .replace(/(?<=[\p{Script=Arabic}]{2})ς/gu,"�");
+            return str===item.str?item:{...item,str};
+          })};
           content={...content,items:joinDamagedNativeFragments(content.items)};
-          let localizedRepairs=0, localizedAttempt=false;
+          let localizedRepairs=0, localizedAttempt=false,localizedOcrError="";
           const damagedItems=content.items.filter(item=>countBrokenGlyphs(item.str));
           const nativeLettersBefore=content.items.reduce((sum,item)=>sum+(String(item.str||"").match(/\p{L}/gu)||[]).length,0);
           const cropItems=damagedItems.filter(item=>nativeDamageCrop(page,item,content.items));
@@ -1351,6 +1412,7 @@
               settings.signal?.throwIfAborted();
               const worker=ocrWorker;ocrWorker=null;await disposeWorker(worker);
               firstOcrError ||= error;
+              localizedOcrError=String(error?.message||"تعذّر تشغيل OCR المحلي.").slice(0,180);
             }
           }
           const layout = window.MedStepAILayoutEngine && window.MedStepAILayoutEngine.extractPageLayout
@@ -1372,10 +1434,10 @@
           // Dense readable digital content does not become unreadable merely
           // because it includes an educational photograph or graph.
           let mixedRaster = false, rasterShare=0;
-          if (!nonStudy && page.getOperatorList && window.pdfjsLib.OPS) {
+          if (!nonStudy && page.getOperatorList && pdfLib.OPS) {
             try {
               const vp = nativeViewport;
-              const coverage = rasterCoverage(await page.getOperatorList(),window.pdfjsLib.OPS,vp,window.pdfjsLib.Util?.transform);rasterShare=coverage;
+              const coverage = rasterCoverage(await page.getOperatorList(),pdfLib.OPS,vp,pdfLib.Util?.transform);rasterShare=coverage;
               const letters=(text.match(/\p{L}/gu)||[]).length;
               mixedRaster=(coverage>=.32&&letters<100)||(coverage>=.60&&letters<300);
             } catch (_) {}
@@ -1392,7 +1454,7 @@
           if(usedOcr)ocrPages++;
           let usedVision = false;
           let imageOnly = false;
-          let ocrError = "";
+          let ocrError = localizedOcrError;
           let partialVision = "";
           let attemptedRegions = false;
           let regionRecovered = false;
@@ -1679,7 +1741,7 @@
       ocrPages: ocrPages,
       failedOcrPages,
       imageOnlyPages,
-      ocrErrors,
+      ocrErrors,fontRepair,
       visionPages,
       regionRecoveredPages,
       visionAttempted: Boolean(visionReader),
@@ -1831,6 +1893,8 @@
           imageOnlyPages: safePages.filter(page => page.imageOnly).map(page => page.pageNumber),
           nonStudyPages:safePages.filter(page=>page.nonStudy).map(page=>page.pageNumber),
           nativePageTexts: metadata?.nativePageTexts,
+          ocrErrors:(metadata?.ocrErrors||[]).slice(0,58),
+          fontRepair:metadata?.fontRepair||null,
           scanOcrPages:metadata?.scanOcrPages||(Array.isArray(pages)?pages.filter(page=>page.scanOcr).map(page=>page.pageNumber):[]),
           uncertainPages: safePages.filter(page => page.extractionUncertain || metadata?.failedOcrPages?.includes(page.pageNumber)).map(page => page.pageNumber),
           chunkCount: allChunks.length,
@@ -1907,9 +1971,12 @@
     const result = await indexExtractedPages(id, extraction.pages, {
       ...metadata, allowEmptyIndex:Boolean(options?.deferOcr), fingerprint: extraction.fingerprint, sourceDigest: extraction.sourceDigest, recoveryPassAt: new Date().toISOString(),
       ocrPages: extraction.ocrPages, failedOcrPages: extraction.failedOcrPages,
+      ocrErrors:extraction.ocrErrors,fontRepair:extraction.fontRepair,
       visionPages: extraction.visionPages, regionRecoveredPages: extraction.regionRecoveredPages, visionAttempted: extraction.visionAttempted, failedVisionPages: extraction.failedVisionPages
     }, extraction.sourceSize);
     result.ocrPages = extraction.ocrPages;
+    result.fontRepair=extraction.fontRepair;
+    result.ocrErrors=extraction.ocrErrors;
     result.failedOcrPages = extraction.failedOcrPages;
     result.visionPages = extraction.visionPages;
     result.regionRecoveredPages = extraction.regionRecoveredPages;

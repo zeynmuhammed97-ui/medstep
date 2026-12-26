@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const ENGINE_VERSION = 13;
+  const ENGINE_VERSION = 14;
   const TERMINAL_PUNCTUATION = /[.!؟؛…»”'")\]\}]$/u;
   const WORD_START = /^[\p{L}\p{N}]/u;
   const WORD_END = /[\p{L}\p{N}]$/u;
@@ -117,6 +117,11 @@
       const run=ordered.slice(start,end);
       if(run.length>=3&&run.slice(1).every((item,i)=>item.x<run[i].x-1))ordered.splice(start,run.length,...run.slice().reverse());
       start=end;
+    }
+    for(let i=1;i+1<ordered.length;i++){
+      const item=ordered[i];
+      if(item.marker&&/^[-–—]$/u.test(item.text.trim())&&
+        /\p{N}$/u.test(ordered[i-1].text.trim())&&/^\p{N}/u.test(ordered[i+1].text.trim()))item.marker=false;
     }
     let text = "";
     let previous = null;

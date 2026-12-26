@@ -3048,7 +3048,7 @@ function medStepAIAutoIndexLecture(lecture, { retry = false, vision = false, req
     return pending.indexing;
   }
   const prior = medStepAISavedReading(scope, id, "index");
-  const job = restoreJob || (prior?.state === "pending" && (!vision || prior.vision) ? prior :
+  const job = restoreJob || (prior?.state === "pending" && (!retry || prior.retry) && (!vision || prior.vision) ? prior :
     medStepAINewReading(scope, id, "index", { retry, vision }));
   if (prior && prior.token !== job.token) medStepAIForgetReading(prior);
   job.controller = new AbortController();
@@ -3160,11 +3160,13 @@ async function medStepAIRunAutoIndexLecture(lecture, signal, vision = false, job
   if (!source) throw new Error("لم يُعثر على ملف PDF الأصلي في الحساب أو الجهاز. افتح المحاضرة أو أعد رفع نفس الملف دون حذف الفهرس.");
   if (!window.MedStepAIEngine?.indexPdf) throw new Error("محرك فهرسة PDF غير متاح. حدّث الصفحة وأعد المحاولة.");
   signal.throwIfAborted();
-  if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
-  if (!window.pdfjsLib && document.documentElement.hasAttribute("data-student-tools")) {
-    const pdf = await import("/study/pdf.mjs");
-    pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";
-    window.pdfjsLib ||= pdf;
+  if (!document.documentElement.hasAttribute("data-document-ocr")) {
+    if (!window.pdfjsLib && window.MedStepTools) await window.MedStepTools.pdf().catch(() => {});
+    if (!window.pdfjsLib && document.documentElement.hasAttribute("data-student-tools")) {
+      const pdf = await import("/study/pdf.mjs");
+      pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";
+      window.pdfjsLib ||= pdf;
+    }
   }
   setLecturePreparation(id, "processing", "جارٍ تجهيز النص…");
   const result = await window.MedStepAIEngine.indexPdf(id, source, {
@@ -3177,7 +3179,8 @@ async function medStepAIRunAutoIndexLecture(lecture, signal, vision = false, job
     checkpointAll: true,
     signal,
     deferOcr: medStepAICloudOcrEnabled() && !vision,
-    localRecoveryBudgetMs: medStepAICloudOcrEnabled() && !vision ? 55000 : 0,
+    localRecoveryBudgetMs: medStepAICloudOcrEnabled() && !vision ? 75000 : 0,
+    retryUncertain:Boolean(job?.retry),
     visionReader: vision && document.documentElement.hasAttribute("data-student-tools") ? medStepAIReadPageImage : undefined,
     onProgress: progress => {
       if (medStepAIReadingCurrent(job) && progress?.page) {
@@ -5808,10 +5811,12 @@ async function medStepAIUnifiedRun(lecture,{explicit=false}={}) {
     check();
     const nativeUpgrade=Boolean(record?.chunkCount && !record?.manuallyReviewed && Number(record?.engineVersion)>0 &&
       Number(record.engineVersion)<Number(window.MedStepAIEngine.extractionVersion||0));
-    if(medStepAIUnifiedNeedsIndex(record)||nativeUpgrade) {
+    const localRetry=Boolean(explicit&&!record?.manuallyReviewed&&(record?.uncertainPages?.length||record?.failedOcrPages?.length)&&
+      document.documentElement?.hasAttribute("data-document-ocr"));
+    if(medStepAIUnifiedNeedsIndex(record)||nativeUpgrade||localRetry) {
       update("المرحلة 1 · استخراج النص الرقمي أولًا؛ تُرسل الصفحات المحتاجة للمراجعة إلى الخلفية.");
       const prior=medStepAISavedReading(view.scope,view.id,"index");
-      await medStepAIAutoIndexLecture(lecture,prior?.state==="pending"?{restoreJob:prior,vision:prior.vision}:{retry:nativeUpgrade,vision:false});
+      await medStepAIAutoIndexLecture(lecture,prior?.state==="pending"&&!localRetry?{restoreJob:prior,vision:prior.vision}:{retry:nativeUpgrade||localRetry,vision:false});
       check();
       record=await window.MedStepAIEngine.getLectureStatus(view.id);
       if(medStepAIUnifiedNeedsIndex(record))throw new Error("لم يكتمل استخراج النص؛ أعد المحاولة أو افتح المراجعة اليدوية.");
@@ -5821,7 +5826,7 @@ async function medStepAIUnifiedRun(lecture,{explicit=false}={}) {
     }
     job.revision=String(record.indexedAt||"");
     update("المرحلة 2 · استعادة النص الناقص فقط.");
-    if(nativeUpgrade&&record.sourceDigest){
+    if((nativeUpgrade||localRetry)&&record.sourceDigest){
       const needs=new Set([...(record.uncertainPages||[]),...(record.failedOcrPages||[]),...(record.imageOnlyPages||[])]);
       const confirmed=Array.from({length:record.pageCount},(_,i)=>i+1).filter(n=>!needs.has(n)&&String(record.pageTexts?.[n-1]||"").trim());
       if(confirmed.length)try{
