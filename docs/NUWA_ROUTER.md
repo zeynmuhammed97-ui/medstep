@@ -1,0 +1,12 @@
+# Nuwa staging routing
+
+The existing providers remain in place. All new routes default off. Configure only server-side Worker bindings, never public assets or client configuration. Use a standard API secret named ZAI_API_KEY. Keep the account free of prepaid credit or automatic billing. Recheck prices and terms before enabling. Never log the key, prompts, responses or student IDs.
+
+Use separate string flags set to true only after provider privacy, retention, region and usage terms are approved for each scope. General queries may also contain sensitive personal data.
+
+- ZAI_GENERAL_ENABLED permits standalone questions without lecture context or history. Model glm-4.5-flash.
+- ZAI_STUDY_ENABLED permits private study content, history, quizzes and audits. Model glm-4.7-flash. Deep summaries prefer the existing Groq analysis route. Audits try existing Cloudflare models first.
+- ZAI_VISION_ENABLED permits page images and related context, including background OCR. Model glm-4.6v-flash.
+- NUWA_METRICS enables content-free Worker logs for final study requests and direct Flash attempts. Token counts are reported when returned. Cooldowns are local to a Worker isolate and are not global quota tracking.
+
+Smoke test with synthetic prompts in an isolated deployment first. Check X-MedStep-AI-Model and validation of malformed output. Disable flags to roll back. Removing the secret disables all direct routes.

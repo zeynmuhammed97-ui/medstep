@@ -76,7 +76,7 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
       if (data?.code === "daily_quota" || /\b(?:4006|3036)\b|daily free allocation|neurons.*exhausted/i.test(error)) {
         const reset = new Date();
         reset.setUTCHours(24, 0, 0, 0);
-        return Response.json({ success: false, code: "daily_quota", error: "نفدت حصة التوليد المجانية لليوم." },
+        return Response.json({ success: false, code: "daily_quota", alternateAvailable:data?.alternateAvailable===true, error: "نفدت حصة التوليد المجانية لليوم." },
           { status: 429, headers: { ...responseHeaders, "Retry-After": reset.toUTCString() } });
       }
       const unavailable = result.status >= 500;

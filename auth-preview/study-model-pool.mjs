@@ -1,3 +1,4 @@
+import {directFlash,nuwaTask,enabled} from "./nuwa-router.mjs";
 import generator from "../worker/src/index.js";
 import { normalizeAssistantRequest } from "../worker/src/assistant/router.js";
 import { DEFAULT_AI_MODEL, runAI } from "../worker/src/ai/provider.js";
@@ -291,6 +292,7 @@ export async function runStudyGenerator(endpoint, body, env) {
     if (payload?.lecturePreparation === 1) return runLecturePreparation(payload, env);
   }
   const route = studyRoute(endpoint, body);
+  const requestStarted=Date.now();
   let usedModel = "";
   let cloudflareQuotaReached = false;
   const configuredGroqModel = typeof env.GROQ_MODEL === "string" ? env.GROQ_MODEL.trim() : "";
@@ -332,6 +334,17 @@ export async function runStudyGenerator(endpoint, body, env) {
           if (accept(result, ANALYSIS_MODEL)) return result;
         } catch {}
       }
+      const flash=async()=>{
+        const remaining=deadline-Date.now();
+        if(remaining<1500)return null;
+        const candidate=await directFlash(env,nuwaTask(route),input,Math.min(remaining-500,route.short?5000:12000));
+        return candidate && accept(candidate.result,candidate.model)?candidate.result:null;
+      };
+      // Keep the independent auditor on a separate provider first.
+      if(!route.audit){
+        const result=await flash();
+        if(result)return result;
+      }
       for (const [index, model] of route.models.entries()) {
         // Do not repeatedly wait for an already timed-out model in a long
         // lecture. Circuit breaking is temporary and scoped to summary calls.
@@ -364,6 +377,10 @@ export async function runStudyGenerator(endpoint, body, env) {
           lastError = error;
         }
       }
+      if(route.audit){
+        const result=await flash();
+        if(result)return result;
+      }
       if (env.GROQ_API_KEY && !analysisAttempted) {
         try {
           const result = await bounded(() => runAI({ GROQ_API_KEY: env.GROQ_API_KEY, GROQ_MODEL: groqModel }, endpoint,
@@ -391,9 +408,13 @@ export async function runStudyGenerator(endpoint, body, env) {
   const result = await generator.fetch(new Request(new URL(endpoint, "https://medstep-generator.internal/"), {
     method: "POST", headers: { "Content-Type": "application/json" }, body
   }), { AI: ai });
+  if(env.NUWA_METRICS==="true")console.log(JSON.stringify({
+    event:"nuwa_request",task:route.audit?"audit":route.deep?"summary":nuwaTask(route),
+    model:usedModel||"unavailable",status:cloudflareQuotaReached&&!result.ok?429:result.status,ms:Date.now()-requestStarted
+  }));
   if (!result.ok) {
     return cloudflareQuotaReached
-      ? Response.json({ success: false, code: "daily_quota", alternateAvailable:Boolean(env.GROQ_API_KEY) }, { status: 429 })
+      ? Response.json({ success: false, code: "daily_quota", alternateAvailable:Boolean(env.GROQ_API_KEY||enabled(env,nuwaTask(route))) }, { status: 429 })
       : result;
   }
   const headers = new Headers(result.headers);
