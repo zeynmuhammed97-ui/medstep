@@ -5,9 +5,10 @@ import { Script } from "node:vm";
 const app=readFileSync(new URL("../../app.js",import.meta.url),"utf8");
 const html=readFileSync(new URL("../../index.html",import.meta.url),"utf8");
 const source=app.slice(app.indexOf("const medStepAIUnifiedJobs=new Map();"),app.indexOf("// Independent experimental page recovery;"));
-function setup({indexed=true,steps=[],review,failRequest=false,indexing=false}={}) {
+function setup({indexed=true,steps=[],review,failRequest=false,indexing=false,existingPending=false,legacy=false}={}) {
   let record=indexed?{pageCount:8,chunkCount:7,indexedAt:"revision",pageTexts:["known"],uncertainPages:[2]}:null;
-  let scope="student",calls=[],storage=new Map(),pending=[];
+  let scope="student",calls=[],storage=new Map(),pending=existingPending?[{page:1,state:"queued",retryAt:Date.now()}]:[];
+  if(legacy)record.engineVersion=46;
   const lecture={id:"lecture",type:"application/pdf"};
   const ctx={
     AbortController,DOMException,Date,Promise,JSON,Map,Set,
@@ -20,7 +21,7 @@ function setup({indexed=true,steps=[],review,failRequest=false,indexing=false}={
     medStepAICurrentLectureId:lecture.id,lectures:[lecture],
     medStepAIOrganizationJobs:new Map(),medStepAIOcrPlanning:new Set(),medStepAIOcrUploads:new Map(),
     medStepAIOcrView:null,medStepAIOcrVisible:()=>false,
-    window:{MedStepAIEngine:{getLectureStatus:async()=>record}},
+    window:{MedStepAIEngine:{extractionVersion:47,getLectureStatus:async()=>record}},
     medStepAIAutoIndexLecture:async()=>{calls.push("index");record={pageCount:8,chunkCount:7,indexedAt:"revision",pageTexts:["known"],uncertainPages:[2]};},
     medStepAICloudOcrRequest:async(_view,_body,kind)=>{if(failRequest)throw Error("storage unavailable");return kind==="visual"?[]:pending;},
     medStepAICloudOcrSmart:async(_view,retry,scan)=>{calls.push(["recovery",retry,scan]);const result=steps.shift()||{sent:0};if(result.sent)pending=[{page:2,state:"queued",retryAt:Date.now()}];return result;},
@@ -76,4 +77,22 @@ test("account change during index prevents recovery and organization",async()=>{
   h.ctx.medStepAIAutoIndexLecture=async()=>{h.calls.push("index");h.changeScope();};
   await h.ctx.medStepAIUnifiedRun(h.lecture,{explicit:true});
   assert.deepEqual(h.calls,["index"]);
+});
+
+test("a full account queue is transient; preparation retries without another click",async()=>{
+  const h=setup({steps:[{sent:0,error:"queue full",queueFull:true},{sent:3},{sent:0}]});
+  await h.ctx.medStepAIUnifiedRun(h.lecture,{explicit:true});
+  assert.deepEqual(h.calls,[["recovery",true,true],"organize",["recovery",false,true],["recovery",false,true]]);
+  assert.equal(h.ctx.medStepAIUnifiedSaved("student","lecture").state,"done");
+});
+
+test("reopen admits remaining pages even while an earlier batch is queued",async()=>{
+  const h=setup({existingPending:true,steps:[{sent:2},{sent:0}]});
+  await h.ctx.medStepAIUnifiedRun(h.lecture);
+  assert.deepEqual(h.calls[0],["recovery",false,true]);
+  assert.equal(h.ctx.medStepAIUnifiedSaved("student","lecture").state,"done");
+});
+test("old incomplete native index is upgraded once before cloud recovery",async()=>{
+  const h=setup({legacy:true});await h.ctx.medStepAIUnifiedRun(h.lecture,{explicit:true});
+  assert.equal(h.calls[0],"index");
 });

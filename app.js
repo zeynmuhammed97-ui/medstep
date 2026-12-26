@@ -3172,6 +3172,7 @@ async function medStepAIRunAutoIndexLecture(lecture, signal, vision = false, job
     preparationId: medStepAIReadingCheckpoint(job),
     checkpointAll: true,
     signal,
+    deferOcr: medStepAICloudOcrEnabled() && !vision,
     visionReader: vision && document.documentElement.hasAttribute("data-student-tools") ? medStepAIReadPageImage : undefined,
     onProgress: progress => {
       if (medStepAIReadingCurrent(job) && progress?.page) {
@@ -5718,10 +5719,13 @@ async function medStepAIUnifiedRun(lecture,{explicit=false}={}) {
     }
     let record=await window.MedStepAIEngine.getLectureStatus(view.id);
     check();
-    if(medStepAIUnifiedNeedsIndex(record)) {
-      update("المرحلة 1 · استخراج النص من PDF وOCR عند الحاجة.");
+    const nativeUpgrade=Boolean(record?.chunkCount && !record?.manuallyReviewed && Number(record?.engineVersion)>0 &&
+      Number(record.engineVersion)<Number(window.MedStepAIEngine.extractionVersion||0) &&
+      (record.uncertainPages?.length||record.failedOcrPages?.length));
+    if(medStepAIUnifiedNeedsIndex(record)||nativeUpgrade) {
+      update("المرحلة 1 · استخراج النص الرقمي أولًا؛ تُرسل الصفحات المحتاجة للمراجعة إلى الخلفية.");
       const prior=medStepAISavedReading(view.scope,view.id,"index");
-      await medStepAIAutoIndexLecture(lecture,prior?.state==="pending"?{restoreJob:prior,vision:prior.vision}:{vision:true});
+      await medStepAIAutoIndexLecture(lecture,prior?.state==="pending"?{restoreJob:prior,vision:prior.vision}:{retry:nativeUpgrade,vision:false});
       check();
       record=await window.MedStepAIEngine.getLectureStatus(view.id);
       if(medStepAIUnifiedNeedsIndex(record))throw new Error("لم يكتمل استخراج النص؛ أعد المحاولة أو افتح المراجعة اليدوية.");
@@ -5731,7 +5735,7 @@ async function medStepAIUnifiedRun(lecture,{explicit=false}={}) {
     }
     job.revision=String(record.indexedAt||"");
     update("المرحلة 2 · استعادة الصفحات الناقصة وتصنيف الصور.");
-    let organization=null,recoveryError="",retry=explicit;
+    let organization=null,recoveryError="",retry=explicit,filled=false;
     const organize=()=>{
       if(!organization&&medStepAIOrganizationSupported())organization=medStepAIStartOrganization(lecture,{explicit});
       return organization;
@@ -5745,14 +5749,15 @@ async function medStepAIUnifiedRun(lecture,{explicit=false}={}) {
       catch(error){recoveryError=error?.message||"تعذّر الاتصال بالاستعادة.";break;}
       check();
       const queued=[...textJobs,...visualJobs].filter(p=>p.state==="queued");
-      if(queued.length) {
-        // Organize only the current approved text; independent of image
-        // review. This starts durable organization before a possible close.
+      // On reopening, admit the remaining pages even when an earlier batch
+      // is still pending. Once a batch is admitted, avoid repeated PDF scans.
+      if(queued.length&&filled) {
         organize();
-        update("الاستعادة على الخادم · "+queued.length+" مهمة قيد الانتظار · التجهيز يستفيد من النص المعتمد.");
+        update("الاستعادة على الخادم · "+queued.length+" مهمة قيد الانتظار · يمكنك إغلاق التطبيق بعد إرسال الصفحات.");
         await medStepAIOrganizationDelay(medStepAIUnifiedDelayForQueue(queued),signal);
         continue;
       }
+      if(!queued.length)filled=false;
       if(medStepAIOcrPlanning.has(view.key)||medStepAIOcrUploads.has(view.key)) {
         await medStepAIOrganizationDelay(2000,signal);continue;
       }
@@ -5761,9 +5766,23 @@ async function medStepAIUnifiedRun(lecture,{explicit=false}={}) {
       if(outcome?.busy) {await medStepAIOrganizationDelay(2000,signal);continue;}
       retry=false;
       organize();
+      batch+=Number(outcome?.sent)||0;
+      if(outcome?.queueFull) {
+        update("طابور القراءة ممتلئ مؤقتًا · تُرسل بقية الصفحات تلقائيًا بعد توفر مساحة.");
+        filled=queued.length>0||Boolean(outcome?.sent);
+        await medStepAIOrganizationDelay(Math.max(15000,medStepAIUnifiedDelayForQueue(queued)),signal);
+        continue;
+      }
       if(outcome?.error) {recoveryError=outcome.error;break;}
-      if(!outcome?.sent)break;
-      batch+=outcome.sent;
+      filled=true;
+      if(!outcome?.sent) {
+        if(queued.length) {
+          update("الاستعادة على الخادم · "+queued.length+" مهمة قيد الانتظار · يمكنك إغلاق التطبيق.");
+          await medStepAIOrganizationDelay(medStepAIUnifiedDelayForQueue(queued),signal);
+          continue;
+        }
+        break;
+      }
       update("تم إرسال دفعة الاستعادة · تُستكمل الدفعات تلقائيًا أثناء فتح التطبيق.");
       await medStepAIOrganizationDelay(1500,signal);
       if(batch>=160)recoveryError="بلغت القراءة الخلفية الحد التجريبي؛ راجع نتائجها.";
@@ -5831,7 +5850,9 @@ async function medStepAIUnifiedPrepareLecture() {
   if(saved?.state==="done") {
     const record=await window.MedStepAIEngine.getLectureStatus(id);
     if(scope!==medStepAIReadingScope()||id!==medStepAICurrentLectureId)return;
-    if(saved.revision&&saved.revision===record?.indexedAt)return;
+    if(saved.revision&&saved.revision===record?.indexedAt &&
+      (record?.manuallyReviewed||!(Number(record?.engineVersion)<Number(window.MedStepAIEngine.extractionVersion||0) &&
+        (record?.uncertainPages?.length||record?.failedOcrPages?.length))))return;
   }
   void medStepAIUnifiedRun(lecture,{explicit:true});
 }
@@ -5874,7 +5895,10 @@ async function medStepAICloudOcrRequest(view, body, kind="text") {
   });
   const result = await response.json().catch(() => null);
   if (!medStepAIOcrCurrent(view)) throw new Error("تغيّر الحساب أو المحاضرة.");
-  if (!response.ok || !result?.success || !Array.isArray(result.pages)) throw new Error(result?.error || "تعذّر الوصول إلى القراءة الخلفية.");
+  if (!response.ok || !result?.success || !Array.isArray(result.pages)) {
+    const error=new Error(result?.error || "تعذّر الوصول إلى القراءة الخلفية.");
+    error.code=result?.code;throw error;
+  }
   return kind==="visual"?result.pages.map(p=>({...p,pdfDigest:result.pdfDigest})):result.pages;
 }
 function medStepAICloudOcrRender(view, pages) {
@@ -5945,7 +5969,7 @@ async function medStepAICloudOcrStart(options={}) {
   const upload = {progress:"جارٍ تحضير صور الصفحات؛ أبقِ الموقع مفتوحًا حتى يتم استلامها."};
   medStepAIOcrUploads.set(view.key,upload);
   if(medStepAIOcrVisible(view)){document.getElementById("medstepAIOcrStart").disabled = true;status.textContent = upload.progress;}
-  let task, canvas, errorMessage = "", sent=0;
+  let task, canvas, errorMessage = "", sent=0, queueFull=false;
   const check = () => {if (!medStepAIOcrCurrent(view)) throw new Error("تغيّر الحساب أو المحاضرة.");};
   const update = message => {upload.progress=message;if(medStepAIOcrVisible(medStepAIOcrView)&&medStepAIOcrView.key===view.key)
     document.getElementById("medstepAIOcrStatus").textContent=message;
@@ -6003,7 +6027,7 @@ async function medStepAICloudOcrStart(options={}) {
       const active=medStepAIOcrView?.key===view.key?medStepAIOcrView:view;
       if(kind==="visual")medStepAICloudVisualRender(active,current);else medStepAICloudOcrRender(active,current);
     }
-  } catch(error) {errorMessage=error.message || "تعذّر إرسال بقية الصفحات.";}
+  } catch(error) {queueFull=error.code==="queue_full";errorMessage=error.message || "تعذّر إرسال بقية الصفحات.";}
   finally {
     if(canvas) canvas.width=canvas.height=0;
     if(task) void task.destroy().catch(()=>{});
@@ -6017,7 +6041,7 @@ async function medStepAICloudOcrStart(options={}) {
       }
     }
   }
-  return {sent,error:errorMessage};
+  return {sent,error:errorMessage,queueFull};
 }
 
 // Only missing/uncertain text and known image-only pages are selected. Previously
@@ -6037,7 +6061,7 @@ function medStepAIRecoveryPlan(record, textJobs, visualJobs, retry=false) {
   // uncertain text status is never silently changed in the trusted index.
   for(const j of textJobs) if(j.state==="done"&&j.result?.status==="image_only"&&j.page<=count&&
     pending(visualJobs,j.page)&&!jobs.some(x=>x.page===j.page&&x.kind==="visual")) jobs.push({page:j.page,kind:"visual"});
-  return jobs.slice(0,8);
+  return jobs.slice(0,48);
 }
 function medStepAIRecoveryView(id) {
   const scope=medStepAIReadingScope();
@@ -6055,8 +6079,8 @@ async function medStepAICloudOcrSmart(view=medStepAIOcrView, explicit=true, scan
     const work=medStepAIRecoveryPlan(record,textJobs,visualJobs,explicit);
     // For existing lectures, the explicit smart scan also detects embedded
     // figures on text-bearing pages, without resending already classified pages.
-    if(scan&&work.length<8) {
-      const candidates=await medStepAIScanVisualCandidates(view,record,visualJobs,work,8-work.length,explicit,textJobs);
+    if(scan&&work.length<48) {
+      const candidates=await medStepAIScanVisualCandidates(view,record,visualJobs,work,48-work.length,explicit,textJobs);
       work.push(...candidates);
     }
     if(!work.length) {
@@ -6857,7 +6881,9 @@ function medStepAIClassifyRequest(question) {
   const value = String(question || "").trim();
   const normalized = value.normalize("NFKC").toLocaleLowerCase("ar")
     .replace(/[إأآٱ]/g, "ا").replace(/ة/g, "ه")
-    .replace(/[ًٌٍَُِّْـ]/g, "");
+    .replace(/[ًٌٍَُِّْـ]/g, "")
+    .replace(/(?:^|[\s،؛,.؟?!])(?:و\s*)?(?:اذكر|حدد|اكتب|بين)\s+(?:لي\s+)?(?:رقم\s+)?(?:الصفحه|الصفحات|المصدر|المراجع)(?![\p{L}\p{N}]|\s*(?:رقم\s*)?\d)/gu," ");
+  const scopeText=normalized.replace(/(?:وفق|حسب|اعتمادا\s+على|بناء\s+على|استنادا\s+الى|بالاستناد\s+الى|من)\s+(?:هذه\s+|هذي\s+)?المحاضره(?:\s+المحدده)?(?:\s+فقط)?(?!\p{L})/gu," ");
   const tasks = [];
   const add = (name, pattern) => { if (pattern.test(normalized)) tasks.push(name); };
   const wantsRewrite = /(?:اعد\s*(?:لي\s*)?صياغه|اعاده\s+صياغه|حسن\s+الصياغه|صغ\s+المحاضره)/u.test(normalized);
@@ -6894,7 +6920,7 @@ function medStepAIClassifyRequest(question) {
   const explicitPageSelection = /(?:الصفحه|صفحه|الصفحات|صفحات)\s*(?:رقم\s*)?(?:[0-9٠-٩۰-۹]+|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الاخيره|المحدده|المعينه)/.test(normalized);
   const targetedScope = /(?:الفقره|المقطع|الجزء|هذا النص|النص التالي|الموضوع|موضوع|المصطلح|مصطلح|التعريف|تعريف|الفصل|الباب|المحاضره\s+(?:عن|حول))/.test(normalized) || explicitPageSelection;
   const wholeLecture = /(?:المحاضره(?:\s+(?:المحدده|المعينه))?\s*(?:كلها|كامله|بالكامل)|كامل المحاضره|كل المحاضره|من اولها لاخرها|من البدايه للنهايه|كامل المحتوى)/.test(normalized) ||
-    (/(?:المحاضره|محاضره)/.test(normalized) && !targetedScope);
+    (/(?:المحاضره|محاضره)/.test(scopeText) && !targetedScope);
   const cleanedTopic = value
     .replace(/^(?:من فضلك\s*)?(?:رتب|نظم|نسق|اعادة تنظيم|إعادة تنظيم|نظم لي|رتب لي|رتبلي|نظملي)\s*/i, "")
     .replace(/(?:المحاضرة|المحاضره)\s*(?:كاملة|كامله|كلها|بالكامل)/gi, "")
@@ -8467,8 +8493,15 @@ async function medStepAISearchSharedKnowledge(lectureId, question) {
 function medStepAITopicForRetrieval(question,history) {
   const isFollowup=value=>/^(?:كمل|اكمل|تابع|وضح (?:اكثر|اكتر)|اشرح (?:اكثر|اكتر)|بالتفصيل|ليش|لماذا|اعطني مثال|اعطيني مثال|مثال|ما معنى ذلك|شو يعني ذلك)$/u.test(
     String(value||"").normalize("NFKC").replace(/[أإآٱ]/g,"ا").replace(/[\u064b-\u065f\u0640]/g,"").replace(/[؟?!،.]+$/u,"").trim());
-  if(!isFollowup(question))return question;
-  return (Array.isArray(history)?history:[]).slice().reverse().find(item=>item.role==="user"&&String(item.content||"").trim()&&!isFollowup(item.content))?.content||question;
+  const topic=isFollowup(question)?
+    ((Array.isArray(history)?history:[]).slice().reverse().find(item=>item.role==="user"&&String(item.content||"").trim()&&!isFollowup(item.content))?.content||question):question;
+  // Retrieval needs the scientific topic, not source/citation instructions.
+  // The original question is still sent to the answer model unchanged.
+  const cleaned=String(topic||"")
+    .replace(/^\s*(?:وفق|حسب|اعتماد[اً]ا?\s+على|بناء[ً]?\s+على|استناد[اً]ا?\s+[إا]لى)\s+(?:هذه\s+|هذي\s+)?المحاضر[ةه](?:\s+المحدد[ةه])?(?:\s+فقط)?[\s،:؛]+/u,"")
+    .replace(/(?:^|[\s،؛,.؟?!])(?:و\s*)?(?:اذكر|أذكر|حدد|اكتب|أكتب)\s+(?:لي\s+)?(?:رقم\s+)?(?:الصفح[ةه]|الصفحات|المصدر|المراجع)(?:\s*[.؟?!،؛]*)$/u,"")
+    .trim();
+  return cleaned||topic;
 }
 
 function medStepAIBroadLectureOverview(question) {

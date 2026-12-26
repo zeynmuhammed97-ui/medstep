@@ -1047,3 +1047,29 @@ test("quota during audit saves a separate draft and resumes only the check for t
   await h.summarize(sources);
   assert.equal(h.requests.length,2);
 });
+
+test("lecture reference and page citation are not a whole-lecture extraction task",()=>{
+  const engine=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  const declaration=appSource.slice(appSource.indexOf("function medStepAIClassifyRequest("),appSource.indexOf("async function medStepAIAddAssistantMessage("));
+  const classify=new Script(engine+"\n"+declaration+"\nmedStepAIClassifyRequest").runInNewContext({window:{}});
+  const request=classify("وفق هذه المحاضرة فقط، ممّ يتألف العامل السطحي (Surfactant)، وكيف يمنع انخماص الأسناخ؟ اذكر رقم الصفحة.");
+  assert.deepEqual([...request.tasks],["answer"]);assert.equal(request.scope,"request");
+  assert.equal(classify("استخرج المصطلحات من المحاضرة كاملة").scope,"whole_lecture");
+  assert.deepEqual([...classify("اذكر أهم المصطلحات في المحاضرة").tasks],["extract"]);
+  assert.equal(classify("لخص المحاضرة كاملة واذكر رقم الصفحة").scope,"whole_lecture");
+});
+
+test("isolated office list markers do not cause OCR, but genuine damaged glyphs still queue review",async()=>{
+  const engine=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  const body="يتألف العامل السطحي من الفوسفوليبيد والبروتينات. يعمل على إنقاص التوتر السطحي ويمنع انخماص الأسناخ الرئوية.";
+  const make=items=>({getTextContent:async()=>({items,styles:{}}),getViewport:()=>({width:100,height:100})});
+  const text={str:body,fontName:"body"};
+  const pages=[make([text,{str:"\uf0fc",fontName:"markers"}]),make([{str:body+"\uf0fc",fontName:"body"}]),make([text,{str:"\ue012",fontName:"unknown"}]),make([text,{str:"\uf0fc",fontName:"body"}])];
+  const window={pdfjsLib:{getDocument:()=>({promise:Promise.resolve({numPages:pages.length,getPage:async n=>pages[n-1],destroy:async()=>{}})})}};
+  new Script(engine).runInNewContext({window,Uint8Array});
+  const result=await window.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{deferOcr:true});
+  assert.equal(result.pages[0].extractionUncertain,false);
+  assert.match(result.pages[0].text,/✓/);
+  assert.deepEqual([...result.failedOcrPages],[2,3,4]);
+  assert.equal(result.ocrPages,0);
+});

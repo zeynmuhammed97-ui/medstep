@@ -8,10 +8,10 @@ import { hasLectureTable, scheduleLectureAlarm } from "./student-lecture-alarm.m
 
 const prefix = "/api/student/ocr/";
 const OCR_TABLES = ["student_ocr_pages", "student_ocr_visuals"];
-const MAX_IMAGE = 1200000, MAX_ACTIVE = 8, MAX_STORED = 80, MAX_ATTEMPTS = 3;
+const MAX_IMAGE = 1200000, MAX_ACTIVE = 64, MAX_STORED = 80, MAX_ATTEMPTS = 3;
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const reply = (data,status=200) => Response.json(data,{status,headers});
-const failure = error => reply({success:false,error:error instanceof RequestError ? error.message :
+const failure = error => reply({success:false,...(error.code?{code:error.code}:{}),error:error instanceof RequestError ? error.message :
   "تعذّر الوصول إلى القراءة الخلفية مؤقتًا."},error instanceof RequestError ? error.status : 503);
 function info(request) {
   const path = new URL(request.url).pathname;
@@ -77,7 +77,7 @@ export async function studentOcrOperation(request,storage,readBody,now=Date.now)
       if(existing?.digest===version && (existing.state!=="error"||retry!==true)) return;
       if(retry===true&&existing?.state!=="error") throw new RequestError(409,"لا توجد صفحة متوقفة لإعادة قراءتها.");
       const active=tables.reduce((n,name)=>n+sql.exec("SELECT COUNT(*) AS count FROM "+name+" WHERE state = 'queued'").toArray()[0].count,0);
-      if(active>=MAX_ACTIVE) throw new RequestError(422,"حد القراءة الخلفية هو 8 صفحات قيد الانتظار؛ انتظر اكتمالها.");
+      if(active>=MAX_ACTIVE) {const error=new RequestError(409,"طابور القراءة الخلفية ممتلئ مؤقتًا؛ ستُرسل بقية الصفحات عند توفر مساحة.");error.code="queue_full";throw error;}
       const quotaDue=Math.max(0,...tables.map(name=>Number(sql.exec("SELECT MAX(next_at) AS due FROM "+name+" WHERE state='queued' AND message=?", "بانتظار تجدد الحصة المجانية.").toArray()[0]?.due)||0));
       const startAt=Math.max(now(),Number(quotaDue)||0);
       if(retry===true) {

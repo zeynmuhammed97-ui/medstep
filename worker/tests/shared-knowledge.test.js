@@ -171,6 +171,7 @@ test("only an explicit overview permits initial excerpts and scoped followups re
   assert.equal(ctx.medStepAITopicForRetrieval("وضح أكثر",history),"ما وظيفة الريبوسومات؟");
   assert.equal(ctx.medStepAITopicForRetrieval("ما وظيفة النواة؟",history),"ما وظيفة النواة؟");
   assert.equal(ctx.medStepAITopicForRetrieval("كمل",[]),"كمل");
+  assert.equal(ctx.medStepAITopicForRetrieval("وفق هذه المحاضرة فقط، ما وظيفة العامل السطحي؟ اذكر رقم الصفحة.",[]),"ما وظيفة العامل السطحي؟");
   assert.match(app,/retrievalNoMatch&&|retrievalNoMatch &&/);
   assert.match(app,/!medStepAIBroadLectureOverview\(question\)\) retrievalNoMatch = true/);
 });

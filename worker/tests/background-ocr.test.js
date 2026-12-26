@@ -61,8 +61,10 @@ test("wrong PDF digest, missing PDF, malformed image and queue limit are rejecte
   assert.equal((await h.post(1,{pdfDigest:"wrong"})).status,422);
   assert.equal((await h.post(1,{image:"data:image/png;base64,AAAA"})).status,422);
   assert.equal((await h.post(1,{},url.replace("lecture","missing"))).status,404);
-  for(let i=1;i<=8;i++)assert.equal((await h.post(i)).status,202);
-  assert.equal((await h.post(9)).status,422);
+  for(let i=1;i<=64;i++)assert.equal((await h.post(i)).status,202);
+  const full=await h.post(65);assert.equal(full.status,409);assert.equal((await full.json()).code,"queue_full");
+  // A completed job frees queue capacity without changing the stored results.
+  await h.tick(b=>answer(b));assert.equal((await h.post(65)).status,202);
 });
 test("quota delays every pending OCR page and preserves existing organization alarm",async t=>{
   const h=setup(t);
@@ -157,7 +159,8 @@ test("smart plan skips good text and prior completed work, classifies image-only
   const record={pageCount:5,pageTexts:["good","","partial","","good"],uncertainPages:[3],imageOnlyPages:[4]};
   const jobs=[{page:2,state:"done",result:{status:"complete"}}];
   assert.equal(JSON.stringify(ctx.medStepAIRecoveryPlan(record,jobs,[])),JSON.stringify([{page:3,kind:"text"},{page:4,kind:"visual"}]));
-  assert.equal(ctx.medStepAIRecoveryPlan({pageCount:40,pageTexts:[]},[],[]).length,8);
+  assert.equal(ctx.medStepAIRecoveryPlan({pageCount:34,pageTexts:[]},[],[]).length,34);
+  assert.equal(ctx.medStepAIRecoveryPlan({pageCount:100,pageTexts:[]},[],[]).length,48);
 });
 
 test("draft import cannot replace any existing or image-only page; imported text stays uncertain",()=>{

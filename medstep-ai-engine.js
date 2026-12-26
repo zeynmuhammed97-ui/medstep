@@ -5,7 +5,7 @@
 
   const DB_NAME = "medstep_ai_local";
   const DB_VERSION = 4;
-  const EXTRACTION_VERSION = 46;
+  const EXTRACTION_VERSION = 47;
   const COMPATIBLE_EXTRACTION_VERSION = 42;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
@@ -49,6 +49,33 @@
   // Keep legitimate whitespace and Arabic bidi marks out of this check.
   function countBrokenGlyphs(value) {
     return (String(value || "").match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/gu) || []).length;
+  }
+
+  // Office PDFs often encode standalone list markers in a separate symbol
+  // font as private-use characters. Do not treat that entire page as damaged.
+  // Never normalize embedded/unknown PUA, controls, or an ordinary text font.
+  function normalizePdfListMarkers(items) {
+    const marker = /^[\uF076\uF0A7\uF0B6\uF0FC\uF0FD]$/u;
+    const fonts = new Map();
+    let bodyLetters = 0;
+    for (const item of items || []) {
+      const text = String(item?.str || "").trim();
+      if (!text) continue;
+      bodyLetters += (text.match(/\p{L}/gu) || []).length;
+      if (!item.fontName) continue;
+      const entry = fonts.get(item.fontName) || { markers: 0, other: 0 };
+      if (marker.test(text)) entry.markers++; else entry.other++;
+      fonts.set(item.fontName, entry);
+    }
+    if (bodyLetters < 80) return items;
+    return (items || []).map(item => {
+      const value = String(item?.str || "").trim(), font = fonts.get(item?.fontName);
+      if (!marker.test(value) || !font || font.other || !font.markers) return item;
+      // A font containing exclusively these isolated markers is distinct
+      // from the actual body font, even if PDF.js reports a generic family.
+      const symbol = value === "\uF0FC" ? "✓" : value === "\uF0FD" ? "☒" : "•";
+      return { ...item, str: symbol };
+    });
   }
 
   // Broken Arabic PDF fonts can concatenate entire sentences or reverse
@@ -1034,6 +1061,7 @@
         const page = await pdf.getPage(pageNumber);
         try {
           const content = await page.getTextContent();
+          content.items = normalizePdfListMarkers(content.items);
           const layout = window.MedStepAILayoutEngine && window.MedStepAILayoutEngine.extractPageLayout
             ? window.MedStepAILayoutEngine.extractPageLayout(
                 content.items,
@@ -1041,7 +1069,7 @@
                 page.getViewport({ scale: 1 }).width
               )
             : null;
-          let text = String(layout && layout.text ? layout.text : extractPageText(content.items)).trim();
+          let text = String(layout && layout.text ? layout.text : extractPageText(content.items)).replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]/gu, glyph => glyph.normalize("NFKC")).trim();
           const rawPdfText = content.items.map(item => item.str || "").join(" ");
           const brokenGlyphs = Math.max(countBrokenGlyphs(text), countBrokenGlyphs(rawPdfText));
           const textLength = text.replace(/\s/g, "").length;
@@ -1080,7 +1108,7 @@
           const canReconcile = hasLayoutDamage && !brokenGlyphs && !mixedRaster;
           const reconcileCandidate = candidate => canReconcile ? reconcileArabicSpacing(nativeText, candidate) : null;
           const tryRegions = async () => {
-            if (attemptedRegions || !visionReader || visionDisabled ||
+            if (settings.deferOcr || attemptedRegions || !visionReader || visionDisabled ||
                 regionCalls + 2 > regionLimit || visionCalls + 2 > visionLimit) return;
             attemptedRegions = true;
             onProgress({ stage: "vision-regions", page: pageNumber, pageCount,
@@ -1123,7 +1151,7 @@
           if (visionReader && (regionPreferredPages.has(pageNumber) || (priorPage && !priorConfirmed))) await tryRegions();
           // Use vision first on defective or image-heavy pages, not on sound digital text.
           // A page is sent only by an explicit caller providing a visionReader.
-          if (needsOcr && !usedVision && !imageOnly && (!attemptedRegions || Boolean(priorPage && !priorConfirmed)) && visionReader && !visionDisabled && visionCalls < visionLimit) {
+          if (needsOcr && !settings.deferOcr && !usedVision && !imageOnly && (!attemptedRegions || Boolean(priorPage && !priorConfirmed)) && visionReader && !visionDisabled && visionCalls < visionLimit) {
             let imageCanvas;
             try {
               onProgress({ stage: "vision", page: pageNumber, pageCount, message: "يقرأ نُوى صورة الصفحة " + pageNumber + " من " + pageCount + "…" });
@@ -1168,7 +1196,8 @@
           }
           if (needsOcr && !usedVision && !imageOnly && visionReader && !failedVisionPages.includes(pageNumber)) failedVisionPages.push(pageNumber);
 
-          if (needsOcr && !usedVision && !imageOnly) {
+          if (needsOcr && settings.deferOcr) failedOcrPages.push(pageNumber);
+          if (needsOcr && !settings.deferOcr && !usedVision && !imageOnly) {
             let canvas;
             try {
               if (workerInitFailures >= 2) throw new Error("تعذّر تشغيل محرك OCR مرتين.");
@@ -1281,7 +1310,7 @@
           settings.signal?.throwIfAborted();
           // For new files, retry in regions only after the normal vision/OCR
           // path is insufficient. This limits extra inference to the hard pages.
-          if (needsOcr && !usedVision && !imageOnly && (failedOcrPages.includes(pageNumber) || !isReadablePageText(text))) await tryRegions();
+          if (needsOcr && !settings.deferOcr && !usedVision && !imageOnly && (failedOcrPages.includes(pageNumber) || !isReadablePageText(text))) await tryRegions();
           settings.signal?.throwIfAborted();
           // Keep a legible partial image reading only if local OCR could not recover the page.
           if (!usedVision && !imageOnly && partialVision && (!isReadablePageText(text) || (failedOcrPages.includes(pageNumber) && partialVision.length >= text.length))) {
