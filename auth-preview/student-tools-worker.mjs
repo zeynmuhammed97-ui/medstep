@@ -87,6 +87,11 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
     const headers = new Headers({ ...responseHeaders, "Content-Type": "application/json; charset=utf-8" });
     const model = result.headers.get("X-MedStep-AI-Model");
     if (model) headers.set("X-MedStep-AI-Model", model);
+    // Fixed diagnostic status only, limited to authenticated requests on staging.
+    const zaiStatus = result.headers.get("X-MedStep-ZAI-Status");
+    if (zaiStatus && new URL(request.url).hostname === "medstep-staging.zeynmuhammed97.workers.dev") {
+      headers.set("X-MedStep-ZAI-Status", zaiStatus);
+    }
     return new Response(result.body, { status: result.status, headers });
   } catch (error) {
     if (error instanceof RequestError) {

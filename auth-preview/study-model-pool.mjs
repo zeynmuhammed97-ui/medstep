@@ -294,6 +294,7 @@ export async function runStudyGenerator(endpoint, body, env) {
   const route = studyRoute(endpoint, body);
   const requestStarted=Date.now();
   let usedModel = "";
+  let zaiStatus = nuwaTask(route) + "/not-attempted";
   let cloudflareQuotaReached = false;
   const configuredGroqModel = typeof env.GROQ_MODEL === "string" ? env.GROQ_MODEL.trim() : "";
   const groqModel = configuredGroqModel || (route.short ? SHORT_GROQ_MODEL : ANALYSIS_GROQ_MODEL);
@@ -337,8 +338,13 @@ export async function runStudyGenerator(endpoint, body, env) {
       const flash=async()=>{
         const remaining=deadline-Date.now();
         if(remaining<1500)return null;
-        const candidate=await directFlash(env,nuwaTask(route),input,Math.min(remaining-500,route.short?5000:12000));
-        return candidate && accept(candidate.result,candidate.model)?candidate.result:null;
+        const task=nuwaTask(route);
+        const candidate=await directFlash(env,task,input,Math.min(remaining-500,route.short?5000:12000),outcome=>{zaiStatus=task+"/"+outcome;});
+        if(candidate){
+          if(accept(candidate.result,candidate.model)){zaiStatus=task+"/accepted";return candidate.result;}
+          zaiStatus=task+"/rejected-answer";
+        }
+        return null;
       };
       // Keep the independent auditor on a separate provider first.
       if(!route.audit){
@@ -419,6 +425,7 @@ export async function runStudyGenerator(endpoint, body, env) {
   }
   const headers = new Headers(result.headers);
   if (usedModel) headers.set("X-MedStep-AI-Model", usedModel);
+  headers.set("X-MedStep-ZAI-Status", zaiStatus);
   return new Response(result.body, { status: result.status, headers });
 }
 

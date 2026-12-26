@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {directFlash,enabled,nuwaTask} from "../../auth-preview/nuwa-router.mjs";
 import {runLectureVision,VISION_MODEL} from "../../auth-preview/lecture-vision.mjs";
+import {routeStudentTool} from "../../auth-preview/student-tools-worker.mjs";
 import {runStudyGenerator} from "../../auth-preview/study-model-pool.mjs";
 const env={ZAI_API_KEY:"mock",ZAI_GENERAL_ENABLED:"true"};
 const completion=content=>Response.json({choices:[{finish_reason:"stop",message:{content}}]});
@@ -19,6 +20,7 @@ test("general chat uses only approved free model",async t=>{
   });
   const response=await runStudyGenerator("assistant",new TextEncoder().encode(JSON.stringify({question:"ما هو علم الخلايا؟"})),{...env,AI:{run:async()=>{throw Error();}}});
   assert.equal(sent.model,"glm-4.5-flash");assert.equal(response.headers.get("X-MedStep-AI-Model"),"zai/glm-4.5-flash");
+  assert.equal(response.headers.get("X-MedStep-ZAI-Status"),"general/accepted");
 });
 test("vision rejects wrong page and falls back to the existing reader",async t=>{
   let seen;
@@ -32,4 +34,51 @@ test("study rate limit temporarily stops retries for the same model",async t=>{
   let calls=0;t.mock.method(globalThis,"fetch",async()=>{calls++;return new Response("",{status:429,headers:{"retry-after":"15"}});});
   for(const task of ["study","quiz"])assert.equal(await directFlash({...env,ZAI_STUDY_ENABLED:"true"},task,{messages:[]}),null);
   assert.equal(calls,1);
+});
+
+test("general route distinguishes provider errors from successful Cloudflare fallback",async t=>{
+  t.mock.method(globalThis,"fetch",async()=>Response.json({error:{code:"1214",message:"untrusted raw error"}},{status:400}));
+  const response=await runStudyGenerator("assistant",new TextEncoder().encode(JSON.stringify({question:"ما الفرق بين الخلية النباتية والخلية الحيوانية؟",context:"",history:[],evidenceCoverage:null})),{...env,AI:{run:async()=>({response:"شرح علمي مبسط."})}});
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get("X-MedStep-ZAI-Status"),"general/http-400-1214");
+  assert.match(response.headers.get("X-MedStep-AI-Model"),/^@cf\//);
+  assert.doesNotMatch(JSON.stringify([...response.headers]),/untrusted raw error/);
+});
+test("diagnostic explains why a request was not sent to Z.ai",async t=>{
+  let calls=0;t.mock.method(globalThis,"fetch",async()=>{calls++;throw Error();});
+  const ai={run:async()=>({response:"شرح علمي مبسط."})};
+  const variants=[
+    [{question:"ما هو علم الخلايا؟"},{AI:ai},"general/flag-off"],
+    [{question:"ما هو علم الخلايا؟"},{AI:ai,ZAI_GENERAL_ENABLED:"true"},"general/missing-key"],
+    [{question:"ما هو علم الخلايا؟",history:[{role:"user",content:"سؤال سابق"}]},{...env,AI:ai},"study/flag-off"],
+    [{question:"ما هو علم الخلايا؟",context:"محتوى محاضرة"},{...env,AI:ai},"study/flag-off"]
+  ];
+  for(const [payload,config,status] of variants){
+    const response=await runStudyGenerator("assistant",new TextEncoder().encode(JSON.stringify(payload)),config);
+    assert.equal(response.headers.get("X-MedStep-ZAI-Status"),status);
+  }
+  assert.equal(calls,0);
+});
+test("diagnostic distinguishes timeout from an incomplete provider response",async t=>{
+  const outcomes=[];
+  t.mock.method(globalThis,"fetch",async()=>{throw new DOMException("mock timeout","TimeoutError");});
+  assert.equal(await directFlash(env,"general",{messages:[]},12000,x=>outcomes.push(x)),null);
+  t.mock.method(globalThis,"fetch",async()=>Response.json({choices:[{finish_reason:"length",message:{content:"partial"}}]}));
+  assert.equal(await directFlash(env,"general",{messages:[]},12000,x=>outcomes.push(x)),null);
+  assert.deepEqual(outcomes,["timeout","incomplete"]);
+});
+
+test("diagnostic header is forwarded only on authenticated staging requests",async t=>{
+  t.mock.method(globalThis,"fetch",async()=>completion("شرح علمي مبسط."));
+  const now=Math.floor(Date.now()/1000),uid="mock-student",project="mock-project";
+  const token="a."+Buffer.from(JSON.stringify({aud:project,iss:"https://securetoken.google.com/"+project,sub:uid,exp:now+60,auth_time:now-1})).toString("base64url")+".b";
+  const config={...env,MEDSTEP_FIREBASE_PROJECT_ID:project,MEDSTEP_FIREBASE_WEB_KEY:"mock",AI:{run:async()=>{throw Error();}}};
+  const remote=async()=>Response.json({users:[{localId:uid,emailVerified:true}]});
+  const body=async()=>new TextEncoder().encode(JSON.stringify({question:"ما هو علم الخلايا؟"}));
+  for(const [host,expected] of [["medstep-staging.zeynmuhammed97.workers.dev","general/accepted"],["medstep.example",null]]){
+    const response=await routeStudentTool(new Request("https://"+host+"/api/student/assistant",{method:"POST",headers:{Authorization:"Bearer "+token}}),config,body,remote);
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get("X-MedStep-ZAI-Status"),expected);
+    assert.equal(response.headers.get("X-MedStep-AI-Model"),"zai/glm-4.5-flash");
+  }
 });
