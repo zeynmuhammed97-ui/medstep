@@ -8673,6 +8673,14 @@ function medStepAIFormatMistakeReview(review, practice = false) {
   return parts.join("\n\n");
 }
 
+// A normal long summary is a text task. A partial existing index is usable
+// with explicit coverage warnings; do not spend OCR quota or block its answer.
+function medStepAIUsesCompactSummary(request, question, pageCount) {
+  return !request.pageRange && !request.verbatim && !request.memorize && !request.reindex &&
+    request.tasks.includes("summarize") && Number(pageCount) > 8 &&
+    !/(?:تدقيق مستقل|مراجعة مستقلة|تحقق من كل معلومة)/u.test(question);
+}
+
 async function medStepAISearchLecture(lectureId) {
   if (!medStepRequireStudent(() => void medStepAISearchLecture(lectureId))) return;
   const selectedIds = medStepAISelectedLectureIds.filter(id => lectures.some(item => String(item.id) === String(id)));
@@ -8793,7 +8801,8 @@ async function medStepAISearchLecture(lectureId) {
             // also handles isolated damaged glyphs itself, with page warnings,
             // instead of restarting a long OCR pass before it can answer.
             const reviewedIndex = currentIndex.manuallyReviewed || (currentIndex.sourceSize === 0 && currentIndex.manuallyReviewed !== false);
-            needsIndex = !hasAnyText || (!reviewedIndex && (pageCountMismatch ||
+            const compactSummary = fullSummaryIntent && medStepAIUsesCompactSummary(request, question, currentIndex.pageCount);
+            needsIndex = !hasAnyText || (!compactSummary && !reviewedIndex && (pageCountMismatch ||
               (!fullSummaryIntent && storedPages.some(page => window.MedStepAIEngine.countBrokenGlyphs?.(page.text) > 0))));
           }
         } catch (indexReadError) {
@@ -8962,6 +8971,7 @@ async function medStepAISearchLecture(lectureId) {
               const incomplete = record?.failedOcrPages?.length || record?.uncertainPages?.length || record?.readablePages < record?.pageCount;
               const needsVision = useVision && incomplete && !record?.visionAttempted;
               const upgradedRecovery = Boolean(incomplete && Number(record?.engineVersion) < window.MedStepAIEngine.extractionVersion);
+              if (fullSummaryIntent && Number(record?.chunkCount || 0) > 0 && medStepAIUsesCompactSummary(request, question, record.pageCount)) continue;
               // Never silently replace text that the student explicitly reviewed
               // and approved. A fresh extraction remains available on demand.
               if (!(record?.manuallyReviewed || (record?.sourceSize === 0 && record?.manuallyReviewed !== false)) &&
@@ -9294,9 +9304,7 @@ async function medStepAISearchLecture(lectureId) {
           question, fullSummarySources, subject, timing, isCurrentRequest, requestController.signal,
           { memorize: request.memorize, outputPages: request.outputPages, requireEvidence: true,
             explain: request.tasks.includes("explain") && !request.tasks.includes("summarize"),
-            economy: !request.pageRange && request.tasks.includes("summarize") &&
-              fullSummarySources.reduce((n,source)=>n+source.pageCount,0)>8 &&
-              !/(?:تدقيق مستقل|مراجعة مستقلة|تحقق من كل معلومة)/u.test(question) }
+            economy: medStepAIUsesCompactSummary(request, question, fullSummarySources.reduce((n,source)=>n+source.pageCount,0)) }
         );
         if (!isCurrentRequest()) return;
         let visualRegions=[];

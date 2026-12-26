@@ -479,7 +479,7 @@ test("manual review preserves uncertainty and avoids automatic overwriting durin
 
 test("summary preflight does not restart OCR merely because a reviewed or partially readable PDF has a damaged glyph", () => {
   assert.match(appSource,/const reviewedIndex = currentIndex.manuallyReviewed \|\| \(currentIndex.sourceSize === 0 && currentIndex.manuallyReviewed !== false\)/);
-  assert.match(appSource,/needsIndex = !hasAnyText \|\| \(!reviewedIndex && \(pageCountMismatch \|\|/);
+  assert.match(appSource,/needsIndex = !hasAnyText \|\| \(!compactSummary && !reviewedIndex && \(pageCountMismatch \|\|/);
   assert.match(appSource,/!fullSummaryIntent && storedPages.some/);
 });
 
@@ -1102,4 +1102,18 @@ test("compact summary rejects new measurements, saves completed pages and does n
   assert.ok(result.summarizedPageCount>0);assert.equal(result.verifiedPageCount,0);
   assert.doesNotMatch(result.answer,/99%/);assert.match(result.answer,/نفدت الحصة/);
   assert.ok(mock.requests.length<=2);assert.equal(mock.audits.length,0);
+});
+
+
+test("long ordinary summaries skip automatic OCR on partial or outdated readable indexes", () => {
+  const helper = appSource.slice(appSource.indexOf("function medStepAIUsesCompactSummary("),appSource.indexOf("async function medStepAISearchLecture("));
+  const compact = new Script(helper + "\nmedStepAIUsesCompactSummary").runInNewContext({});
+  const request={tasks:["summarize"],pageRange:null};
+  assert.equal(compact(request,"لخص المحاضرة كاملة",34),true);
+  assert.equal(compact(request,"لخص المحاضرة تدقيق مستقل",34),false);
+  assert.equal(compact(request,"لخص المحاضرة",7),false);
+  assert.equal(compact({...request,pageRange:{from:1,to:12}},"لخص",34),false);
+  assert.equal(compact({...request,reindex:true},"لخص",34),false);
+  assert.match(appSource,/if \(fullSummaryIntent && Number\(record\?\.chunkCount \|\| 0\) > 0 && medStepAIUsesCompactSummary\(request, question, record.pageCount\)\) continue;/);
+  assert.match(appSource,/if \(!full \|\| !pages.length\) \{/);
 });
