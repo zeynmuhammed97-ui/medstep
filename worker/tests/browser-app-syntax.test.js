@@ -1179,3 +1179,48 @@ test("completed OCR drafts fill only unreadable pages from the exact indexed PDF
   assert.equal(full.pages[0].text,"");
   assert.equal(ctx.medStepAINonStudyTextPage("دون ملاحظاتك\nالعامل السطحي يخفض التوتر السطحي"),false);
 });
+
+test("Nuwa floating notes keep scientific warnings visible and expose full technical diagnostics", () => {
+  const context = {window:{}};
+  new Script(readFileSync(new URL("../../medstep-ai-lecture-view.js", import.meta.url),"utf8")).runInNewContext(context);
+  const diagnostic = "تنبيه: هذا ملخص للجزء المقروء من الصفحة فقط؛ استخراج النص غير مؤكد، راجع الأصل.";
+  const quota = "تنبيه: تعذّر تلخيص هذه الصفحات بالكامل: 22، 23. نفدت الحصة المتاحة مؤقتًا. أعد نفس الطلب لاحقًا.";
+  const scientific = "يجب تمييز تأثير الأكسجين من تأثير ثاني أكسيد الكربون.";
+  const detailed = "تفصيل: " + "معلومة توضيحية مرتبطة بالموضوع العلمي. ".repeat(6);
+  const html = context.window.MedStepAILectureView.render([quota,"[[page:2]]",diagnostic,"تنبيه: "+scientific,"للحفظ: قيمة",detailed,"مخطط: أ ← ب ← ج"].join("\n"),{inline:String,escape:String});
+  assert.match(html, /<details class="nuwa-technical-note is-caution"><summary>تغطية ناقصة/);
+  assert.ok(html.includes(quota));
+  assert.ok(html.includes(diagnostic));
+  assert.match(html, /<aside class="nuwa-callout is-warning">/);
+  assert.ok(html.includes(scientific));
+  assert.match(html, /<details class="nuwa-callout is-detail nuwa-expandable-detail">/);
+  assert.ok(html.includes(detailed.slice(7).trim()));
+  assert.match(html, /<li>أ<\/li><li>ب<\/li><li>ج<\/li>/);
+});
+
+test("Nuwa compact preparation status never invents progress or conceals quota and OCR warnings", () => {
+  const start=appSource.indexOf("function medStepAIPreparationPresentation(");
+  const end=appSource.indexOf("function medStepAIRenderPreparationProgress(");
+  const present=new Script(appSource.slice(start,end)+"\nmedStepAIPreparationPresentation").runInNewContext({});
+  assert.equal(present("النص جاهز · 7 صفحة","").progress,null);
+  assert.equal(present("الاستعادة على الخادم · 5 مهمة قيد الانتظار","").progress,null);
+  const active=present("","استخراج النص بالخلفية · ٢١/٣٤");
+  assert.equal(active.progress.completed,21);
+  assert.equal(active.progress.total,34);
+  assert.equal(present("","الخدمة محدودة · المحاولة التالية 01:47 · 2/7").summary,"بانتظار تجدد الحصة · 2 من 7");
+  const warning=present("نص يحتاج مراجعة: 2 صفحة","استخراج النص بالخلفية · 2/7");
+  assert.equal(warning.tone,"warning");
+  assert.match(warning.summary,/مراجعة/);
+  assert.equal(warning.progress.total,7);
+});
+
+test("Nuwa compact shell retains the existing entry points, source picker, and preparation controls", () => {
+  const html=readFileSync(new URL("../../index.html",import.meta.url),"utf8");
+  for(const id of ["medstepAIClearConversationButton","medstepAIFullscreenButton","medstepAILectureSourceButton","medstepAILectureSourcePanel","medstepAIIndexButton","medstepAIPreparationDetails","nuwaCloudDraft","medstepAISuggestions","medstepAIQuestion","medstepAISearchButton"]) {
+    assert.equal([...html.matchAll(new RegExp('id="'+id+'"','g'))].length,1,id);
+  }
+  assert.match(html,/id="medstepAIActionsMenu"[^>]*hidden/);
+  assert.match(html,/onclick="medStepAISetActionsMenu\(false\);medStepAIShowSuggestions\(\)"/);
+  assert.match(html,/id="medstepAIPreparationTrack"[^>]*hidden/);
+  assert.match(html,/medStepAIUnifiedPrepareLecture\(\)/);
+});

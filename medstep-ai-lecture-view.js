@@ -18,6 +18,18 @@
     return [match[0], match[2], body];
   }
 
+  // Only known application-generated diagnostics are shortened. An ordinary
+  // scientific warning, exception, or note stays fully visible.
+  function technicalNote(line) {
+    if (/^تنبيه: هذا (?:شرح|ملخص) للجزء المقروء من الصفحة فقط؛ استخراج النص غير مؤكد، راجع الأصل\.(?: استُخدمت مسودة القراءة الخلفية المطابقة للملف دون اعتمادها\.)?$/u.test(line)) return "قراءة الصفحة غير مؤكدة · راجع الأصل";
+    if (line === "تنبيه: مسودة أولية لم تجتز المراجعة المستقلة؛ راجع المعلومات مع الأصل.") return "مسودة غير مدققة · راجع الأصل";
+    if (/^تنبيه: (?:صفحات لم يتوفر لها نص صالح في الفهرس:|تعذّر (?:شرح|تلخيص) هذه الصفحات بالكامل:|مسودة غير مدققة في الصفحات:|قراءة OCR غير مؤكدة \(ومنها الصفحات التي تعذّر التحقق من صورتها\) في الصفحات:|الفهرس من إصدار سابق ولم يُعد التحقق منه من الملف الأصلي؛)/u.test(line)) return /نفدت الحصة/u.test(line) ? "تغطية ناقصة · الحصة مستنفدة مؤقتًا" : "تغطية أو قراءة غير مكتملة · راجع التفاصيل";
+    if (line === "ملاحظة: ملخص موضوعي من النص المتاح، بفحص آلي للأرقام والارتباط بالمصدر؛ لم يخضع لتدقيق علمي مستقل.") return "ملخص بفحص آلي دون تدقيق مستقل";
+    if (/^(?:ملاحظة: )?صفحات مصورة بلا نص دراسي مستخرج \(راجع الصور في الأصل\):/u.test(line)) return "صفحات مصوّرة تحتاج مراجعة الأصل";
+    if (/^ملاحظة: استُبعدت صفحات الملاحظات والإرشادات الإدارية بلا نص دراسي:/u.test(line)) return "صفحات إدارية مستبعدة";
+    return "";
+  }
+
   const pageTag = /^(?:—\s*الصفحة\s+([0-9٠-٩۰-۹]+)\s*—|\[\[page:([0-9]+)\]\])$/u;
   const pageRefs = /^\[\[refs:([0-9]+(?:,[0-9]+)*)\]\]$/u;
   const formatGuide = "استخدم ## للعناوين الرئيسية و### للعناوين الفرعية، وفكرة واحدة في كل فقرة. افصل الخصائص والأسباب والأنواع في نقاط مع حفظ الشروط والأرقام العلمية. استخدم جدول Markdown من عمودين أو ثلاثة للمقارنة عند توفر بيانات متقابلة فقط، ولا تملأ الخانات بالتخمين. استخدم النص للمعلومات الأخرى وLaTeX للمعادلات. يمكنك كتابة «تعريف» أو «للحفظ» أو «تنبيه» في أول السطر متبوعاً بنقطتين. أبرز الكلمات المفتاحية المهمة بـ **خط عريض** باعتدال، وحافظ على المسافات داخل المصطلحات الإنجليزية. عند وجود تسلسل واضح ومسنود فقط، يمكن تمثيله بسطر يبدأ بـ «مخطط:» ثم خطوات قصيرة مفصولة بـ ←. لا تضع روابط صور ولا تخترع رسماً أو رقماً أو معلومة من خارج المصدر.";
@@ -196,6 +208,12 @@
           continue;
         }
       }
+      const compactNote = technicalNote(line);
+      if (compactNote) {
+        blocks.push('<details class="nuwa-technical-note' + (line.startsWith("تنبيه:") ? ' is-caution' : '') +
+          '"><summary>' + escape(compactNote) + '</summary><p dir="auto">' + inline(line) + '</p></details>');
+        continue;
+      }
       const callout = readCallout(line);
       if (callout) {
         // Group consecutive arrows into one separator, without losing any step
@@ -228,6 +246,8 @@
           }
           if (!body) {
             blocks.push('<p dir="auto"><strong>' + escape(callout[1]) + ':</strong></p>');
+          } else if (kind === " is-detail" && (callout[2].length > 120 || /<(?:ol|ul)>/.test(body))) {
+            blocks.push('<details class="nuwa-callout is-detail nuwa-expandable-detail"><summary>تفصيل إضافي</summary><div>' + body + '</div></details>');
           } else {
             blocks.push('<aside class="nuwa-callout' + kind + '"><header>' +
               (mark ? '<span aria-hidden="true">' + mark + '</span>' : "") +
@@ -260,7 +280,7 @@
     }
 
     const toc = contents.length > 1
-      ? '<details class="nuwa-reading-toc"><summary>فهرس الرد</summary><nav aria-label="فهرس الرد"><ul>' +
+      ? '<details class="nuwa-reading-toc"><summary>محاور الملخص والصفحات</summary><nav aria-label="محاور الملخص والصفحات"><ul>' +
           contents.map(item => '<li' + (item.section && item.page ? ' class="nuwa-toc-subsection"' : "") +
             '><button type="button" data-reading-target="' + item.target + '">' +
             escape((item.section ? number.format(item.section) + " · " : "") + item.label) + "</button></li>").join("") +

@@ -11,7 +11,9 @@ test("single accessible progress row replaces duplicated toolbar statuses and le
   assert.equal((toolbar.match(/role="status"/g)||[]).length,1);
   assert.match(toolbar,/id="medstepAIPreparationProgress"[^>]+aria-live="polite"/);
   assert.match(toolbar,/id="medstepAIPreparationStatusSources" hidden aria-hidden="true"/);
-  assert.match(html,/white-space: nowrap; overflow: hidden; text-overflow: ellipsis/);
+  assert.match(toolbar,/<details id="medstepAIPreparationDetails"[^>]*hidden/);
+  assert.match(toolbar,/id="medstepAIPreparationFullStatus"/);
+  assert.match(toolbar,/<progress id="medstepAIPreparationTrack"[^>]*hidden/);
   assert.doesNotMatch(app,/استخراج PDF بالخلفية/);
 });
 test("review extraction replaces all other labels with actual page counts",()=>{
@@ -35,15 +37,15 @@ test("errors and pending manual recovery remain visible instead of a false compl
 });
 test("progress row replaces previous text, clears when switching to general chat, and does not append duplicates",()=>{
   let current="a";
-  const slot={textContent:"",title:"",hidden:true},meta={textContent:"8 صفحة · 7 مقطع"};
+  const slot={textContent:""},meta={textContent:"8 صفحة · 7 مقطع"},details={hidden:true,dataset:{}},full={textContent:"",hidden:true},track={hidden:true};
   const jobs=new Map([["a",{state:"pending",progress:"قراءة الصفحة 1 من 8…"}]]);
-  const ctx={document:{getElementById:id=>id==="medstepAIPreparationProgress"?slot:id==="medstepAIIndexMeta"?meta:null},lectures:[{id:"a"}],isLecturePdf:()=>true,medStepAIReadingScope:()=>"student",medStepAIReviewJobs:jobs,lecturePreparation:new Map(),medStepAIOcrUploads:new Map(),medStepAIOcrPlanning:new Set(),medStepAIUnifiedActive:()=>null,medStepAIOrganizationJobs:new Map(),medStepAIUnifiedSaved:()=>null,medStepAIOcrView:null};
+  const ctx={document:{getElementById:id=>({medstepAIPreparationProgress:slot,medstepAIIndexMeta:meta,medstepAIPreparationDetails:details,medstepAIPreparationFullStatus:full,medstepAIPreparationTrack:track})[id]||null},lectures:[{id:"a"}],isLecturePdf:()=>true,medStepAIReadingScope:()=>"student",medStepAIReviewJobs:jobs,lecturePreparation:new Map(),medStepAIOcrUploads:new Map(),medStepAIOcrPlanning:new Set(),medStepAIUnifiedActive:()=>null,medStepAIOrganizationJobs:new Map(),medStepAIUnifiedSaved:()=>null,medStepAIOcrView:null};
   Object.defineProperty(ctx,"medStepAICurrentLectureId",{get:()=>current});
   new Script(code).runInNewContext(ctx);
-  ctx.medStepAIRenderPreparationProgress();assert.equal(slot.textContent,"قراءة الصفحة 1 من 8…");
+  ctx.medStepAIRenderPreparationProgress();assert.equal(slot.textContent,"التجهيز مستمر · 1 من 8");assert.equal(full.textContent,"قراءة الصفحة 1 من 8…");assert.equal(track.value,1);
   jobs.get("a").progress="قراءة الصفحة 2 من 8…";ctx.medStepAIRenderPreparationProgress();
-  assert.equal(slot.textContent,"قراءة الصفحة 2 من 8…");assert.equal(slot.hidden,false);
-  current="";ctx.medStepAIRenderPreparationProgress();assert.equal(slot.textContent,"");assert.equal(slot.hidden,true);
+  assert.equal(slot.textContent,"التجهيز مستمر · 2 من 8");assert.equal(full.textContent,"قراءة الصفحة 2 من 8…");assert.equal(details.hidden,false);assert.equal(track.value,2);assert.equal(track.max,8);
+  current="";ctx.medStepAIRenderPreparationProgress();assert.equal(slot.textContent,"");assert.equal(details.hidden,true);assert.equal(track.hidden,true);
 });
 
 test("an old or uncertain index cannot be presented as fully ready",()=>{
