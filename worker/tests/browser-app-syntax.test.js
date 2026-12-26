@@ -1026,3 +1026,21 @@ test("mixed page retains a scientific diagram and drops a mislabeled university 
   const rows=regions([{state:"done",pdfDigest:"a".repeat(64),page:4,result:{classification:"educational",regions:["شعار جامعة إدلب","مخطط الدورة الدموية"].map(caption=>({kind:"diagram",caption,observation:"رسم ملون",box:[0,0,300,300]}))}}]);
   assert.equal(rows.length,1);assert.equal(rows[0].caption,"مخطط الدورة الدموية");
 });
+
+test("quota during audit saves a separate draft and resumes only the check for the same revision",async()=>{
+  const sources=[{lectureId:"bio",indexedAt:"rev1",name:"علم",pageCount:1,emptyPages:[],pages:[{pageNumber:1,text:"الخلايا تحتاج إلى الأكسجين حتى تتمكن من القيام بوظائفها الحيوية."}]}];
+  const draft="[[page:1]]\n### الخلايا\nأساسي: يساعد الأكسجين الخلايا على أداء وظائفها.\n[[MEDSTEP_END]]";
+  let blocked=true;
+  const h=summaryHarness(()=>draft,{requireEvidence:true,audit:()=>{
+    if(blocked)throw Error("quota");
+    return draft.replace("[[MEDSTEP_END]]","[[evidence:1]]\n[[verified:1]]\n[[MEDSTEP_END]]");
+  }});
+  const first=await h.summarize(sources);
+  assert.equal(first.verifiedPageCount,0);assert.match(first.answer,/مسودة أولية/);
+  blocked=false;
+  assert.equal((await h.summarize(sources)).verifiedPageCount,1);
+  assert.equal(h.requests.length,1);assert.equal(h.audits.length,2);
+  sources[0].pages[0].text+=" وتنتج الطاقة.";
+  await h.summarize(sources);
+  assert.equal(h.requests.length,2);
+});

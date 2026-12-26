@@ -393,7 +393,7 @@ export async function runStudyGenerator(endpoint, body, env) {
   }), { AI: ai });
   if (!result.ok) {
     return cloudflareQuotaReached
-      ? Response.json({ success: false, code: "daily_quota" }, { status: 429 })
+      ? Response.json({ success: false, code: "daily_quota", alternateAvailable:Boolean(env.GROQ_API_KEY) }, { status: 429 })
       : result;
   }
   const headers = new Headers(result.headers);

@@ -6986,7 +6986,8 @@ function medStepAIBuildLectureSummaryChunks(lecture, pages, maxChars = 8500, max
   return chunks;
 }
 
-const MEDSTEP_AI_QUOTA_COOLDOWN_KEY = "medstepAIWorkersQuotaUntil";
+const MEDSTEP_AI_QUOTA_COOLDOWN_KEY = "medstepAIQuotaV2:";
+function medStepQuotaKey(){return MEDSTEP_AI_QUOTA_COOLDOWN_KEY+(medStepAIStudentUid||"local");}
 
 function medStepAIIsQuotaError(error) {
   if (error?.aiCode === "daily_quota") return true;
@@ -6996,18 +6997,18 @@ function medStepAIIsQuotaError(error) {
 
 function medStepAIQuotaUntil() {
   try {
-    const stored = Number(localStorage.getItem(MEDSTEP_AI_QUOTA_COOLDOWN_KEY) || 0);
+    const stored = Number(localStorage.getItem(medStepQuotaKey()) || 0);
     if (stored > Date.now()) return stored;
-    if (stored) localStorage.removeItem(MEDSTEP_AI_QUOTA_COOLDOWN_KEY);
+    if (stored) localStorage.removeItem(medStepQuotaKey());
   } catch (error) {}
   return 0;
 }
 
-function medStepAIStartQuotaCooldown() {
+function medStepAIStartQuotaCooldown(error) {
   const nextUtcMidnight = new Date();
   nextUtcMidnight.setUTCHours(24, 0, 0, 0);
-  const until = nextUtcMidnight.getTime();
-  try { localStorage.setItem(MEDSTEP_AI_QUOTA_COOLDOWN_KEY, String(until)); } catch (error) {}
+  const until = error?.alternateAvailable ? Math.min(Date.now()+300000,nextUtcMidnight.getTime()) : nextUtcMidnight.getTime();
+  try { localStorage.setItem(medStepQuotaKey(), String(until)); } catch (error) {}
   return until;
 }
 
@@ -7027,9 +7028,9 @@ function medStepAIQuotaNotice(until = medStepAIQuotaUntil()) {
   if (minutes) parts.push(formatArabicTime(minutes, "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة"));
   const remaining = parts.join(" و") || "أقل من دقيقة";
   return [
-    "انتهت الحصة المجانية اليومية لنَوَى.",
+    "توقفت الخدمة مؤقتًا بسبب الحصة.",
     "توقفت الردود الآلية مؤقتاً.",
-    "تتجدد الحصة خلال: " + remaining + ".",
+    "يمكن إعادة المحاولة خلال: " + remaining + ".",
     "يمكنك المحاولة مجدداً بعدها."
   ].join("\n");
 }
@@ -7038,6 +7039,7 @@ function medStepAIServiceError(response, data, fallback) {
   const error = new Error(data?.error || fallback);
   error.status = response.status;
   error.aiCode = data?.code;
+  error.alternateAvailable = data?.alternateAvailable === true;
   return error;
 }
 
@@ -7867,7 +7869,8 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   const gaps = new Map();
   const provisional = new Map();
   const problems = new Set();
-  let quotaBlocked = Boolean(medStepAIQuotaUntil());
+  let quotaUntil=medStepAIQuotaUntil();
+  let quotaBlocked = Boolean(quotaUntil);
   const clean = value => medStepAINormalizeTaskText(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   function usable(unit, text) {
     if (!text || /(?:لا توجد (?:معلومات|مادة) (?:علمية|دراسية)|لا يمكن (?:قراءة|تلخيص)|صفحة غير مقروءة)/u.test(text) || /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/u.test(text)) return false;
@@ -7959,14 +7962,25 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     ].filter(Boolean).join("\n\n");
     const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 14, explain, evidence: requireEvidence, account: cacheScope, prompt, subject: lectureSubject, text: chunk.text }));
     let pageAnswers = parseSections(chunk.units.every(sourceConfirmed) ? medStepAIGetCachedSummaryChunk(cacheKey) : "", chunk.pages, !memorize, chunk.units);
-    let drafts = new Map();
+    // Drafts remain isolated from verified cache entries. Only the auditor
+    // can promote a saved draft, using this exact account and source revision.
+    const draftKey = unit => "pending:"+medStepAISummaryCacheHash(JSON.stringify([cacheScope,chunk.source.lectureId,chunk.source.indexedAt,unitCacheKey(chunk.source,unit)]));
+    const canResume = requireEvidence && !memorize && Boolean(chunk.source.indexedAt && chunk.source.lectureId);
+    const resumed = canResume ? chunk.units.map(unit=>medStepAIGetCachedSummaryChunk(draftKey(unit))) : [];
+    const haveDrafts = canResume && chunk.units.every((unit,i)=>usable(unit,resumed[i]));
+    let drafts = haveDrafts ? new Map(chunk.units.map((unit,i)=>[unit.pageNumber,resumed[i]])) : new Map();
+    if(canResume&&!haveDrafts&&chunk.units.length>1&&chunk.units.some((unit,i)=>usable(unit,resumed[i]))){
+      const parts=[];
+      for(const unit of chunk.units)parts.push(...(await summarizeChunk(oneUnitChunk(chunk.source,unit),retry,fineRetry)).parts);
+      return {source:chunk.source,parts,serviceFailed:false};
+    }
     let serviceFailed = false;
     const recordError = (error, phase) => {
       ensureCurrent();
       problems.add(phase);
       if (error?.name === "TimeoutError" || /timeout/i.test(String(error?.message || ""))) problems.add("timeout");
       if (medStepAIIsQuotaError(error)) {
-        medStepAIStartQuotaCooldown();
+        quotaUntil=medStepAIStartQuotaCooldown(error);
         quotaBlocked = true;
         aiAvailable = false;
       } else if ([401, 403].includes(error?.status) || error?.aiCode === "account_verification_unavailable") {
@@ -7984,8 +7998,8 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
         // checks every fact and number against the unchanged original PDF text.
         const reusable = preparedDrafts.length === chunk.units.length &&
           chunk.units.every((unit, index) => usable(unit, preparedDrafts[index]));
-        const answer = reusable ? chunk.units.map((unit, index) =>
-          "[[page:" + unit.pageNumber + "]]\n" + preparedDrafts[index]).join("\n\n") + "\n" + endMarker :
+        const answer = haveDrafts || reusable ? chunk.units.map((unit, index) =>
+          "[[page:" + unit.pageNumber + "]]\n" + (haveDrafts?resumed[index]:preparedDrafts[index])).join("\n\n") + "\n" + endMarker :
           await medStepAICallAssistant(prompt, chunk.text, lectureSubject, {
             timing, signal, timeoutMs: 75000, maxAttempts: 1, readingFormat: false
           });
@@ -8037,6 +8051,11 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       }
     }
 
+    if(canResume)for(const unit of chunk.units){
+      const draft=drafts.get(unit.pageNumber);
+      if(usable(unit,draft))medStepAISaveSummaryChunk(draftKey(unit),draft);
+      else if(haveDrafts&&!usable(unit,pageAnswers.get(unit.pageNumber)))medStepAISaveSummaryChunk(draftKey(unit),"0");
+    }
     const parts = [];
     for (const unit of chunk.units) {
       ensureCurrent();
@@ -8045,7 +8064,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       if (usable(unit, text)) {
         parts.push({ page, text, verified: true });
         if (sourceConfirmed(unit)) medStepAISaveSummaryChunk(unitCacheKey(chunk.source, unit), text);
-      } else if (requireEvidence && !retry && aiAvailable && !serviceFailed && usable(unit, drafts.get(page))) {
+      } else if (requireEvidence && !canResume && !retry && aiAvailable && !serviceFailed && usable(unit, drafts.get(page))) {
         // Retry only this unlinked part. If the service still cannot establish
         // coverage, keep a clearly labelled draft, never count it as checked.
         const recovered = await summarizeChunk(oneUnitChunk(chunk.source, unit), true);
@@ -8055,7 +8074,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
           provisional.get(chunk.source).add(page);
           parts.push({ page, text: drafts.get(page), verified: false });
         }
-      } else if (!memorize && (!chunk.source.staleExtraction || explain) &&
+      } else if (!memorize && (!chunk.source.staleExtraction || explain || canResume) &&
         (!chunk.source.pages.find(item => item.pageNumber === page)?.extractionUncertain ||
           chunk.source.pages.find(item => item.pageNumber === page)?.partialReadable) &&
         usable(unit, drafts.get(page))) {
@@ -8162,7 +8181,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     missingPages.map(source => formatPages(source, source.emptyPages)).join("؛ ") + ".");
   if (gaps.size) notes.push("تعذّر " + (explain ? "شرح" : "تلخيص") + " هذه الصفحات بالكامل: " +
     Array.from(gaps, ([source, pages]) => formatPages(source, pages)).join("؛ ") + "." +
-    (quotaBlocked ? " نفدت الحصة مؤقتًا. أعد الطلب بعد تجددها." :
+    (quotaBlocked ? " نفدت الحصة المتاحة مؤقتًا. أعد نفس الطلب" + (quotaUntil>Date.now()?" بعد "+new Date(quotaUntil).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"}):" لاحقًا") + " لاستكمال العمل المتاح على هذا الجهاز." :
       problems.has("auth") ? " تعذّر التحقق من الحساب؛ تحقق من تسجيل الدخول." :
       problems.has("timeout") ? " استغرقت الخدمة وقتًا أطول من المتوقع. حاول مجددًا." :
       problems.has("generation") ? " لم تُرجع خدمة الذكاء الاصطناعي ردًا صالحًا. حاول مجددًا." :
@@ -9222,7 +9241,7 @@ async function medStepAISearchLecture(lectureId) {
     if (isCurrentRequest()) {
       console.error("MedStep AI request error:", error);
       const quota = medStepAIIsQuotaError(error);
-      const notice = quota ? medStepAIQuotaNotice(medStepAIStartQuotaCooldown()) : "";
+      const notice = quota ? medStepAIQuotaNotice(medStepAIStartQuotaCooldown(error)) : "";
       const excerpts = medStepAIAllowsExcerptFallback(question, request) && localEvidence && medStepAIMayUseLocalStudy(error)
         ? medStepAIExtractSummaryPoints(localEvidence.context, 5) : [];
       if (excerpts.length) {
