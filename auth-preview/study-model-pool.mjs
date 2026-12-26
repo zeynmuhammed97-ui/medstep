@@ -7,6 +7,7 @@ export const COMPARE_MODEL = "@cf/zai-org/glm-4.7-flash";
 export const QUIZ_FALLBACK_MODEL = "@cf/openai/gpt-oss-20b";
 const SHORT_GROQ_MODEL = "openai/gpt-oss-20b";
 const ANALYSIS_GROQ_MODEL = "openai/gpt-oss-120b";
+export const QUICK_GROQ_MODEL = "qwen/qwen3.8-27b";
 export const OPENROUTER_MODEL = "openrouter/free";
 export function resolvedOpenRouterModel(result) {
   return typeof result?.model === "string" && /^[a-zA-Z0-9@._:/-]{1,150}$/.test(result.model) ? result.model : OPENROUTER_MODEL;
@@ -31,7 +32,7 @@ function studyRoute(endpoint, body) {
   if (endpoint === "generate") {
     const lecture = String(payload?.lectureText || payload?.text || payload?.content || "").trim();
     const fallback = lecture.length <= 6000 ? QUIZ_FALLBACK_MODEL : COMPARE_MODEL;
-    return { models: [DEFAULT_AI_MODEL, fallback], quiz: true };
+    return { models: [DEFAULT_AI_MODEL, fallback], quiz: true, smallQuiz: lecture.length <= 6000 };
   }
   const input = normalizeAssistantRequest(payload);
   const tasks = input.taskIntent.tasks;
@@ -323,6 +324,11 @@ export async function runStudyGenerator(endpoint, body, env) {
   let cloudflareQuotaReached = false;
   const configuredGroqModel = typeof env.GROQ_MODEL === "string" ? env.GROQ_MODEL.trim() : "";
   const groqModel = route.deep ? ANALYSIS_MODEL : configuredGroqModel || ANALYSIS_GROQ_MODEL;
+  // The additional model passed the fixed synthetic Arabic question and quiz.
+  // Long/grounded explanations and independent audits keep their prior ordering.
+  const quickGroq = !route.audit && !route.deep && (!configuredGroqModel || configuredGroqModel === ANALYSIS_GROQ_MODEL) &&
+    Boolean(route.openRouterQuestion || route.smallQuiz);
+  const groqModels = quickGroq ? [QUICK_GROQ_MODEL, ANALYSIS_GROQ_MODEL] : [groqModel];
   const ai = {
     async run(_model, input) {
       let lastError;
@@ -349,18 +355,28 @@ export async function runStudyGenerator(endpoint, body, env) {
         }
         return false;
       };
-      // The staging benchmarks favored Groq 120B for both short and multi-page
-      // generation. Use it first, preserving Workers AI capacity for reading
-      // and independent audits, and the other configured providers as fallback.
-      let groqAttempted=false;
+      // Keep the two independent per-model Groq allowances available for
+      // small tasks. A limited model is skipped while its cooldown is active.
+      let groqAttempted=false,groqDone=false;
       const tryGroq=async()=>{
-        if(!env.GROQ_API_KEY||groqAttempted||(groqCoolingUntil.get(groqModel)||0)>Date.now())return null;
-        groqAttempted=true;
-        try{
-          const result=await bounded(()=>runAI({GROQ_API_KEY:env.GROQ_API_KEY,GROQ_MODEL:groqModel},endpoint,
-            modelInput(input,groqModel,route.short)),extended||route.quiz?15000:12000);
-          if(accept(result,groqModel))return result;
-        }catch(error){rememberGroqFailure(groqModel,error);}
+        if(!env.GROQ_API_KEY||groqDone)return null;
+        groqDone=true;
+        for(const model of groqModels){
+          if((groqCoolingUntil.get(model)||0)>Date.now())continue;
+          groqAttempted=true;
+          try{
+            const taskInput=route.openRouterQuestion?generalFlashInput(input,route):input;
+            const result=await bounded(()=>runAI({GROQ_API_KEY:env.GROQ_API_KEY,GROQ_MODEL:model},endpoint,
+              modelInput(taskInput,model,route.short)),extended||route.quiz?15000:12000);
+            if(accept(result,model))return result;
+            // Invalid output goes directly to another provider's validation path.
+            return null;
+          }catch(error){
+            rememberGroqFailure(model,error);
+            const status=Number(error?.status);
+            if(![404,429].includes(status)&&!(status>=500)&&error?.code!=="MODEL_DEADLINE"&&!["TimeoutError","AbortError"].includes(error?.name))return null;
+          }
+        }
         return null;
       };
       if(!route.audit){const preferred=await tryGroq();if(preferred)return preferred;}

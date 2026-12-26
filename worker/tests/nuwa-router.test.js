@@ -98,14 +98,14 @@ test("staging diagnostic survives total provider failure without raw errors",asy
   }
 });
 
-test("Groq 120B is preferred for general and grounded generation, saving Cloudflare and Z.ai quota",async t=>{
+test("Qwen handles general questions while Groq 120B remains preferred for grounded generation",async t=>{
   const calls=[];t.mock.method(globalThis,"fetch",async(url,options)=>{calls.push([String(url),JSON.parse(options.body).model]);return completion("شرح علمي مبسط.");});
   const config={...env,GROQ_API_KEY:"mock",AI:{run:async()=>assert.fail("Workers AI fallback must not run")}};
   for(const payload of [{question:"ما هو علم الخلايا؟"},{question:"اشرح الخلايا",context:"محتوى تجريبي"}]){
     const response=await runStudyGenerator("assistant",new TextEncoder().encode(JSON.stringify(payload)),config);
-    assert.equal(response.status,200);assert.equal(response.headers.get("X-MedStep-AI-Model"),"openai/gpt-oss-120b");
+    assert.equal(response.status,200);assert.equal(response.headers.get("X-MedStep-AI-Model"),payload.context?"openai/gpt-oss-120b":"qwen/qwen3.8-27b");
   }
-  assert.deepEqual(calls,Array(2).fill(["https://api.groq.com/openai/v1/chat/completions","openai/gpt-oss-120b"]));
+  assert.deepEqual(calls,[["https://api.groq.com/openai/v1/chat/completions","qwen/qwen3.8-27b"],["https://api.groq.com/openai/v1/chat/completions","openai/gpt-oss-120b"]]);
 });
 test("Groq rate limit switches to Z.ai general without retrying the same limited model",async t=>{
   let groqCalls=0,zaiCalls=0;
@@ -127,4 +127,20 @@ test("smart quiz prefers Groq but still enforces structured output",async t=>{
   t.mock.method(globalThis,"fetch",async()=>{groqCalls++;return completion(JSON.stringify({questions:[{...valid.questions[0],correctAnswer:7}]}));});
   const response=await runStudyGenerator("generate",new TextEncoder().encode(JSON.stringify({lectureText:"نص تجريبي للمقارنة العلمية. ".repeat(8),count:1})),{GROQ_API_KEY:"mock",AI:{run:async()=>{cfCalls++;return {response:JSON.stringify(valid)};}}});
   assert.equal(response.status,200);assert.equal((await response.json()).questions[0].correctAnswer,1);assert.equal(groqCalls,1);assert.equal(cfCalls,1);
+});
+
+test("Qwen quota automatically switches general questions to Groq 120B, then avoids a cooled model",async t=>{
+  const models=[];
+  t.mock.method(globalThis,"fetch",async(url,opt)=>{
+    const {model,messages}=JSON.parse(opt.body);models.push(model);
+    assert.equal(messages.length,2);assert.equal(messages[1].content,"ما وظيفة الريبوسومات؟");
+    if(model==="qwen/qwen3.8-27b")return new Response("",{status:429,headers:{"retry-after":"60"}});
+    return completion("تصنيع البروتينات.");
+  });
+  const config={...env,GROQ_API_KEY:"mock",GROQ_MODEL:"openai/gpt-oss-120b",AI:{run:async()=>assert.fail("unexpected Cloudflare fallback")}};
+  for(let i=0;i<2;i++){
+    const response=await runStudyGenerator("assistant",new TextEncoder().encode(JSON.stringify({question:"ما وظيفة الريبوسومات؟"})),config);
+    assert.equal(response.status,200);assert.equal(response.headers.get("X-MedStep-AI-Model"),"openai/gpt-oss-120b");
+  }
+  assert.deepEqual(models,["qwen/qwen3.8-27b","openai/gpt-oss-120b","openai/gpt-oss-120b"]);
 });
