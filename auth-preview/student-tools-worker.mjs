@@ -1,5 +1,4 @@
 import { RequestError } from "./library-http.mjs";
-import { runNuwaBenchmark } from "./nuwa-benchmark.mjs";
 import { runStudyGenerator } from "./study-model-pool.mjs";
 import { runLectureVision, VISION_MAX_BYTES } from "./lecture-vision.mjs";
 
@@ -55,9 +54,9 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
     const tool = tools.get(new URL(request.url).pathname);
     if (!tool) throw new RequestError(404, "الأداة غير متاحة.");
     if (request.method !== "POST") throw new RequestError(405, "طريقة الطلب غير مدعومة.");
-    const uid = await verifyStudent(request, env, remote);
-    if (tool.endpoint === "nuwa-benchmark" && (new URL(request.url).hostname !== "medstep-staging.zeynmuhammed97.workers.dev" || !env.MEDSTEP_PUBLISHER_UID || uid !== env.MEDSTEP_PUBLISHER_UID)) {
-      throw new RequestError(403, "هذا الفحص مخصص لمدير النسخة التجريبية.");
+    await verifyStudent(request, env, remote);
+    if (tool.endpoint === "nuwa-benchmark" && new URL(request.url).hostname !== "medstep-staging.zeynmuhammed97.workers.dev") {
+      throw new RequestError(403, "هذا الفحص مخصص للنسخة التجريبية.");
     }
     const body = await readBody("application/json", tool.maxBytes);
     upstream = true;
@@ -65,7 +64,9 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
       let payload;
       try {payload=JSON.parse(new TextDecoder().decode(body));} catch {}
       if (!payload || Array.isArray(payload) || typeof payload !== "object" || Object.keys(payload).length) throw new RequestError(400,"طلب فحص غير صالح.");
-      return Response.json({success:true,results:await runNuwaBenchmark(env,remote)},{headers:responseHeaders});
+      // Internal fixed object, globally rate-limited and without user credentials.
+      if(!env.MEDSTEP_LIBRARY?.getByName)throw new RequestError(503,"الفحص غير متاح.");
+      return env.MEDSTEP_LIBRARY.getByName("nuwa-benchmark").fetch(new Request("https://medstep-internal/nuwa-benchmark",{method:"POST"}));
     }
     if (tool.endpoint === "vision") return await runLectureVision(body, env);
     let preparation = false;

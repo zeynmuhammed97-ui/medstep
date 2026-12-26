@@ -5,6 +5,7 @@ import { validLibraryId } from "./library-common.mjs";
 import { routeStagingLibrary } from "./staging-library-access.mjs";
 import { stagingLibraryStore } from "./staging-library-store.mjs";
 import { routeStudentFile, studentFileOperation } from "./student-files-worker.mjs";
+import { cachedNuwaBenchmark } from "./nuwa-benchmark.mjs";
 import { routeStudentTool } from "./student-tools-worker.mjs";
 import { routeStudentPreparation, studentPreparationOperation, runStudentPreparationAlarm } from "./student-preparation-worker.mjs";
 
@@ -57,6 +58,7 @@ export class StagingLibrary extends DurableObject {
 
   async fetch(request) {
     const path = new URL(request.url).pathname;
+    if (path === "/nuwa-benchmark" && new URL(request.url).hostname === "medstep-internal" && request.method === "POST") return cachedNuwaBenchmark(this.storage,this.preparationEnv);
     if (path.startsWith("/api/student/files/")) return studentFileOperation(request, this.storage, readBody);
     if (path.startsWith("/api/student/ocr/")) return studentOcrOperation(request, this.storage, readBody);
     if (path.startsWith("/api/student/preparation/")) return studentPreparationOperation(request, this.storage, readBody);

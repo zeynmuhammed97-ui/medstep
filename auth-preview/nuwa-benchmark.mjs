@@ -62,3 +62,20 @@ export async function runNuwaBenchmark(env,remote=fetch){
     }catch(error){return report(outcome(error));}
   }));
 }
+// One shared fixed benchmark per ten minutes across staging. The cached report
+// contains synthetic text and provider status only, never account identifiers.
+const BENCHMARK_INTERVAL=600000;
+export async function cachedNuwaBenchmark(storage,env,run=runNuwaBenchmark,now=Date.now()){
+  const reservation=await storage.transaction(async tx=>{
+    const cached=await tx.get("nuwa-benchmark-result");
+    if(cached&&now-cached.testedAt<BENCHMARK_INTERVAL)return {cached};
+    const last=await tx.get("nuwa-benchmark-last");
+    if(typeof last==="number"&&now-last<BENCHMARK_INTERVAL)return {pending:true};
+    await tx.put("nuwa-benchmark-last",now);return {reserved:true};
+  });
+  if(reservation.cached)return Response.json({success:true,...reservation.cached,cached:true},{headers:{"Cache-Control":"no-store"}});
+  if(reservation.pending)return Response.json({success:false,code:"benchmark_cooldown"},{status:429,headers:{"Cache-Control":"no-store"}});
+  const report={testedAt:now,results:await run(env)};
+  await storage.put("nuwa-benchmark-result",report);
+  return Response.json({success:true,...report,cached:false},{headers:{"Cache-Control":"no-store"}});
+}
