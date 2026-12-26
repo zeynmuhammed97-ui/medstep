@@ -993,6 +993,10 @@
     const settings = options || {};
     const onProgress = typeof settings.onProgress === "function" ? settings.onProgress : function () {};
     const bytes = await toPdfBytes(source);
+    // Bind future background OCR drafts to the exact PDF without reading it
+    // again during a study request. Hash before PDF.js transfers the buffer.
+    const sourceDigest=typeof crypto!=="undefined"&&crypto.subtle?
+      await crypto.subtle.digest("SHA-256",bytes).then(hash=>Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")).catch(()=>""):"";
     const loadingTask = window.pdfjsLib.getDocument({ data: bytes, isEvalSupported: false });
     const pdf = await loadingTask.promise;
     const pageCount = pdf.numPages;
@@ -1389,7 +1393,8 @@
       visionAttempted: Boolean(visionReader),
       failedVisionPages,
       sourceSize: bytes.byteLength,
-      fingerprint: documentFingerprint
+      fingerprint: documentFingerprint,
+      sourceDigest
     };
   }
 
@@ -1536,6 +1541,7 @@
           sourceName: String((metadata && metadata.sourceName) || ""),
           sourceSize: Number(sourceSize) || 0,
           fingerprint: String(metadata?.fingerprint || ""),
+          sourceDigest: String(metadata?.sourceDigest || ""),
           pageMethods: (Array.isArray(pages) ? pages : []).map(page => page.extractionMethod || "text"),
           recoveryPassAt: metadata?.recoveryPassAt || null,
           readablePages: safePages.filter(page => !page.extractionUncertain && !metadata?.failedOcrPages?.includes(page.pageNumber)).length,
@@ -1593,7 +1599,7 @@
       verifiedPriorPages: previousGood, priorFingerprint: previous?.fingerprint });
     options?.signal?.throwIfAborted();
     const result = await indexExtractedPages(id, extraction.pages, {
-      ...metadata, fingerprint: extraction.fingerprint, recoveryPassAt: new Date().toISOString(),
+      ...metadata, fingerprint: extraction.fingerprint, sourceDigest: extraction.sourceDigest, recoveryPassAt: new Date().toISOString(),
       ocrPages: extraction.ocrPages, failedOcrPages: extraction.failedOcrPages,
       visionPages: extraction.visionPages, regionRecoveredPages: extraction.regionRecoveredPages, visionAttempted: extraction.visionAttempted, failedVisionPages: extraction.failedVisionPages
     }, extraction.sourceSize);
@@ -1741,6 +1747,8 @@
           subject: String((metadata && metadata.subject) || ""),
           pageCount: pageCount,
           engineVersion: Number(metadata?.engineVersion) || 0,
+          sourceDigest: String(metadata?.sourceDigest || ""),
+          manuallyReviewed: Boolean(metadata?.manuallyReviewed),
           indexedAt: String(metadata?.indexedAt || ""),
           failedOcrPages: metadata?.failedOcrPages || [],
           chunkCount: (chunks || []).length,

@@ -158,3 +158,31 @@ test("compact text rate limits return a temporary retry hint rather than a false
   const result=await response.json();assert.equal(response.status,429);assert.equal(result.code,"rate_limit");
   assert.ok(result.retryMs>0&&result.retryMs<=60000);
 });
+
+test("compact router canonicalizes malformed tags, salvages only closed pages of truncated output, and avoids replaying valid portions",async t=>{
+  const now=Date.now();
+  t.mock.method(Date,"now",()=>now+120000);
+  const calls=[];
+  t.mock.method(globalThis,"fetch",async(url,options)=>{
+    calls.push(JSON.parse(options.body).model);
+    return Response.json({choices:[{message:{content:"**[[page: ١]]**\n### الخلايا\nأساسي: الخلايا تقوم بوظائف عديدة.\n[[page:2]]\nنص مقطوع"},finish_reason:"length"}]});
+  });
+  const body={question:"تلخيص دراسي موجز للمقاطع المحددة: لكل صفحة [[page:N]] واختم [[MEDSTEP_END]].",context:"— الصفحة 1 —\nالخلايا ووظائفها.\n\n— الصفحة 2 —\nالتنفس الخلوي."};
+  const response=await runStudyGenerator("assistant",new TextEncoder().encode(JSON.stringify(body)),{GROQ_API_KEY:"test",AI:{run:()=>assert.fail("unnecessary fallback")}});
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.match(result.answer,/\[\[page:1\]\]/);
+  assert.doesNotMatch(result.answer,/page:2|نص مقطوع/);
+  assert.match(result.answer,/\[\[MEDSTEP_END\]\]$/);
+  assert.equal(calls.length,1);
+});
+
+test("compact malformed output has a typed batch-specific failure instead of a fake quota error",async t=>{
+  t.mock.method(globalThis,"fetch",async()=>Response.json({choices:[{message:{content:"لا يوجد وسم صالح"},finish_reason:"stop"}]}));
+  const response=await runStudyGenerator("assistant",new TextEncoder().encode(JSON.stringify({
+    question:"تلخيص دراسي موجز للمقاطع المحددة: لكل صفحة [[page:N]] واختم [[MEDSTEP_END]].",
+    context:"— الصفحة 1 —\nالخلايا ونشاطها."
+  })),{GROQ_API_KEY:"test",AI:{run:()=>({response:"رد بلا وسوم"})}});
+  assert.equal(response.status,502);
+  assert.equal((await response.json()).code,"summary_format");
+});

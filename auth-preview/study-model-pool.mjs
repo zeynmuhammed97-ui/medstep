@@ -130,6 +130,28 @@ function summaryCoverage(content, pages, requireAudit = false, evidence = null) 
   }).length;
 }
 
+// Compact drafts are not independently audited. Recover only explicitly tagged
+// pages; a truncated final page never gets a fabricated completion marker.
+// A missing marker after a normal stop is a formatting error, not lost science.
+function compactTaggedAnswer(result, pages) {
+  let text=responseText(result).replace(/^\s*```(?:markdown|md|text)?[ \t]*\r?\n/i,"").replace(/\n```\s*$/u,"").trim();
+  text=text.replace(/^\s*(?:\*\*|#{1,6}\s+)?\[\[page\s*:\s*([0-9٠-٩۰-۹]+)\s*\]\](?:\*\*)?[ \t]*$/gim,(_,digits)=>
+    "[[page:"+digits.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)>0x6ef?d.charCodeAt(0)-0x6f0:d.charCodeAt(0)-0x660))+"]]");
+  const end=text.match(/^\s*\[\[MEDSTEP_END\]\]\s*$/m);
+  if(end)text=text.slice(0,end.index).trim();
+  const tags=[...text.matchAll(/^\[\[page:(\d+)\]\]$/gm)];
+  const explicitStop=result?.choices?.[0]?.finish_reason==="stop" || result?.stop_reason==="stop";
+  const complete=[];
+  for(const [i,tag] of tags.entries()){
+    if(!pages.has(tag[1])||tags.filter(t=>t[1]===tag[1]).length!==1)continue;
+    if(i===tags.length-1&&!end&&!explicitStop)continue;
+    const section=text.slice(tag.index+tag[0].length,tags[i+1]?.index).trim();
+    if(!/\p{L}/u.test(section)||/\[\[(?:page|verified|evidence|MEDSTEP_END)/i.test(section))continue;
+    complete.push(tag[0]+"\n"+section);
+  }
+  return complete.length?{response:complete.join("\n")+"\n"+END_MARKER}:null;
+}
+
 function usableAnswer(result, route) {
   const content = responseText(result);
   if (!content || result?.choices?.[0]?.finish_reason === "length") return false;
@@ -215,6 +237,7 @@ function rememberGroqFailure(model,error){
   let delay=0;
   if(status===429)delay=Math.max(1000,Math.min(86400000,Number(error?.retryMs)||60000));
   else if(status===401||status===403)delay=300000;
+  else if(status===404)delay=900000;
   else if(status>=500||error?.code==="MODEL_DEADLINE"||["TimeoutError","AbortError"].includes(error?.name))delay=15000;
   if(delay)groqCoolingUntil.set(model,Date.now()+delay);
   if(status===429&&delay)groqRateCoolingUntil.set(model,Date.now()+delay);
@@ -323,7 +346,7 @@ export async function runStudyGenerator(endpoint, body, env) {
   const requestStarted=Date.now();
   let usedModel = "";
   let zaiStatus = nuwaTask(route) + "/not-attempted";
-  let cloudflareQuotaReached = false, groqRateLimited=false;
+  let cloudflareQuotaReached = false, groqRateLimited=false, compactFormatFailed=false;
   const configuredGroqModel = typeof env.GROQ_MODEL === "string" ? env.GROQ_MODEL.trim() : "";
   const groqModel = route.deep ? ANALYSIS_MODEL : configuredGroqModel || ANALYSIS_GROQ_MODEL;
   // The additional model passed the fixed synthetic Arabic question and quiz.
@@ -336,19 +359,27 @@ export async function runStudyGenerator(endpoint, body, env) {
     async run(_model, input) {
       let lastError;
       let partial;
+      let acceptedResult;
       if(route.compact)input={...input,max_completion_tokens:Math.min(Number(input.max_completion_tokens)||2200,2200)};
       // Reserve time for fallback within the browser's request deadline.
       // Structured summaries retain their separate long-running budget.
       const extended = Boolean(route.summaryPages || route.rewriteNumbers);
-      const deadline = Date.now() + (extended ? 69000 : route.quiz ? 44000 : route.grounded ? 54000 : route.openRouterQuestion ? 39000 : 36000);
+      const deadline = Date.now() + (route.compact ? 26000 : extended ? 69000 : route.quiz ? 44000 : route.grounded ? 54000 : route.openRouterQuestion ? 39000 : 36000);
       const bounded = (operation, maxMs) => {
         const remaining = deadline - Date.now();
         if (remaining < 500) return Promise.reject(Object.assign(new Error("Study request deadline"), { code: "MODEL_DEADLINE", status: 504 }));
         return withModelDeadline(operation, Math.min(maxMs, remaining));
       };
       const accept = (result, model) => {
+        if(route.compact && route.summaryPages) {
+          const canonical=compactTaggedAnswer(result,route.summaryPages);
+          if(canonical) {usedModel=model;acceptedResult=canonical;return true;}
+          compactFormatFailed=true;
+          return false;
+        }
         if (usableAnswer(result, route)) {
           usedModel = model;
+          acceptedResult=result;
           return true;
         }
         if (route.summaryPages && result?.choices?.[0]?.finish_reason !== "length") {
@@ -371,8 +402,8 @@ export async function runStudyGenerator(endpoint, body, env) {
           try{
             const taskInput=route.openRouterQuestion?generalFlashInput(input,route):input;
             const result=await bounded(()=>runAI({GROQ_API_KEY:env.GROQ_API_KEY,GROQ_MODEL:model},endpoint,
-              modelInput(taskInput,model,route.short)),extended||route.quiz?15000:12000);
-            if(accept(result,model))return result;
+              modelInput(taskInput,model,route.short)),route.compact?8000:extended||route.quiz?15000:12000);
+            if(accept(result,model))return acceptedResult;
             // Compact summaries may use the other already-approved text
             // models when the first model omits page markers.
             if(route.compact)continue;
@@ -381,7 +412,7 @@ export async function runStudyGenerator(endpoint, body, env) {
             rememberGroqFailure(model,error);
             if(Number(error?.status)===429)groqRateLimited=true;
             const status=Number(error?.status);
-            if(![404,429].includes(status)&&!(status>=500)&&error?.code!=="MODEL_DEADLINE"&&!["TimeoutError","AbortError"].includes(error?.name))return null;
+            if(!route.compact&&![404,429].includes(status)&&!(status>=500)&&error?.code!=="MODEL_DEADLINE"&&!["TimeoutError","AbortError"].includes(error?.name))return null;
           }
         }
         return null;
@@ -399,7 +430,7 @@ export async function runStudyGenerator(endpoint, body, env) {
         if(remaining<reserve+1000)return null;
         const candidate=await directFlash(env,task,general?generalFlashInput(input,route):input,Math.min(remaining-reserve,timeout),outcome=>{zaiStatus=task+"/"+outcome;});
         if(candidate){
-          if(accept(candidate.result,candidate.model)){zaiStatus=task+"/accepted";return candidate.result;}
+          if(accept(candidate.result,candidate.model)){zaiStatus=task+"/accepted";return acceptedResult;}
           zaiStatus=task+"/rejected-answer";
         }
         return null;
@@ -418,11 +449,11 @@ export async function runStudyGenerator(endpoint, body, env) {
         }
         try {
           const invoke = () => env.AI.run(model, modelInput(input, model, route.short));
-          const allowance = extended ? (model === COMPARE_MODEL ? 14000 : 30000)
+          const allowance = route.compact ? 9000 : extended ? (model === COMPARE_MODEL ? 14000 : 30000)
             : route.quiz ? (index === 0 ? 21000 : 11000)
               : route.grounded ? (index === 0 ? 22000 : 15000) : (index === 0 ? 14000 : 9000);
           const result = await bounded(invoke, allowance);
-          if (accept(result, model)) return result;
+          if (accept(result, model)) return acceptedResult;
           lastError = new Error("Study model returned an incomplete answer");
         } catch (error) {
           if (route.summaryPages && error?.code === "MODEL_DEADLINE") {
@@ -450,7 +481,7 @@ export async function runStudyGenerator(endpoint, body, env) {
       if (route.openRouterQuestion && env.OPENROUTER_ENABLED === "true" && env.OPENROUTER_API_KEY) {
         try {
           const result = await bounded(() => runOpenRouter(route.openRouterQuestion, env.OPENROUTER_API_KEY, route.short ? 700 : 2000), 10000);
-          if (accept(result, resolvedOpenRouterModel(result))) return result;
+          if (accept(result, resolvedOpenRouterModel(result))) return acceptedResult;
         } catch {
           // Keep provider errors and credential details out of student responses.
         }
@@ -472,10 +503,14 @@ export async function runStudyGenerator(endpoint, body, env) {
   const hasAlternate=Boolean(env.GROQ_API_KEY||enabled(env,nuwaTask(route)));
   const retryCandidates=groqModels.map(model=>groqRateCoolingUntil.get(model)||0).filter(until=>until>Date.now());
   const retryMs=retryCandidates.length===groqModels.length?Math.max(1000,Math.min(...retryCandidates)-Date.now()):60000;
-  const finalResult = !result.ok && route.compact && (groqRateLimited || cloudflareQuotaReached&&hasAlternate)
+  const finalResult = !result.ok && route.compact && compactFormatFailed
+    ? Response.json({success:false,code:"summary_format",error:"تعذّر تنسيق هذا المقطع؛ ستُستكمل المقاطع الأخرى."},{status:502})
+    : !result.ok && route.compact && (groqRateLimited || cloudflareQuotaReached&&hasAlternate)
     ? Response.json({success:false,code:"rate_limit",alternateAvailable:hasAlternate,retryMs,error:"الحصة المتاحة للتلخيص مشغولة مؤقتًا؛ حُفظت الأجزاء المكتملة."},{status:429})
     : !result.ok && cloudflareQuotaReached
     ? Response.json({ success: false, code: "daily_quota", alternateAvailable:hasAlternate }, { status: 429 })
+    : !result.ok && route.compact
+    ? Response.json({success:false,code:"summary_unavailable",error:"تعذّر الاتصال بخدمة هذا المقطع مؤقتًا."},{status:503})
     : result;
   const headers = new Headers(finalResult.headers);
   if (usedModel) headers.set("X-MedStep-AI-Model", usedModel);

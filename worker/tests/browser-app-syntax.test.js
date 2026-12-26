@@ -1117,3 +1117,65 @@ test("long ordinary summaries skip automatic OCR on partial or outdated readable
   assert.match(appSource,/if \(fullSummaryIntent && Number\(record\?\.chunkCount \|\| 0\) > 0 && medStepAIUsesCompactSummary\(request, question, record.pageCount\)\) continue;/);
   assert.match(appSource,/if \(!full \|\| !pages.length\) \{/);
 });
+
+test("compact summary continues after two format failures, then repairs missing pages only",async()=>{
+  const sources=lecture(34);sources[0].lectureId="respiratory";sources[0].indexedAt="rev-1";
+  for(const page of sources[0].pages)page.text=page.text.slice(0,1200);
+  let failed=0;
+  const h=summaryHarness(({text})=>{
+    const pages=[...text.matchAll(/— الصفحة (\d+) —/g)].map(m=>Number(m[1]));
+    if(pages.includes(5)||pages.includes(9))if(failed<2){failed++;throw Object.assign(Error("format"),{aiCode:"summary_format",status:502});}
+    return pages.map(p=>"[[page:"+p+"]]\n### العامل الأصلي\nأساسي: يتناول الموضوع تفاصيل العامل المرجعي وظروفه.").join("\n")+"\n[[MEDSTEP_END]]";
+  },{economy:true});
+  const result=await h.summarize(sources);
+  assert.equal(result.summarizedPageCount,34);assert.equal(result.verifiedPageCount,0);
+  assert.ok(h.requests.some(r=>r.text.includes("— الصفحة 33 —")));
+  assert.ok(h.requests.length<=13);
+  const before=h.requests.length;
+  sources[0].indexedAt="rev-2";
+  assert.equal((await h.summarize(sources)).summarizedPageCount,34);
+  assert.equal(h.requests.length,before);
+  sources[0].pages[0].text+=" معلومة إضافية حول تفاصيل العامل.";
+  await h.summarize(sources);
+  assert.equal(h.requests.length,before+1);
+  assert.doesNotMatch(h.requests.at(-1).text,/— الصفحة 2 —/);
+});
+
+test("compact summary preserves accepted neighbors during targeted repair and distinguishes a notes-only final page",async()=>{
+  const sources=lecture(10);sources[0].lectureId="notes";
+  for(const page of sources[0].pages)page.text=page.text.slice(0,1200);
+  sources[0].pages[9].text="د. أ˽ن جبس\n34\n:دون ملاحظاتك\nأضف باركو\nد قناة دفعتكم";
+  const seen=new Map();
+  const h=summaryHarness(({text})=>{
+    const pages=[...text.matchAll(/— الصفحة (\d+) —/g)].map(m=>Number(m[1]));
+    return pages.filter(p=>{seen.set(p,(seen.get(p)||0)+1);return p!==2||seen.get(p)>1;})
+      .map(p=>"[[page:"+p+"]]\n### العامل الأصلي\nأساسي: يتناول الموضوع تفاصيل العامل المرجعي وظروفه.").join("\n")+"\n[[MEDSTEP_END]]";
+  },{economy:true});
+  const result=await h.summarize(sources);
+  assert.equal(result.summarizedPageCount,9);assert.equal(result.studyPageCount,9);assert.equal(result.nonStudyPageCount,1);
+  assert.equal(seen.get(1),1);assert.equal(seen.get(2),2);assert.equal(seen.has(10),false);
+  assert.match(result.answer,/استُبعدت صفحات الملاحظات/);
+  assert.equal(result.verifiedPageCount,0);
+});
+
+test("completed OCR drafts fill only unreadable pages from the exact indexed PDF without overwriting reviewed or readable text",()=>{
+  const declarations=appSource.slice(appSource.indexOf("function medStepStudyText("),appSource.indexOf("function medStepAIEvidencePassages("));
+  const ctx={};new Script(declarations).runInNewContext(ctx);
+  const digest="a".repeat(64),other="b".repeat(64);
+  const full={sourceDigest:digest,pages:[
+    {pageNumber:1,text:""},
+    {pageNumber:2,text:"نص مقروء عن التنفس والرئتين",extractionUncertain:true},
+    {pageNumber:3,text:""},
+    {pageNumber:4,text:"",imageOnly:true},
+    {pageNumber:5,text:"دون ملاحظاتك"}
+  ]};
+  const rows=[1,2,3,4,5].map(page=>({page,state:"done",pdfDigest:page===3?other:digest,result:{status:"complete",text:"تهوية الرئتين وتبادل الغازات في الأسناخ الرئوية."}}));
+  const result=ctx.medStepAISummaryRecoveredPages(full,rows);
+  assert.match(result[0].text,/تهوية الرئتين/);
+  assert.equal(result[0].extractionUncertain,true);assert.equal(result[0].recoveredDraft,true);
+  assert.equal(result[1],full.pages[1]);assert.equal(result[2],full.pages[2]);assert.equal(result[3],full.pages[3]);assert.equal(result[4],full.pages[4]);
+  assert.equal(ctx.medStepAISummaryRecoveredPages({...full,manuallyReviewed:true},rows),full.pages);
+  assert.equal(ctx.medStepAISummaryRecoveredPages({...full,sourceDigest:""},rows),full.pages);
+  assert.equal(full.pages[0].text,"");
+  assert.equal(ctx.medStepAINonStudyTextPage("دون ملاحظاتك\nالعامل السطحي يخفض التوتر السطحي"),false);
+});
