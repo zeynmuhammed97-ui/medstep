@@ -31,6 +31,9 @@ test("plain multi-page lecture summary uses whole-lecture scope and one summary 
   const classify = new Script(engineSource + "\n" + declaration + "\nmedStepAIClassifyRequest").runInNewContext({ window: {} });
   const requested = classify("لخّص لي المحاضرة كاملة واذكر أهم الأفكار");
   assert.equal(classify("لخّص المحاضرة المحددة كلها").scope, "whole_lecture");
+  assert.equal(classify("اعمل لي ملخص").scope, "whole_lecture");
+  assert.equal(classify("لخص لي").scope, "whole_lecture");
+  assert.notEqual(classify("لخص آلية التحلل السكري").scope,"whole_lecture");
   assert.equal(requested.tasks[0], "summarize");
   const first = classify("لخّص لي عشر صفحات من المحاضرة بالتفصيل");
   assert.equal(first.scope, "page_range");

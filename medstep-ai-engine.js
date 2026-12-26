@@ -547,7 +547,10 @@
 
   function expandSemanticQuery(query) {
     const normalizedQuery = normalizeText(query);
-    const originalTerms = tokenize(query);
+    // Command words are not scientific search terms. Keep the requested
+    // relation (e.g. function, cause, types) and the complete subject.
+    const topicalQuery=normalizedQuery.replace(/^(?:اشرح|وضح|فسر|عرف|ما معنى|ماذا يعني|شو يعني|ما المقصود ب|ما هو|ما هي|ماهو|ماهي|define|explain|what is)\s+(?:لي\s+)?/u,"");
+    const originalTerms = [...new Set(tokenize(topicalQuery))];
     const terms = originalTerms.map(function (term) {
       return { term: term, weight: 1, semantic: false };
     });
@@ -1912,7 +1915,7 @@
     const perPartLimit = Math.max(2, Math.min(8, Number(options && options.perPartLimit) || 4));
     const merged = new Map();
     for (let index = 0; index < parts.length; index += 1) {
-      const matches = await searchLecture(lectureId, parts[index], { limit: perPartLimit });
+      const matches = await searchLecture(lectureId, parts[index], { ...options, limit: perPartLimit });
       matches.forEach(function (item) {
         const key = item.chunkId || (item.pageNumber + ":" + normalizeText(item.text));
         const current = merged.get(key);
@@ -1955,20 +1958,39 @@
     const originalTerms = expandedQuery.originalTerms;
     if (!originalTerms.length) return [];
     const topK = Math.max(1, Math.min(20, Number(options && options.limit) || 6));
-    const database = await openDatabase();
-    const chunks = await new Promise(function (resolve, reject) {
-      const transaction = database.transaction(CHUNK_STORE, "readonly");
-      const request = transaction.objectStore(CHUNK_STORE).index("lectureId").getAll(IDBKeyRange.only(id));
-      request.onsuccess = function () { resolve(request.result || []); };
-      request.onerror = function () { reject(request.error || new Error("تعذّر البحث في فهرس المحاضرة.")); };
-    });
-    if (!chunks.length) return [];
-    const cacheFingerprint = chunks.map(function (chunk) {
-      return String(chunk.id || "") + ":" + String((chunk.text || "").length);
-    }).join("|");
+    // Use a complete, revision-bound snapshot of native page text where
+    // available. Clean it before making search chunks: headings and watermarks
+    // must not affect term frequency or displace scientific passages.
+    const cleaner = typeof options?.cleanText === "function" ? options.cleanText : null;
+    const snapshot = Array.isArray(options?.pageTexts) && options.pageTexts.length &&
+      options.pageTexts.every(text => typeof text === "string") && options.pageTexts.length === Number(options.pageCount)
+      ? options.pageTexts : null;
+    let chunks, source;
+    if (snapshot) {
+      source = snapshot.map((text,index)=>({id:id+":"+ (index+1),pageNumber:index+1,text}));
+    } else {
+      const database = await openDatabase();
+      source = await new Promise(function (resolve, reject) {
+        const transaction = database.transaction(CHUNK_STORE, "readonly");
+        const request = transaction.objectStore(CHUNK_STORE).index("lectureId").getAll(IDBKeyRange.only(id));
+        request.onsuccess = function () { resolve(request.result || []); };
+        request.onerror = function () { reject(request.error || new Error("تعذّر البحث في فهرس المحاضرة.")); };
+      });
+    }
+    if (!source.length) return [];
     let searchIndex = searchIndexCache.get(id);
-
-    if (!searchIndex || searchIndex.fingerprint !== cacheFingerprint) {
+    // Exact content equality also catches same-length edits from another tab
+    // and changes between legacy and cleaned page-based retrieval.
+    const reusable = searchIndex && searchIndex.cleaner === cleaner && searchIndex.pageMode === Boolean(snapshot) &&
+      searchIndex.source.length === source.length && source.every((item,i)=>{
+        const saved=searchIndex.source[i];
+        return saved.id===item.id && saved.pageNumber===item.pageNumber && saved.text===item.text;
+      });
+    if (!reusable) {
+      chunks = snapshot
+        ? source.flatMap(item => splitIntoChunks(cleaner?cleaner(item.text):item.text,id,item.pageNumber))
+        : source.map(item=>({...item,text:cleaner?cleaner(item.text):item.text})).filter(item=>String(item.text||"").trim());
+      if (!chunks.length) return [];
       // Prepare token maps once per indexed lecture, rather than re-tokenizing
       // every stored chunk on every question.
       const prepared = chunks.map(function (chunk) {
@@ -1991,7 +2013,8 @@
       });
       const averageLength = prepared.reduce(function (sum, chunk) { return sum + chunk.length; }, 0) / prepared.length || 1;
       searchIndex = rememberSearchIndex(id, {
-        fingerprint: cacheFingerprint,
+        source: source.map(({id,pageNumber,text})=>({id,pageNumber,text})),
+        cleaner: cleaner, pageMode: Boolean(snapshot),
         prepared: prepared,
         documentFrequency: documentFrequency,
         averageLength: averageLength,
@@ -2244,6 +2267,8 @@
     const settings = options || {};
     const maxChunks = Math.max(1, Math.min(12, Number(settings.maxChunks) || 6));
     const maxChars = Math.max(500, Math.min(20000, Number(settings.maxChars) || 10500));
+    const maxBytes = Number(settings.maxBytes) > 0 ? Math.max(500,Math.min(20000,Number(settings.maxBytes))) : Infinity;
+    const byteSize = value => new TextEncoder().encode(JSON.stringify(value)).length - 2;
     const seen = new Set();
     const ranked = (Array.isArray(results) ? results : [])
       .filter(function (item) { return item && String(item.text || "").trim(); })
@@ -2254,7 +2279,7 @@
           (Number(b.score) || 0) - (Number(a.score) || 0);
       });
     const selected = [];
-    let usedChars = 0;
+    let usedChars = 0, usedBytes = 0;
     diversifyEvidence(ranked, function (item) {
       const text = String(item.text || "").trim();
       const pageNumber = Math.max(1, Number(item.pageNumber) || 1);
@@ -2266,7 +2291,8 @@
         : "";
       const header = "— الصفحة " + pageNumber + partLabel + (item.extractionUncertain ? " — قراءة غير مؤكدة" : "") + " —";
       const addition = (selected.length ? 2 : 0) + header.length + 1 + text.length;
-      if (usedChars + addition > maxChars) return;
+      const bytes = maxBytes===Infinity ? 0 : byteSize((selected.length ? "\n\n" : "") + header + "\n" + text);
+      if (usedChars + addition > maxChars || usedBytes + bytes > maxBytes) return;
       seen.add(identity);
       // Keep retrieval metrics through context assembly so evidence evaluation
       // does not lose the strength scores before the assistant request is built.
@@ -2277,6 +2303,7 @@
         matchedQueryParts: Array.isArray(item.matchedQueryParts) ? item.matchedQueryParts : []
       }));
       usedChars += addition;
+      usedBytes += bytes;
       return true;
     });
     selected.sort(function (a, b) {
@@ -2298,6 +2325,22 @@
       chunkCount: selected.length,
       characterCount: selected.reduce(function (sum, item) { return sum + item.text.length; }, 0)
     };
+  }
+
+  function assembleStudyQuestionContext(results, question, options = {}) {
+    const normal = assembleLectureContext(results, {
+      maxChunks: options.maxChunks || 6, maxChars: 10500, maxBytes: 11000
+    });
+    const normalized = normalizeText(question);
+    const narrow = normalized.length <= 110 &&
+      /^(?:عرف|ما هو|ما هي|ما معنى|ما المقصود ب|شو يعني|ما وظيفه|كم عدد|ما اسم)\s+/u.test(normalized) &&
+      !/(?:بالتفصيل|بشكل مفصل|مع امثله|الفرق|وما|وكيف|ولماذا|واشرح|واذكر|ثم|بالاضافه|انواع|اسباب)/u.test(normalized);
+    // Limit only a narrow, standalone single-lecture factual question.
+    // A broad or multipart request retains its ordinary evidence budget.
+    if (!options.compact || !narrow || splitCompoundQuery(question).length !== 1 ||
+        !evaluateEvidenceCoverage(question, normal.selected).isComplete) return normal;
+    const compact = assembleLectureContext(results, {maxChunks:3,maxChars:4000,maxBytes:6000});
+    return evaluateEvidenceCoverage(question, compact.selected).isComplete ? compact : normal;
   }
 
   async function diagnosePdfPage(source, pageNumber) {
@@ -2416,6 +2459,7 @@
     evaluateEvidenceCoverage: evaluateEvidenceCoverage,
     hasStrongEvidence: hasStrongEvidence,
     filterRelevantResults: filterRelevantResults,
-    assembleLectureContext: assembleLectureContext
+    assembleLectureContext: assembleLectureContext,
+    assembleStudyQuestionContext: assembleStudyQuestionContext
   });
 })();

@@ -7,7 +7,7 @@ const app = readFileSync(new URL("../../app.js", import.meta.url), "utf8");
 const source = [
   app.slice(app.indexOf("function medStepAISplitLongText("), app.indexOf("const MEDSTEP_AI_QUOTA_COOLDOWN_KEY")),
   app.slice(app.indexOf("function medStepAIOrganizationSignature("), app.indexOf("async function medStepAIReadOrganization(")),
-  app.slice(app.indexOf("function medStepAIEvidencePassages("), app.indexOf("function medStepAIFormatEvidenceSource(")),
+  app.slice(app.indexOf("function medStepStudyText("), app.indexOf("function medStepAIFormatEvidenceSource(")),
   app.slice(app.indexOf("function medStepAITextCoverage("), app.indexOf("async function medStepAISearchLecture(")),
   app.slice(app.indexOf("async function prepareSmartQuizSource("), app.indexOf("function normalizeSmartQuizQuestions("))
 ].join("\n");
@@ -141,10 +141,36 @@ test("quiz still retries genuinely missing pages and preserves source text",asyn
   assert.equal(result.pages[2].text,"استعيد النص الأصلي.");
 });
 test("all existing lecture-grounded Nuwa routes and Smart Quiz use the shared source without replacing summary", ()=>{
-  assert.match(app,/await medStepAISearchSharedKnowledge\(item.id, question\)/);
+  assert.match(app,/await medStepAISearchSharedKnowledge\(item.id, retrievalQuestion\)/);
   assert.match(app,/await medStepAIReadSharedKnowledge\(fullLecture.id, \{ includeTerms: false \}\)/);
   assert.match(app,/wantsFullSummary\s*\? await window\.MedStepAIEngine\.getLectureContent\(rangeLecture.id\)/);
   assert.match(app,/await medStepAIReadSharedKnowledge\(lecture.id\)/);
   assert.match(app,/requireEvidence: true/);
   assert.match(app,/source.coverage.imageOnlyPages.length/);
+});
+
+test("complete native page snapshots skip the redundant full catalog and preserve uncertain-page flags",async()=>{
+  const {ctx,full}=harness();
+  ctx.window.MedStepAIEngine.getLectureStatus=async()=>({indexedAt:"A",pageCount:4,pageTexts:full.pages.map(p=>p.text),uncertainPages:[2],failedOcrPages:[],sourceSize:3});
+  ctx.window.MedStepAIEngine.getLectureContent=async()=>assert.fail("must not rebuild full catalog");
+  ctx.medStepAIReadOrganization=async()=>assert.fail("must not read literal terms again");
+  ctx.window.MedStepAIEngine.searchLectureByParts=async(_id,_question,opts)=>{
+    assert.deepEqual(plain(opts.pageTexts),full.pages.map(p=>p.text));assert.equal(opts.pageCount,4);
+    assert.equal(opts.cleanText("جامعة إدلب\nالنص العلمي"),"النص العلمي");return[{pageNumber:1,text:first}];
+  };
+  const result=await ctx.medStepAISearchSharedKnowledge("L","ما وظيفة الخلية؟");
+  assert.equal(result.knowledge,null);assert.deepEqual(plain(result.uncertainPages),[2]);assert.equal(result.matches[0].text,first);
+});
+
+test("only an explicit overview permits initial excerpts and scoped followups reuse the preceding topic",()=>{
+  const {ctx}=harness();
+  assert.equal(ctx.medStepAIBroadLectureOverview("ما موضوع المحاضرة؟"),true);
+  assert.equal(ctx.medStepAIBroadLectureOverview("ما وظيفة الريبوسومات في المحاضرة؟"),false);
+  assert.equal(ctx.medStepAIBroadLectureOverview("ما سبب فقر الدم؟"),false);
+  const history=[{role:"user",content:"ما وظيفة الريبوسومات؟"},{role:"assistant",content:"جواب"},{role:"user",content:"كمل"}];
+  assert.equal(ctx.medStepAITopicForRetrieval("وضح أكثر",history),"ما وظيفة الريبوسومات؟");
+  assert.equal(ctx.medStepAITopicForRetrieval("ما وظيفة النواة؟",history),"ما وظيفة النواة؟");
+  assert.equal(ctx.medStepAITopicForRetrieval("كمل",[]),"كمل");
+  assert.match(app,/retrievalNoMatch&&|retrievalNoMatch &&/);
+  assert.match(app,/!medStepAIBroadLectureOverview\(question\)\) retrievalNoMatch = true/);
 });

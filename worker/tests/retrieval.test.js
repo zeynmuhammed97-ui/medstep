@@ -491,3 +491,47 @@ test("lecture follow-up shorthand selects only the numbered pages from the repor
   assert.equal(engine.parsePageRange("اشرح ٠ و٢"),null);
   assert.equal(engine.hasShorthandPageSelection("اشرح 2 mg و4 mg"),false);
 });
+
+test("cleaned page snapshots rank scientific content without using stale chunks or mutating the source",async()=>{
+  const engine=browserWindow.MedStepAIEngine;
+  const app=readFileSync(new URL("../../app.js",import.meta.url),"utf8");
+  const cleaner=runInNewContext(app.slice(app.indexOf("function medStepStudyText("),app.indexOf("function medStepStudyPages("))+"\nmedStepStudyText",{});
+  const pages=["جامعة إدلب\nكلية الطب البشري\nإعداد فريق التفريغ","تتكون الريبوسومات من RNA وبروتينات. تصنع الريبوسومات البروتينات.","[علامة مائية: مكتبة الأمل] النوية تساعد في تكوين الريبوسومات."];
+  indexedChunks=[{id:"stale",lectureId:"clean-demo",pageNumber:1,text:"الريبوسومات محتوى قديم"}];
+  const options={pageTexts:pages,pageCount:3,cleanText:cleaner,limit:10};
+  const hits=await engine.searchLecture("clean-demo","عرف الريبوسومات",options);
+  assert.ok(hits.some(item=>item.pageNumber===2));assert.ok(!hits.some(item=>item.pageNumber===1));
+  assert.doesNotMatch(hits.map(x=>x.text).join(" "),/جامعة إدلب|علامة مائية|محتوى قديم/);
+  assert.match(pages[0],/جامعة إدلب/);assert.match(pages[2],/علامة مائية/);
+  assert.equal((await engine.searchLecture("clean-demo","جامعة إدلب",options)).length,0);
+});
+
+test("same-length changes invalidate the page-snapshot cache instead of retrieving stale facts",async()=>{
+  const engine=browserWindow.MedStepAIEngine;
+  const opts={pageCount:1,pageTexts:["alpha lorem ipsum"]};
+  assert.equal((await engine.searchLecture("same-length","alpha",opts)).length,1);
+  assert.equal((await engine.searchLecture("same-length","alpha",{...opts,pageTexts:["omega lorem ipsum"]})).length,0);
+  assert.equal((await engine.searchLecture("same-length","omega",{...opts,pageTexts:["omega lorem ipsum"]}))[0].text,"omega lorem ipsum");
+});
+
+test("precise definitions use fewer whole chunks while retaining strong evidence; comparisons keep the normal budget",()=>{
+  const engine=browserWindow.MedStepAIEngine;
+  const hits=Array.from({length:6},(_,i)=>({lectureId:"bio",chunkId:"bio:"+(i+1)+":0",pageNumber:i+1,text:"الخلية "+("معلومات دراسية عن الخلية. ".repeat(35)),originalMatchCount:1,queryCoverage:1,relevanceScore:1,score:10-i}));
+  const normal=engine.assembleStudyQuestionContext(hits,"عرف الخلية",{compact:false});
+  const compact=engine.assembleStudyQuestionContext(hits,"عرف الخلية",{compact:true});
+  assert.equal(normal.chunkCount,6);assert.equal(compact.chunkCount,3);
+  assert.ok(compact.context.length<normal.context.length*.6);
+  assert.equal(engine.evaluateEvidenceCoverage("عرف الخلية",compact.selected).isComplete,true);
+  assert.equal(engine.assembleStudyQuestionContext(hits,"قارن الخلية النباتية والحيوانية",{compact:true}).chunkCount,6);
+  assert.equal(engine.assembleStudyQuestionContext(hits,"ما هو تعريف الخلية بالتفصيل",{compact:true}).chunkCount,6);
+  assert.equal(engine.assembleStudyQuestionContext(hits.map(x=>({...x,extractionUncertain:true})),"عرف الخلية",{compact:true}).chunkCount,6);
+});
+
+test("UTF-8 wire budget excludes a complete oversized result rather than advertising unsent evidence",()=>{
+  const engine=browserWindow.MedStepAIEngine;
+  const hits=[{chunkId:"bio:1:0",pageNumber:1,text:"ع".repeat(900),score:10},
+    {chunkId:"bio:2:0",pageNumber:2,text:"د".repeat(90)+"\n",score:9}];
+  const assembled=engine.assembleLectureContext(hits,{maxChars:5000,maxBytes:700,maxChunks:6});
+  assert.deepEqual(Array.from(assembled.sourcePages),[2]);
+  assert.ok(new TextEncoder().encode(JSON.stringify(assembled.context)).length-2<=700);
+});

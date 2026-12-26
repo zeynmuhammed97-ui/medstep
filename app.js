@@ -6903,7 +6903,9 @@ function medStepAIClassifyRequest(question) {
     .replace(/^ب(?=ال)/, "")
     .replace(/[؟?!،,:؛.]+$/g, "")
     .trim();
-  const scope = pageRange ? "page_range" : (wholeLecture || summaryScope?.outputPages) ? "whole_lecture" : targetedScope ? "selected_text" : "request";
+  const bareSummary = tasks.length===1 && tasks[0]==="summarize" &&
+    /^(?:(?:لخص|اختصر)(?:\s+لي)?|(?:اعمل|اعطني|اعطيني|اريد|بدي|اريد ان احصل على)\s+(?:لي\s+)?ملخص(?:ا)?|ملخص|تلخيص)(?:\s+(?:مرتب|مبسط|شامل|مختصر))?[؟?!،.]*$/u.test(normalized);
+  const scope = pageRange ? "page_range" : (wholeLecture || bareSummary || summaryScope?.outputPages) ? "whole_lecture" : targetedScope ? "selected_text" : "request";
   const selectedTasks = verbatim ? ["extract"] : tasks.length ? Array.from(new Set(tasks)) : (pageRange ? ["extract"] : ["answer"]);
   return { tasks: selectedTasks, organize, wholeLecture: scope === "whole_lecture", scope, topic: cleanedTopic, pageRange, outputPages: summaryScope?.outputPages, invalidPageRange: (explicitPageSelection || window.MedStepAIEngine?.hasShorthandPageSelection?.(value)) && !pageRange, reindex, memorize, verbatim };
 }
@@ -8438,19 +8440,42 @@ async function medStepAISearchSharedKnowledge(lectureId, question) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const before = await engine.getLectureStatus(id);
     if (scope !== medStepAIReadingScope() || !before) throw new Error("تغيّر مصدر المحاضرة.");
-    const matches = await search(id, question, { limit: 10 });
-    // A missing optional catalog must not prevent the original index search.
-    const knowledge = await medStepAIReadSharedKnowledge(id).catch(() => null);
+    const pageSnapshot=Array.isArray(before.pageTexts)&&before.pageTexts.length>0&&
+      before.pageTexts.length===Number(before.pageCount)&&before.pageTexts.every(text=>typeof text==="string");
+    const matches = await search(id, question, { limit: 10, cleanText: medStepStudyText,
+      ...(pageSnapshot?{pageTexts:before.pageTexts,pageCount:before.pageCount}:{}) });
+    // A page snapshot already contains every original text. Do not rebuild a
+    // full evidence catalog or repeat its literal source terms for each query.
+    const knowledge = pageSnapshot?null:await medStepAIReadSharedKnowledge(id).catch(() => null);
     if (scope !== medStepAIReadingScope()) throw new Error("تغيّرت جلسة الدخول.");
     const after = await engine.getLectureStatus(id);
     if (scope !== medStepAIReadingScope()) throw new Error("تغيّرت جلسة الدخول.");
     if (after && String(before.indexedAt || "") === String(after.indexedAt || "") &&
         (!knowledge || knowledge.indexedAt === String(after.indexedAt || ""))) {
+      const uncertainty = pageSnapshot ? before.pageTexts.flatMap((text,i)=>
+        engine.hasSuspiciousArabicLayout?.(text)||engine.countBrokenGlyphs?.(text)||
+        (before.sourceSize===0&&before.manuallyReviewed===undefined)?[i+1]:[]) : [];
       return { matches, knowledge, uncertainPages: knowledge?.coverage.uncertainPages ||
-        [...new Set([...(after.uncertainPages || []), ...(after.failedOcrPages || [])])] };
+        [...new Set([...(after.uncertainPages || []), ...(after.failedOcrPages || []), ...uncertainty])] };
     }
   }
   throw new Error("تغيّر نص المحاضرة أثناء البحث؛ أعد المحاولة.");
+}
+
+// Only requests for an overview may use a small initial excerpt when search
+// found no topical match. A specific question must not cite arbitrary pages.
+function medStepAITopicForRetrieval(question,history) {
+  const isFollowup=value=>/^(?:كمل|اكمل|تابع|وضح (?:اكثر|اكتر)|اشرح (?:اكثر|اكتر)|بالتفصيل|ليش|لماذا|اعطني مثال|اعطيني مثال|مثال|ما معنى ذلك|شو يعني ذلك)$/u.test(
+    String(value||"").normalize("NFKC").replace(/[أإآٱ]/g,"ا").replace(/[\u064b-\u065f\u0640]/g,"").replace(/[؟?!،.]+$/u,"").trim());
+  if(!isFollowup(question))return question;
+  return (Array.isArray(history)?history:[]).slice().reverse().find(item=>item.role==="user"&&String(item.content||"").trim()&&!isFollowup(item.content))?.content||question;
+}
+
+function medStepAIBroadLectureOverview(question) {
+  const normalized=String(question||"").normalize("NFKC").toLowerCase()
+    .replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/[\u064b-\u065f\u0640]/g,"")
+    .replace(/[؟?!،.]+$/u,"").trim();
+  return /^(?:ما (?:هو )?(?:موضوع|محتوى|محاور) (?:هذه |هذي )?المحاضره|عن ماذا تتحدث (?:هذه )?المحاضره|(?:اعطني|اعطيني|بدي) (?:فكره|نظره عامه) عن (?:هذه )?المحاضره)$/u.test(normalized);
 }
 
 function medStepAISharedReadingNotice(matches) {
@@ -8779,6 +8804,7 @@ async function medStepAISearchLecture(lectureId) {
       let subject = "";
       let evidenceCoverage = null;
       let retrievalNotice = "";
+      let retrievalNoMatch = false;
       let wantsFullSummary = false;
       let fullSummarySources = [];
       let pageRangeResult = null;
@@ -9017,8 +9043,9 @@ async function medStepAISearchLecture(lectureId) {
             }
           }
           if (!wantsFullSummary && !request.pageRange && !wantsFullLectureTasks && !context && eligibleLectures.length) {
+            const retrievalQuestion=medStepAITopicForRetrieval(question,previousHistory);
             const perLectureResults = await Promise.all(eligibleLectures.map(async item => {
-              const { matches, knowledge, uncertainPages } = await medStepAISearchSharedKnowledge(item.id, question);
+              const { matches, knowledge, uncertainPages } = await medStepAISearchSharedKnowledge(item.id, retrievalQuestion);
               const annotatedMatches = matches.map(match => ({ ...match, text:medStepStudyText(match.text), extractionUncertain: uncertainPages.includes(Number(match.pageNumber)) })).filter(match=>match.text);
               const relevant = window.MedStepAIEngine.filterRelevantResults
                 ? window.MedStepAIEngine.filterRelevantResults(annotatedMatches, { limit: id ? 10 : 8 })
@@ -9035,14 +9062,17 @@ async function medStepAISearchLecture(lectureId) {
             // lectures before enforcing its own total budget.
             const relevantMatches = perLectureResults.flat();
             if (window.MedStepAIEngine.assembleLectureContext) {
-              const assembled = window.MedStepAIEngine.assembleLectureContext(relevantMatches, {
-                maxChunks: id ? 6 : 8, maxChars: 10500
-              });
+              const engine=window.MedStepAIEngine;
+              const assembled = engine.assembleStudyQuestionContext
+                ? engine.assembleStudyQuestionContext(relevantMatches,retrievalQuestion,{
+                  maxChunks:id?6:8,compact:Boolean(retrievalQuestion===question&&id&&selectedIds.length===1&&request.tasks.length===1&&["answer","explain"].includes(request.tasks[0]))
+                })
+                : engine.assembleLectureContext(relevantMatches,{maxChunks:id?6:8,maxChars:10500});
               context = assembled.context;
               sourcePages = assembled.sourcePages;
               retrievalNotice = medStepAISharedReadingNotice(assembled.selected);
               if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
-                evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, assembled.selected);
+                evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(retrievalQuestion, assembled.selected);
               }
             } else {
               const selected = relevantMatches.slice().sort((a, b) => a.pageNumber - b.pageNumber);
@@ -9050,14 +9080,17 @@ async function medStepAISearchLecture(lectureId) {
               sourcePages = Array.from(new Set(selected.map(item => Number(item.pageNumber)).filter(Boolean)));
               retrievalNotice = medStepAISharedReadingNotice(selected);
               if (window.MedStepAIEngine.evaluateEvidenceCoverage) {
-                evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(question, selected);
+                evidenceCoverage = window.MedStepAIEngine.evaluateEvidenceCoverage(retrievalQuestion, selected);
               }
             }
           }
-          // If semantic retrieval finds no matching phrase, still provide real lecture text
-          // so broad learning prompts can be answered from the selected source.
-          if (!wantsFullSummary && !request.pageRange && !wantsFullLectureTasks && !context && eligibleLectures.length) {
-            const perLectureBudget = Math.max(900, Math.floor(10500 / eligibleLectures.length));
+          // Only an explicit overview may have a small excerpt fallback. Do
+          // not use unrelated first pages to answer a specific question.
+          if (!wantsFullSummary && !request.pageRange && !wantsFullLectureTasks && !context && eligibleLectures.length &&
+              !medStepAIBroadLectureOverview(question)) retrievalNoMatch = true;
+          if (!wantsFullSummary && !request.pageRange && !wantsFullLectureTasks && !context && eligibleLectures.length &&
+              medStepAIBroadLectureOverview(question)) {
+            const perLectureBudget = Math.floor(3500 / eligibleLectures.length);
             const fallbackParts = [];
             for (const item of eligibleLectures) {
               const full = await medStepAIReadSharedKnowledge(item.id, { includeTerms: false });
@@ -9065,9 +9098,10 @@ async function medStepAISearchLecture(lectureId) {
               const pages = medStepStudyPages(full.coverage.textPages);
               if (!pages.length) continue;
               const pageText = pages.map(page => "— الصفحة " + page.pageNumber + " —\n" + page.text).join("\n\n");
-              const excerpt = pageText.slice(0, perLectureBudget);
-              if (excerpt.trim()) {
-                fallbackParts.push("المحاضرة: " + (item.name || "محاضرة بلا عنوان") + "\n" + excerpt);
+              const heading="المحاضرة: " + (item.name || "محاضرة بلا عنوان") + "\n";
+              const excerpt = pageText.slice(0, Math.max(0,perLectureBudget-heading.length-2));
+              if (excerpt.trim() && excerpt.includes(" —\n")) {
+                fallbackParts.push(heading + excerpt);
                 const pageNumbers = pages.filter(page => excerpt.includes("— الصفحة " + page.pageNumber + " —")).map(page => Number(page.pageNumber)).filter(Boolean);
                 sourcePages = sourcePages.concat(pageNumbers);
                 const notice = medStepAISharedReadingNotice(pageNumbers.map(pageNumber => ({
@@ -9077,8 +9111,9 @@ async function medStepAISearchLecture(lectureId) {
               }
             }
             if (fallbackParts.length) {
-              context = fallbackParts.join("\n\n").slice(0, 10500);
+              context = fallbackParts.join("\n\n");
               sourcePages = Array.from(new Set(sourcePages)).slice(0, 30);
+              retrievalNotice = "نظرة أولية من مقتطفات محدودة؛ للحصول على تغطية جميع الصفحات اطلب تلخيص المحاضرة كاملة." + (retrievalNotice?"\n"+retrievalNotice:"");
             }
           }
           if (selectedIds.length && eligibleLectures.length) subject = "المحاضرات المحددة: " + eligibleLectures.map(item => item.name || "محاضرة بلا عنوان").join("، ");
@@ -9171,6 +9206,15 @@ async function medStepAISearchLecture(lectureId) {
         if (!isCurrentRequest()) return;
         const status = document.getElementById("medstepAIStatus");
         if (status) status.textContent = summary.status;
+        return;
+      }
+
+      if (!wantsFullSummary && selectedIds.length && retrievalNoMatch && !context.trim()) {
+        if (!isCurrentRequest()) return;
+        await medStepAIAddAssistantMessage({
+          text:"بحثت في النصوص المفهرسة للمحاضرات المحددة، ولم أجد مقطعًا مرتبطًا بالسؤال بما يكفي. جرّب كتابة المصطلح بطريقة أخرى أو بالإنجليزية، أو حدّد صفحته. يمكنك أيضًا إلغاء تحديد المحاضرة لطلب شرح عام مستقل عنها."
+        },timing);
+        if (isCurrentRequest()) {const status=document.getElementById("medstepAIStatus");if(status)status.textContent="لم يُعثر على مقتطف مناسب للسؤال.";}
         return;
       }
 
