@@ -96,7 +96,7 @@ const lecture = (count, emptyPages = []) => [{
   emptyPages
 }];
 
-function summaryHarness(respond, { quotaUntil = 0, audit, prepared, requireEvidence = false } = {}) {
+function summaryHarness(respond, { quotaUntil = 0, audit, prepared, requireEvidence = false, economy = false } = {}) {
   const requests = [];
   const audits = [];
   const cache = new Map();
@@ -105,7 +105,7 @@ function summaryHarness(respond, { quotaUntil = 0, audit, prepared, requireEvide
     medStepAITruncateUtf8Bytes: text => text,
     medStepAINormalizeTaskText: text => text,
     medStepAISetThinkingState() {},
-    medStepAIQuotaUntil: () => quotaUntil,
+    medStepAIQuotaUntil: scope => typeof quotaUntil==="function"?quotaUntil(scope):quotaUntil,
     medStepAIIsQuotaError: error => error.message === "quota",
     medStepAIStartQuotaCooldown() {},
     medStepAISummaryCacheHash: text => text,
@@ -130,7 +130,7 @@ function summaryHarness(respond, { quotaUntil = 0, audit, prepared, requireEvide
     context.medStepAIReadOrganization = prepared;
   }
   const generate = new Script(fullSummarySource + "\nmedStepAIGenerateFullLectureAnswer").runInNewContext(context);
-  const summarize = (sources, signal) => generate("لخّص المحاضرة المحددة كاملة", sources, "", null, null, signal, { requireEvidence });
+  const summarize = (sources, signal) => generate("لخّص المحاضرة المحددة كاملة", sources, "", null, null, signal, { requireEvidence, economy });
   const explain = (question, sources, signal) => generate(question, sources, "", null, null, signal, { requireEvidence, explain: true });
   return { summarize, explain, requests, audits };
 }
@@ -472,7 +472,7 @@ test("manual review preserves uncertainty and avoids automatic overwriting durin
   const engine = readFileSync(new URL("../../medstep-ai-engine.js", import.meta.url), "utf8");
   assert.match(appSource,/extractionUncertain: Boolean\(originalPages\[index\]\?\.extractionUncertain\)/);
   assert.match(appSource,/indexReviewedPages\(id, reviewedPages,/);
-  assert.match(appSource,/!\(record\?\.manuallyReviewed \|\| \(record\?\.sourceSize === 0 && record\?\.manuallyReviewed !== false\)\) &&\s*\(stale \|\| needsVision \|\| \(incomplete && !record\?\.visionAttempted\) \|\| upgradedRecovery\)/);
+  assert.match(appSource,/!\(record\?\.manuallyReviewed \|\| \(record\?\.sourceSize === 0 && record\?\.manuallyReviewed !== false\)\) &&\s*\(stale \|\| needsVision \|\| \(incomplete && !record\?\.visionAttempted && !medStepAICloudOcrEnabled\(\)\) \|\| upgradedRecovery\)/);
   assert.match(engine,/manuallyReviewed: Boolean\(metadata\?\.manuallyReviewed\)/);
   assert.match(engine,/indexExtractedPages\(lectureId, pages, \{ \.\.\.metadata, manuallyReviewed: true \}, 0\)/);
 });
@@ -1072,4 +1072,34 @@ test("isolated office list markers do not cause OCR, but genuine damaged glyphs 
   assert.match(result.pages[0].text,/✓/);
   assert.deepEqual([...result.failedOcrPages],[2,3,4]);
   assert.equal(result.ocrPages,0);
+});
+
+test("34-page compact summary uses larger sequential batches, preserves page provenance and never claims independent verification",async()=>{
+  const sources=lecture(34);sources[0].lectureId="qa-document";sources[0].indexedAt="rev-1";
+  for(const page of sources[0].pages)page.text=page.text.slice(0,1200);
+  sources[0].pages[1].extractionUncertain=true;
+  const mock=summaryHarness(({text,prompt})=>{
+    assert.match(prompt,/^تلخيص دراسي موجز للمقاطع المحددة:/);
+    assert.ok(text.length<6400);
+    return [...text.matchAll(/— الصفحة (\d+) —/g)].map(m=>"[[page:"+m[1]+"]]\n### العامل الأصلي\nأساسي: يتناول الموضوع تفاصيل العامل المرجعي وظروفه.").join("\n")+"\n[[MEDSTEP_END]]";
+  },{economy:true,requireEvidence:true,quotaUntil:scope=>scope==="compact-summary"?0:Date.now()+600000});
+  const result=await mock.summarize(sources);
+  assert.equal(result.summarizedPageCount,34);assert.equal(result.verifiedPageCount,0);
+  assert.equal(mock.requests.length,9);assert.equal(mock.audits.length,0);
+  assert.match(result.answer,/لم يخضع لتدقيق علمي مستقل/);
+  assert.match(result.answer,/استخراج النص غير مؤكد/);
+  const again=await mock.summarize(sources);assert.equal(again.summarizedPageCount,34);assert.equal(mock.requests.length,9);
+});
+test("compact summary rejects new measurements, saves completed pages and does not fan out following a quota error",async()=>{
+  const sources=lecture(10);sources[0].lectureId="qa-document";sources[0].indexedAt="rev-1";
+  for(const page of sources[0].pages)page.text="العامل السطحي يخفض التوتر السطحي. في المثال مقدار 12.5% على سطح السائل. "+"تفاصيل العامل والسطح في المثال العلمي. ".repeat(25);
+  const mock=summaryHarness(({text})=>{
+    const pages=[...text.matchAll(/— الصفحة (\d+) —/g)];
+    if(pages[0][1]!=="1")throw Error("quota");
+    return pages.map(m=>"[[page:"+m[1]+"]]\n### العامل السطحي\nأساسي: يخفض التوتر على سطح السائل بنسبة "+(m[1]==="2"?"99%":"12.5%")+".").join("\n")+"\n[[MEDSTEP_END]]";
+  },{economy:true});
+  const result=await mock.summarize(sources);
+  assert.ok(result.summarizedPageCount>0);assert.equal(result.verifiedPageCount,0);
+  assert.doesNotMatch(result.answer,/99%/);assert.match(result.answer,/نفدت الحصة/);
+  assert.ok(mock.requests.length<=2);assert.equal(mock.audits.length,0);
 });

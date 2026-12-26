@@ -132,3 +132,29 @@ test("an unknown model-specific error does not prevent alternate grounded explan
   assert.ok(timers.includes(22000));
   assert.ok(timers.includes(15000));
 });
+
+test("compact summary tries the independent existing Groq text models on temporary rate limit",async t=>{
+  const requested=[];
+  const complete="[[page:1]]\nأساسي: الخلايا ونشاطها.\n[[MEDSTEP_END]]";
+  t.mock.method(globalThis,"fetch",async(url,options)=>{
+    requested.push(JSON.parse(options.body).model);
+    if(requested.length===1)return Response.json({error:{message:"rate limit"}},{status:429,headers:{"retry-after":"60"}});
+    return Response.json({choices:[{message:{content:complete},finish_reason:"stop"}]});
+  });
+  const response=await runStudyGenerator("assistant",new TextEncoder().encode(JSON.stringify({
+    question:"تلخيص دراسي موجز للمقاطع المحددة: لكل صفحة [[page:N]] واختم [[MEDSTEP_END]].",
+    context:"— الصفحة 1 —\nالخلايا ونشاطها."
+  })),{GROQ_API_KEY:"test",AI:{run:()=>assert.fail("unexpected CF fallback")}});
+  assert.equal(response.status,200);
+  assert.deepEqual(requested,["qwen/qwen3.8-27b",PREPARATION_MODEL]);
+});
+
+test("compact text rate limits return a temporary retry hint rather than a false all-day lock",async t=>{
+  t.mock.method(globalThis,"fetch",async()=>Response.json({error:{message:"rate limit"}},{status:429,headers:{"retry-after":"45"}}));
+  const response=await runStudyGenerator("assistant",new TextEncoder().encode(JSON.stringify({
+    question:"تلخيص دراسي موجز للمقاطع المحددة: لكل صفحة [[page:N]] واختم [[MEDSTEP_END]].",
+    context:"— الصفحة 1 —\nالخلايا ونشاطها."
+  })),{GROQ_API_KEY:"test",AI:{run:()=>{throw Error("4006 daily free allocation");}}});
+  const result=await response.json();assert.equal(response.status,429);assert.equal(result.code,"rate_limit");
+  assert.ok(result.retryMs>0&&result.retryMs<=60000);
+});

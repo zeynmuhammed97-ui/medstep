@@ -48,7 +48,7 @@ function studyRoute(endpoint, body) {
   // generator to certify its own response. Retain the configured fallbacks.
   const audit = input.structuredSummary && input.question.startsWith("مراجعة علمية مستقلة:");
   const route = { models: comparison || audit ? [COMPARE_MODEL, DEFAULT_AI_MODEL] : [DEFAULT_AI_MODEL, COMPARE_MODEL],
-    short, audit, grounded: Boolean(input.context || input.evidenceCoverage) };
+    short, audit, compact:input.compactSummary===true, grounded: Boolean(input.context || input.evidenceCoverage) };
   if (standalone) route.openRouterQuestion = input.question;
   if (input.question.includes(END_MARKER) && input.context) {
     if (input.question.includes("هذا جزء من صفحة واحدة")) {
@@ -209,6 +209,7 @@ const summaryCoolingUntil = new Map();
 // Quota and transient failures should not re-trigger the same Groq model on
 // every request. This cooldown is per isolate/model; no student data is stored.
 const groqCoolingUntil = new Map();
+const groqRateCoolingUntil = new Map();
 function rememberGroqFailure(model,error){
   const status=Number(error?.status||0);
   let delay=0;
@@ -216,6 +217,7 @@ function rememberGroqFailure(model,error){
   else if(status===401||status===403)delay=300000;
   else if(status>=500||error?.code==="MODEL_DEADLINE"||["TimeoutError","AbortError"].includes(error?.name))delay=15000;
   if(delay)groqCoolingUntil.set(model,Date.now()+delay);
+  if(status===429&&delay)groqRateCoolingUntil.set(model,Date.now()+delay);
 }
 const SUMMARY_COOLDOWN_MS = 120000;
 
@@ -321,18 +323,20 @@ export async function runStudyGenerator(endpoint, body, env) {
   const requestStarted=Date.now();
   let usedModel = "";
   let zaiStatus = nuwaTask(route) + "/not-attempted";
-  let cloudflareQuotaReached = false;
+  let cloudflareQuotaReached = false, groqRateLimited=false;
   const configuredGroqModel = typeof env.GROQ_MODEL === "string" ? env.GROQ_MODEL.trim() : "";
   const groqModel = route.deep ? ANALYSIS_MODEL : configuredGroqModel || ANALYSIS_GROQ_MODEL;
   // The additional model passed the fixed synthetic Arabic question and quiz.
   // Long/grounded explanations and independent audits keep their prior ordering.
   const quickGroq = !route.audit && !route.deep && (!configuredGroqModel || configuredGroqModel === ANALYSIS_GROQ_MODEL) &&
     Boolean(route.openRouterQuestion || route.smallQuiz);
-  const groqModels = quickGroq ? [QUICK_GROQ_MODEL, ANALYSIS_GROQ_MODEL] : [groqModel];
+  const groqModels = route.compact ? [...new Set([QUICK_GROQ_MODEL,SHORT_GROQ_MODEL,ANALYSIS_GROQ_MODEL])] :
+    quickGroq ? [QUICK_GROQ_MODEL, ANALYSIS_GROQ_MODEL] : [groqModel];
   const ai = {
     async run(_model, input) {
       let lastError;
       let partial;
+      if(route.compact)input={...input,max_completion_tokens:Math.min(Number(input.max_completion_tokens)||2200,2200)};
       // Reserve time for fallback within the browser's request deadline.
       // Structured summaries retain their separate long-running budget.
       const extended = Boolean(route.summaryPages || route.rewriteNumbers);
@@ -362,17 +366,20 @@ export async function runStudyGenerator(endpoint, body, env) {
         if(!env.GROQ_API_KEY||groqDone)return null;
         groqDone=true;
         for(const model of groqModels){
-          if((groqCoolingUntil.get(model)||0)>Date.now())continue;
+          if((groqCoolingUntil.get(model)||0)>Date.now()){if((groqRateCoolingUntil.get(model)||0)>Date.now())groqRateLimited=true;continue;}
           groqAttempted=true;
           try{
             const taskInput=route.openRouterQuestion?generalFlashInput(input,route):input;
             const result=await bounded(()=>runAI({GROQ_API_KEY:env.GROQ_API_KEY,GROQ_MODEL:model},endpoint,
               modelInput(taskInput,model,route.short)),extended||route.quiz?15000:12000);
             if(accept(result,model))return result;
-            // Invalid output goes directly to another provider's validation path.
+            // Compact summaries may use the other already-approved text
+            // models when the first model omits page markers.
+            if(route.compact)continue;
             return null;
           }catch(error){
             rememberGroqFailure(model,error);
+            if(Number(error?.status)===429)groqRateLimited=true;
             const status=Number(error?.status);
             if(![404,429].includes(status)&&!(status>=500)&&error?.code!=="MODEL_DEADLINE"&&!["TimeoutError","AbortError"].includes(error?.name))return null;
           }
@@ -462,8 +469,13 @@ export async function runStudyGenerator(endpoint, body, env) {
     event:"nuwa_request",task:route.audit?"audit":route.deep?"summary":nuwaTask(route),
     model:usedModel||"unavailable",status:cloudflareQuotaReached&&!result.ok?429:result.status,ms:Date.now()-requestStarted
   }));
-  const finalResult = !result.ok && cloudflareQuotaReached
-    ? Response.json({ success: false, code: "daily_quota", alternateAvailable:Boolean(env.GROQ_API_KEY||enabled(env,nuwaTask(route))) }, { status: 429 })
+  const hasAlternate=Boolean(env.GROQ_API_KEY||enabled(env,nuwaTask(route)));
+  const retryCandidates=groqModels.map(model=>groqRateCoolingUntil.get(model)||0).filter(until=>until>Date.now());
+  const retryMs=retryCandidates.length===groqModels.length?Math.max(1000,Math.min(...retryCandidates)-Date.now()):60000;
+  const finalResult = !result.ok && route.compact && (groqRateLimited || cloudflareQuotaReached&&hasAlternate)
+    ? Response.json({success:false,code:"rate_limit",alternateAvailable:hasAlternate,retryMs,error:"الحصة المتاحة للتلخيص مشغولة مؤقتًا؛ حُفظت الأجزاء المكتملة."},{status:429})
+    : !result.ok && cloudflareQuotaReached
+    ? Response.json({ success: false, code: "daily_quota", alternateAvailable:hasAlternate }, { status: 429 })
     : result;
   const headers = new Headers(finalResult.headers);
   if (usedModel) headers.set("X-MedStep-AI-Model", usedModel);

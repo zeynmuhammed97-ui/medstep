@@ -309,3 +309,12 @@ test("structured summary and audit do not turn format instructions into multiple
   assert.equal(ordinary.structuredSummary,false);
   assert.deepEqual(ordinary.taskIntent.tasks,["compare","extract"]);
 });
+
+test("compact full-lecture batches use one dedicated prompt rather than general multi-task instructions",()=>{
+  const input=normalizeAssistantRequest({question:"تلخيص دراسي موجز للمقاطع المحددة: لكل صفحة [[page:N]] اختم [[MEDSTEP_END]].",context:"المحاضرة: QA\n— الصفحة 1 —\nالنص العلمي"});
+  assert.equal(input.compactSummary,true);assert.equal(input.structuredSummary,true);
+  const messages=buildAssistantMessages(input);
+  assert.equal(messages.length,2);assert.doesNotMatch(messages[1].content,/المهام المطلوبة|يمكنك مساعدة الطالب/);
+  assert.match(messages[1].content,/النص العلمي/);
+  assert.equal(normalizeAssistantRequest({question:"استخلص المفاهيم ونظّمها حسب الموضوع. لكل صفحة متاحة ابدأ بسطر مستقل [[page:N]] [[MEDSTEP_END]]",context:"— الصفحة 1 —\nمادة"}).structuredSummary,true);
+});
