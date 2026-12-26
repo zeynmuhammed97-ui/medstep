@@ -1221,7 +1221,8 @@
     const settings = options || {};
     let documentTools=window.MedStepDocumentTools||null;
     if(!documentTools&&typeof document!=="undefined"&&document.documentElement?.hasAttribute("data-document-ocr")){
-      documentTools=await import("/study/document/load.mjs");
+      const documentModule="/study/document/load.mjs";
+      documentTools=await import(documentModule);
     }
     if(!documentTools&&!window.pdfjsLib&&window.MedStepTools)await window.MedStepTools.pdf().catch(()=>{});
     const pdfLib=documentTools?await documentTools.pdf():window.pdfjsLib;

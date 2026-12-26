@@ -195,6 +195,7 @@ async function buildSite(account, library, production) {
         outdir: site,
         format: "esm",
         bundle: true,
+        external: ["/study/document/load.mjs"],
         charset: "utf8",
         splitting: true,
         minify: true,
