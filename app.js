@@ -2789,7 +2789,7 @@ async function medStepAICloudOrganization(job, revision, units, pending, complet
       throw new Error(data.message || "توقّف التجهيز على الخادم؛ أعد المحاولة.");
     }
     update("التجهيز على الخادم · " + count + " من " + units.length + " جزء · يمكنك إغلاق التطبيق" +
-      (data.message ? " · " + data.message + (data.retryAt>Date.now() ? " المحاولة التالية " + new Date(data.retryAt).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"}) : "") : ""));
+      (data.message ? " · " + data.message + (data.retryAt>Date.now() ? " المحاولة التالية " + new Date(data.retryAt).toLocaleTimeString("ar-u-nu-latn",{hour:"2-digit",minute:"2-digit"}) : "") : ""));
     medStepAIStoreReading(job, "pending");
     // When the server is waiting for a retry or quota reset, poll less often.
     const wait = Math.max(5000, Math.min(30000, Number(data.retryAt || 0) - Date.now()));
@@ -5556,7 +5556,7 @@ async function showDocumentReading(id,start=false,details=false) {
       body.textContent="نص مستخرج للمراجعة، قد تغيب الصور وبعض الصفحات.\n\n"+medStepStudyText(data.parts.join("\n"));
       return;
     }
-    label.textContent=data.state==="queued"?(data.waiting==="quota"?"الخدمة محدودة · المحاولة التالية "+new Date(data.retryAt).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"}):data.waiting==="retry"?"التجهيز السحابي مستمر · إعادة تلقائية للأجزاء المتعثرة":"استخراج النص بالخلفية · الصور تحتاج الموقع")+(data.total?" · "+data.completed+"/"+data.total:""):
+    label.textContent=data.state==="queued"?(data.waiting==="quota"?"الخدمة محدودة · المحاولة التالية "+new Date(data.retryAt).toLocaleTimeString("ar-u-nu-latn",{hour:"2-digit",minute:"2-digit"}):data.waiting==="retry"?"التجهيز السحابي مستمر · إعادة تلقائية للأجزاء المتعثرة":"استخراج النص بالخلفية · الصور تحتاج الموقع")+(data.total?" · "+data.completed+"/"+data.total:""):
       data.state==="done"?"عرض المسودة السحابية · "+data.completed+" مقطع":
       data.state==="review"?"يحتاج الملف إلى قراءة الصفحات على الجهاز":"تعذّر تجهيز بعض المقاطع · "+data.completed+"/"+data.total+" · اضغط تجهيز للمحاولة";
     body.textContent=data.state==="queued"?"تستمر قراءة النص على الخادم. أبقِ الموقع مفتوحًا لاستكمال فهرسة الصفحات والصور.":
@@ -6544,7 +6544,7 @@ async function medStepAIApproveReview() {
     medStepAIHideReview();
     readyLecturePreparation(id, result);
     if (status) status.textContent = "";
-    if (meta) meta.textContent = result.pageCount + " صفحة · " + result.chunkCount + " مقطع · " + result.characterCount.toLocaleString("ar") + " حرف";
+    if (meta) meta.textContent = result.pageCount + " صفحة · " + result.chunkCount + " مقطع · " + result.characterCount.toLocaleString("ar-u-nu-latn") + " حرف";
     document.getElementById("medstepAIQuestion").disabled = false;
     medStepAISyncSendButton();
   } catch (error) {
@@ -6594,7 +6594,7 @@ async function medStepAIRefreshLectureStatus(lectureId) {
       const legacyIndex = Number(record.engineVersion) < (window.MedStepAIEngine.compatibleExtractionVersion || window.MedStepAIEngine.extractionVersion);
       const uncertainCount = new Set([...(record.uncertainPages || []), ...(record.failedOcrPages || [])]).size;
       const indexWarning = legacyIndex ? " · فهرس قديم يحتاج مراجعة" : uncertainCount ? " · نص يحتاج مراجعة: " + uncertainCount + " صفحة" : "";
-      if (meta) meta.textContent = record.pageCount + " صفحة" + indexWarning + " · " + record.chunkCount + " مقطع" + (record.visionAttempted ? " · قراءة الصورة: " + (record.visionPages || 0) + " · OCR: " + (record.ocrPages || 0) + (record.regionRecoveredPages ? " · مستعادة بالمناطق: " + record.regionRecoveredPages : "") : "") + " · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar");
+      if (meta) meta.textContent = record.pageCount + " صفحة" + indexWarning + " · " + record.chunkCount + " مقطع" + (record.visionAttempted ? " · قراءة الصورة: " + (record.visionPages || 0) + " · OCR: " + (record.ocrPages || 0) + (record.regionRecoveredPages ? " · مستعادة بالمناطق: " + record.regionRecoveredPages : "") : "") + " · آخر فهرسة: " + new Date(record.indexedAt).toLocaleString("ar-u-nu-latn");
       medStepAISyncSendButton();
       if (question) question.disabled = false;
     } else if (record) {
@@ -6614,7 +6614,11 @@ async function medStepAIRefreshLectureStatus(lectureId) {
   }
 }
 
+function medStepAIDisplayDigits(value) {
+  return String(value ?? "").replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16)).replace(/(?<=\d)٫(?=\d)/g, ".").replace(/(?<=\d)٬(?=\d)/g, ",");
+}
 function medStepAIFormatInlineText(value) {
+  value = medStepAIDisplayDigits(value);
   // Render safe inline emphasis while preserving mixed Arabic/Latin directionality.
   const emphasized = String(value || "").split(/(\*\*[^*]+\*\*)/g);
   if (emphasized.length > 1) return emphasized.map(part => /^\*\*[^*]+\*\*$/.test(part)
@@ -6726,14 +6730,15 @@ function medStepAIRenderConversation() {
   const newMessage = box.medStepAILastRenderedMessage !== lastMessage;
   box.medStepAILastRenderedMessage = lastMessage;
   box.innerHTML = medStepAIConversation.map((message, index) => {
-    if (message.role === "user") return '<article class="medstep-ai-chat-row is-user"><div class="medstep-ai-chat-content is-user"><div class="medstep-ai-chat-label">أنت <span>سؤالك</span></div><div class="medstep-ai-chat-bubble medstep-ai-user-bubble" dir="auto">' + escapeHTML(message.text) + '</div></div></article>';
+    if (message.role === "user") return '<article class="medstep-ai-chat-row is-user"><div class="medstep-ai-chat-content is-user"><div class="medstep-ai-chat-label">أنت <span>سؤالك</span></div><div class="medstep-ai-chat-bubble medstep-ai-user-bubble" dir="auto">' + escapeHTML(medStepAIDisplayDigits(message.text)) + '</div></div></article>';
     const page = Number(message.pageNumber);
     let sourceLabel = "";
-    if (message.pageCount) sourceLabel = '<span>ملف المحاضرة · ' + Number(message.pageCount).toLocaleString("ar") + ' صفحة</span>';
-    else if (message.sourcePages?.length) sourceLabel = '<span>الصفحات ' + escapeHTML(message.sourcePages.join("، ")) + '</span>';
-    else if (Number.isFinite(page) && page > 0) sourceLabel = '<span>من المحاضرة · الصفحة ' + page.toLocaleString("ar") + '</span>';
+    if (message.pageCount) sourceLabel = '<span>ملف المحاضرة · ' + Number(message.pageCount).toLocaleString("en-US",{useGrouping:false}) + ' صفحة</span>';
+    else if (message.sourcePages?.length) sourceLabel = '<span>الصفحات ' + escapeHTML(medStepAIDisplayDigits(message.sourcePages.join("، "))) + '</span>';
+    else if (Number.isFinite(page) && page > 0) sourceLabel = '<span>من المحاضرة · الصفحة ' + page.toLocaleString("en-US",{useGrouping:false}) + '</span>';
     const qualityNote = message.hasReplacementChars ? '<div class="medstep-ai-quality-note">بعض الأحرف غير واضحة في النص المستخرج من ملف PDF.</div>' : "";
     let noteText = String(message.sourceNote || "");
+    noteText = medStepAIDisplayDigits(noteText);
     // Older cached summaries reported only validated pages. Show their actual
     // rendered page coverage as well; never imply that those pages were verified.
     if (message.sourceLectureId && message.pageCount && /صفحات اجتازت الفحص:/u.test(noteText) && !/صفحات (?:ملخّصة|مشروحة):/u.test(noteText)) {
@@ -6745,26 +6750,27 @@ function medStepAIRenderConversation() {
     const shortSource = [/تعذّر توليد الرد|تعذر توليد الرد/u.test(noteText) ? "تعذّر توليد الرد" : partial ? "نتيجة جزئية أو غير مؤكدة" : "", coverage ? coverage[1] + " من " + coverage[2] + " صفحة" : "", message.hasReplacementChars ? "أحرف غير واضحة" : ""].filter(Boolean).join(" · ");
     const organizationMeta = message.organized
       ? '<div class="medstep-ai-organization-meta">تنظيم بنيوي محلي · ' +
-        Number(message.headingCount || 0).toLocaleString("ar") + ' عناوين · ' +
-        Number(message.paragraphCount || 0).toLocaleString("ar") + ' فقرات · ' +
-        Number(message.bulletCount || 0).toLocaleString("ar") + ' نقاط</div>'
+        Number(message.headingCount || 0).toLocaleString("en-US",{useGrouping:false}) + ' عناوين · ' +
+        Number(message.paragraphCount || 0).toLocaleString("en-US",{useGrouping:false}) + ' فقرات · ' +
+        Number(message.bulletCount || 0).toLocaleString("en-US",{useGrouping:false}) + ' نقاط</div>'
       : "";
-    const matchMeta = message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(message.matchedTerms.join("، ")) + '</small>' : "";
+    const matchMeta = message.matchedTerms?.length ? '<small class="medstep-ai-chat-matches">مصطلحات مرتبطة: ' + escapeHTML(medStepAIDisplayDigits(message.matchedTerms.join("، "))) + '</small>' : "";
     const sourceNote = noteText || qualityNote || organizationMeta || matchMeta || message.sourcePages?.length > 3
       ? '<details class="nuwa-source-disclosure"><summary>' + escapeHTML(shortSource || (message.sourcePages?.length > 3 ? message.sourcePages.length + " صفحات مصدر" : "تفاصيل المصدر")) +
         '</summary>' + sourceLabel + (noteText ? '<small class="medstep-ai-chat-source-note">' + escapeHTML(noteText) + '</small>' : "") + qualityNote + organizationMeta + matchMeta + '</details>' : "";
     if (sourceNote) sourceLabel = "";
     const readingView = window.MedStepAILectureView;
-    const isReadingSheet = Boolean(readingView && (message.studySheet || message.organized || message.pageCount));
+    const isReadingSheet = Boolean(readingView && !message.verbatim);
     const lecture = message.sourceLectureId && lectures.find(item => String(item.id) === message.sourceLectureId);
     const sheet = isReadingSheet ? readingView.render(message.text, {
       inline: medStepAIFormatInlineText, escape: escapeHTML, messageIndex: index,
-      title: lecture ? medStepAIDisplayLectureName(lecture.name) : (message.organized ? "المحاضرة المنظّمة" : ""),
+      title: lecture && (message.pageCount || message.organized || message.studySheet) ? medStepAIDisplayLectureName(lecture.name) : (message.organized ? "المحاضرة المنظّمة" : ""),
       sourcePages: message.sourcePages,
-      withFigures: Boolean(lecture)
+      withFigures: Boolean(lecture),
+      thematic: Boolean(message.pageCount && !message.organized)
     }) : "";
     const excerpt = message.verbatim
-      ? escapeHTML(message.text).replace(/\r?\n/g, "<br>")
+      ? escapeHTML(medStepAIDisplayDigits(message.text)).replace(/\r?\n/g, "<br>")
       : sheet ? "" : medStepAIFormatExcerpt(message.text);
     return '<article class="medstep-ai-chat-row is-assistant' + (isReadingSheet ? " has-reading-sheet" : "") + '"><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">نَوَى <span>المساعد الذكي</span></div>' + (sourceLabel || sourceNote ? '<div class="medstep-ai-chat-source">' + sourceLabel + sourceNote + '</div>' : '') + (sheet || '<div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + excerpt + '</div>') + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
   }).join("");
@@ -6786,10 +6792,10 @@ function medStepAIRenderConversation() {
   const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver(entries => {
     for (const entry of entries) {
       const section = entry.target;
-      const figure = figuresBySection.get(section);
-      if (!entry.isIntersecting || !figure) continue;
+      const figures = figuresBySection.get(section);
+      if (!entry.isIntersecting || !figures) continue;
       observer.unobserve(section);
-      figureQueue.push(figure);
+      figureQueue.push(...figures);
       figuresBySection.delete(section);
     }
     void loadVisibleFigures();
@@ -6815,7 +6821,8 @@ function medStepAIRenderConversation() {
     row.querySelectorAll("[data-nuwa-illustration]").forEach(slot => {
       if (observer) {
         const section = slot.closest(".nuwa-source-page") || slot.parentElement;
-        figuresBySection.set(section, { slot, lectureId });
+        if (!figuresBySection.has(section)) figuresBySection.set(section, []);
+        figuresBySection.get(section).push({ slot, lectureId });
         observer.observe(section);
       } else {
         figureQueue.push({ slot, lectureId });
@@ -6914,7 +6921,7 @@ async function medStepAIShowRelatedFigure(slot, lectureId) {
             button.type = "button";
             button.setAttribute("aria-label", "تكبير أو تصغير " + rect.caption);
             button.setAttribute("aria-pressed", "false");
-            caption.textContent = rect.caption + " · من المحاضرة · ص " + pageNumber.toLocaleString("ar");
+            caption.textContent = medStepAIDisplayDigits(rect.caption) + " · من المحاضرة · ص " + pageNumber;
             canvas.setAttribute("role", "img");
             canvas.setAttribute("aria-label", rect.caption);
             canvas.width = Math.ceil(rect.width * scale);
@@ -7202,7 +7209,7 @@ async function medStepAICallAssistant(question, context, subject = "", options =
         signal: controller.signal,
         body: JSON.stringify(medStepAIBuildBoundedAssistantPayload(
           options.readingFormat && window.MedStepAILectureView?.formatGuide
-            ? question + "\n\n" + window.MedStepAILectureView.formatGuide : question,
+            ? question + "\n\n" + (context ? window.MedStepAILectureView.formatGuide : window.MedStepAILectureView.formatGuide.replace("لا تضع روابط صور ولا تخترع رسماً أو رقماً أو معلومة من خارج المصدر.", "في السؤال العام أجب من المعرفة العلمية دون ادعاء الاستناد إلى محاضرة أو اختلاق حقائق أو مراجع.")) : question,
           context, subject, history, options
         ))
       });
@@ -8132,7 +8139,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
         "طلب الطالب: "+medStepAITruncateUtf8Bytes(question,500)
       ].filter(Boolean).join("\n");
       try {
-        const answer=await medStepAICallAssistant(prompt,context,chunk.source.subject||subject,{timing,signal,timeoutMs:Math.min(30000,compactBudget()),maxAttempts:1,readingFormat:false});
+        const answer=await medStepAICallAssistant(prompt + "\n\nتنسيق العرض: اجمع المفاهيم المتصلة تحت عناوين موضوعية محددة ومتسقة عبر الصفحات، حتى عندما يمتد الموضوع لعدة صفحات. إذا تضمنت الصفحة عدة مواضيع مستقلة فاستخدم عنوان ### لكل موضوع، و#### لعناوينه الفرعية. لا تستخدم عنوان الصفحة أو رقمها كعنوان علمي؛ أبقِ وسوم الصفحات والأدلة المطلوبة للتحقق فقط. استخدم الأرقام 0–9 في النص، وفقرات قصيرة، ومصطلحات علمية عربية وإنجليزية عندما يسندها النص، وخطًا عريضًا للكلمات المهمة فقط. لا تحول الرد إلى اقتباسات أو تكرر المعلومة نفسها. استخدم جدول Markdown للمقارنات الصريحة، ومخطط: للتسلسل الصريح فقط.",context,chunk.source.subject||subject,{timing,signal,timeoutMs:Math.min(30000,compactBudget()),maxAttempts:1,readingFormat:false});
         ensureCurrent();
         const parsed=parseSections(answer,remaining.map(unit=>unit.pageNumber));
         for(const unit of remaining){
@@ -8230,7 +8237,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
           chunk.units.every((unit, index) => usable(unit, preparedDrafts[index]));
         const answer = haveDrafts || reusable ? chunk.units.map((unit, index) =>
           "[[page:" + unit.pageNumber + "]]\n" + (haveDrafts?resumed[index]:preparedDrafts[index])).join("\n\n") + "\n" + endMarker :
-          await medStepAICallAssistant(prompt, chunk.text, lectureSubject, {
+          await medStepAICallAssistant(prompt + "\n\nتنسيق العرض: اجمع المفاهيم المتصلة تحت عناوين موضوعية محددة ومتسقة عبر الصفحات، حتى عندما يمتد الموضوع لعدة صفحات. إذا تضمنت الصفحة عدة مواضيع مستقلة فاستخدم عنوان ### لكل موضوع، و#### لعناوينه الفرعية. لا تستخدم عنوان الصفحة أو رقمها كعنوان علمي؛ أبقِ وسوم الصفحات والأدلة المطلوبة للتحقق فقط. استخدم الأرقام 0–9 في النص، وفقرات قصيرة، ومصطلحات علمية عربية وإنجليزية عندما يسندها النص، وخطًا عريضًا للكلمات المهمة فقط. لا تحول الرد إلى اقتباسات أو تكرر المعلومة نفسها. استخدم جدول Markdown للمقارنات الصريحة، ومخطط: للتسلسل الصريح فقط.", chunk.text, lectureSubject, {
             timing, signal, timeoutMs: 75000, maxAttempts: 1, readingFormat: false
           });
         ensureCurrent();
@@ -8259,7 +8266,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
               "راعِ طلب الطالب في ترتيب العرض دون إضافة معلومات من خارج المصدر: " + medStepAITruncateUtf8Bytes(question, requireEvidence ? 400 : 1000)
             ].join("\n\n");
             try {
-              verifiedAnswer = await medStepAICallAssistant(auditPrompt, auditContext, lectureSubject, {
+              verifiedAnswer = await medStepAICallAssistant(auditPrompt + "\n\nتنسيق العرض: اجمع المفاهيم المتصلة تحت عناوين موضوعية محددة ومتسقة عبر الصفحات، حتى عندما يمتد الموضوع لعدة صفحات. إذا تضمنت الصفحة عدة مواضيع مستقلة فاستخدم عنوان ### لكل موضوع، و#### لعناوينه الفرعية. لا تستخدم عنوان الصفحة أو رقمها كعنوان علمي؛ أبقِ وسوم الصفحات والأدلة المطلوبة للتحقق فقط. استخدم الأرقام 0–9 في النص، وفقرات قصيرة، ومصطلحات علمية عربية وإنجليزية عندما يسندها النص، وخطًا عريضًا للكلمات المهمة فقط. لا تحول الرد إلى اقتباسات أو تكرر المعلومة نفسها. استخدم جدول Markdown للمقارنات الصريحة، ومخطط: للتسلسل الصريح فقط.", auditContext, lectureSubject, {
                 timing, signal, timeoutMs: 75000, maxAttempts: 1, readingFormat: false
               });
               ensureCurrent();
@@ -8438,13 +8445,13 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       (!verified && !economy ? "تنبيه: مسودة أولية لم تجتز المراجعة المستقلة؛ راجع المعلومات مع الأصل.\n\n" : "") + text;
   });
   const formatPages = (source, pages) => (sources.length > 1 ? source.name + "، " : "") +
-    Array.from(pages).sort((a, b) => a - b).map(page => page.toLocaleString("ar")).join("، ");
+    Array.from(pages).sort((a, b) => a - b).map(page => page.toLocaleString("ar-u-nu-latn")).join("، ");
   const notes = [];
   if (missingPages.length) notes.push("صفحات لم يتوفر لها نص صالح في الفهرس: " +
     missingPages.map(source => formatPages(source, source.emptyPages)).join("؛ ") + ".");
   if (gaps.size) notes.push("تعذّر " + (explain ? "شرح" : "تلخيص") + " هذه الصفحات بالكامل: " +
     Array.from(gaps, ([source, pages]) => formatPages(source, pages)).join("؛ ") + "." +
-    (quotaBlocked ? " نفدت الحصة المتاحة مؤقتًا. أعد نفس الطلب" + (quotaUntil>Date.now()?" بعد "+new Date(quotaUntil).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"}):" لاحقًا") + " لاستكمال العمل المتاح على هذا الجهاز." :
+    (quotaBlocked ? " نفدت الحصة المتاحة مؤقتًا. أعد نفس الطلب" + (quotaUntil>Date.now()?" بعد "+new Date(quotaUntil).toLocaleTimeString("ar-u-nu-latn",{hour:"2-digit",minute:"2-digit"}):" لاحقًا") + " لاستكمال العمل المتاح على هذا الجهاز." :
       problems.has("auth") ? " تعذّر التحقق من الحساب؛ تحقق من تسجيل الدخول." :
       problems.has("deadline") ? " بلغ الطلب حد الوقت المخصص له. أعد نفس الطلب لاستكمال الصفحات المتبقية دون إعادة الأجزاء المحفوظة." :
       problems.has("timeout") ? " استغرقت الخدمة وقتًا أطول من المتوقع. حاول مجددًا." :
@@ -9542,7 +9549,7 @@ async function medStepAISearchLecture(lectureId) {
         answer = await medStepAICallAssistant(question, context, subject, {
           history: previousHistory,
           evidenceCoverage,
-          readingFormat: Boolean(context),
+          readingFormat: true,
           mode: medStepAIMode,
           page: medStepAIMode === "guide" ? getMedStepAIPageContext().pageName : "",
           signal: requestController.signal,
@@ -11697,7 +11704,7 @@ function medStepAIUseQuickAction(action) {
   chatPanel?.classList.remove("has-input-focus");
   const prompts = {
     explain: "اشرح لي المفهوم الأساسي في هذه المحاضرة بطريقة مبسطة، مع مثال تعليمي.",
-    summarize: "لخّص المحاضرة المحددة كاملة اعتماداً على نصها المستخرج، ولا تطلب مني لصق فقرة. رتّب الملخص إلى فكرة عامة، عناوين رئيسية وفرعية، أهم النقاط والتفاصيل، ثم خلاصة للمراجعة. حافظ على المصطلحات العلمية ولا تخترع معلومات غير موجودة بالمصدر.",
+    summarize: "لخّص المحاضرة المحددة كاملة اعتماداً على نصها المستخرج، ولا تطلب مني لصق فقرة. اجمع المعلومات تحت عناوين موضوعية مترابطة مهما اختلفت صفحاتها؛ لا تقسّم الملخص حسب الصفحات. اكتب فكرة عامة ثم المحاور وخلاصة للمراجعة، مع مراجع صفحات صغيرة وأرقام إنجليزية. حافظ على المصطلحات العلمية ولا تخترع معلومات غير موجودة بالمصدر.",
     rewrite: "أعد صياغة الفقرة التي سأرسلها بلغة عربية واضحة وسلسة مناسبة لطالب الطب، مع الحفاظ الكامل على المعنى العلمي والمصطلحات الأساسية. لا تحذف فكرة مهمة ولا تضف معلومة جديدة. بعد الصياغة، أضف توضيحاً قصيراً للمصطلحات الصعبة عند الحاجة.",
     compare: "قارن بين أهم مفهومين مرتبطين بسؤالي في جدول أو نقاط واضحة.",
     mistakes: "راجع أخطائي",

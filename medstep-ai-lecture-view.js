@@ -1,7 +1,10 @@
 (function () {
   "use strict";
 
-  const number = new Intl.NumberFormat("ar", { numberingSystem: "arab", useGrouping: false });
+  const number = new Intl.NumberFormat("en-US", { useGrouping: false });
+  function latinDigits(value) {
+    return String(value ?? "").replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16)).replace(/(?<=\d)٫(?=\d)/g, ".").replace(/(?<=\d)٬(?=\d)/g, ",");
+  }
   const listItem = /^(?:([0-9٠-٩۰-۹]+)[.)،]|([-*•●▪◦✓✔❖]))\s+(.+)$/u;
   const heading = /^(#{1,6})\s+(.+)$/u;
   // Accept labels emitted as a plain line, a bullet, or Markdown emphasis.
@@ -32,7 +35,104 @@
 
   const pageTag = /^(?:—\s*الصفحة\s+([0-9٠-٩۰-۹]+)\s*—|\[\[page:([0-9]+)\]\])$/u;
   const pageRefs = /^\[\[refs:([0-9]+(?:,[0-9]+)*)\]\]$/u;
-  const formatGuide = "استخدم ## للعناوين الرئيسية و### للعناوين الفرعية، وفكرة واحدة في كل فقرة. افصل الخصائص والأسباب والأنواع في نقاط مع حفظ الشروط والأرقام العلمية. استخدم جدول Markdown من عمودين أو ثلاثة للمقارنة عند توفر بيانات متقابلة فقط، ولا تملأ الخانات بالتخمين. استخدم النص للمعلومات الأخرى وLaTeX للمعادلات. يمكنك كتابة «تعريف» أو «للحفظ» أو «تنبيه» في أول السطر متبوعاً بنقطتين. أبرز الكلمات المفتاحية المهمة بـ **خط عريض** باعتدال، وحافظ على المسافات داخل المصطلحات الإنجليزية. عند وجود تسلسل واضح ومسنود فقط، يمكن تمثيله بسطر يبدأ بـ «مخطط:» ثم خطوات قصيرة مفصولة بـ ←. لا تضع روابط صور ولا تخترع رسماً أو رقماً أو معلومة من خارج المصدر.";
+  const formatGuide = "رتّب الإجابة حسب المفاهيم والمواضيع لا حسب الصفحات؛ اجمع المعلومات المتصلة في عنوان واحد، ولا تكرر العناوين أو المقدمة. اكتب كل الأرقام بالإنجليزية (0–9)، حتى أرقام المراجع. حافظ على المصطلح الطبي الإنجليزي إن ورد مع مقابله العربي. استخدم فواصل Markdown رفيعة فقط بين المحاور الطويلة. استخدم ## للعناوين الرئيسية و### للعناوين الفرعية، وفكرة واحدة في كل فقرة. افصل الخصائص والأسباب والأنواع في نقاط مع حفظ الشروط والأرقام العلمية. استخدم جدول Markdown من عمودين أو ثلاثة للمقارنة عند توفر بيانات متقابلة فقط، ولا تملأ الخانات بالتخمين. استخدم النص للمعلومات الأخرى وLaTeX للمعادلات. يمكنك كتابة «تعريف» أو «للحفظ» أو «تنبيه» في أول السطر متبوعاً بنقطتين. أبرز الكلمات المفتاحية المهمة بـ **خط عريض** باعتدال، وحافظ على المسافات داخل المصطلحات الإنجليزية. عند وجود تسلسل واضح ومسنود فقط، يمكن تمثيله بسطر يبدأ بـ «مخطط:» ثم خطوات قصيرة مفصولة بـ ←. لا تضع روابط صور ولا تخترع رسماً أو رقماً أو معلومة من خارج المصدر.";
+
+  // Reorganise the *display*, not the validated/cacheable page records.
+  // Exact topic matches (after typographic normalisation) share a heading.
+  // Different concepts and different lecture files are never guessed equivalent.
+  function organizeTopics(lines) {
+    const result = [], run = [];
+    let current = null, plain = [];
+    const generic = /^(?:الصفحة|صفحة|page)\s*(?:رقم\s*)?\d+\s*[:.،–—-]?$/iu;
+    const labelOf = value => latinDigits(value).replace(/\*\*|__/g, "").replace(/^\d+[.)،]\s+/u, "").trim();
+    const keyOf = value => labelOf(value).normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/\s+/gu, " ").toLowerCase();
+    const finishPage = () => {
+      if (current) run.push(current);
+      current = null;
+    };
+    function flushRun() {
+      if (!run.length) return;
+      const groups = new Map();
+      for (const { page, body } of run.splice(0)) {
+        const matches = body.map(line => line.trim().match(heading));
+        const levels = matches.filter(match => match && !generic.test(labelOf(match[2]))).map(match => match[1].length);
+        const level = levels.length ? Math.min(...levels) : 0;
+        const notes = [];
+        let topic = "", content = [], started = false;
+        function add() {
+          const value = content.join("\n").trim();
+          if (!value && !notes.length) return;
+          const name = topic || "معلومات إضافية";
+          const key = keyOf(name);
+          const group = groups.get(key) || { name, entries: new Map() };
+          const bodyText = [...notes, value].filter(Boolean).join("\n\n");
+          const entry = group.entries.get(bodyText) || { body: bodyText, pages: new Set() };
+          entry.pages.add(page);
+          group.entries.set(bodyText, entry);
+          groups.set(key, group);
+        }
+        for (let i = 0; i < body.length; i++) {
+          const line = body[i], match = matches[i];
+          if (match && generic.test(labelOf(match[2]))) continue;
+          if (!started && technicalNote(line.trim())) { notes.push(line); continue; }
+          if (match && match[1].length === level) {
+            if (started || content.some(value => value.trim())) add();
+            topic = labelOf(match[2]);
+            content = [];
+            started = true;
+          } else {
+            content.push(line);
+          }
+        }
+        if (topic || content.some(value => value.trim()) || notes.length) add();
+      }
+      for (const group of groups.values()) {
+        result.push("## " + group.name);
+        for (const entry of group.entries.values()) {
+          const pages = [...entry.pages];
+          result.push("[[page:" + pages[0] + "]]", "[[topic-pages:" + pages.join(",") + "]]", entry.body, "[[endpage]]");
+        }
+      }
+    }
+    function flushPlain() {
+      if (!plain.some(line => line.trim())) { plain = []; return; }
+      flushRun();
+      // Old responses contain a duplicate overview of the same topic excerpts:
+      // keep it available but folded, rather than deleting potentially unique facts.
+      let overview = false;
+      for (const line of plain) {
+        const match = line.trim().match(heading), label = match && labelOf(match[2]);
+        if (overview && match && match[1].length <= 2) {
+          result.push("[[overview:end]]");
+          overview = false;
+        }
+        if (match && label === "محاور مترابطة") {
+          result.push("[[overview:start]]");
+          overview = true;
+          continue;
+        }
+        if (match && label === "أهم النقاط والتفاصيل") continue;
+        result.push(line);
+      }
+      if (overview) result.push("[[overview:end]]");
+      plain = [];
+    }
+    for (const line of lines) {
+      const match = line.trim().match(pageTag);
+      if (match) {
+        finishPage();
+        flushPlain();
+        current = { page: +latinDigits(match[1] || match[2]), body: [] };
+      } else if (line.trim() === "[[endpage]]") {
+        finishPage();
+      } else if (current) current.body.push(line);
+      else plain.push(line);
+    }
+    finishPage();
+    flushPlain();
+    flushRun();
+    return result;
+  }
 
   // Reviewed illustrations with specific topic triggers and source attribution.
   const illustrations = [
@@ -59,8 +159,13 @@
       topic: /(?:المشبك|مشبك|التشابك|النقل المشبكي|النقل التشابكي) الكيميائي|chemical synap(?:se|tic transmission)/iu }
   ];
 
-  function render(text, { inline, escape, messageIndex, title, sourcePages, withFigures }) {
-    const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+  function render(text, { inline, escape, messageIndex, title, sourcePages, withFigures, thematic = false }) {
+    const basicInline = inline, basicEscape = escape;
+    inline = value => basicInline(latinDigits(value));
+    escape = value => basicEscape(latinDigits(value));
+    const originalLines = latinDigits(text).replace(/\r\n?/g, "\n").split("\n");
+    thematic = thematic && originalLines.some(line => pageTag.test(line.trim()));
+    const lines = (thematic ? organizeTopics(originalLines) : originalLines).flatMap(line => line.split("\n"));
     const allowedPages = new Set(sourcePages || []);
     let pageHeadings = [];
     const replyHeadings = [];
@@ -70,8 +175,9 @@
     let section = 0;
     let gotPage = false;
     let pageOpen = false;
+    let foldedOverview = false, topicHeading = "", fragmentTarget = "", fragmentPages = [];
     const pageLabel = value => "الصفحة " + number.format(value);
-    const digits = value => Number(value.replace(/[٠-٩۰-۹]/g, digit => digit.charCodeAt(0) % 16));
+    const digits = value => Number(latinDigits(value));
     const pageTargets = new Map();
     lines.forEach((value, index) => {
       const tag = value.trim().match(pageTag);
@@ -88,9 +194,13 @@
         encodeURIComponent(JSON.stringify(topics)) + '"></div>';
     }
 
-    function openSourceButton(value) {
+    function openSourceButton(value, label = "عرض الأصل") {
       return withFigures && allowedPages.has(value)
-        ? '<button type="button" class="nuwa-open-pdf" data-nuwa-pdf-page="' + value + '" aria-label="فتح ' + pageLabel(value) + ' في PDF">عرض الأصل</button>' : "";
+        ? '<button type="button" class="nuwa-open-pdf" data-nuwa-pdf-page="' + value + '" aria-label="فتح ' + pageLabel(value) + ' في PDF">' + label + '</button>' : "";
+    }
+    function compactRef(value) {
+      const label = "ص " + number.format(value);
+      return openSourceButton(value, label) || '<span aria-label="' + pageLabel(value) + '">' + label + '</span>';
     }
 
     let topics = false, gridOpen = false, lead = false;
@@ -102,7 +212,14 @@
     function closeSourcePage() {
       endOverview();
       if (!pageOpen) return;
-      blocks.push("</div>", illustrationSlot(page, pageHeadings), "</section>");
+      blocks.push("</div>");
+      if (thematic) {
+        const pages = fragmentPages.length ? fragmentPages : [page];
+        blocks.push('<nav class="nuwa-fragment-source" id="' + fragmentTarget + '" tabindex="-1" aria-label="مراجع النص">' +
+          pages.map(compactRef).join("") + '</nav>', ...pages.map(value => illustrationSlot(value, pageHeadings)));
+      } else blocks.push(illustrationSlot(page, pageHeadings));
+      blocks.push("</section>");
+      fragmentPages = [];
       pageOpen = false;
       page = 0;
       pageHeadings = [];
@@ -111,11 +228,31 @@
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
       if (!line) continue;
+      if (thematic && line === "[[overview:start]]") {
+        blocks.push('<details class="nuwa-folded-overview"><summary>محاور سريعة للمراجعة</summary>');
+        foldedOverview = true;
+        continue;
+      }
+      if (thematic && line === "[[overview:end]]") {
+        endOverview();
+        blocks.push("</details>");
+        foldedOverview = false;
+        continue;
+      }
+      const fragment = thematic && pageOpen && line.match(/^\[\[topic-pages:([0-9]+(?:,[0-9]+)*)\]\]$/u);
+      if (fragment) {
+        fragmentPages = [...new Set(fragment[1].split(",").map(Number))];
+        continue;
+      }
+      if (/^(-{3,}|\*{3,}|_{3,})$/u.test(line)) {
+        blocks.push('<hr class="nuwa-section-divider">');
+        continue;
+      }
       const refs = line.match(pageRefs);
       if (refs) {
-        const links = [...new Set(refs[1].split(",").map(Number))].filter(number => pageTargets.has(number));
+        const links = [...new Set(refs[1].split(",").map(Number))].filter(number => thematic ? allowedPages.has(number) : pageTargets.has(number));
         if (links.length) blocks.push('<nav class="nuwa-page-refs" aria-label="صفحات هذا المحور">' +
-          links.map(value => '<button type="button" data-reading-target="' + pageTargets.get(value) +
+          links.map(value => thematic ? compactRef(value) : '<button type="button" data-reading-target="' + pageTargets.get(value) +
             '" aria-label="' + pageLabel(value) + '">ص ' + number.format(value) + '</button>').join("") + '</nav>');
         continue;
       }
@@ -130,19 +267,23 @@
         const target = "nuwa-reading-" + messageIndex + "-page-" + i;
         // A source page remains navigable even when its response lacks a heading.
         const label = pageLabel(page);
-        if (!contents.some(item => item.page === page && !item.section)) {
+        if (!thematic && !contents.some(item => item.page === page && !item.section)) {
           contents.push({ target, label, page });
         }
         gotPage = true;
         pageOpen = true;
-        blocks.push('<section class="nuwa-source-page"><p class="nuwa-page-label" id="' + target + '" tabindex="-1">' +
+        if (thematic) {
+          fragmentTarget = target;
+          pageHeadings = topicHeading ? [topicHeading] : [];
+          blocks.push('<section class="nuwa-source-page nuwa-topic-fragment"><div class="nuwa-page-text">');
+        } else blocks.push('<section class="nuwa-source-page"><p class="nuwa-page-label" id="' + target + '" tabindex="-1">' +
           label + openSourceButton(page) + '</p><div class="nuwa-page-text">');
         continue;
       }
       const titleLine = line.match(heading);
       if (titleLine) {
         (pageOpen ? pageHeadings : replyHeadings).push(titleLine[2]);
-        if (titleLine[1].length > 2) {
+        if (titleLine[1].length > 2 || foldedOverview) {
           if (topics && titleLine[1].length === 3) {
             blocks.push(gridOpen ? '</section>' : '<div class="nuwa-topic-grid">');
             gridOpen = true;
@@ -152,11 +293,17 @@
           continue;
         }
         const label = titleLine[2].replace(/\*\*/g, "").replace(/^[0-9٠-٩۰-۹]+[.)،]\s+/u, "");
+        if (!pageOpen) topicHeading = label;
+        if (title && label.trim() === latinDigits(title).trim()) continue;
         endOverview();
         topics = !pageOpen && label === "محاور مترابطة";
         lead = !pageOpen && label === "الفكرة العامة";
         const target = "nuwa-reading-" + messageIndex + "-section-" + (++section);
         contents.push({ target, label, page, section });
+        if (titleLine[1].length === 1 && !title && !pageOpen && !thematic) {
+          blocks.push('<h3 id="' + target + '" tabindex="-1">' + inline(label) + '</h3>');
+          continue;
+        }
         blocks.push('<h4 id="' + target + '" tabindex="-1"><span class="nuwa-section-number">' + number.format(section) + '</span><span class="nuwa-section-title">' + inline(label) + "</span></h4>");
         continue;
       }
@@ -273,20 +420,21 @@
     if (withFigures && !gotPage && allowedPages.size) {
       blocks.push('<div class="nuwa-page-refs" aria-label="صفحات المصدر">');
       for (const sourcePage of allowedPages) {
-        blocks.push(openSourceButton(sourcePage));
+        blocks.push(compactRef(sourcePage));
       }
       blocks.push("</div>");
       if (allowedPages.size === 1) blocks.push(illustrationSlot(allowedPages.values().next().value, replyHeadings));
     }
 
+    const tocLabel = thematic ? "محاور المحاضرة" : "محاور الرد";
     const toc = contents.length > 1
-      ? '<details class="nuwa-reading-toc"><summary>محاور الملخص والصفحات</summary><nav aria-label="محاور الملخص والصفحات"><ul>' +
+      ? '<details class="nuwa-reading-toc"><summary>' + tocLabel + '</summary><nav aria-label="' + tocLabel + '"><ul>' +
           contents.map(item => '<li' + (item.section && item.page ? ' class="nuwa-toc-subsection"' : "") +
             '><button type="button" data-reading-target="' + item.target + '">' +
-            escape((item.section ? number.format(item.section) + " · " : "") + item.label) + "</button></li>").join("") +
+            escape((item.section && !thematic ? number.format(item.section) + " · " : "") + item.label) + "</button></li>").join("") +
           "</ul></nav></details>"
       : "";
-    return '<article class="nuwa-reading-sheet" dir="rtl">' + (title ? "<h3>" + escape(title) + "</h3>" : "") + toc +
+    return '<article class="nuwa-reading-sheet' + (thematic ? ' is-thematic' : '') + '" dir="rtl">' + (title ? "<h3>" + escape(title) + "</h3>" : "") + toc +
       '<div class="nuwa-reading-body">' + blocks.join("") + "</div></article>";
   }
 
@@ -374,13 +522,13 @@
     return '<figure class="nuwa-original-figure nuwa-external-figure" data-figure-key="' + figure.key + '">' +
       '<button type="button" class="nuwa-figure-zoom" aria-label="تكبير أو تصغير الرسم التوضيحي" aria-pressed="false">' +
       '<img src="/assets/nuwa-figures/' + figure.key + '.png" width="' + figure.width + '" height="' + figure.height +
-      '" loading="lazy" decoding="async" alt="' + escape(figure.caption) + '"></button>' +
-      '<figcaption>' + escape(figure.caption) + ' · <a href="' + figure.url +
-      '" target="_blank" rel="noopener noreferrer">رسم خارجي · ' + escape(figure.credit) + '</a>' +
+      '" loading="lazy" decoding="async" alt="' + escape(latinDigits(figure.caption)) + '"></button>' +
+      '<figcaption>' + escape(latinDigits(figure.caption)) + ' · <a href="' + figure.url +
+      '" target="_blank" rel="noopener noreferrer">رسم خارجي · ' + escape(latinDigits(figure.credit)) + '</a>' +
       (figure.license ? ' · <a href="' + figure.license + '" target="_blank" rel="noopener noreferrer">الرخصة</a>' : "") +
       '</figcaption></figure>';
   }
 
-  window.MedStepAILectureView = { render, figureBounds, matchSourceFigure, externalFigure, formatGuide };
+  window.MedStepAILectureView = { render, latinDigits, figureBounds, matchSourceFigure, externalFigure, formatGuide };
 })();
 

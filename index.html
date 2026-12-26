@@ -189,6 +189,31 @@
     #medstepAIDialog #medstepAIResults .nuwa-technical-note > summary { color:var(--nuwa-muted); font-weight:650; }
     #medstepAIDialog #medstepAIResults .nuwa-technical-note.is-caution > summary { color:var(--nuwa-red); }
     #medstepAIDialog #medstepAIResults .nuwa-reading-sheet .nuwa-technical-note p { margin:.4em 0; line-height:1.65; overflow-wrap:anywhere; }
+    /* A continuous topic-based study sheet; references never act as headings. */
+    #medstepAIDialog #medstepAIResults .nuwa-reading-sheet.is-thematic .nuwa-topic-fragment {
+      margin:.15em 0 .45em; padding:0; border:0; background:none; border-radius:0;
+    }
+    #medstepAIDialog #medstepAIResults .nuwa-reading-sheet.is-thematic .nuwa-topic-fragment + .nuwa-topic-fragment {
+      margin-block-start:.35em; padding:0; border:0;
+    }
+    #medstepAIDialog #medstepAIResults .nuwa-reading-sheet.is-thematic .nuwa-reading-body > h4:not(:first-child) {
+      border-block-start:1px solid var(--nuwa-rule); padding-block-start:.75em; margin-block-start:1.1em;
+    }
+    #medstepAIDialog #medstepAIResults .nuwa-fragment-source {
+      display:flex; gap:.35em; flex-wrap:wrap; align-items:center; justify-content:flex-end;
+      margin:.05em 0 .3em; color:var(--nuwa-muted); font-size:.72em;
+    }
+    #medstepAIDialog #medstepAIResults .nuwa-fragment-source .nuwa-open-pdf {
+      font-size:inherit; line-height:1.2; min-height:24px; padding:.24em .55em;
+      color:var(--nuwa-muted); border:1px solid var(--nuwa-rule); border-radius:999px; background:transparent;
+    }
+    #medstepAIDialog #medstepAIResults .nuwa-fragment-source .nuwa-open-pdf:hover,
+    #medstepAIDialog #medstepAIResults .nuwa-fragment-source .nuwa-open-pdf:focus-visible { color:var(--nuwa-green); border-color:var(--nuwa-green); }
+    #medstepAIDialog #medstepAIResults .nuwa-section-divider { border:0; border-block-start:1px solid var(--nuwa-rule); margin:1em 0; }
+    #medstepAIDialog #medstepAIResults .nuwa-folded-overview { margin:.45em 0; padding:.3em 0; border:0; border-block-end:1px solid var(--nuwa-rule); }
+    #medstepAIDialog #medstepAIResults .nuwa-folded-overview > summary { color:var(--nuwa-muted); font-size:.82em; font-weight:650; }
+    #medstepAIDialog #medstepAIResults .nuwa-reading-sheet strong { font-weight:750; }
+    #medstepAIDialog #medstepAIResults .nuwa-reading-sheet p[dir="auto"] { unicode-bidi:plaintext; }
     #medstepAIDialog #medstepAIResults .nuwa-reading-sheet .nuwa-page-label { margin:.55em 0 .2em; font-size:.78em; }
     #medstepAIDialog #medstepAIResults .nuwa-source-page + .nuwa-source-page { margin-block-start:.8em; padding-block-start:.4em; }
     #medstepAIDialog #medstepAIResults .nuwa-open-pdf { background:transparent; border-color:var(--nuwa-rule); color:var(--nuwa-green); padding:.15em .45em; }

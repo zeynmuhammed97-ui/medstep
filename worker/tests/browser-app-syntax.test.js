@@ -1224,3 +1224,51 @@ test("Nuwa compact shell retains the existing entry points, source picker, and p
   assert.match(html,/id="medstepAIPreparationTrack"[^>]*hidden/);
   assert.match(html,/medStepAIUnifiedPrepareLecture\(\)/);
 });
+
+test("Nuwa thematic summaries aggregate nonadjacent topics and retain precise compact PDF references", () => {
+  const ctx = {window:{}};
+  new Script(readFileSync(new URL("../../medstep-ai-lecture-view.js", import.meta.url), "utf8")).runInNewContext(ctx);
+  const render = ctx.window.MedStepAILectureView.render;
+  const html = render([
+    "## الفكرة العامة","تفسير المفاهيم","## محاور مترابطة","### التهوية","مراجعة مختصرة","[[refs:2,5]]","## أهم النقاط والتفاصيل",
+    "[[page:2]]","### التهوية","حجم الهواء ٥٠٠ mL","### الانتشار","يحدث عبر الغشاء",
+    "[[page:3]]","### الانتشار","يؤثر فرق الضغط","[[page:5]]","### التَهوية","حجم الهواء ۵۰۰ mL",
+    "[[page:6]]","تنبيه: هذا ملخص للجزء المقروء من الصفحة فقط؛ استخراج النص غير مؤكد، راجع الأصل.","### التهوية","#### التنظيم","- معدل التنفس ١٢","- شرط إضافي",
+    "[[endpage]]","## خلاصة للمراجعة","تُراجع المفاهيم"
+  ].join("\n"), {inline:String,escape:String,sourcePages:[2,3,5,6],messageIndex:4,withFigures:true,thematic:true});
+  const body = html.split('<div class="nuwa-reading-body">')[1];
+  assert.match(html,/is-thematic/);
+  assert.doesNotMatch(html,/class="nuwa-page-label"|أهم النقاط والتفاصيل|[٠-٩۰-۹]/u);
+  assert.equal((body.match(/class="nuwa-section-title">التهوية</g)||[]).length,1);
+  assert.equal((body.match(/حجم الهواء 500 mL/g)||[]).length,1);
+  assert.match(body,/data-nuwa-pdf-page="2"[^>]*>ص 2<.*data-nuwa-pdf-page="5"[^>]*>ص 5</);
+  assert.ok(body.indexOf("معدل التنفس 12")<body.indexOf('class="nuwa-section-title">الانتشار'));
+  for (const part of ["قراءة الصفحة غير مؤكدة","يحدث عبر الغشاء","يؤثر فرق الضغط","التنظيم","شرط إضافي","محاور سريعة للمراجعة","خلاصة للمراجعة",'data-nuwa-pdf-page="6"']) assert.ok(body.includes(part),part);
+});
+
+test("Nuwa preserves separate lecture boundaries and does not invent PDF links", () => {
+  const ctx={window:{}};
+  new Script(readFileSync(new URL("../../medstep-ai-lecture-view.js",import.meta.url),"utf8")).runInNewContext(ctx);
+  const html=ctx.window.MedStepAILectureView.render([
+    "## المحاضرة الأولى", "[[page:1]]","### التركيب","القيمة ٣٠","[[endpage]]","## المحاضرة الثانية","[[page:1]]","### التركيب","القيمة ۴۰"
+  ].join("\n"),{inline:String,escape:String,thematic:true,sourcePages:[],withFigures:false,messageIndex:0});
+  const body=html.split('<div class="nuwa-reading-body">')[1];
+  assert.equal((body.match(/class="nuwa-section-title">التركيب</g)||[]).length,2);
+  assert.ok(body.indexOf("القيمة 30")<body.indexOf("المحاضرة الثانية"));
+  assert.ok(body.indexOf("المحاضرة الثانية")<body.indexOf("القيمة 40"));
+  assert.doesNotMatch(body,/data-nuwa-pdf-page|[٠-٩۰-۹]/u);
+});
+
+test("Nuwa general responses support a clean Markdown hierarchy, separators and Latin numbers", () => {
+  const ctx={window:{}};
+  new Script(readFileSync(new URL("../../medstep-ai-lecture-view.js",import.meta.url),"utf8")).runInNewContext(ctx);
+  const html=ctx.window.MedStepAILectureView.render("# مقدمة\n## مقارنة\n### تعريف\n١. ۵ mg\n---\nنسبة ٢٥%",{inline:String,escape:String});
+  assert.match(html,/<h3[^>]*>مقدمة<\/h3>/);
+  assert.match(html,/<h5>تعريف<\/h5>/);
+  assert.match(html,/<hr class="nuwa-section-divider">/);
+  assert.match(html,/<li value="1">5 mg<\/li>/);
+  assert.match(html,/25%/);
+  assert.doesNotMatch(html,/[٠-٩۰-۹]/u);
+  assert.match(appSource,/thematic: Boolean\(message\.pageCount && !message\.organized\)/);
+  assert.match(appSource,/Boolean\(readingView && !message\.verbatim\)/);
+});
