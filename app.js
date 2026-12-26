@@ -3066,7 +3066,9 @@ function medStepAIAutoIndexLecture(lecture, { retry = false, vision = false, req
     if (!job.retry) {
       const existing = await window.MedStepAIEngine?.getLectureStatus(id);
       signal.throwIfAborted();
-      if (existing?.chunkCount || (existing?.pageCount && existing?.sourceDigest && medStepAICloudOcrEnabled())) {
+      const needsDocumentUpgrade=medStepAICloudOcrEnabled()&&!existing?.manuallyReviewed&&Number(existing?.engineVersion)>0&&
+        Number(existing.engineVersion)<Number(window.MedStepAIEngine.extractionVersion||0);
+      if (!needsDocumentUpgrade&&(existing?.chunkCount || (existing?.pageCount && existing?.sourceDigest && medStepAICloudOcrEnabled()))) {
         readyLecturePreparation(id, existing);
         medStepAIForgetReading(job);
         return { ...existing, reused: true };
@@ -3175,18 +3177,18 @@ async function medStepAIRunAutoIndexLecture(lecture, signal, vision = false, job
     checkpointAll: true,
     signal,
     deferOcr: medStepAICloudOcrEnabled() && !vision,
-    localRecoveryBudgetMs: medStepAICloudOcrEnabled() && !vision ? 25000 : 0,
+    localRecoveryBudgetMs: medStepAICloudOcrEnabled() && !vision ? 55000 : 0,
     visionReader: vision && document.documentElement.hasAttribute("data-student-tools") ? medStepAIReadPageImage : undefined,
     onProgress: progress => {
       if (medStepAIReadingCurrent(job) && progress?.page) {
         setLecturePreparation(id, "processing",
-          (progress.resumed ? "استئناف القراءة" : progress.stage === "vision-regions" ? "قراءة المناطق عالية الدقة" : progress.stage === "vision" ? "قراءة ذكية للصورة" : progress.stage === "ocr" ? "قراءة OCR" : "تجهيز النص") + " · " + progress.page + " من " + progress.pageCount);
+          (progress.resumed ? "استئناف القراءة" : progress.stage === "ocr-regions" ? "إصلاح مواضع النص" : progress.stage === "vision-regions" ? "قراءة المناطق عالية الدقة" : progress.stage === "vision" ? "قراءة ذكية للصورة" : progress.stage === "ocr" ? "قراءة OCR" : "تجهيز النص") + " · " + progress.page + " من " + progress.pageCount);
       }
     }
   });
   if (medStepAIReadingCurrent(job)) {
     readyLecturePreparation(id, result);
-    if(medStepAICloudOcrEnabled()&&!medStepAIUnifiedActive(id,job.scope)) void medStepAICloudOcrSmart(medStepAIRecoveryView(id),false);
+    if(medStepAICloudOcrEnabled()&&!medStepAIUnifiedActive(id,job.scope)) void medStepAICloudOcrSmart(medStepAIRecoveryView(id),false,false);
     if (id === medStepAICurrentLectureId) void medStepAIRefreshLectureStatus(id);
   }
   return result;
@@ -5805,8 +5807,7 @@ async function medStepAIUnifiedRun(lecture,{explicit=false}={}) {
     let record=await window.MedStepAIEngine.getLectureStatus(view.id);
     check();
     const nativeUpgrade=Boolean(record?.chunkCount && !record?.manuallyReviewed && Number(record?.engineVersion)>0 &&
-      Number(record.engineVersion)<Number(window.MedStepAIEngine.extractionVersion||0) &&
-      (record.uncertainPages?.length||record.failedOcrPages?.length));
+      Number(record.engineVersion)<Number(window.MedStepAIEngine.extractionVersion||0));
     if(medStepAIUnifiedNeedsIndex(record)||nativeUpgrade) {
       update("المرحلة 1 · استخراج النص الرقمي أولًا؛ تُرسل الصفحات المحتاجة للمراجعة إلى الخلفية.");
       const prior=medStepAISavedReading(view.scope,view.id,"index");
@@ -5960,7 +5961,8 @@ async function medStepAIUnifiedPrepareLecture() {
     const record=await window.MedStepAIEngine.getLectureStatus(id);
     if(scope!==medStepAIReadingScope()||id!==medStepAICurrentLectureId)return;
     if(saved.revision&&saved.revision===record?.indexedAt &&
-      (record?.manuallyReviewed||!(record?.uncertainPages?.length||record?.failedOcrPages?.length)))return;
+      (record?.manuallyReviewed||((Number(record?.engineVersion)||0)>=Number(window.MedStepAIEngine.extractionVersion||0)&&
+        !(record?.uncertainPages?.length||record?.failedOcrPages?.length))))return;
   }
   void medStepAIUnifiedRun(lecture,{explicit:true});
 }

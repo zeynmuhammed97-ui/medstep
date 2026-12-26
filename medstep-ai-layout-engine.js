@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const ENGINE_VERSION = 12;
+  const ENGINE_VERSION = 13;
   const TERMINAL_PUNCTUATION = /[.!؟؛…»”'")\]\}]$/u;
   const WORD_START = /^[\p{L}\p{N}]/u;
   const WORD_END = /[\p{L}\p{N}]$/u;
@@ -80,7 +80,44 @@
   }
 
   function joinLineItems(items) {
-    const ordered = items.slice().sort(function (a, b) { return a.index - b.index; });
+    let ordered = items.slice().sort(function (a, b) { return a.index - b.index; });
+    // PDF producers differ: some emit whole Arabic words in visual left-to-right
+    // order (not logical reading order). Only change a line with strong geometric
+    // evidence; already-logical / single-glyph reconstructed lines remain intact.
+    const arabicWords = ordered.filter(item => item.dir === "rtl" && /\p{Script=Arabic}{2,}/u.test(item.text));
+    if (arabicWords.length >= 3) {
+      let ascending=0, descending=0;
+      for(let i=1;i<arabicWords.length;i++){
+        const d=arabicWords[i].x-arabicWords[i-1].x;
+        if(d>1)ascending++;else if(d< -1)descending++;
+      }
+      if(ascending>=2 && ascending>=3*descending) {
+        const spatial=ordered.slice().sort((a,b)=>a.x-b.x||a.index-b.index);
+        const runs=[];
+        for(const item of spatial){
+          const last=runs.at(-1);
+          // Preserve the order within Latin / mathematical tokens. RTL words
+          // are individual runs so their layout gaps can restore spaces.
+          if(last&&item.dir==="ltr"&&last.dir==="ltr"&&
+              item.x-last.right<=Math.min(8,item.fontSize*.6)&&!item.marker&&!last.marker){
+            last.items.push(item);last.right=Math.max(last.right,item.x+item.width);
+          }else runs.push({dir:item.dir,items:[item],right:item.x+item.width,marker:item.marker});
+        }
+        ordered=runs.sort((a,b)=>b.right-a.right).flatMap(run=>run.items);
+      }
+    }
+    // Some bilingual headings are emitted with their English words in
+    // descending x order, although each word has a left-to-right direction.
+    // Reverse only the alphabetic word sequence, leaving equations and
+    // punctuation in their native representation.
+    for(let start=0;start<ordered.length;){
+      if(ordered[start].dir!=="ltr"||!/^\p{Script=Latin}[\p{Script=Latin}\p{M}'’-]*$/u.test(ordered[start].text.trim())){start++;continue;}
+      let end=start+1;
+      while(end<ordered.length&&ordered[end].dir==="ltr"&&/^\p{Script=Latin}[\p{Script=Latin}\p{M}'’-]*$/u.test(ordered[end].text.trim()))end++;
+      const run=ordered.slice(start,end);
+      if(run.length>=3&&run.slice(1).every((item,i)=>item.x<run[i].x-1))ordered.splice(start,run.length,...run.slice().reverse());
+      start=end;
+    }
     let text = "";
     let previous = null;
     ordered.filter(function (item) { return !item.marker; }).forEach(function (item) {

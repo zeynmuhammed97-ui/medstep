@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Script } from "node:vm";
+const source=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+const layout=readFileSync(new URL("../../medstep-ai-layout-engine.js",import.meta.url),"utf8");
+const load=(window={},additional={})=>{
+  new Script(layout+"\n"+source).runInNewContext({window,Uint8Array,setTimeout,clearTimeout,...additional});
+  return window;
+};
+test("preserve presentation ligatures until after PDF.js bidi transform; normalize after ordering",async()=>{
+  const requested=[];
+  const p={getTextContent:async opts=>{requested.push(opts.disableNormalization);return {items:[
+    {str:opts.disableNormalization?"ﻧﺘﻴﺠﺔ ﳌﺎ ﺳﺒﻖ ﻧﻠﺨﺺ اﻟﻔﻴﺰﻳﻮﻟﻮﺟﻴﺔ اﳌﺮﺿﻴﺔ":"نتيجة ملا سبق نلخص الفيزيولوجية املرضية",dir:"rtl",transform:[12,0,0,12,20,400],width:420,height:12}
+  ]};},getViewport:()=>({width:600,height:800})};
+  const w=load({pdfjsLib:{getDocument:()=>({promise:Promise.resolve({numPages:1,getPage:async()=>p,destroy:async()=>{}})})}});
+  const r=await w.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{deferOcr:true});
+  assert.deepEqual(requested,[true]);assert.match(r.pages[0].text,/نتيجة لما سبق نلخص الفيزيولوجية المرضية/);
+});
+test("logical layout corrects ascending visual Arabic word positions and descending English heading words",()=>{
+  const w=load(),item=(str,x,dir,width=34)=>({str,dir,transform:[12,0,0,12,x,400],width,height:12});
+  const a=w.MedStepAILayoutEngine.extractPageLayout([item("التنفسية",10,"rtl"),item("الزلة",50,"rtl"),item("مشعر",90,"rtl"),item("حساب",130,"rtl")],{},600).text;
+  assert.match(a,/حساب مشعر الزلة التنفسية/);
+  const b=w.MedStepAILayoutEngine.extractPageLayout([item("اضطرابات",480,"rtl"),item("الجريان",440,"rtl"),item("Flow",300,"ltr"),item("Expiratory",215,"ltr",80),item("Maximum",130,"ltr",78),item("the",100,"ltr",25),item("of",80,"ltr",15),item("Abnormalities",0,"ltr",75)],{},600).text;
+  assert.match(b,/Abnormalities of the Maximum Expiratory Flow/);
+});
+test("cropped OCR repairs only explicit damaged Arabic glyphs, never changes intact terms or dose numbers",()=>{
+  const e=load().MedStepAIEngine;
+  const source="قياس الضغط الشريا� بقيمة 12.5 و PaO2";
+  assert.equal(e.repairNativeItemFromCrop(source,"قياس الضغط الشرياني بقيمة 19.5 و PaCO2",90),"قياس الضغط الشرياني بقيمة 12.5 و PaO2");
+  assert.equal(e.repairNativeItemFromCrop("كث� من الأحيان","كثير من الأحيان",90),"كث� من الأحيان"); // short damaged tokens need anchors on both sides
+  assert.equal(e.repairNativeItemFromCrop("في كث� من الأحيان","في كثير من الأحيان",90),"في كثير من الأحيان");
+  assert.equal(e.repairNativeItemFromCrop("جرعة 12�5","جرعة 125",99),"جرعة 12�5");
+  assert.equal(e.repairNativeItemFromCrop("الزف�ي","الزفيري الزفوي",99),"الزف�ي"); // conflicting completions
+  assert.equal(e.repairNativeItemFromCrop("الزف�ي","الزفيري",30),"الزف�ي");
+  assert.equal(e.repairNativeItemFromCrop("الزف�ي","الزفيري unrelated",30,[{text:"الزفيري",confidence:91}]),"الزفيري");
+});
+test("one local line crop fixes a damaged item without rendering the full page or calling AI",async()=>{
+  const native="غازات الدم الشريا� :";
+  const data=[{str:native,dir:"rtl",transform:[15,0,0,15,350,500],width:160,height:15,fontName:"font"},
+    {str:"يشرح النص العلمي ضغط الدم والأكسجين في الدم والشرايين بوضوح 12.5%.",dir:"rtl",transform:[12,0,0,12,30,450],width:500,height:12,fontName:"body"}];
+  const renders=[],dimensions=[],langs=[],params=[];
+  const page={getTextContent:async()=>({items:data}),getViewport:({scale})=>({width:600*scale,height:800*scale,rotation:0,convertToViewportPoint:(x,y)=>[x*scale,(800-y)*scale]}),
+    render:args=>{renders.push(args);return {promise:Promise.resolve()};}};
+  const w=load({pdfjsLib:{getDocument:()=>({promise:Promise.resolve({numPages:1,getPage:async()=>page,destroy:async()=>{}})})},
+    Tesseract:{createWorker:async lang=>{langs.push(lang);return {setParameters:async p=>params.push(p),recognize:async c=>{dimensions.push([c.width,c.height]);return {data:{text:"غازات الدم الشرياني :",confidence:90}};},terminate:async()=>{}};}}},{document:{createElement:()=>({getContext:()=>({})})}});
+  const r=await w.MedStepAIEngine.extractPdfPages(new Uint8Array([1]),{deferOcr:true,localRecoveryBudgetMs:25000});
+  assert.equal(r.pages[0].localizedRepairs,1);assert.equal(r.pages[0].extractionUncertain,false);
+  assert.match(r.pages[0].text,/غازات الدم الشرياني/);assert.match(r.pages[0].text,/12\.5%/);
+  assert.equal(renders.length,1);assert.ok(dimensions[0][1]<150);assert.deepEqual(langs,["ara"]);
+});
+test("a high average OCR confidence cannot certify a scanned page with low-confidence numeric evidence",async()=>{
+  const text="يتغير ضغط الدم في الدورة القلبية ضمن الحدود الطبيعية وتصل القيمة إلى 125 ملم زئبق عند المريض.";
+  const words=text.split(/\s+/).map(t=>({text:t,confidence:t==="125"?30:98}));
+  const viewport={width:600,height:800};
+  const w=load({pdfjsLib:{getDocument:()=>({promise:Promise.resolve({numPages:1,getPage:async()=>({
+    getTextContent:async()=>({items:[]}),getViewport:()=>viewport,render:()=>({promise:Promise.resolve()})
+  }),destroy:async()=>{}})})},Tesseract:{createWorker:async()=>({recognize:async()=>({data:{text,confidence:95,words}}),terminate:async()=>{}})}},
+    {document:{createElement:()=>({getContext:()=>({})})}});
+  const r=await w.MedStepAIEngine.extractPdfPages(new Uint8Array([1]));
+  assert.equal(r.pages[0].text,text);assert.equal(r.pages[0].extractionUncertain,true);
+});

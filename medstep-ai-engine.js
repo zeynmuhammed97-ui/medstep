@@ -5,8 +5,8 @@
 
   const DB_NAME = "medstep_ai_local";
   const DB_VERSION = 4;
-  const EXTRACTION_VERSION = 48;
-  const COMPATIBLE_EXTRACTION_VERSION = 42;
+  const EXTRACTION_VERSION = 49;
+  const COMPATIBLE_EXTRACTION_VERSION = 49;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
   const SOURCE_STORE = "lecture_sources";
@@ -111,7 +111,7 @@
       let page;
       try {
         page = await pdf.getPage(n);
-        const data = await page.getTextContent();
+        const data = await page.getTextContent({disableNormalization:true});
         content.set(n, data);
         const vp = page.getViewport({scale:1});
         const keys = new Set(data.items.map(item=>pageMarginKey(item,vp,n)).filter(Boolean));
@@ -154,6 +154,118 @@
       }
     });
     return occupied.size/576;
+  }
+
+  // Recover the actual missing glyphs from a small rendered line. A wildcard
+  // represents only an explicitly broken glyph, never an intact Arabic word,
+  // number, operator or punctuation. Require an unambiguous OCR match.
+  function repairNativeItemFromCrop(value, recognized, confidence, wordEvidence=[]) {
+    const original=String(value||"").replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]/gu,c=>c.normalize("NFKC"));
+    if(!countBrokenGlyphs(original))return original;
+    const wordPattern=/[\p{L}\p{M}\uFFFD\p{Co}\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]+/gu;
+    const source=[...original.matchAll(wordPattern)];
+    const observed=String(recognized||"").normalize("NFKC").replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/gu,"");
+    const candidates=[...observed.matchAll(/[\p{L}\p{M}]+/gu)].map(m=>m[0]);
+    const canonical=s=>s.normalize("NFKC").replace(/[\p{M}\u0640]/gu,"");
+    const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+    const repairs=[];
+    for(let i=0;i<source.length;i++){
+      const entry=source[i], token=entry[0];
+      if(!countBrokenGlyphs(token)|| /\p{N}/u.test(token) || !/\p{Script=Arabic}/u.test(token))continue;
+      // Do not allow an embedded numeric token such as 12�5 to be repaired.
+      if(/\p{N}/u.test(original[entry.index-1]||"")||/\p{N}/u.test(original[entry.index+token.length]||""))continue;
+      const pieces=canonical(token).split(brokenPattern);
+      const known=pieces.join("");
+      if(known.length<2||pieces.length<2||pieces.length>4||!/^[\p{Script=Arabic}]+$/u.test(known))continue;
+      const pattern=new RegExp("^"+pieces.map(escape).join("([\\p{Script=Arabic}]{1,4})")+"$","u");
+      const before=i>0&&!countBrokenGlyphs(source[i-1][0])?canonical(source[i-1][0]):"";
+      const after=i+1<source.length&&!countBrokenGlyphs(source[i+1][0])?canonical(source[i+1][0]):"";
+      const matches=new Set();
+      for(let j=0;j<candidates.length;j++){
+        const candidate=canonical(candidates[j]), match=pattern.exec(candidate);
+        if(!match||!match.slice(1).every(part=>/^\p{L}+$/u.test(part)))continue;
+        const scores=wordEvidence.filter(w=>canonical(String(w.text||"")).replace(/[^\p{L}]/gu,"")===candidate)
+          .map(w=>Number(w.confidence)).filter(Number.isFinite);
+        const score=scores.length?Math.min(...scores):Number(confidence);
+        if(!Number.isFinite(score)||score<65)continue;
+        const left=before&&j>0&&canonical(candidates[j-1])===before;
+        const right=after&&j+1<candidates.length&&canonical(candidates[j+1])===after;
+        // A short damaged word may have many valid completions. Require both
+        // immediate neighbors. For a longer isolated word, the crop itself is
+        // the spatial anchor; a unique exact match is enough at confidence 75.
+        if(known.length<3 ? !(left&&right) : !(left||right||score>=75))continue;
+        let slot=0;const replacement=token.replace(brokenPattern,()=>match[++slot]);
+        if(replacement!==token)matches.add(replacement);
+      }
+      if(matches.size===1)repairs.push({index:entry.index,length:token.length,replacement:[...matches][0]});
+    }
+    let result=original;
+    for(const edit of repairs.reverse())result=result.slice(0,edit.index)+edit.replacement+result.slice(edit.index+edit.length);
+    return result;
+  }
+
+  // PDFs may split a single Arabic word into several adjacent glyph items
+  // (e.g. a prefix, one letter and a broken ligature). Rejoin only touching
+  // fragments of the same font/baseline in existing logical RTL order.
+  function joinDamagedNativeFragments(items) {
+    const out=[];
+    const touches=(a,b)=>{
+      if(!a?.transform||!b?.transform||a.dir!=="rtl"||b.dir!=="rtl"||a.fontName!==b.fontName)return false;
+      const x=a.transform[4]-(b.transform[4]+b.width);
+      return Math.abs(a.transform[5]-b.transform[5])<.5&&Number.isFinite(x)&&Math.abs(x)<.75&&
+        /[\p{Script=Arabic}\uFFFD]$/u.test(a.str||"")&&/^[\p{Script=Arabic}\uFFFD]/u.test(b.str||"");
+    };
+    for(const item of items){
+      if(!countBrokenGlyphs(item.str)){out.push(item);continue;}
+      let merged=item;
+      for(let n=0;n<3;n++){
+        const previous=out.at(-1);
+        if(!touches(previous,merged)||String(previous.str||"").normalize("NFKC").length>5||/\s/u.test(previous.str))break;
+        out.pop();
+        const left=merged.transform[4],right=Math.max(previous.transform[4]+previous.width,left+merged.width);
+        merged={...merged,str:previous.str+merged.str,width:right-left};
+      }
+      out.push(merged);
+    }
+    return out;
+  }
+
+  function nativeDamageCrop(page, item, items, expanded=false) {
+    const base=page.getViewport({scale:1}), tr=item?.transform;
+    if(!tr||!base?.convertToViewportPoint||(Number(base.rotation)||0)%360||!Number.isFinite(item.width)||item.width<=0||Math.abs(tr[1])>1||Math.abs(tr[2])>1)return null;
+    const size=Math.max(Math.abs(tr[0]),Math.abs(tr[3]),item.height||0);
+    if(!Number.isFinite(size)||size<2||size>100)return null;
+    const row=expanded?items.filter(j=>j?.transform&&String(j.str||"").trim()&&
+      Math.abs(j.transform[5]-tr[5])<size*.20&&Math.abs(j.transform[4]-tr[4])<200&&Math.abs(j.transform[1])<1):[item];
+    const xs=row.filter(j=>Number.isFinite(j.width)).map(j=>[j.transform[4],j.transform[4]+j.width]);
+    if(!xs.length)return null;
+    const [x0,baseline]=base.convertToViewportPoint(Math.min(...xs.map(x=>x[0])),tr[5]);
+    const [x1]=base.convertToViewportPoint(Math.max(...xs.map(x=>x[1])),tr[5]);
+    const left=Math.max(0,Math.min(x0,x1)-5),right=Math.min(base.width,Math.max(x0,x1)+5);
+    const top=Math.max(0,baseline-size*1.25),bottom=Math.min(base.height,baseline+size*.45);
+    if(right-left<2||bottom-top<2)return null;
+    const scale=Math.min(5,Math.max(3,48/size),Math.sqrt(1800000/((right-left)*(bottom-top))));
+    return {left,top,width:right-left,height:bottom-top,scale};
+  }
+
+  function cropWordEvidence(data) {
+    if(Array.isArray(data?.words)&&data.words.length)return data.words;
+    return (data?.blocks||[]).flatMap(block=>(block.paragraphs||[]).flatMap(paragraph=>(paragraph.lines||[]).flatMap(line=>line.words||[])));
+  }
+
+  async function recognizeNativeCrop(page, bounds, worker, timeout, signal) {
+    const canvas=document.createElement("canvas");
+    try{
+      canvas.width=Math.ceil(bounds.width*bounds.scale);canvas.height=Math.ceil(bounds.height*bounds.scale);
+      const context=canvas.getContext("2d",{alpha:false});
+      if(!context)throw new Error("تعذّر تجهيز موضع النص");
+      const viewport=page.getViewport({scale:bounds.scale});
+      const task=page.render({canvasContext:context,viewport,transform:[1,0,0,1,-bounds.left*bounds.scale,-bounds.top*bounds.scale],intent:"print",background:"#ffffff"});
+      try{await boundedOcr(task.promise,timeout(),signal);}catch(error){task.cancel?.();throw error;}
+      signal?.throwIfAborted();
+      const result=await boundedOcr(worker.recognize(canvas,{}, {text:true,blocks:true}),timeout(),signal);
+      return result?.data||{};
+    }finally{canvas.width=canvas.height=0;}
   }
 
   function markCorruptText(value) {
@@ -211,7 +323,12 @@
     const text = formatOcrLayout(data, width);
     const letters = (text.match(/\p{L}/gu) || []).length;
     const confidence = Number(data?.confidence);
-    return { text, confidence, letters, valid: isReadablePageText(text) && confidence >= 55 };
+    const words=cropWordEvidence(data).filter(word=>/\p{L}|\p{N}/u.test(String(word.text||""))&&Number.isFinite(Number(word.confidence)));
+    const weak=words.filter(word=>Number(word.confidence)<60).length;
+    // A high average can conceal unreadable rows, labels or numbers. Keep a
+    // usable draft but never certify an image transcription on average alone.
+    const partial=words.length>=10&&(weak/words.length>.12||words.some(word=>/\p{N}/u.test(word.text)&&Number(word.confidence)<65));
+    return { text, confidence, letters, partial, valid: isReadablePageText(text) && confidence >= 55 };
   }
 
   // Choose a white horizontal gutter near the middle so no line is split.
@@ -1090,7 +1207,7 @@
     const documentFingerprint = pdf.fingerprints?.[0] || "";
     const pages = [];
     let characterCount = 0;
-    let ocrWorker = null;
+    let ocrWorker = null, ocrWorkerLanguage="";
     let ocrPages = 0;
     let visionPages = 0;
     let visionCalls = 0;
@@ -1109,7 +1226,7 @@
     const imageOnlyPages = [];
     const ocrErrors = [];
     const ocrTimeout = Math.max(1, Number(settings.ocrTimeoutMs) || 60000);
-    const localBudget = Math.max(0, Math.min(45000, Number(settings.localRecoveryBudgetMs)||0));
+    const localBudget = Math.max(0, Math.min(75000, Number(settings.localRecoveryBudgetMs)||0));
     // Start the budget only when native preflight has finished.
     let localDeadline = 0;
     const localRemaining = () => localDeadline ? Math.max(0,localDeadline-Date.now()) : localBudget;
@@ -1119,6 +1236,21 @@
       try { await boundedOcr(Promise.resolve(worker.terminate()), 3000); } catch (_) {}
     };
 
+    const ensureOcrWorker=async(language="ara+eng")=>{
+      if(ocrWorker&&(ocrWorkerLanguage===language||ocrWorkerLanguage==="ara+eng"))return ocrWorker;
+      if(ocrWorker){const old=ocrWorker;ocrWorker=null;await disposeWorker(old);}
+
+      if(workerInitFailures>=2)throw new Error("تعذّر تشغيل محرك OCR مرتين.");
+      try{
+        const initTimeout=()=>settings.deferOcr?Math.max(1,Math.min(30000,localRemaining())):ocrTimeout;
+        if(!window.Tesseract?.createWorker&&window.MedStepTools)
+          await boundedOcr(window.MedStepTools.ocr(),initTimeout(),settings.signal);
+        if(!window.Tesseract?.createWorker)throw new Error("مكتبة OCR غير متاحة.");
+        ocrWorker=await boundedOcr(window.Tesseract.createWorker(language),initTimeout(),
+          settings.signal,worker=>{void disposeWorker(worker);});
+        workerInitFailures=0;ocrWorkerLanguage=language;return ocrWorker;
+      }catch(error){workerInitFailures++;throw error;}
+    };
     try {
       const fingerprint = sourceDigest || pdf.fingerprints?.[0];
       // A previous index can supply confirmed pages even after its preparation
@@ -1171,12 +1303,56 @@
         }
         try {
           let content, nativeReadFailed=false;
-          try { content = margins.content.get(pageNumber) || await page.getTextContent(); }
+          try { content = margins.content.get(pageNumber) || await page.getTextContent({disableNormalization:true}); }
           catch (_) { settings.signal?.throwIfAborted(); content={items:[],styles:{}};nativeReadFailed=true; }
           margins.content.delete(pageNumber);
           const nativeViewport=page.getViewport({scale:1});
           content = {...content,items:normalizePdfListMarkers((content.items||[]).filter(item=>
             !margins.keys.has(pageMarginKey(item,nativeViewport,pageNumber))))};
+          // Read only damaged native text regions first. Native glyphs in
+          // intact items and scientific values never go through replacement.
+          content={...content,items:joinDamagedNativeFragments(content.items)};
+          let localizedRepairs=0, localizedAttempt=false;
+          const damagedItems=content.items.filter(item=>countBrokenGlyphs(item.str));
+          const nativeLettersBefore=content.items.reduce((sum,item)=>sum+(String(item.str||"").match(/\p{L}/gu)||[]).length,0);
+          const cropItems=damagedItems.filter(item=>nativeDamageCrop(page,item,content.items));
+          if(settings.deferOcr&&!settings.forceOcr&&localBudget>0&&nativeLettersBefore>=40&&
+              cropItems.length>0&&cropItems.length<=6&&damagedItems.length<=6&&workerInitFailures<1&&localRemaining()>4000){
+            if(!localDeadline)localDeadline=Date.now()+localBudget;
+            try{
+              const worker=await ensureOcrWorker("ara");
+              if(typeof worker.setParameters==="function"){
+                await boundedOcr(worker.setParameters({tessedit_pageseg_mode:"7"}),operationTimeout(),settings.signal);
+                localizedAttempt=true;
+                onProgress({stage:"ocr-regions",page:pageNumber,pageCount,message:"إصلاح مواضع النص التالف فقط…"});
+                const changed=new Map();
+                for(const item of cropItems){
+                  if(localRemaining()<1800)break;
+                  let text=String(item.str||"");
+                  for(const mode of [{expanded:false,psm:"7"},{expanded:true,psm:"7"},{expanded:true,psm:"13"}]){
+                    if(localRemaining()<1800||!countBrokenGlyphs(text))break;
+                    const bounds=nativeDamageCrop(page,item,content.items,mode.expanded);
+                    if(!bounds)continue;
+                    if(mode.psm==="13")await boundedOcr(worker.setParameters({tessedit_pageseg_mode:"13"}),operationTimeout(),settings.signal);
+                    const reading=await recognizeNativeCrop(page,bounds,worker,operationTimeout,settings.signal);
+                    if(mode.psm==="13")await boundedOcr(worker.setParameters({tessedit_pageseg_mode:"7"}),operationTimeout(),settings.signal);
+                    const repaired=repairNativeItemFromCrop(text,reading.text,reading.confidence,cropWordEvidence(reading));
+                    if(countBrokenGlyphs(repaired)<countBrokenGlyphs(text)){text=repaired;changed.set(item,text);}
+                  }
+                }
+                content={...content,items:content.items.map(item=>{
+                  if(!changed.has(item))return item;
+                  localizedRepairs+=countBrokenGlyphs(item.str)-countBrokenGlyphs(changed.get(item));
+                  return {...item,str:changed.get(item)};
+                })};
+                await boundedOcr(worker.setParameters({tessedit_pageseg_mode:"6"}),operationTimeout(),settings.signal);
+              }
+            }catch(error){
+              settings.signal?.throwIfAborted();
+              const worker=ocrWorker;ocrWorker=null;await disposeWorker(worker);
+              firstOcrError ||= error;
+            }
+          }
           const layout = window.MedStepAILayoutEngine && window.MedStepAILayoutEngine.extractPageLayout
             ? window.MedStepAILayoutEngine.extractPageLayout(
                 content.items,
@@ -1195,11 +1371,11 @@
           const nonStudy = !hasDamagedText && isAdministrativeNote(text);
           // Dense readable digital content does not become unreadable merely
           // because it includes an educational photograph or graph.
-          let mixedRaster = false;
+          let mixedRaster = false, rasterShare=0;
           if (!nonStudy && page.getOperatorList && window.pdfjsLib.OPS) {
             try {
               const vp = nativeViewport;
-              const coverage = rasterCoverage(await page.getOperatorList(),window.pdfjsLib.OPS,vp,window.pdfjsLib.Util?.transform);
+              const coverage = rasterCoverage(await page.getOperatorList(),window.pdfjsLib.OPS,vp,window.pdfjsLib.Util?.transform);rasterShare=coverage;
               const letters=(text.match(/\p{L}/gu)||[]).length;
               mixedRaster=(coverage>=.32&&letters<100)||(coverage>=.60&&letters<300);
             } catch (_) {}
@@ -1208,10 +1384,12 @@
           // Opportunistic OCR on the device, with one bounded per-document
           // budget. Actual scanned PDFs fall through to the durable cloud queue.
           const localAllowed = settings.deferOcr && needsOcr && localBudget>0 &&
-            !nativeReadFailed && hasDamagedText && textLength>=40 &&
+            !nativeReadFailed && ((hasDamagedText && textLength>=40 && (!localizedAttempt||severelyDamaged||hasLayoutDamage)) ||
+              (mixedRaster&&rasterShare>=.32)) &&
             workerInitFailures<1 && localRemaining()>4000;
           if(localAllowed&&!localDeadline)localDeadline=Date.now()+localBudget;
-          let usedOcr = false;
+          let usedOcr = localizedRepairs>0&&!needsOcr;
+          if(usedOcr)ocrPages++;
           let usedVision = false;
           let imageOnly = false;
           let ocrError = "";
@@ -1323,26 +1501,11 @@
           if (needsOcr && (!settings.deferOcr || localAllowed) && !usedVision && !imageOnly) {
             let canvas;
             try {
-              if (workerInitFailures >= 2) throw new Error("تعذّر تشغيل محرك OCR مرتين.");
-              if (!window.Tesseract?.createWorker && window.MedStepTools) {
-                await boundedOcr(window.MedStepTools.ocr(), operationTimeout(), settings.signal);
-              }
-              if (!window.Tesseract?.createWorker) {
-                throw new Error("مكتبة OCR غير متاحة. تحقق من الاتصال ثم أعد المحاولة.");
-              }
               onProgress({ stage: "ocr", page: pageNumber, pageCount: pageCount, message: "يتعرّف OCR على الصفحة " + pageNumber + " من " + pageCount + "…" });
-              if (!ocrWorker) {
-                try {
-                  ocrWorker = await boundedOcr(window.Tesseract.createWorker("ara+eng"), operationTimeout(),
-                    settings.signal, worker => { void disposeWorker(worker); });
-                  workerInitFailures = 0;
-                } catch (error) {
-                  workerInitFailures++;
-                  throw error;
-                }
-              }
+              await ensureOcrWorker();
               const base = page.getViewport({ scale: 1 });
-              const viewport = page.getViewport({ scale: Math.min(4, 3000 / Math.max(base.width, base.height)) });
+              const edge=typeof navigator!=="undefined"&&navigator.deviceMemory>0&&navigator.deviceMemory<=2?2400:3000;
+              const viewport = page.getViewport({ scale: Math.min(4, edge / Math.max(base.width, base.height)) });
               canvas = document.createElement("canvas");
               const context = canvas.getContext("2d", { willReadFrequently: false });
               if (!context) throw new Error("تعذّر تجهيز الصفحة لمعالجة OCR.");
@@ -1369,7 +1532,7 @@
               let candidate = await recognize();
               // A second, independent segmentation is especially important
               // on scanned slides containing tables and microscopic images.
-              if ((!settings.deferOcr || localRemaining()>4500) && canvas.height >= 200 && (!candidate.valid || severelyDamaged || hasLayoutDamage || mixedRaster)) {
+              if ((!settings.deferOcr || localRemaining()>4500) && canvas.height >= 200 && (!candidate.valid || candidate.partial || severelyDamaged || hasLayoutDamage || (mixedRaster&&textLength>=40))) {
                 const split = ocrSplitY(canvas, context);
                 const halves = [
                   { left: 0, top: 0, width: canvas.width, height: split },
@@ -1389,9 +1552,10 @@
                 // longer string: a long low-confidence page may be gibberish.
                 const letters = readable.reduce((sum, region) => sum + region.letters, 0);
                 const confidence = letters ? readable.reduce((sum, region) => sum + region.letters * region.confidence, 0) / letters : 0;
-                if (readable.length === 2 && letters >= candidate.letters * .78 &&
+                if (readable.length === 2 && normalizeText(readable[0].text)!==normalizeText(readable[1].text) && letters >= candidate.letters * .78 &&
+                    (!candidate.valid || candidate.partial || !readable.some(region=>region.partial)) &&
                     (!candidate.valid || confidence >= candidate.confidence - 8 || letters >= candidate.letters * 1.25)) {
-                  candidate = { text: readable.map(region => region.text).join("\n\n"), letters, confidence, valid: true };
+                  candidate = { text: readable.map(region => region.text).join("\n\n"), letters, confidence, valid: true, partial:readable.some(region=>region.partial) };
                 } else if (!candidate.valid && readable.length) {
                   // Save recoverable material, but flag the page as incomplete.
                   candidate = { text: readable.map(region => region.text).join("\n\n"), letters, confidence, valid: true, partial: true };
@@ -1472,6 +1636,8 @@
             nonStudy,
             ocrError: !usedVision && !imageOnly ? ocrError : "",
             regionRecovered,
+            localizedRepairs,
+            scanOcr:usedOcr&&nativeLettersBefore<12&&rasterShare>=.60,
             needsImageReading: needsOcr,
             extractionVersion: EXTRACTION_VERSION,
             extractionUncertain: !nonStudy && (failedOcrPages.includes(pageNumber) || !isReadablePageText(text)),
@@ -1665,6 +1831,7 @@
           imageOnlyPages: safePages.filter(page => page.imageOnly).map(page => page.pageNumber),
           nonStudyPages:safePages.filter(page=>page.nonStudy).map(page=>page.pageNumber),
           nativePageTexts: metadata?.nativePageTexts,
+          scanOcrPages:metadata?.scanOcrPages||(Array.isArray(pages)?pages.filter(page=>page.scanOcr).map(page=>page.pageNumber):[]),
           uncertainPages: safePages.filter(page => page.extractionUncertain || metadata?.failedOcrPages?.includes(page.pageNumber)).map(page => page.pageNumber),
           chunkCount: allChunks.length,
           characterCount: characterCount,
@@ -1727,7 +1894,7 @@
         const pageNumber = index + 1, text = previous.pageTexts?.[index];
         if (!previous.uncertainPages?.includes(pageNumber) && !previous.failedOcrPages?.includes(pageNumber) && isReadablePageText(text)) {
           previousGood.set(pageNumber, { pageNumber, text, extractionVersion: EXTRACTION_VERSION,
-            extractionMethod: previous.pageMethods?.[index] || "text", extractionUncertain: false, needsImageReading: false });
+            extractionMethod: previous.pageMethods?.[index] || "text", scanOcr:previous.scanOcrPages?.includes(pageNumber)||false, extractionUncertain: false, needsImageReading: false });
         }
       }
     }
@@ -1790,7 +1957,14 @@
         if(row.result?.status==="image_only"&&!row.result.warnings?.length&&!old.trim()){
           imageOnly=true;changed=true;uncertain.add(n);failed.delete(n);methods[i]="image_only";
         }
-        const candidate=chooseRecoveredText(raw[i]||"",row);
+        const first=String(raw[i]||"");
+        // An uncertain OCR-from-pixels transcript is not authoritative native
+        // text. Accept a complete independent draft only with substantial
+        // agreement and all intact numeric evidence; keep both for review.
+        const independent=String(row.result?.text||"").trim();
+        const candidate=record.scanOcrPages?.includes(n)&&row.result?.status==="complete"&&!row.result.warnings?.length&&
+          isReadablePageText(independent)&&independent.length>=first.length*.75&&preservesNativeEvidence(first,independent)
+          ?independent:chooseRecoveredText(first,row);
         if(candidate!==String(raw[i]||"")&&candidate!==old&&(methods[i]!=="vision_draft"||
             (row.result.status==="complete"&&preservesNativeEvidence(old,candidate)))){
           text=candidate;changed=true;methods[i]="vision_draft";uncertain.add(n);
@@ -2584,7 +2758,7 @@
     try {
       if (requestedPage > pdf.numPages) throw new Error("رقم الصفحة أكبر من عدد صفحات الملف (" + pdf.numPages + ").");
       const page = await pdf.getPage(requestedPage);
-      const content = await page.getTextContent();
+      const content = await page.getTextContent({disableNormalization:true});
       const items = (content.items || []).filter(function (item) {
         return item && typeof item.str === "string" && item.str.trim();
       });
@@ -2653,6 +2827,7 @@
     version: 1,
     normalizeText: normalizeText,
     countBrokenGlyphs: countBrokenGlyphs,
+    repairNativeItemFromCrop,
     extractionVersion: EXTRACTION_VERSION,
     compatibleExtractionVersion: COMPATIBLE_EXTRACTION_VERSION,
     isReadablePageText: isReadablePageText,
