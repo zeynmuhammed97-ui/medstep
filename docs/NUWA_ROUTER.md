@@ -17,3 +17,5 @@ Standalone direct Flash requests use a compact educational system prompt and onl
 The staging-only `/?nuwa-check=1` smoke-test panel uses the existing verified student assistant endpoint and a fixed synthetic question. It never edits a chat or reads lecture content.
 
 The staging comparison uses a fixed synthetic short fixture and a seven-page synthetic lecture. A shared cached round per fixture protects quota. The long fixture can test the free GLM-4.7-Flash and zero-price OpenRouter route without enabling their live study flags; arbitrary text is rejected. Scores indicate coverage of expected terms/numbers and are not a substitute for scientific review.
+
+The targeted expansion benchmark tests only Groq GPT-OSS 20B, Groq Qwen 3.8 27B and OpenRouter, using a separate shared ten-minute reservation and the fixed short fixture. OpenRouter uses the dynamic zero-price `openrouter/free` router with strict zero price, no data collection and zero-data-retention constraints, and reports the actual model when supplied. Live OpenRouter remains opt-in and standalone only; the additional Groq model is not routed to student requests before evaluation.

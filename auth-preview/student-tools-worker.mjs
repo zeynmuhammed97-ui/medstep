@@ -63,11 +63,11 @@ export async function routeStudentTool(request, env, readBody, remote = fetch) {
     if (tool.endpoint === "nuwa-benchmark") {
       let payload;
       try {payload=JSON.parse(new TextDecoder().decode(body));} catch {}
-      if (!payload || Array.isArray(payload) || typeof payload !== "object" || (Object.keys(payload).length && !(Object.keys(payload).length===1&&payload.kind==="long"))) throw new RequestError(400,"طلب فحص غير صالح.");
-      const kind=payload.kind==="long"?"long":"short";
+      if (!payload || Array.isArray(payload) || typeof payload !== "object" || (Object.keys(payload).length && !(Object.keys(payload).length===1&&["long","expansion"].includes(payload.kind)))) throw new RequestError(400,"طلب فحص غير صالح.");
+      const kind=payload.kind??"short";
       // Internal fixed object, globally rate-limited and without user credentials.
       if(!env.MEDSTEP_LIBRARY?.getByName)throw new RequestError(503,"الفحص غير متاح.");
-      return env.MEDSTEP_LIBRARY.getByName("nuwa-benchmark").fetch(new Request("https://medstep-internal/nuwa-benchmark"+(kind==="long"?"?kind=long":""),{method:"POST"}));
+      return env.MEDSTEP_LIBRARY.getByName("nuwa-benchmark").fetch(new Request("https://medstep-internal/nuwa-benchmark"+(kind==="short"?"":"?kind="+kind),{method:"POST"}));
     }
     if (tool.endpoint === "vision") return await runLectureVision(body, env);
     let preparation = false;

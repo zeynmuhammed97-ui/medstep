@@ -58,7 +58,7 @@ export class StagingLibrary extends DurableObject {
 
   async fetch(request) {
     const path = new URL(request.url).pathname;
-    if (path === "/nuwa-benchmark" && new URL(request.url).hostname === "medstep-internal" && request.method === "POST") return cachedNuwaBenchmark(this.storage,this.preparationEnv,undefined,Date.now(),new URL(request.url).searchParams.get("kind")==="long"?"long":"short");
+    if (path === "/nuwa-benchmark" && new URL(request.url).hostname === "medstep-internal" && request.method === "POST") return cachedNuwaBenchmark(this.storage,this.preparationEnv,undefined,Date.now(),(["long","expansion"].includes(new URL(request.url).searchParams.get("kind"))?new URL(request.url).searchParams.get("kind"):"short"));
     if (path.startsWith("/api/student/files/")) return studentFileOperation(request, this.storage, readBody);
     if (path.startsWith("/api/student/ocr/")) return studentOcrOperation(request, this.storage, readBody);
     if (path.startsWith("/api/student/preparation/")) return studentPreparationOperation(request, this.storage, readBody);

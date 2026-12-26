@@ -7,7 +7,10 @@ export const COMPARE_MODEL = "@cf/zai-org/glm-4.7-flash";
 export const QUIZ_FALLBACK_MODEL = "@cf/openai/gpt-oss-20b";
 const SHORT_GROQ_MODEL = "openai/gpt-oss-20b";
 const ANALYSIS_GROQ_MODEL = "openai/gpt-oss-120b";
-const OPENROUTER_MODEL = "qwen/qwen3.6-plus:free";
+export const OPENROUTER_MODEL = "openrouter/free";
+export function resolvedOpenRouterModel(result) {
+  return typeof result?.model === "string" && /^[a-zA-Z0-9@._:/-]{1,150}$/.test(result.model) ? result.model : OPENROUTER_MODEL;
+}
 const END_MARKER = "[[MEDSTEP_END]]";
 const GENERAL_FLASH_TIMEOUT_MS = 22000;
 const SHORT_FLASH_TIMEOUT_MS = 15000;
@@ -424,7 +427,7 @@ export async function runStudyGenerator(endpoint, body, env) {
       if (route.openRouterQuestion && env.OPENROUTER_ENABLED === "true" && env.OPENROUTER_API_KEY) {
         try {
           const result = await bounded(() => runOpenRouter(route.openRouterQuestion, env.OPENROUTER_API_KEY, route.short ? 700 : 2000), 10000);
-          if (accept(result, OPENROUTER_MODEL)) return result;
+          if (accept(result, resolvedOpenRouterModel(result))) return result;
         } catch {
           // Keep provider errors and credential details out of student responses.
         }

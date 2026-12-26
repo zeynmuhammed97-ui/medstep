@@ -2,7 +2,7 @@
 import { LONG_BENCHMARK_PROMPT, scoreLongSummary } from "./nuwa-long-benchmark.mjs";
 import { directFlash } from "./nuwa-router.mjs";
 import { DEFAULT_AI_MODEL } from "../worker/src/ai/provider.js";
-import { withModelDeadline } from "./study-model-pool.mjs";
+import { withModelDeadline, OPENROUTER_MODEL, resolvedOpenRouterModel } from "./study-model-pool.mjs";
 
 export const BENCHMARK_PROMPT = `أجب بالعربية وأعد JSON فقط وفق البنية الآتية:
 {"answer":"إجابة مباشرة","summary":["نقطة","نقطة","نقطة"],"quiz":{"question":"سؤال","options":["خيار","خيار","خيار","خيار"],"correctAnswer":0,"explanation":"السبب"},"cards":[{"front":"سؤال","back":"جواب"},{"front":"سؤال","back":"جواب"}]}
@@ -12,7 +12,8 @@ export const BENCHMARK_PROMPT = `أجب بالعربية وأعد JSON فقط و
 3. quiz: أنشئ سؤال اختيار من متعدد عن صافي ATP في النص بأربعة خيارات مختلفة، correctAnswer هو الفهرس الصحيح من 0 إلى 3، وشرح قصير.
 4. cards: بطاقتان، الأولى عن مكان التحلل السكري والثانية عن عدد جزيئات البيروفات الناتجة من غلوكوز واحد. لا تضف أي معلومة خارج النص في المهام 2–4.`;
 const MESSAGES = [{role:"system",content:"أنت مساعد دراسي طبي. أجب بدقة وباختصار وبصيغة JSON صحيحة فقط. التزم بالمادة التجريبية حيث طُلب ذلك."},{role:"user",content:BENCHMARK_PROMPT}];
-const MODELS=Object.freeze({cloudflare:DEFAULT_AI_MODEL,groq:"openai/gpt-oss-120b",openrouter:"qwen/qwen3.6-plus:free",zai:"glm-4.5-flash"});
+const MODELS=Object.freeze({cloudflare:DEFAULT_AI_MODEL,groq:"openai/gpt-oss-120b",openrouter:OPENROUTER_MODEL,zai:"glm-4.5-flash"});
+const EXPANSION_MODELS=Object.freeze({"groq-20b":"openai/gpt-oss-20b","groq-qwen":"qwen/qwen3.8-27b",openrouter:OPENROUTER_MODEL});
 const LIMIT=30000;
 const INPUT={messages:MESSAGES,max_completion_tokens:1400,temperature:0.25};
 const LONG_INPUT={messages:[{role:"system",content:"أنت نَوى، مساعد دراسي. لخّص النص التجريبي بدقة وبالبنية المطلوبة، ولا تضف معلومات غير موجودة فيه."},{role:"user",content:LONG_BENCHMARK_PROMPT}],max_completion_tokens:2600,temperature:0.25};
@@ -40,9 +41,10 @@ async function external(provider,key,remote,input,model,limit){
   const data=await response.json();if(data.error)throw Error("Provider error");return data;
 }
 export async function runNuwaBenchmark(env,remote=fetch,kind="short"){
-  const long=kind==="long",input=long?LONG_INPUT:INPUT,limit=long?42000:LIMIT;
-  return Promise.all(Object.keys(MODELS).map(async provider=>{
-    const model=long&&provider==="zai"?"glm-4.7-flash":MODELS[provider],started=performance.now();
+  const long=kind==="long",expansion=kind==="expansion",input=long?LONG_INPUT:INPUT,limit=long?42000:LIMIT;
+  const models=expansion?EXPANSION_MODELS:MODELS;
+  return Promise.all(Object.keys(models).map(async provider=>{
+    const model=long&&provider==="zai"?"glm-4.7-flash":models[provider],started=performance.now();
     const report=(status,extra={})=>({provider,model,status,ms:Math.round(performance.now()-started),...extra});
     try{
       let data;
@@ -55,13 +57,13 @@ export async function runNuwaBenchmark(env,remote=fetch,kind="short"){
         if(!candidate)return report(reason);
         data=candidate.result;
       }else{
-        const key=env[provider==="groq"?"GROQ_API_KEY":"OPENROUTER_API_KEY"]?.trim();
+        const key=env[provider==="openrouter"?"OPENROUTER_API_KEY":"GROQ_API_KEY"]?.trim();
         if(!key)return report("not-configured");
-        if(provider==="openrouter"&&!long&&env.OPENROUTER_ENABLED!=="true")return report("flag-off");
+        if(provider==="openrouter"&&!long&&!expansion&&env.OPENROUTER_ENABLED!=="true")return report("flag-off");
         data=await external(provider,key,remote,input,model,limit);
       }
       const result=long?scoreLongSummary(data?.choices?.[0]?.message?.content??data?.response):extract(data);
-      return report(result.text?"received":"empty-answer",{...result,tokens:Number(data?.usage?.total_tokens)||null});
+      return report(result.text?"received":"empty-answer",{...result,...(provider==="openrouter"?{model:resolvedOpenRouterModel(data)}:{}),tokens:Number(data?.usage?.total_tokens)||null});
     }catch(error){return report(outcome(error));}
   }));
 }
@@ -69,7 +71,7 @@ export async function runNuwaBenchmark(env,remote=fetch,kind="short"){
 // contains synthetic text and provider status only, never account identifiers.
 const BENCHMARK_INTERVAL=600000;
 export async function cachedNuwaBenchmark(storage,env,run=runNuwaBenchmark,now=Date.now(),kind="short"){
-  const suffix=kind==="long"?"-long":"";
+  const suffix=kind==="long"?"-long":kind==="expansion"?"-expansion":"";
   const reservation=await storage.transaction(async tx=>{
     const cached=await tx.get("nuwa-benchmark-result"+suffix);
     if(cached&&now-cached.testedAt<BENCHMARK_INTERVAL)return {cached};
