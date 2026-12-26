@@ -5496,13 +5496,14 @@ async function showDocumentReading(id,start=false,details=false) {
       }
       return;
     }
-    if(data.state==="done"&&!details)return showDocumentReading(id,false,true);
+    if(data.legacyError&&!start)return showDocumentReading(id,true);
+    if((data.state==="done"||data.state==="error"&&data.completed)&&!details)return showDocumentReading(id,false,true);
     panel.hidden=false;
-    label.textContent=data.state==="queued"?"المسودة مستمرة بالخلفية · الصور تحتاج الموقع"+(data.total?" · "+data.completed+"/"+data.total:""):
+    label.textContent=data.state==="queued"?(data.waiting==="quota"?"بانتظار حصة الخادم · إعادة تلقائية":data.waiting==="retry"?"التجهيز السحابي مستمر · إعادة تلقائية للأجزاء المتعثرة":"المسودة مستمرة بالخلفية · الصور تحتاج الموقع")+(data.total?" · "+data.completed+"/"+data.total:""):
       data.state==="done"?"عرض المسودة السحابية · "+data.completed+" مقطع":
-      data.state==="review"?"يحتاج الملف إلى قراءة الصفحات على الجهاز":"توقفت المسودة السحابية · اضغط تجهيز لإعادة المحاولة";
+      data.state==="review"?"يحتاج الملف إلى قراءة الصفحات على الجهاز":"تعذّر تجهيز بعض المقاطع · "+data.completed+"/"+data.total+" · اضغط تجهيز للمحاولة";
     body.textContent=data.state==="queued"?"تستمر قراءة النص على الخادم. أبقِ الموقع مفتوحًا لاستكمال فهرسة الصفحات والصور.":
-      data.state==="done"?"مسودة غير مدققة للنص المتاح، قد تغيب الصور وبعض الصفحات. راجع الأصل.\n\n"+data.drafts.join("\n\n"):
+      data.drafts?.length?"مسودة غير مدققة للنص المتاح، قد تغيب الصور وبعض الصفحات. راجع الأصل.\n\n"+data.drafts.map((x,i)=>x||"تعذّر تجهيز المقطع "+(i+1)).join("\n\n"):
       "استخدم تجهيز المحاضرة لفحص النص والصور على هذا الجهاز.";
     if(data.state==="queued")documentReadingTimer=setTimeout(()=>showDocumentReading(id),10000);
   }catch{if(current()){panel.hidden=false;label.textContent="تعذّر التحقق من حالة المسودة السحابية";}}

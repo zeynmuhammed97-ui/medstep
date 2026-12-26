@@ -159,3 +159,25 @@ test("uploaded PDF produces account drafts after the client closes, with bounded
   forgetDocument(storage.sql,"fresh");
   assert.equal(documentStatus(storage.sql,"fresh",digest,true).state,"absent");
 });
+
+test("14 parts continue offline after first rejection; retry only missing slots",async t=>{
+  const {storage,db}=setup(t);
+  queueDocument(storage.sql,"lecture","digest");
+  db.prepare("UPDATE student_document_jobs SET parts=?").run(JSON.stringify(Array(14).fill("نص")));
+  const calls=[];
+  const tick=async()=>{
+    db.exec("UPDATE student_document_jobs SET next_at=0");
+    await readDocument(storage,{},async p=>{
+      const id=p.units[0].id;calls.push(id);
+      if(id===1)throw Error("offline");
+      return generated(p);
+    });
+  };
+  for(let i=0;i<9;i++)await tick();
+  const result=documentStatus(storage.sql,"lecture","digest",true);
+  assert.equal(result.completed,13);assert.equal(result.state,"error");
+  assert.equal(result.drafts[0],null);assert.equal(calls.filter(n=>n===2).length,1);
+  queueDocument(storage.sql,"lecture","digest",true);
+  await readDocument(storage,{},generated);
+  assert.equal(documentStatus(storage.sql,"lecture","digest").completed,14);
+});
