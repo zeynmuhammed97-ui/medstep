@@ -116,3 +116,19 @@ test("ordinary assistant timeout advances to a configured alternate model", asyn
   assert.deepEqual(calls,[DEFAULT_AI_MODEL,COMPARE_MODEL]);
   assert.equal(response.headers.get("X-MedStep-AI-Model"),COMPARE_MODEL);
 });
+
+test("an unknown model-specific error does not prevent alternate grounded explanation", async t => {
+  const timers=[];
+  const timer=globalThis.setTimeout;
+  t.mock.method(globalThis,"setTimeout",(callback,ms,...args)=>{timers.push(ms);return timer(callback,ms,...args)});
+  const calls=[];
+  const response=await run({question:"اشرح هذه الصفحة",context:"— الصفحة 2 —\nشرح عن الخلايا."},async model=>{
+    calls.push(model);
+    if(calls.length===1) throw Object.assign(new Error("Unexpected inference failure"),{status:400});
+    return {response:"شرح تعليمي اعتمادًا على النص المرفق."};
+  });
+  assert.equal(response.ok,true);
+  assert.deepEqual(calls,[DEFAULT_AI_MODEL,COMPARE_MODEL]);
+  assert.ok(timers.includes(22000));
+  assert.ok(timers.includes(15000));
+});

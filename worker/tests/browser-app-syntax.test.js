@@ -128,7 +128,8 @@ function summaryHarness(respond, { quotaUntil = 0, audit, prepared, requireEvide
   }
   const generate = new Script(fullSummarySource + "\nmedStepAIGenerateFullLectureAnswer").runInNewContext(context);
   const summarize = (sources, signal) => generate("لخّص المحاضرة المحددة كاملة", sources, "", null, null, signal, { requireEvidence });
-  return { summarize, requests, audits };
+  const explain = (question, sources, signal) => generate(question, sources, "", null, null, signal, { requireEvidence, explain: true });
+  return { summarize, explain, requests, audits };
 }
 
 test("long summaries retain completed pages when another request times out and reuse the successful results", async () => {
@@ -940,4 +941,45 @@ test("a mostly copied summary with an original intro is rejected and retried", a
   assert.equal(result.failedPages, 0);
   assert.match(result.answer, /القنوات الغشائية/);
   assert.ok(!result.answer.includes(original));
+});
+
+test("reported shorthand explanation scope and selected-page coverage exclude intervening pages", () => {
+  const engineSource=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
+  const classifySource=appSource.slice(appSource.indexOf("function medStepAIClassifyRequest("),appSource.indexOf("async function medStepAIAddAssistantMessage("));
+  const coverageSource=appSource.slice(appSource.indexOf("function medStepAIRequestedPageNumbers("),appSource.indexOf("async function medStepAISearchLecture("));
+  const {classify,nums,coverage}=new Script(engineSource+"\n"+classifySource+"\n"+coverageSource+"\n({classify:medStepAIClassifyRequest,nums:medStepAIRequestedPageNumbers,coverage:medStepAITextCoverage})").runInNewContext({window:{}});
+  const request=classify("تمام اشرح ٢ و ٤ و٦ و٧");
+  assert.equal(request.scope,"page_range");
+  assert.deepEqual(Array.from(request.tasks),["explain"]);
+  const range=request.pageRange;
+  const pages=Array.from({length:7},(_,i)=>({pageNumber:i+1,text:"صفحة "+(i+1)}));
+  const selected=coverage(pages,range.from,range.to,nums(range));
+  assert.deepEqual(Array.from(selected.textPages,p=>p.pageNumber),[2,4,6,7]);
+  assert.equal(classify("اشرح ٠ و٢").invalidPageRange,true);
+  assert.equal(classify("اشرح 2 mg و4 mg").pageRange,null);
+});
+test("failed explanation is not substituted with raw extracts", () => {
+  const norm=appSource.slice(appSource.indexOf("function medStepAINormalizeTaskText("),appSource.indexOf("function medStepAIGetTaskDirective("));
+  const f=appSource.slice(appSource.indexOf("function medStepAIAllowsExcerptFallback("),appSource.indexOf("function medStepAIMayUseLocalStudy("));
+  const allows=new Script(norm+"\n"+f+"\nmedStepAIAllowsExcerptFallback").runInNewContext({});
+  assert.equal(allows("تمام اشرح ٢ و ٤ و٦ و٧",{tasks:["explain"]}),false);
+  assert.equal(allows("اشرح هذه المقتطفات",{tasks:["explain"]}),false);
+  assert.equal(allows("استخرج مقتطفات",{tasks:["extract"]}),true);
+  assert.equal(allows("استخرج المصطلحات",{tasks:["extract"]}),false);
+  assert.match(appSource,/لم أستبدلها بمقتطفات من المحاضرة/);
+});
+test("page explanation uses an explanatory prompt and lists only successfully processed pages", async () => {
+  const sources=lecture(7);
+  sources[0].pages=sources[0].pages.filter(p=>[2,4,6,7].includes(p.pageNumber)).map(p=>({...p,text:p.text.slice(0,180)}));
+  sources[0].pageCount=4;
+  const run=summaryHarness(({prompt,text})=>{
+    assert.match(prompt,/المطلوب شرح تعليمي لا تلخيص مقتضب/);
+    const pages=Array.from(text.matchAll(/— الصفحة (\d+) —/gu),m=>Number(m[1]));
+    return pages.filter(n=>n!==6).map(n=>"[[page:"+n+"]]\n### مفهوم "+n+"\nتفصيل: تفسير علمي واضح ومبسط للمفهوم في الصفحة "+n).join("\n")+"\n[[MEDSTEP_END]]";
+  });
+  const answer=await run.explain("تمام اشرح ٢ و ٤ و٦ و٧",sources);
+  assert.deepEqual(Array.from(answer.processedPages),[2,4,7]);
+  assert.match(answer.answer,/تعذّر شرح هذه الصفحات بالكامل/);
+  assert.doesNotMatch(answer.answer,/\[\[page:(?:1|3|5|6)\]\]/);
+  assert.match(appSource,/sourcePages: summary\.hasContent \? summary\.processedPages : \[\]/);
 });

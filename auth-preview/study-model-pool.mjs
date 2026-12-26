@@ -1,6 +1,6 @@
 import generator from "../worker/src/index.js";
 import { normalizeAssistantRequest } from "../worker/src/assistant/router.js";
-import { DEFAULT_AI_MODEL, runAI, shouldUseFallback } from "../worker/src/ai/provider.js";
+import { DEFAULT_AI_MODEL, runAI } from "../worker/src/ai/provider.js";
 
 export const COMPARE_MODEL = "@cf/zai-org/glm-4.7-flash";
 export const QUIZ_FALLBACK_MODEL = "@cf/openai/gpt-oss-20b";
@@ -31,7 +31,8 @@ function studyRoute(endpoint, body) {
   // A second pass should use a different model first, not ask the first
   // generator to certify its own response. Retain the configured fallbacks.
   const audit = input.structuredSummary && input.question.startsWith("مراجعة علمية مستقلة:");
-  const route = { models: comparison || audit ? [COMPARE_MODEL, DEFAULT_AI_MODEL] : [DEFAULT_AI_MODEL, COMPARE_MODEL], short, audit };
+  const route = { models: comparison || audit ? [COMPARE_MODEL, DEFAULT_AI_MODEL] : [DEFAULT_AI_MODEL, COMPARE_MODEL],
+    short, audit, grounded: Boolean(input.context || input.evidenceCoverage) };
   if (standalone) route.openRouterQuestion = input.question;
   if (input.question.includes(END_MARKER) && input.context) {
     if (input.question.includes("هذا جزء من صفحة واحدة")) {
@@ -300,7 +301,7 @@ export async function runStudyGenerator(endpoint, body, env) {
       // Reserve time for fallback within the browser's request deadline.
       // Structured summaries retain their separate long-running budget.
       const extended = Boolean(route.summaryPages || route.rewriteNumbers);
-      const deadline = Date.now() + (extended ? 69000 : route.quiz ? 44000 : 36000);
+      const deadline = Date.now() + (extended ? 69000 : route.quiz ? 44000 : route.grounded ? 54000 : 36000);
       const bounded = (operation, maxMs) => {
         const remaining = deadline - Date.now();
         if (remaining < 500) return Promise.reject(Object.assign(new Error("Study request deadline"), { code: "MODEL_DEADLINE", status: 504 }));
@@ -340,7 +341,8 @@ export async function runStudyGenerator(endpoint, body, env) {
         try {
           const invoke = () => env.AI.run(model, modelInput(input, model, route.short));
           const allowance = extended ? (model === COMPARE_MODEL ? 14000 : 30000)
-            : route.quiz ? (index === 0 ? 21000 : 11000) : (index === 0 ? 14000 : 9000);
+            : route.quiz ? (index === 0 ? 21000 : 11000)
+              : route.grounded ? (index === 0 ? 22000 : 15000) : (index === 0 ? 14000 : 9000);
           const result = await bounded(invoke, allowance);
           if (accept(result, model)) return result;
           lastError = new Error("Study model returned an incomplete answer");
@@ -353,8 +355,11 @@ export async function runStudyGenerator(endpoint, body, env) {
             lastError = new Error("Cloudflare daily free allocation exhausted");
             break;
           }
-          const modelUnavailable = /model.{0,65}(?:not found|unavailable|deprecated|unsupported|does not exist|not supported)|(?:unknown|invalid|unsupported) model/i.test(String(error?.message || error));
-          if (!shouldUseFallback(error) && !modelUnavailable) throw error;
+          // The student request was already validated before invoking the binding.
+          // Even an unfamiliar provider error can be model-specific. Try the
+          // configured alternate rather than ending a valid student request.
+          // Shared quota errors are handled above, and the total deadline still
+          // caps all attempts. No provider credentials or student data are logged.
           lastError = error;
         }
       }

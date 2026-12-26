@@ -476,3 +476,18 @@ test("uncertain OCR evidence cannot establish strong coverage", () => {
   assert.deepEqual(Array.from(coverage.parts[0].weakPages), [8]);
   assert.match(engine.assembleLectureContext([uncertain]).context, /قراءة غير مؤكدة/);
 });
+
+test("lecture follow-up shorthand selects only the numbered pages from the reported student request", () => {
+  const engine=browserWindow.MedStepAIEngine;
+  const range=engine.parsePageRange("تمام اشرح ٢ و ٤ و٦ و٧");
+  assert.equal(range.count,4);
+  assert.deepEqual(Array.from(engine.parsePageRange("تمام،اشرح ٢ و٤ و٦ و٧").pages),[2,4,6,7]);
+  assert.deepEqual(Array.from(range.pages),[2,4,6,7]);
+  assert.deepEqual(Array.from(engine.parsePageRange("طيب لخص ۲، و۴، ۷").pages),[2,4,7]);
+  assert.equal(engine.parsePageRange("اشرحلي ٣").from,3);
+  assert.equal(engine.parsePageRange("اشرح ٢ إلى ٤").count,3);
+  assert.equal(engine.parsePageRange("اشرح 2 mg و4 mg"),null);
+  assert.equal(engine.hasShorthandPageSelection("اشرح ٠ و٢"),true);
+  assert.equal(engine.parsePageRange("اشرح ٠ و٢"),null);
+  assert.equal(engine.hasShorthandPageSelection("اشرح 2 mg و4 mg"),false);
+});

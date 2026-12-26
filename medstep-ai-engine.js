@@ -369,21 +369,35 @@
       .trim();
   }
 
-  function parsePageRange(value) {
-    const source = String(value || "").normalize("NFKC")
+  function normalizePageRequest(value) {
+    return String(value || "").normalize("NFKC")
       .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660))
       .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x06f0))
       .toLocaleLowerCase("ar")
       .replace(/[إأآٱ]/g, "ا")
       .replace(/ة/g, "ه")
       .replace(/[ًٌٍَُِّْـ]/g, "");
+  }
+
+  // A student with a selected PDF often simply writes "تمام اشرح ٢ و٤".
+  // Accept a complete numeric-only command, not arbitrary numbers in medical
+  // questions (e.g. "اشرح 2 mg و4 mg").
+  function shorthandPageSelection(value) {
+    const text = normalizePageRequest(value).trim();
+    const match = /^(?:(?:تمام|طيب|اوكي|حسنا|نعم|اي|هلق|هلا|هكذا|ممتاز|شكرا)(?:\s*[,،]\s*|\s+))*(?:اشرح(?:لي)?|فسر(?:لي)?|وضح(?:لي)?|لخص(?:لي)?|اختصر(?:لي)?)(?:\s+لي)?\s+(\d{1,4}(?:(?:\s*(?:[,،]\s*و?|و)\s*\d{1,4})+|\s*(?:الى|حتى|لغايه|[-–—])\s*\d{1,4})?)\s*[.!؟?]*$/u.exec(text);
+    return match?.[1] || null;
+  }
+
+  function parsePageRange(value) {
+    const shorthand = shorthandPageSelection(value);
+    const source = shorthand ? "الصفحات " + shorthand : normalizePageRequest(value);
     const pageWord = "(?:الصفحات|الصفحه|صفحات|صفحه)";
     const pageNumber = pageWord + "\\s*(?:رقم\\s*)?";
     const rangeSeparator = "\\s*(?:الى|حتى|لغايه|للصفحات|للصفحه|ل(?=\\s*(?:الصفحه|صفحه|\\d))|[-–—])\\s*";
     const makeRange = (from, to) => from > 0 && to >= from ? { from, to, count: to - from + 1 } : null;
-    const list = source.match(new RegExp(pageNumber + "(\\d{1,4}(?:\\s*(?:[,،]|و)\\s*\\d{1,4})+)", "u"));
+    const list = source.match(new RegExp(pageNumber + "(\\d{1,4}(?:\\s*(?:[,،]\\s*و?|و)\\s*\\d{1,4})+)(?!\\d)", "u"));
     if (list) {
-      const raw = list[1].split(/[,،و]/).map(Number);
+      const raw = (list[1].match(/\d+/gu) || []).map(Number);
       if (raw.some(number => number < 1)) return null;
       const numbers = [...new Set(raw)].sort((a, b) => a - b);
       const range = makeRange(numbers[0], numbers[numbers.length - 1]);
@@ -2369,6 +2383,7 @@
     compatibleExtractionVersion: COMPATIBLE_EXTRACTION_VERSION,
     isReadablePageText: isReadablePageText,
     parsePageRange: parsePageRange,
+    hasShorthandPageSelection: value => Boolean(shorthandPageSelection(value)),
     summaryPageScope: summaryPageScope,
     splitLectureContextByPages: splitLectureContextByPages,
     tokenize: tokenize,

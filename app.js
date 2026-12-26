@@ -6571,7 +6571,7 @@ function medStepAIRenderConversation() {
     let noteText = String(message.sourceNote || "");
     // Older cached summaries reported only validated pages. Show their actual
     // rendered page coverage as well; never imply that those pages were verified.
-    if (message.sourceLectureId && message.pageCount && /صفحات اجتازت الفحص:/u.test(noteText) && !/صفحات ملخّصة:/u.test(noteText)) {
+    if (message.sourceLectureId && message.pageCount && /صفحات اجتازت الفحص:/u.test(noteText) && !/صفحات (?:ملخّصة|مشروحة):/u.test(noteText)) {
       const summarized = new Set(Array.from(String(message.text || "").matchAll(/^\[\[page:(\d+)\]\]$/gm), match => Number(match[1]))).size;
       if (summarized) noteText += " · صفحات ملخّصة: " + summarized + " من " + message.pageCount;
     }
@@ -6846,7 +6846,7 @@ function medStepAIClassifyRequest(question) {
     .trim();
   const scope = pageRange ? "page_range" : (wholeLecture || summaryScope?.outputPages) ? "whole_lecture" : targetedScope ? "selected_text" : "request";
   const selectedTasks = verbatim ? ["extract"] : tasks.length ? Array.from(new Set(tasks)) : (pageRange ? ["extract"] : ["answer"]);
-  return { tasks: selectedTasks, organize, wholeLecture: scope === "whole_lecture", scope, topic: cleanedTopic, pageRange, outputPages: summaryScope?.outputPages, invalidPageRange: explicitPageSelection && !pageRange, reindex, memorize, verbatim };
+  return { tasks: selectedTasks, organize, wholeLecture: scope === "whole_lecture", scope, topic: cleanedTopic, pageRange, outputPages: summaryScope?.outputPages, invalidPageRange: (explicitPageSelection || window.MedStepAIEngine?.hasShorthandPageSelection?.(value)) && !pageRange, reindex, memorize, verbatim };
 }
 
 async function medStepAIAddAssistantMessage(message, timing = null) {
@@ -6982,6 +6982,12 @@ function medStepAIServiceError(response, data, fallback) {
   return error;
 }
 
+function medStepAIAllowsExcerptFallback(question, request) {
+  // Never present raw source passages as an explanation or other transformation.
+  return !request?.tasks?.some(task => ["explain","summarize","rewrite","compare","translate","questions","organize"].includes(task)) &&
+    /(?:مقتطفات|مقتطف|اقتباسات|اقتباس)/u.test(medStepAINormalizeTaskText(question));
+}
+
 function medStepAIMayUseLocalStudy(error) {
   if (error?.aiCode === "account_verification_unavailable") return false;
   return medStepAIIsQuotaError(error) || [408, 429, 500, 502, 503, 504].includes(error?.status) ||
@@ -7001,7 +7007,7 @@ async function medStepAICallAssistant(question, context, subject = "", options =
     let timedOut = false;
     const abortFromOwner = () => controller.abort();
     controllerSignal?.addEventListener("abort", abortFromOwner, { once: true });
-    const timeoutMs = Math.max(15000, Math.min(90000, Number(options.timeoutMs) || 45000));
+    const timeoutMs = Math.max(15000, Math.min(90000, Number(options.timeoutMs) || (String(context || "").trim() ? 65000 : 45000)));
     const timeoutId = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
     const startedAt = medStepAINow();
     if (timing) timing.modelCalls += 1;
@@ -7694,7 +7700,7 @@ function medStepAICheckEvidence(unit, answer) {
   return { text: output.join("\n\n"), covered: covered.size, total: passages.length };
 }
 
-async function medStepAIGenerateFullLectureAnswer(question, sources, subject, timing, isCurrent, signal, { memorize = false, outputPages = null, requireEvidence = false } = {}) {
+async function medStepAIGenerateFullLectureAnswer(question, sources, subject, timing, isCurrent, signal, { memorize = false, outputPages = null, requireEvidence = false, explain = false } = {}) {
   requireEvidence = Boolean(requireEvidence && !memorize);
   const stillCurrent = () => !signal?.aborted && (typeof isCurrent !== "function" || isCurrent());
   const ensureCurrent = () => {
@@ -7839,7 +7845,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
 
   const cacheScope = typeof medStepAIStudentUid === "string" ? medStepAIStudentUid : "";
   const unitCacheKey = (source, unit) => "page:" + medStepAISummaryCacheHash(JSON.stringify({
-    v: 12, evidence: requireEvidence, account: cacheScope, name: source.name, subject: source.subject || subject,
+    v: 13, explain, evidence: requireEvidence, account: cacheScope, name: source.name, subject: source.subject || subject,
     page: unit.pageNumber, text: unit.sourceText, question, memorize, outputPages
   }));
   function oneUnitChunk(source, unit) {
@@ -7866,11 +7872,12 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       !memorize ? "أعد بناء المعنى بأسلوبك، لا تنسخ جملاً ولا تكتفِ بالعناوين. اختصر التكرار فقط. راجع كل فقرة وجدول قبل الإنهاء واحفظ كل فكرة مستقلة والنفي والاستثناءات والقيم والوحدات. اكتب الفكرة المركزية بسطر «أساسي:» ثم نقاط قصيرة. استخدم «تعريف:» للمفهوم و«تفصيل:» للتوضيح و«للحفظ:» لقيمة مهمة و«استثناء:» للقيود. مثّل السببية الصريحة بسطر «مخطط: السبب ← الآلية ← النتيجة». لا تفرض تصنيفاً أو علاقة غير موجودة. عند وجود أعمدة موسومة [يمين] و[يسار]، اعتبرها مواضع مرئية لا قائمة واحدة؛ حافظ على عنوان كل عمود وعناصره والنفي في التصنيفات. تجاهل الإعلانات والشعارات. لا تخمّن محتوى صورة غير موصوفة." : "",
       retry ? "أعد صياغة هذا الجزء وحده بدقة. استوعب كل معلومة؛ حافظ على الأرقام والإشارات والوحدات كما وردت. اكتب وسم الصفحة والنهاية حرفياً." : "",
       memorize ? "جهّز مفاتيح الحفظ. اختر ١–٣ جمل قصيرة مستقلة لكل صفحة تركز على التعريفات أو الشروط أو الأرقام التي تستحق الحفظ. ابدأ كل جملة بـ «للحفظ:». إذا ذكر النص تسلسلاً واضحاً فاعرضه في سطر «مخطط: خطوة ← خطوة». لا تحول قائمة غير مترابطة إلى علاقة سببية. استخدم **التأكيد** للمصطلح الحاسم فقط." : "",
+      explain ? "المطلوب شرح تعليمي لا تلخيص مقتضب: فسّر كل مفهوم ومصطلح وعلاقة واردة في المصدر بلغة واضحة، وبيّن كيف ترتبط الأفكار خطوة بخطوة. اشرح السبب والنتيجة عندما يذكرهما النص ولا تضف حقائق من خارج المحاضرة. تجاهل المقدمة الإدارية والتنبيهات غير الدراسية." : "",
       "الصفحات الموجودة في هذا الجزء: " + chunk.pages.join("، ") + ".",
       requestedPages ? "الحجم التقريبي المطلوب لهذا الجزء " + Math.max(0.2, requestedPages * chunk.text.length / totalChars).toFixed(1) + " صفحة." : "",
       "طلب الطالب: " + medStepAITruncateUtf8Bytes(question, 1350)
     ].filter(Boolean).join("\n\n");
-    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 12, evidence: requireEvidence, account: cacheScope, prompt, subject: lectureSubject, text: chunk.text }));
+    const cacheKey = medStepAISummaryCacheHash(JSON.stringify({ version: 13, explain, evidence: requireEvidence, account: cacheScope, prompt, subject: lectureSubject, text: chunk.text }));
     let pageAnswers = parseSections(medStepAIGetCachedSummaryChunk(cacheKey), chunk.pages, !memorize, chunk.units);
     let drafts = new Map();
     let serviceFailed = false;
@@ -7890,7 +7897,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     if (pageAnswers.size < chunk.pages.length && aiAvailable) {
       let verifiedAnswer = "";
       try {
-        const preparedDrafts = !memorize && !requestedPages && !retry && chunk.source.preparedDrafts &&
+        const preparedDrafts = !memorize && !explain && !requestedPages && !retry && chunk.source.preparedDrafts &&
           typeof medStepAIOrganizationSignature === "function" ? chunk.units.map(unit =>
             chunk.source.preparedDrafts.get(medStepAIOrganizationSignature(unit.pageNumber, unit.sourceText))) : [];
         // Only the draft-generation step is skipped. The second model still
@@ -7923,6 +7930,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
               "مراجعة علمية مستقلة: قارن المسودة بالنص الأصلي صفحة بصفحة. صحّح الأخطاء وأضف الأفكار العلمية الفريدة المحذوفة. احفظ النفي والتصنيفات وعناوين الأعمدة والأسماء والقيم والوحدات والأمثلة والشروط. لا تخمّن النص أو الصور غير المقروءة. لخّص المعلومات المقروءة فقط عند ظهور [موضع غير مقروء].",
               "أعد النص الدراسي المصحح بأسلوبك مع عناوين وبطاقات «أساسي:»، «تعريف:»، «تفصيل:»، «للحفظ:»، «تنبيه:». لكل صفحة ابدأ بسطر [[page:N]] واختتمها بسطر [[verified:N]] فقط إذا طابقت المصدر. عند نقص المصدر لا تضع وسم التحقق. بعد آخر صفحة اختم بسطر [[MEDSTEP_END]]. لا تكتب أي تقرير أو خاتمة خارج الوسوم.",
               requireEvidence ? "كل [دليل N] جزء من المصدر يجب تغطيته. بعد كل فقرة أو مجموعة نقاط أو جدول متصل في الرد اكتب سطرًا مستقلًا [[evidence:1,2]] يشير إلى أرقام الأدلة التي تسند ذلك النص في الصفحة نفسها (أربعة أدلة بحد أقصى لكل كتلة، ويجوز تكرار الدليل). اربط جميع الأدلة بلا استثناء، ولا تربط رقمًا بمعلومة لا يثبتها النص. لا تضع أي نص دراسي بلا سطر أدلة؛ حافظ على عنوان واسم علمي مميز من الدليل عند إعادة الصياغة. أرقام الأدلة تبدأ من 1 في كل صفحة. استخدم الجداول Markdown للمقارنة المتقابلة فقط، ومخطط: خطوة ← خطوة للتسلسل الصريح فقط. اختم الصفحة بوسم verified فقط بعد تغطيتها. لا تنسخ الأدلة حرفيًا." : "",
+              explain ? "حافظ على الشرح المفهومي المبسّط ولا تستبدله باختصار مخل؛ صحح محتواه وفق النص فقط." : "",
               "راجع الصفحات التالية فقط: " + chunk.pages.join("، "),
               "راعِ طلب الطالب في ترتيب العرض دون إضافة معلومات من خارج المصدر: " + medStepAITruncateUtf8Bytes(question, requireEvidence ? 400 : 1000)
             ].join("\n\n");
@@ -8003,7 +8011,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   let failedBatches = 0;
   for (let index = 0; index < chunks.length; index += batchSize) {
     ensureCurrent();
-    medStepAISetThinkingState("يلخّص المحاضرة · " + completed + " من " + chunks.length + " مقطع");
+    medStepAISetThinkingState((explain ? "يشرح الصفحات · " : "يلخّص المحاضرة · ") + completed + " من " + chunks.length + " مقطع");
     const batch = await Promise.all(chunks.slice(index, index + batchSize).map(chunk => summarizeChunk(chunk)));
     failedBatches = batch.every(result => result.serviceFailed) ? failedBatches + 1 : 0;
     if (failedBatches >= 2) aiAvailable = false;
@@ -8064,7 +8072,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     currentSource = source;
     return title + "[[page:" + page + "]]\n\n" +
       (source.pages.find(item => item.pageNumber === page)?.extractionUncertain
-        ? "تنبيه: هذا ملخص للجزء المقروء من الصفحة فقط؛ استخراج النص غير مؤكد، راجع الأصل.\n\n" : "") +
+        ? "تنبيه: هذا " + (explain ? "شرح" : "ملخص") + " للجزء المقروء من الصفحة فقط؛ استخراج النص غير مؤكد، راجع الأصل.\n\n" : "") +
       (!verified ? "تنبيه: مسودة أولية لم تجتز المراجعة المستقلة؛ راجع المعلومات مع الأصل.\n\n" : "") + text;
   });
   const formatPages = (source, pages) => (sources.length > 1 ? source.name + "، " : "") +
@@ -8072,7 +8080,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   const notes = [];
   if (missingPages.length) notes.push("صفحات لم يتوفر لها نص صالح في الفهرس: " +
     missingPages.map(source => formatPages(source, source.emptyPages)).join("؛ ") + ".");
-  if (gaps.size) notes.push("تعذّر تلخيص هذه الصفحات بالكامل: " +
+  if (gaps.size) notes.push("تعذّر " + (explain ? "شرح" : "تلخيص") + " هذه الصفحات بالكامل: " +
     Array.from(gaps, ([source, pages]) => formatPages(source, pages)).join("؛ ") + "." +
     (quotaBlocked ? " نفدت الحصة مؤقتًا. أعد الطلب بعد تجددها." :
       problems.has("auth") ? " تعذّر التحقق من الحساب؛ تحقق من تسجيل الدخول." :
@@ -8111,6 +8119,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     verified && wholePageVerified(source, page)).length;
   return {
     answer, pageCount, studyPageCount, imageOnlyPageCount, textPageCount, verifiedPageCount, summarizedPageCount: grouped.length,
+    processedPages: sources.length === 1 ? [...new Set(grouped.map(part => part.page))] : [],
     failedPages, status, hasContent: Boolean(details.length),
     missingPages: missingPages.reduce((count, source) => count + source.emptyPages.length, 0)
   };
@@ -8725,8 +8734,8 @@ async function medStepAISearchLecture(lectureId) {
               const record = await window.MedStepAIEngine.getLectureStatus(lecture.id);
               if (visionAttemptedHere.has(String(lecture.id))) continue;
               const stale = Number(record?.engineVersion) < (window.MedStepAIEngine.compatibleExtractionVersion || window.MedStepAIEngine.extractionVersion);
-              const incomplete = record?.failedOcrPages?.length || record?.readablePages < record?.pageCount;
-              const needsVision = useVision && !record?.visionAttempted;
+              const incomplete = record?.failedOcrPages?.length || record?.uncertainPages?.length || record?.readablePages < record?.pageCount;
+              const needsVision = useVision && incomplete && !record?.visionAttempted;
               const upgradedRecovery = Boolean(incomplete && Number(record?.engineVersion) < window.MedStepAIEngine.extractionVersion);
               // Never silently replace text that the student explicitly reviewed
               // and approved. A fresh extraction remains available on demand.
@@ -9051,7 +9060,7 @@ async function medStepAISearchLecture(lectureId) {
         }
         const summary = await medStepAIGenerateFullLectureAnswer(
           question, fullSummarySources, subject, timing, isCurrentRequest, requestController.signal,
-          { memorize: request.memorize, outputPages: request.outputPages, requireEvidence: true }
+          { memorize: request.memorize, outputPages: request.outputPages, requireEvidence: true, explain: request.tasks.includes("explain") && !request.tasks.includes("summarize") }
         );
         if (!isCurrentRequest()) return;
         let visualRegions=[];
@@ -9064,10 +9073,10 @@ async function medStepAISearchLecture(lectureId) {
           ...(visualRegions.length?{visualRegions}:{}),
           pageCount: summary.pageCount,
           sourceLectureId: id,
-          sourcePages: summary.hasContent && fullSummarySources.length === 1 ? fullSummarySources[0].pages.map(page => page.pageNumber) : [],
+          sourcePages: summary.hasContent ? summary.processedPages : [],
           aiGenerated: true,
           hasReplacementChars: fullSummarySources.some(source => source.pages.some(page => /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD\p{Co}]/u.test(page.text))),
-          sourceNote: summary.status + " · صفحات ملخّصة: " +
+          sourceNote: summary.status + (request.tasks.includes("explain") && !request.tasks.includes("summarize") ? " · صفحات مشروحة: " : " · صفحات ملخّصة: ") +
             summary.summarizedPageCount + " من " + summary.studyPageCount + " · صفحات اجتازت الفحص: " +
             summary.verifiedPageCount + " من " + summary.studyPageCount +
             (summary.imageOnlyPageCount ? " · صفحات مصورة للمراجعة: " + summary.imageOnlyPageCount : "")
@@ -9146,7 +9155,7 @@ async function medStepAISearchLecture(lectureId) {
       console.error("MedStep AI request error:", error);
       const quota = medStepAIIsQuotaError(error);
       const notice = quota ? medStepAIQuotaNotice(medStepAIStartQuotaCooldown()) : "";
-      const excerpts = !request.tasks.includes("summarize") && localEvidence && medStepAIMayUseLocalStudy(error)
+      const excerpts = medStepAIAllowsExcerptFallback(question, request) && localEvidence && medStepAIMayUseLocalStudy(error)
         ? medStepAIExtractSummaryPoints(localEvidence.context, 5) : [];
       if (excerpts.length) {
         await medStepAIAddAssistantMessage({
@@ -9155,11 +9164,14 @@ async function medStepAISearchLecture(lectureId) {
           sourceLectureId: id, sourcePages: localEvidence.sourcePages, aiGenerated: true, studySheet: true
         }, timing);
       } else {
-        await medStepAIAddAssistantMessage({ text: notice || error?.message || "حدث خطأ أثناء معالجة الطلب.", aiGenerated: true }, timing);
+        await medStepAIAddAssistantMessage({ text: notice || (medStepAIMayUseLocalStudy(error) && !medStepAIAllowsExcerptFallback(question, request)
+            ? "تعذّر توليد الإجابة المطلوبة مؤقتًا. لم أستبدلها بمقتطفات من المحاضرة. أعد المحاولة بعد قليل."
+            : error?.message || "حدث خطأ أثناء معالجة الطلب."), aiGenerated: true }, timing);
       }
-      if (isCurrentRequest() && (quota || excerpts.length)) {
+      if (isCurrentRequest()) {
         const status = document.getElementById("medstepAIStatus");
-        if (status) status.textContent = excerpts.length ? "عُرضت مقتطفات من المحاضرة." : "نفدت الحصة اليومية مؤقتًا.";
+        if (status) status.textContent = excerpts.length ? "عُرضت مقتطفات من المحاضرة." :
+          quota ? "نفدت الحصة اليومية مؤقتًا." : "تعذّر إكمال الإجابة المطلوبة.";
       }
     }
   } finally {
