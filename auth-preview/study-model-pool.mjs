@@ -9,6 +9,17 @@ const SHORT_GROQ_MODEL = "openai/gpt-oss-20b";
 const ANALYSIS_GROQ_MODEL = "openai/gpt-oss-120b";
 const OPENROUTER_MODEL = "qwen/qwen3.6-plus:free";
 const END_MARKER = "[[MEDSTEP_END]]";
+const GENERAL_FLASH_TIMEOUT_MS = 22000;
+const SHORT_FLASH_TIMEOUT_MS = 15000;
+// Standalone requests do not need lecture evidence instructions or history.
+// Send the actual question with a compact, task-appropriate system prompt.
+function generalFlashInput(input, route) {
+  return { ...input, messages: [
+    {role:"system", content:"أنت نَوى، مساعد MedStep الدراسي. أجب بلغة الطالب مباشرة ودقة، مستخدمًا المصطلحات العلمية الصحيحة وعناوين ونقاطًا قصيرة عند الحاجة. لا تكرر المعلومات ولا تذكر محاضرة أو نصًا لم يُرسل إليك. اجعل الجواب موجزًا ما لم يطلب الطالب التفصيل. اعرض المعلومات الطبية للتعليم العام دون تشخيص أو علاج فردي، ولا تخترع مصادر أو ميزات للموقع." + (route.short?" أعطِ تعريفًا دقيقًا في جملتين أو ثلاث.":"")},
+    {role:"user", content:route.openRouterQuestion}
+  ] };
+}
+
 
 function studyRoute(endpoint, body) {
   let payload;
@@ -305,7 +316,7 @@ export async function runStudyGenerator(endpoint, body, env) {
       // Reserve time for fallback within the browser's request deadline.
       // Structured summaries retain their separate long-running budget.
       const extended = Boolean(route.summaryPages || route.rewriteNumbers);
-      const deadline = Date.now() + (extended ? 69000 : route.quiz ? 44000 : route.grounded ? 54000 : 36000);
+      const deadline = Date.now() + (extended ? 69000 : route.quiz ? 44000 : route.grounded ? 54000 : route.openRouterQuestion ? 39000 : 36000);
       const bounded = (operation, maxMs) => {
         const remaining = deadline - Date.now();
         if (remaining < 500) return Promise.reject(Object.assign(new Error("Study request deadline"), { code: "MODEL_DEADLINE", status: 504 }));
@@ -339,7 +350,9 @@ export async function runStudyGenerator(endpoint, body, env) {
         const remaining=deadline-Date.now();
         if(remaining<1500)return null;
         const task=nuwaTask(route);
-        const candidate=await directFlash(env,task,input,Math.min(remaining-500,route.short?5000:12000),outcome=>{zaiStatus=task+"/"+outcome;});
+        const general=task==="general";
+        const timeout=general?(route.short?SHORT_FLASH_TIMEOUT_MS:GENERAL_FLASH_TIMEOUT_MS):12000;
+        const candidate=await directFlash(env,task,general?generalFlashInput(input,route):input,Math.min(remaining-500,timeout),outcome=>{zaiStatus=task+"/"+outcome;});
         if(candidate){
           if(accept(candidate.result,candidate.model)){zaiStatus=task+"/accepted";return candidate.result;}
           zaiStatus=task+"/rejected-answer";

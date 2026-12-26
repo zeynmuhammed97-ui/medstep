@@ -20,6 +20,8 @@ test("general chat uses only approved free model",async t=>{
   });
   const response=await runStudyGenerator("assistant",new TextEncoder().encode(JSON.stringify({question:"ما هو علم الخلايا؟"})),{...env,AI:{run:async()=>{throw Error();}}});
   assert.equal(sent.model,"glm-4.5-flash");assert.equal(response.headers.get("X-MedStep-AI-Model"),"zai/glm-4.5-flash");
+  assert.equal(sent.messages.length,2);assert.equal(sent.messages[1].content,"ما هو علم الخلايا؟");assert.ok(sent.messages[0].content.length<650);
+  assert.doesNotMatch(sent.messages[0].content,/تقرير تغطية الأدلة|مقتطفات من محاضرة الطالب/);
   assert.equal(response.headers.get("X-MedStep-ZAI-Status"),"general/accepted");
 });
 test("vision rejects wrong page and falls back to the existing reader",async t=>{

@@ -12,3 +12,6 @@ Use separate string flags set to true only after provider privacy, retention, re
 Smoke test with synthetic prompts in an isolated deployment first. Check X-MedStep-AI-Model and validation of malformed output. Disable flags to roll back. Removing the secret disables all direct routes.
 
 On authenticated staging assistant/quiz responses, `X-MedStep-ZAI-Status` reports the routing scope and outcome (e.g. `general/accepted`, `general/flag-off`, `study/flag-off`, `general/http-429-1302`, `general/timeout`). No prompt, raw error message, or key value is included. The model header identifies the actual successful provider; a successful fallback does not prove the new provider worked.
+
+Standalone direct Flash requests use a compact educational system prompt and only the student question. The general provider budget is 15 seconds for short definitions or 22 seconds for other standalone questions within a 39-second total routing budget. Grounded/quiz routing is unchanged.
+The staging-only `/?nuwa-check=1` smoke-test panel uses the existing verified student assistant endpoint and a fixed synthetic question. It never edits a chat or reads lecture content.
