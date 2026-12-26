@@ -62,6 +62,8 @@ async function runGroqAI(env, task, input) {
     const detail = String(result?.error?.message || result?.message || "Groq request failed").slice(0, 240);
     const error = new Error("Groq API " + response.status + ": " + detail);
     error.status = response.status;
+    const after = response.headers?.get?.("retry-after");
+    if(after) error.retryMs = Math.max(0, Number.isFinite(Number(after)) ? Number(after)*1000 : Date.parse(after)-Date.now()) || 0;
     error.code = "AI_FALLBACK_REQUEST_FAILED";
     error.task = task;
     throw error;

@@ -23,7 +23,7 @@ export function documentStatus(sql,id,digest,details) {
   const drafts=JSON.parse(r.drafts);
   return {state:r.state,total:JSON.parse(r.parts).length,completed:drafts.filter(x=>typeof x==="string").length,
     legacyError:r.state==="error"&&!r.job.startsWith("v2-"),retryAt:r.next_at,attempts:r.attempts,
-    waiting:drafts.some(x=>x?.quota)?"quota":drafts.some(x=>x?.tries)?"retry":"",
+    waiting:drafts.some(x=>x?.quota&&x.tries<3)?"quota":drafts.some(x=>x?.tries)?"retry":"",
     ...(details?{drafts:drafts.map(x=>typeof x==="string"?x:null)}:{})};
 }
 export async function readDocument(storage,env,generate=runLecturePreparation) {
@@ -36,7 +36,7 @@ export async function readDocument(storage,env,generate=runLecturePreparation) {
   if(r.attempts>=3){write("error",0,3);return scheduleLectureAlarm(storage);}
   write("queued",Date.now()+120000,r.attempts+1); r.attempts++;
   await scheduleLectureAlarm(storage);
-  let quota=false;
+  let quota=false, retryMs=0;
   try{
     let parts=JSON.parse(r.parts), drafts=JSON.parse(r.drafts);
     if(!parts.length){
@@ -65,7 +65,13 @@ export async function readDocument(storage,env,generate=runLecturePreparation) {
         const i=unit.id-1,tries=drafts[i]?.tries||0;
         try{
           const res=await generate({lecturePreparation:1,units:[unit]},env);
-          if(res.status===429){quota=true;drafts[i]={tries:tries+1,quota:true};return;}
+          if(res.status===429){
+            const data=await res.json();
+            quota=true;
+            const tomorrow=new Date();tomorrow.setUTCHours(24,1,0,0);
+            retryMs=Math.max(retryMs,Number(data.retryMs)||0,data.code==="daily_quota"?tomorrow.getTime()-Date.now():60000*2**tries);
+            drafts[i]={tries:tries+1,quota:true};return;
+          }
           const item=(await res.json()).units?.[0];
           if(res.ok&&item?.id===unit.id&&typeof item.draft==="string"&&item.draft.trim()){
             drafts[i]=item.draft;return;
@@ -78,7 +84,7 @@ export async function readDocument(storage,env,generate=runLecturePreparation) {
     if(new TextEncoder().encode(encoded).length>850000){write("review",0,0);return;}
     const missing=parts.map((_,i)=>drafts[i]).filter(x=>typeof x!=="string");
     const pending=missing.filter(x=>(x?.tries||0)<3);
-    const delay=quota?3600000:pending.some(x=>!x)?500:15000;
+    const delay=quota?retryMs:pending.some(x=>!x)?500:15000;
     write(!missing.length?"done":pending.length?"queued":"error",Date.now()+delay,0,JSON.stringify(parts),encoded);
   }catch{
     write(r.attempts>=3?"error":"queued",Date.now()+(quota?3600000:30000*r.attempts),r.attempts);

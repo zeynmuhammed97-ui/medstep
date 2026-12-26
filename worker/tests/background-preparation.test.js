@@ -181,3 +181,18 @@ test("14 parts continue offline after first rejection; retry only missing slots"
   await readDocument(storage,{},generated);
   assert.equal(documentStatus(storage.sql,"lecture","digest").completed,14);
 });
+
+sqlite("temporary throttling respects retry hint and resumes remaining units before midnight",async t=>{
+  const h=setup(t);await h.post();await h.tick(p=>generated(p));await h.tick(p=>generated(p));
+  await h.tick(()=>Response.json({code:"rate_limit",retryMs:90000},{status:429}));
+  const saved=await (await h.get()).json();
+  assert.equal(saved.completed,2);assert.equal(saved.retryAt-h.now(),90000);
+  await h.tick(p=>generated(p));assert.equal((await (await h.get()).json()).completed,3);
+});
+sqlite("legacy ambiguous quota wait gets only one earlier retry",async t=>{
+  const h=setup(t);await h.post();
+  h.db.prepare("UPDATE student_preparation_jobs SET message=?,next_at=?").run("بانتظار تجدد الحصة المتاحة على الخادم.",h.now()+3600000);
+  assert.equal((await (await h.get()).json()).retryAt,h.now()+60000);
+  await h.tick(()=>Response.json({code:"daily_quota"},{status:429}));
+  assert.ok((await (await h.get()).json()).retryAt>h.now()+3600000);
+});

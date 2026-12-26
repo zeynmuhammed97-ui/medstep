@@ -2789,7 +2789,7 @@ async function medStepAICloudOrganization(job, revision, units, pending, complet
       throw new Error(data.message || "توقّف التجهيز على الخادم؛ أعد المحاولة.");
     }
     update("التجهيز على الخادم · " + count + " من " + units.length + " جزء · يمكنك إغلاق التطبيق" +
-      (data.message ? " · " + data.message : ""));
+      (data.message ? " · " + data.message + (data.retryAt>Date.now() ? " المحاولة التالية " + new Date(data.retryAt).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"}) : "") : ""));
     medStepAIStoreReading(job, "pending");
     // When the server is waiting for a retry or quota reset, poll less often.
     const wait = Math.max(5000, Math.min(30000, Number(data.retryAt || 0) - Date.now()));
@@ -5499,7 +5499,7 @@ async function showDocumentReading(id,start=false,details=false) {
     if(data.legacyError&&!start)return showDocumentReading(id,true);
     if((data.state==="done"||data.state==="error"&&data.completed)&&!details)return showDocumentReading(id,false,true);
     panel.hidden=false;
-    label.textContent=data.state==="queued"?(data.waiting==="quota"?"بانتظار حصة الخادم · إعادة تلقائية":data.waiting==="retry"?"التجهيز السحابي مستمر · إعادة تلقائية للأجزاء المتعثرة":"المسودة مستمرة بالخلفية · الصور تحتاج الموقع")+(data.total?" · "+data.completed+"/"+data.total:""):
+    label.textContent=data.state==="queued"?(data.waiting==="quota"?"الخدمة محدودة · المحاولة التالية "+new Date(data.retryAt).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"}):data.waiting==="retry"?"التجهيز السحابي مستمر · إعادة تلقائية للأجزاء المتعثرة":"المسودة مستمرة بالخلفية · الصور تحتاج الموقع")+(data.total?" · "+data.completed+"/"+data.total:""):
       data.state==="done"?"عرض المسودة السحابية · "+data.completed+" مقطع":
       data.state==="review"?"يحتاج الملف إلى قراءة الصفحات على الجهاز":"تعذّر تجهيز بعض المقاطع · "+data.completed+"/"+data.total+" · اضغط تجهيز للمحاولة";
     body.textContent=data.state==="queued"?"تستمر قراءة النص على الخادم. أبقِ الموقع مفتوحًا لاستكمال فهرسة الصفحات والصور.":

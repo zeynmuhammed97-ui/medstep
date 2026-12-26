@@ -261,7 +261,7 @@ export async function runLecturePreparation(payload, env) {
     ],
     temperature: 0, max_completion_tokens: 6500
   };
-  let quota = false;
+  let quota = false, daily = false, retryMs = 0;
   const candidates = [
     ...(env.GROQ_API_KEY ? [{ model: PREPARATION_MODEL, run: () => runAI({ GROQ_API_KEY: env.GROQ_API_KEY, GROQ_MODEL: PREPARATION_MODEL }, "prepare", input) }] : []),
     ...(typeof env.AI?.run === "function" ? [
@@ -276,10 +276,11 @@ export async function runLecturePreparation(payload, env) {
       if (organized) return prepReply(200, { success: true, units: organized }, candidate.model);
     } catch (error) {
       quota ||= sharedLimit(error) || Number(error?.status) === 429;
-      if (sharedLimit(error)) break;
+      if (sharedLimit(error)) { daily = true; break; }
+      if (Number(error?.status) === 429) retryMs=Math.max(retryMs,Number(error.retryMs)||0);
     }
   }
-  return prepReply(quota ? 429 : 502, { success: false, code: quota ? "daily_quota" : "preparation_unavailable",
+  return prepReply(quota ? 429 : 502, { success: false, code: daily ? "daily_quota" : quota ? "rate_limit" : "preparation_unavailable", retryMs,
     error: quota ? "حصة التجهيز غير متاحة الآن. حُفظت الأجزاء السابقة." : "تعذّر تجهيز هذا الجزء بصورة سليمة. حُفظت الأجزاء السابقة." });
 }
 

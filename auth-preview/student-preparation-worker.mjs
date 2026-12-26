@@ -101,6 +101,13 @@ export async function studentPreparationOperation(request, storage, readBody, no
     if (request.method === "GET") {
       const row = get(storage, id);
       if (!row || row.revision !== revision) throw new RequestError(404, "لا يوجد تجهيز محفوظ لهذه النسخة.");
+      // Previous versions assigned every HTTP 429 a midnight deadline.
+      // Re-evaluate that ambiguous legacy result once, retaining all progress.
+      if(row.state==="queued" && row.message==="بانتظار تجدد الحصة المتاحة على الخادم."){
+        row.next_at=Math.min(row.next_at,now()+60000);
+        row.message="إعادة التحقق من توفر الخدمة تلقائيًا";
+        storage.sql.exec("UPDATE student_preparation_jobs SET next_at=?,message=? WHERE id=? AND job=?",row.next_at,row.message,id,row.job);
+      }
       if (row.state === "queued") await schedule(storage, now());
       return reply(snapshot(row));
     }
@@ -159,11 +166,13 @@ export async function runStudentPreparationAlarm(storage, env, { now = Date.now,
   // the watchdog can retry the current batch, bounded by MAX_ATTEMPTS.
   sql.exec("UPDATE student_preparation_jobs SET attempts = attempts + 1, next_at = ? WHERE id = ? AND job = ?", now() + 120000, row.id, row.job);
   await schedule(storage, now());
-  let answer, model, error, quota = false;
+  let answer, model, error, quota = false, limited = false, retryMs = 0;
   try {
     const response = await generate({ lecturePreparation: 1, units: batch.map(({id,text,uncertain}) => ({id,text,uncertain})) }, env);
     const data = await response.json();
-    quota = response.status === 429;
+    limited = response.status === 429;
+    quota = limited && data?.code === "daily_quota";
+    retryMs = limited ? Number(data?.retryMs)||0 : 0;
     if (!response.ok || !data?.success || !Array.isArray(data.units) ||
         data.units.length !== batch.length || batch.some(u => data.units.filter(a => a.id === u.id && typeof a.draft === "string" && a.draft.trim()).length !== 1))
       throw new Error("Incomplete preparation");
@@ -177,10 +186,10 @@ export async function runStudentPreparationAlarm(storage, env, { now = Date.now,
     if (error) {
       const attempts = latest.attempts;
       const stopped = attempts >= MAX_ATTEMPTS;
-      const next = quota ? (() => { const d = new Date(now()); d.setUTCHours(24, 1, 0, 0); return d.getTime(); })() : now() + 30000 * attempts;
+      const next = quota ? (() => { const d = new Date(now()); d.setUTCHours(24, 1, 0, 0); return d.getTime(); })() : now() + Math.max(retryMs,limited ? 60000 * 2 ** (attempts-1) : 30000 * attempts);
       sql.exec("UPDATE student_preparation_jobs SET state = ?, next_at = ?, message = ? WHERE id = ? AND job = ?",
         stopped ? "error" : "queued", next, stopped ? "تعذّر التجهيز بعد عدة محاولات؛ الأجزاء المنجزة محفوظة." :
-          quota ? "بانتظار تجدد الحصة المتاحة على الخادم." : "تعذّر تجهيز جزء؛ ستتم إعادة المحاولة.", row.id, row.job);
+          quota ? "بانتظار تجدد الحصة اليومية." : limited ? "حدّ مؤقت للطلبات." : "تعذّر تجهيز جزء؛ ستتم إعادة المحاولة.", row.id, row.job);
       return;
     }
     const prepared = [...results, ...batch.map(u => {
