@@ -6014,19 +6014,24 @@ async function medStepAIUnifiedPrepareLecture() {
   const review=medStepAIReviewJobs.get(id);
   if(review?.state==="review"||review?.state==="pending") {medStepAIOcrPanelReset();medStepAIRenderReviewJob(id);return;}
   if(review?.state==="approving")return;
-  void showDocumentReading(id,true);
-  medStepAICloudOcrOpen();
-  medStepAIUpdateUnifiedButton(id);
-  if(medStepAIUnifiedActive(id))return;
   const scope=medStepAIReadingScope();
   const saved=medStepAIUnifiedSaved(scope,id);
+  medStepAICloudOcrOpen();
+  medStepAIUpdateUnifiedButton(id);
+  // Opening details must not enqueue document conversion or a second OCR pass.
+  // Uncertain pages have their own explicit recovery and review actions.
+  if(medStepAIUnifiedActive(id)) {void showDocumentReading(id,false);return;}
   if(saved?.state==="done") {
     const record=await window.MedStepAIEngine.getLectureStatus(id);
     if(scope!==medStepAIReadingScope()||id!==medStepAICurrentLectureId)return;
-    if(saved.revision&&saved.revision===record?.indexedAt &&
-      (record?.manuallyReviewed||((Number(record?.engineVersion)||0)>=Number(window.MedStepAIEngine.extractionVersion||0)&&
-        !(record?.uncertainPages?.length||record?.failedOcrPages?.length))))return;
+    if(record?.manuallyReviewed || (record?.pageCount &&
+       Number(record.engineVersion||0)>=Number(window.MedStepAIEngine.extractionVersion||0) &&
+       !medStepAIUnifiedNeedsIndex(record))) {
+      void showDocumentReading(id,false);
+      return;
+    }
   }
+  void showDocumentReading(id,true);
   void medStepAIUnifiedRun(lecture,{explicit:true});
 }
 

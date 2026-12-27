@@ -96,3 +96,18 @@ test("old incomplete native index is upgraded once before cloud recovery",async(
   const h=setup({legacy:true});await h.ctx.medStepAIUnifiedRun(h.lecture,{explicit:true});
   assert.equal(h.calls[0],"index");
 });
+
+test("details on completed preparation never restarts document conversion or OCR for uncertain pages",async()=>{
+  const {ctx,calls,lecture}=setup();
+  await ctx.medStepAIUnifiedRun(lecture);
+  const record=await ctx.window.MedStepAIEngine.getLectureStatus(lecture.id);
+  record.engineVersion=47;
+  record.indexedAt="later-merged-draft";
+  ctx.document.documentElement={hasAttribute:()=>true};
+  ctx.medStepAICloudOcrOpen=()=>calls.push("details");
+  ctx.showDocumentReading=(_,start)=>calls.push(start?"POST":"GET");
+  calls.length=0;
+  await ctx.medStepAIUnifiedPrepareLecture();
+  assert.deepEqual(calls,["details","GET"]);
+  assert.equal(ctx.medStepAIUnifiedActive(lecture.id),undefined);
+});
