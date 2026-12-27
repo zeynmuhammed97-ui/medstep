@@ -7103,7 +7103,7 @@ function medStepAIClassifyRequest(question) {
   if (!excludesSummary) add("summarize", /(?:لخص|تلخيص|ملخص|خلاصه|اختصر|موجز)/);
   add("explain", /(?:اشرح|شرح|فسر|وضح|بسط|تبسيط|ما معنى|ماذا يعني)/);
   add("compare", /(?:قارن|مقارنه|الفرق بين|ما الفرق)/);
-  add("extract", /(?:استخرج|استخراج|المصطلحات|مصطلحات|المعلومات المستخرجه|حدد|اذكر|عدد)/);
+  add("extract", /(?:استخرج|استخراج|المصطلحات|مصطلحات|المعلومات المستخرجه|(?:^|[\s،؛])و?(?:حدد|اذكر|عدد)(?!\p{L}))/u);
   add("organize", /(?:رتب|نظم|نسق|اعادة تنظيم|اعاده تنظيم|تنظيم|اجعل.*مرتب)/);
   // A plain summary is one task. Do not split it into extraction/organization
   // just because the student asks for key points or a well-organized answer.
@@ -7151,7 +7151,7 @@ function medStepAIClassifyRequest(question) {
   const directCards = pageRange?.count===1 && !verbatim && tasks.every(task=>task==="extract") &&
     /(?:بطاقات|بطاقتين|بطاقتان|بطاقه|flashcards?)/u.test(normalized);
   const selectedTasks = directPageQuestion || directCards ? ["answer"] : verbatim ? ["extract"] : tasks.length ? Array.from(new Set(tasks)) : (pageRange ? ["extract"] : ["answer"]);
-  return { tasks: selectedTasks, organize, wholeLecture: scope === "whole_lecture", scope, topic: cleanedTopic, pageRange, outputPages: summaryScope?.outputPages, invalidPageRange: (explicitPageSelection || window.MedStepAIEngine?.hasShorthandPageSelection?.(value)) && !pageRange, reindex, memorize, verbatim };
+  return { tasks: selectedTasks, directCards, organize, wholeLecture: scope === "whole_lecture", scope, topic: cleanedTopic, pageRange, outputPages: summaryScope?.outputPages, invalidPageRange: (explicitPageSelection || window.MedStepAIEngine?.hasShorthandPageSelection?.(value)) && !pageRange, reindex, memorize, verbatim };
 }
 
 async function medStepAIAddAssistantMessage(message, timing = null) {
@@ -9691,11 +9691,12 @@ async function medStepAISearchLecture(lectureId) {
         });
         answer = compoundResult.answer;
       } else {
-        const prompt = directPageAnswer ? question + "\nأجب عن كل أجزاء السؤال فقط من الصفحات المرفقة. لا تسرد بقية الجدول. حافظ على الرموز والأرقام كما وردت." : question;
+        const prompt = request.directCards ? question + "\nالمخرجات بطاقات فقط بالعدد المطلوب. اكتب لكل بطاقة سطرين فقط، الأول يبدأ بـ «س» والثاني بـ «ج». التزم بالمصدر دون أي أقسام إضافية." :
+          directPageAnswer ? question + "\nأجب عن كل أجزاء السؤال فقط من الصفحات المرفقة. لا تسرد بقية الجدول. حافظ على الرموز والأرقام كما وردت." : question;
         answer = await medStepAICallAssistant(prompt, context, subject, {
           history: directPageAnswer ? [] : previousHistory,
           evidenceCoverage,
-          readingFormat: true,
+          readingFormat: !directPageAnswer,
           mode: medStepAIMode,
           page: medStepAIMode === "guide" ? getMedStepAIPageContext().pageName : "",
           signal: requestController.signal,
