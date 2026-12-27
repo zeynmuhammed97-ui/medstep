@@ -26,10 +26,10 @@ test("the actual browser reads PDF and runs Arabic/English OCR with only same-or
     try{
       const pathname=new URL(req.url,"http://localhost").pathname;
       res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob:; img-src 'self' blob: data:;");
-      if(pathname==="/"){res.setHeader("Content-Type","text/html");res.end("<!doctype html><html data-document-ocr><head></head><body></body></html>");return;}
+      if(pathname==="/"){res.setHeader("Content-Type","text/html; charset=utf-8");res.end('<!doctype html><html data-document-ocr><head><meta charset="utf-8"></head><body></body></html>');return;}
       if(pathname==="/fixture.pdf"){res.setHeader("Content-Type","application/pdf");res.end(fixture);return;}
       if(pathname==="/medstep-ai-layout-engine.js"||pathname==="/medstep-ai-engine.js"){
-        res.setHeader("Content-Type","text/javascript");res.end(await readFile(join(sourceRoot,pathname.slice(1))));return;
+        res.setHeader("Content-Type","text/javascript; charset=utf-8");res.end(await readFile(join(sourceRoot,pathname.slice(1))));return;
       }
       const file=resolve(root,"."+decodeURIComponent(pathname));
       if(!file.startsWith(root+"/"))throw Error("invalid path");
@@ -46,7 +46,7 @@ test("the actual browser reads PDF and runs Arabic/English OCR with only same-or
     return route.continue();
   });
   const errors=[];
-  page.on("pageerror",error=>errors.push(error.message));
+  page.on("pageerror",error=>errors.push(error.stack||error.message));
   await page.goto(origin);
   // Wait explicitly for both external scripts, including their evaluation;
   // the same-origin fixture must not silently exercise only the loader.
