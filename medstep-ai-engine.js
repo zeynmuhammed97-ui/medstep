@@ -814,7 +814,8 @@
 
   function openDatabase() {
     if (dbPromise) return dbPromise;
-    dbPromise = new Promise(function (resolve, reject) {
+    let blocked=false;
+    const attempt = new Promise(function (resolve, reject) {
       if (!("indexedDB" in window)) {
         reject(new Error("هذا المتصفح لا يدعم التخزين المحلي المطلوب."));
         return;
@@ -842,6 +843,7 @@
       };
       request.onsuccess = function () {
         const database = request.result;
+        if(blocked){database.close();return;}
         database.onversionchange = function () {
           database.close();
           dbPromise = null;
@@ -852,10 +854,15 @@
         reject(request.error || new Error("تعذّر فتح قاعدة بيانات الفهرسة."));
       };
       request.onblocked = function () {
+        blocked=true;
         reject(new Error("أغلق علامات MedStep الأخرى ثم أعد المحاولة."));
       };
     });
-    return dbPromise;
+    dbPromise=attempt;
+    // A transient blocked/open failure must not poison every future retry
+    // until the tab is refreshed.
+    attempt.catch(()=>{if(dbPromise===attempt)dbPromise=null;});
+    return attempt;
   }
 
   function preparationRange(id) {
@@ -1219,15 +1226,26 @@
   // The layout engine is the single source of truth for Arabic/English reading order.
   async function extractPdfPages(source, options) {
     const settings = options || {};
-    let documentTools=window.MedStepDocumentTools||null;
-    if(!documentTools&&typeof document!=="undefined"&&document.documentElement?.hasAttribute("data-document-ocr")){
-      const documentModule="/study/document/load.mjs";
-      documentTools=await import(documentModule);
-    }
-    if(!documentTools&&!window.pdfjsLib&&window.MedStepTools)await window.MedStepTools.pdf().catch(()=>{});
-    const pdfLib=documentTools?await documentTools.pdf():window.pdfjsLib;
-    if(!pdfLib)throw new Error("مكتبة PDF غير جاهزة. أعد تحميل الصفحة وحاول مجدداً.");
     const onProgress = typeof settings.onProgress === "function" ? settings.onProgress : function () {};
+    let documentTools=window.MedStepDocumentTools||null, pdfLib=null, localUnavailable=false;
+    const localRequested=Boolean(documentTools||(typeof document!=="undefined"&&document.documentElement?.hasAttribute("data-document-ocr")));
+    if(localRequested){
+      try{
+        if(!documentTools){const documentModule="/study/document/load.mjs";
+          documentTools=await boundedOcr(import(documentModule),25000,settings.signal);}
+        pdfLib=await boundedOcr(documentTools.pdf(),25000,settings.signal);
+      }catch(error){
+        settings.signal?.throwIfAborted();
+        documentTools=null;localUnavailable=true;
+        onProgress({stage:"engine-fallback",page:0,message:"محرك القراءة المحلي غير متاح؛ متابعة النص الرقمي فقط."});
+      }
+    }
+    if(!pdfLib&&!window.pdfjsLib&&window.MedStepTools)await window.MedStepTools.pdf().catch(()=>{});
+    pdfLib ||= window.pdfjsLib;
+    if(!pdfLib)throw new Error("مكتبة PDF غير جاهزة. أعد تحميل الصفحة وحاول مجدداً.");
+    // Only a cloud-enabled preparation may defer image reading. Never invoke
+    // an external OCR CDN just because the bundled asset could not load.
+    if(localUnavailable&&!settings.deferOcr)throw new Error("تعذّر تحميل موارد القراءة المحلية.");
     const bytes = await toPdfBytes(source);
     const originalSourceSize=bytes.byteLength;
     // Bind future background OCR drafts to the exact PDF without reading it
@@ -1277,7 +1295,7 @@
     const imageOnlyPages = [];
     const ocrErrors = [];
     const ocrTimeout = Math.max(1, Number(settings.ocrTimeoutMs) || 60000);
-    const localBudget = Math.max(0, Math.min(75000, Number(settings.localRecoveryBudgetMs)||0));
+    const localBudget = localUnavailable ? 0 : Math.max(0, Math.min(75000, Number(settings.localRecoveryBudgetMs)||0));
     // Start the budget only when native preflight has finished.
     let localDeadline = 0;
     const localRemaining = () => localDeadline ? Math.max(0,localDeadline-Date.now()) : localBudget;
@@ -1567,7 +1585,8 @@
               onProgress({ stage: "ocr", page: pageNumber, pageCount: pageCount, message: "يتعرّف OCR على الصفحة " + pageNumber + " من " + pageCount + "…" });
               await ensureOcrWorker();
               const base = page.getViewport({ scale: 1 });
-              const edge=typeof navigator!=="undefined"&&navigator.deviceMemory>0&&navigator.deviceMemory<=2?2400:3000;
+              const constrained=typeof navigator!=="undefined"&&((navigator.deviceMemory>0&&navigator.deviceMemory<=4)||navigator.userAgentData?.mobile||/Android|iPhone|iPad/i.test(navigator.userAgent||""));
+              const edge=constrained?2400:3000;
               const viewport = page.getViewport({ scale: Math.min(4, edge / Math.max(base.width, base.height)) });
               canvas = document.createElement("canvas");
               const context = canvas.getContext("2d", { willReadFrequently: false });
