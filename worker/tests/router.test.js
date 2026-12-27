@@ -327,3 +327,11 @@ test("appended formatting and source material do not invent extra study tasks", 
   assert.deepEqual(classifyAssistantTasks("اعمل سؤال اختيار من متعدد مع الإجابة والتفسير"+guide).tasks,["questions"]);
   assert.deepEqual(classifyAssistantTasks("ترجم النص التالي:\nاشرح وقارن".replace(" النص","\nالنص")).tasks,["translate"]);
 });
+
+test("a list broken into PDF headings stays with its introduction and inside one page",()=>{
+  const context="— الصفحة 2 —\n- يمكن تقسيم الجهاز إلى:\n\n## الجزء الأول:\n\n## الجزء الثاني:\n\nالجزء الثالث\n\n- تفاصيل فرعية\n— الصفحة 3 —\n## موضوع آخر";
+  const input=normalizeAssistantRequest({question:"ما أقسام الجهاز؟",context});
+  const messages=buildAssistantMessages(input);
+  assert.match(messages.at(-1).content,/    - الجزء الأول:\n\n    - الجزء الثاني:\n\n    - الجزء الثالث\n\n- تفاصيل فرعية\n— الصفحة 3 —\n## موضوع آخر/);
+  assert.equal(input.context,context);
+});
