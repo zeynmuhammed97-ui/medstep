@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const ENGINE_VERSION = 14;
+  const ENGINE_VERSION = 15;
   const TERMINAL_PUNCTUATION = /[.!؟؛…»”'")\]\}]$/u;
   const WORD_START = /^[\p{L}\p{N}]/u;
   const WORD_END = /[\p{L}\p{N}]$/u;
@@ -192,7 +192,9 @@
       }).length;
       const glyphRatio = singleGlyphCount / Math.max(1, arabicItems.length);
 
-      if (arabicItems.length < 8 || glyphRatio < 0.58) {
+      const visualGlyphs = arabicItems.length >= 2 && glyphRatio >= .5 && arabicItems.some(item =>
+        /[\uFB50-\uFDFF\uFE70-\uFEFC]/u.test(item.text) && item.text.length <= 6);
+      if (!visualGlyphs && (arabicItems.length < 8 || glyphRatio < 0.58)) {
         line.items.forEach(function (item) {
           item.index = nextIndex++;
           rebuiltItems.push(item);
@@ -426,7 +428,67 @@
     return { type: "text", confidence: Math.max(0.52, 0.92 - Math.max(0, headingScore) * 0.08), signals: signals };
   }
 
-  function extractPageLayout(items, styles, pageWidth) {
+  // Detect thin filled vertical rules sharing a row span in PDF coordinates.
+  // Ignore clipping paths, skewed paths, and isolated decorative rectangles.
+  function gridRows(list, lib) {
+    const ops = lib?.OPS, multiply = lib?.Util?.transform;
+    if (!list || !ops || !multiply) return [];
+    const bands = new Map(), stack = [];
+    let m = [1,0,0,1,0,0];
+    list.fnArray.forEach((op,i)=>{
+      const a = list.argsArray[i];
+      if (op === ops.save) stack.push(m);
+      else if (op === ops.restore) m = stack.pop() || m;
+      else if (op === ops.transform) m = multiply(m,a);
+      else if (op === ops.constructPath && a?.[0] === ops.fill && a[2] && !m[1] && !m[2]) {
+        const [l,b,r,t] = a[2];
+        const width = Math.abs((r-l)*m[0]);
+        if (!(width>0 && width<=2 && Math.abs((t-b)*m[3])>=9)) return;
+        const y = b*m[3]+m[5], z = t*m[3]+m[5];
+        const low = Math.min(y,z), high = Math.max(y,z);
+        const key = Math.round(low)+"/"+Math.round(high);
+        if (!bands.has(key)) bands.set(key,{low,high,x:[]});
+        bands.get(key).x.push((l+r)*m[0]/2+m[4]);
+      }
+    });
+    return Array.from(bands.values()).filter(row=>{
+      row.x = row.x.sort((a,b)=>a-b).filter((x,i,xs)=>!i || x-xs[i-1]>2);
+      return row.x.length>=4 && row.x.every((x,i)=>!i || x-row.x[i-1]>=18);
+    });
+  }
+
+  function combineCells(items, rows) {
+    if (!rows || rows.length<2 || rows.length>300) return items;
+    const used = new Set(), merged = [];
+    for (const {low,high,x} of rows) {
+      const cells = x.slice(1).map(()=>[]);
+      const parts = items.filter(p=>p.y>=low && p.y<high && p.x+p.width/2>=x[0] && p.x+p.width/2<x.at(-1));
+      if (!parts.length || parts.some(p=>used.has(p))) continue;
+      for (const p of parts) cells[x.findIndex(edge=>edge>p.x+p.width/2)-1].push(p);
+      if (cells.filter(c=>c.length).length<2) continue;
+      const values = cells.map(cell=>{
+        const visual = cell.some(p=>/[\uFB50-\uFDFF\uFE70-\uFEFC]/u.test(p.text));
+        let value = "";
+        for (const line of groupItemsIntoLines(rebuildGlyphItems(cell).items)) {
+          const wrapped = visual && /[A-Za-z]-$/.test(value) && line.items.some(p=>p.dir==="rtl");
+          if (wrapped) line.items.sort((a,b)=>b.x-a.x).forEach((p,i)=>{p.index=i;});
+          let segment = joinLineItems(line.items);
+          if (visual) segment = segment.replace(/(\p{Script=Arabic})\.([A-Z][A-Za-z0-9-]*)$/u,"$1 $2.");
+          if (visual && segment.indexOf(")")>=0 && segment.indexOf(")")<segment.indexOf("(")) segment = segment.replace(/\)\s*([^()]+?)\s*\(/gu," ($1)");
+          value += (value && !(wrapped && /^\d/.test(segment)) ? " " : "") + segment;
+        }
+        return value.trim();
+      });
+      const rtl = parts[0].x > x.at(-2) || (parts[0].x>=x[1] && parts.some(p=>p.dir==="rtl"));
+      if (rtl) values.reverse();
+      parts.forEach(p=>used.add(p));
+      merged.push({...parts[0],x:x[0],width:x.at(-1)-x[0],y:Math.max(...parts.map(p=>p.y)),
+        tableRow:true,text:values.join(" | "),marker:false,dir:rtl?"rtl":"ltr"});
+    }
+    return items.filter(p=>!used.has(p)).concat(merged);
+  }
+
+  function extractPageLayout(items, styles, pageWidth, rows) {
     const originalPositioned = (items || []).filter(function (item) {
       return item && typeof item.str === "string" && item.str.trim();
     }).map(function (item, index) {
@@ -434,7 +496,7 @@
     });
     if (!originalPositioned.length) return { text: "", lines: [], stats: { itemCount: 0, lineCount: 0, headingCount: 0, bulletCount: 0 } };
 
-    const rebuilt = rebuildGlyphItems(originalPositioned);
+    const rebuilt = rebuildGlyphItems(combineCells(originalPositioned, rows));
     const positioned = rebuilt.items;
     const rawLines = groupItemsIntoLines(positioned).map(function (line) {
       line.text = joinLineItems(line.items);
@@ -515,6 +577,11 @@
 
     rawLines.forEach(function (line, index) {
       const type = line.classification.type;
+      if (line.items.some(p=>p.tableRow)) {
+        flushParagraph();
+        outputBlocks.push({type:"row",text:line.text});
+        return;
+      }
       if (type === "empty") return;
       if (type === "heading" || type === "bullet") {
         flushParagraph();
@@ -674,6 +741,7 @@
 
   window.MedStepAILayoutEngine = Object.freeze({
     version: ENGINE_VERSION,
+    gridRows,
     extractPageLayout: extractPageLayout,
     organizeStoredText: organizeStoredText
   });

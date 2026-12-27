@@ -92,3 +92,21 @@ test("embedded font substitutions recover only directly supported glyphs and bla
   assert.equal(font.map.has(8),false);
   assert.equal(font.map.get(7),"ث");
 });
+
+test("ruled tables isolate wrapped cells, short Arabic glyphs and split Latin identifiers",()=>{
+  const layout=load().MedStepAILayoutEngine;
+  const ops={constructPath:8,fill:22,transform:1,save:2,restore:3};
+  const bounds=[90,50].flatMap(y=>[0,100,200,300].map(x=>[22,[],[x,y,x+1,y+40]]));
+  const rows=layout.gridRows({fnArray:bounds.map(()=>8),argsArray:bounds},{OPS:ops,Util:{transform(){}}});
+  const item=(str,x,y,dir="ltr")=>({str,dir,transform:[10,0,0,10,x,y],width:6,height:10});
+  const data=[item("A",250,116),item("ﺑ",150,116,"rtl"),item("ﺎ",144,116,"rtl"),item("ZX-",115,116),
+    item(".ZX-2",110,100),item("و",145,100,"rtl"),item("1",160,100),item("third",40,116),
+    item("more",40,100),item("B",250,75),item("second",150,75),item("end",40,75)];
+  const result=layout.extractPageLayout(data,{},320,rows).text;
+  assert.match(result,/A \| .*ZX-1 و ZX-2\. \| third more\n+.*B \| second \| end/);
+});
+test("sparse long Arabic terms in prose do not trigger unnecessary OCR",()=>{
+  const engine=load().MedStepAIEngine;
+  assert.equal(engine.hasSuspiciousArabicLayout(("المصطلح العلمي في هذا الدرس يرد ضمن جملة مفيدة مع الكثير من الكلمات القصيرة لتوضيح معناه ودوره في المثال الأول البروستاغلاندينات ").repeat(3)),false);
+  assert.equal(engine.hasSuspiciousArabicLayout("هذهالكلماتملتصقةببعضهادونأيفواصل"),true);
+});

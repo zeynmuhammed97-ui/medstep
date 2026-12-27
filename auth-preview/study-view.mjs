@@ -167,8 +167,8 @@ async function start() {
 
   const markReady = attachAccountStudy(auth, user, staging);
   if (privatePdfEnabled) {
-    await Promise.all([loadScript("/medstep-ai-layout-engine.js?v=20261227-document14"),
-      loadScript("/medstep-ai-engine.js?v=20261227-document51"),
+    await Promise.all([loadScript("/medstep-ai-layout-engine.js?v=20261227-document15"),
+      loadScript("/medstep-ai-engine.js?v=20261227-document52"),
       loadScript("/medstep-ai-lecture-view.js?v=20261216-relevant-figures"),
       loadScript("/medstep-backup.js?v=study-reliability")]);
     if(!document.documentElement.hasAttribute("data-document-ocr"))void loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js").catch(() => {});

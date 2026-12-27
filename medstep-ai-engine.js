@@ -5,7 +5,7 @@
 
   const DB_NAME = "medstep_ai_local";
   const DB_VERSION = 4;
-  const EXTRACTION_VERSION = 50;
+  const EXTRACTION_VERSION = 51;
   const COMPATIBLE_EXTRACTION_VERSION = 50;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
@@ -281,7 +281,7 @@
   function hasSuspiciousArabicLayout(value) {
     const text = String(value || "");
     const words = text.match(/\p{Script=Arabic}{15,}/gu) || [];
-    return words.some(word => word.length >= 24) || words.length >= 3 ||
+    return words.some(word => word.length >= 24) || (words.length >= 3 && words.length * 20 >= (text.match(/\p{Script=Arabic}+/gu) || []).length) ||
       /(?:^|\n)\s*(?:[>#*•-]+\s*)?(?:ةمولعم|هيبنت|ةظحلام)(?=\s|[:：])/mu.test(text);
   }
 
@@ -1434,11 +1434,18 @@
               localizedOcrError=String(error?.message||"تعذّر تشغيل OCR المحلي.").slice(0,180);
             }
           }
+          let operators, rows;
+          if (page.getOperatorList && pdfLib.OPS) {
+            try {
+              operators = await page.getOperatorList();
+              rows = window.MedStepAILayoutEngine?.gridRows?.(operators,pdfLib);
+            } catch (_) { /* Retain native text on unsupported vector operations. */ }
+          }
           const layout = window.MedStepAILayoutEngine && window.MedStepAILayoutEngine.extractPageLayout
             ? window.MedStepAILayoutEngine.extractPageLayout(
                 content.items,
                 content.styles,
-                page.getViewport({ scale: 1 }).width
+                nativeViewport.width, rows
               )
             : null;
           let text = String(layout && layout.text ? layout.text : extractPageText(content.items)).replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]/gu, glyph => glyph.normalize("NFKC")).trim();
@@ -1456,7 +1463,7 @@
           if (!nonStudy && page.getOperatorList && pdfLib.OPS) {
             try {
               const vp = nativeViewport;
-              const coverage = rasterCoverage(await page.getOperatorList(),pdfLib.OPS,vp,pdfLib.Util?.transform);rasterShare=coverage;
+              const coverage = rasterCoverage(operators || await page.getOperatorList(),pdfLib.OPS,vp,pdfLib.Util?.transform);rasterShare=coverage;
               const letters=(text.match(/\p{L}/gu)||[]).length;
               mixedRaster=(coverage>=.32&&letters<100)||(coverage>=.60&&letters<300);
             } catch (_) {}
