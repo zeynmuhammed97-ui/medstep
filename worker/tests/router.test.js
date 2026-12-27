@@ -318,3 +318,12 @@ test("compact full-lecture batches use one dedicated prompt rather than general 
   assert.match(messages[1].content,/النص العلمي/);
   assert.equal(normalizeAssistantRequest({question:"استخلص المفاهيم ونظّمها حسب الموضوع. لكل صفحة متاحة ابدأ بسطر مستقل [[page:N]] [[MEDSTEP_END]]",context:"— الصفحة 1 —\nمادة"}).structuredSummary,true);
 });
+
+test("appended formatting and source material do not invent extra study tasks", () => {
+  const guide = "\n\nرتّب الإجابة حسب المفاهيم والمواضيع لا حسب الصفحات؛ استخدم جدولاً للمقارنة";
+  const input = normalizeAssistantRequest({question:"ما الفكرة الأساسية في الصفحة 2؟"+guide,context:"يمكن تقسيم الجهاز إلى عدة أقسام"});
+  assert.deepEqual(input.taskIntent.tasks,["answer"]);
+  assert.match(buildAssistantMessages(input)[0].content,/مكتملة المعنى/);
+  assert.deepEqual(classifyAssistantTasks("اعمل سؤال اختيار من متعدد مع الإجابة والتفسير"+guide).tasks,["questions"]);
+  assert.deepEqual(classifyAssistantTasks("ترجم النص التالي:\nاشرح وقارن".replace(" النص","\nالنص")).tasks,["translate"]);
+});
