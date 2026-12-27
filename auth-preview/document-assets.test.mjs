@@ -26,7 +26,7 @@ test("the actual browser reads PDF and runs Arabic/English OCR with only same-or
     try{
       const pathname=new URL(req.url,"http://localhost").pathname;
       res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob:; img-src 'self' blob: data:;");
-      if(pathname==="/"){res.setHeader("Content-Type","text/html");res.end('<html data-document-ocr><script src="/medstep-ai-layout-engine.js"></script><script src="/medstep-ai-engine.js"></script></html>');return;}
+      if(pathname==="/"){res.setHeader("Content-Type","text/html");res.end("<!doctype html><html data-document-ocr><head></head><body></body></html>");return;}
       if(pathname==="/fixture.pdf"){res.setHeader("Content-Type","application/pdf");res.end(fixture);return;}
       if(pathname==="/medstep-ai-layout-engine.js"||pathname==="/medstep-ai-engine.js"){
         res.setHeader("Content-Type","text/javascript");res.end(await readFile(join(sourceRoot,pathname.slice(1))));return;
@@ -45,7 +45,14 @@ test("the actual browser reads PDF and runs Arabic/English OCR with only same-or
     if(!route.request().url().startsWith(origin)){external.push(route.request().url());return route.abort();}
     return route.continue();
   });
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
   await page.goto(origin);
+  // Wait explicitly for both external scripts, including their evaluation;
+  // the same-origin fixture must not silently exercise only the loader.
+  await page.addScriptTag({url:origin+"/medstep-ai-layout-engine.js"});
+  await page.addScriptTag({url:origin+"/medstep-ai-engine.js"});
+  assert.equal(await page.evaluate(()=>typeof window.MedStepAIEngine?.indexPdf),"function",errors.join("; "));
   const result=await page.evaluate(async()=>{
     const tools=await import("/study/document/load.mjs");
     const b=new Uint8Array(await (await fetch("/fixture.pdf")).arrayBuffer());
