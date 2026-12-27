@@ -6031,16 +6031,9 @@ async function medStepAIUnifiedPrepareLecture() {
   medStepAIUpdateUnifiedButton(id);
   // Opening details must not enqueue document conversion or a second OCR pass.
   // Uncertain pages have their own explicit recovery and review actions.
-  if(medStepAIUnifiedActive(id)) {void showDocumentReading(id,false);return;}
-  if(saved?.state==="done") {
-    const record=await window.MedStepAIEngine.getLectureStatus(id);
-    if(scope!==medStepAIReadingScope()||id!==medStepAICurrentLectureId)return;
-    if(record?.manuallyReviewed || (record?.pageCount &&
-       Number(record.engineVersion||0)>=Number(window.MedStepAIEngine.extractionVersion||0) &&
-       !medStepAIUnifiedNeedsIndex(record))) {
-      void showDocumentReading(id,false);
-      return;
-    }
+  if(medStepAIUnifiedActive(id)||saved?.state==="done") {
+    void showDocumentReading(id,false);
+    return;
   }
   void showDocumentReading(id,true);
   void medStepAIUnifiedRun(lecture,{explicit:true});

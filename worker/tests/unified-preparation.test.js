@@ -126,3 +126,23 @@ test("study requests reuse prepared pages without repairing the entire lecture",
   assert.equal(use(record,{pageRange:{from:2}}),false);
   assert.match(app,/if \(medStepAIUsePreparedReading\(record,request\)\) continue;/);
 });
+
+test("opening details is read-only even if an older tab wrote an older extraction version",async()=>{
+  const {ctx,calls,lecture}=setup();
+  await ctx.medStepAIUnifiedRun(lecture);
+  (await ctx.window.MedStepAIEngine.getLectureStatus(lecture.id)).engineVersion=46;
+  ctx.medStepAICloudOcrOpen=()=>calls.push("details");
+  ctx.showDocumentReading=(_,start)=>calls.push(start?"POST":"GET");
+  calls.length=0;
+  await ctx.medStepAIUnifiedPrepareLecture();
+  assert.deepEqual(calls,["details","GET"]);
+  assert.equal(ctx.medStepAIUnifiedActive(lecture.id),undefined);
+});
+
+test("signed-in study view and main entry point use the same reading scripts",()=>{
+  const view=readFileSync(new URL("../../auth-preview/study-view.mjs",import.meta.url),"utf8");
+  for(const name of ["app.js","medstep-ai-engine.js"]){
+    const current=html.split('src="'+name+'?v=')[1].split('"')[0];
+    assert.ok(current && view.includes('/'+name+'?v='+current+'"'));
+  }
+});
