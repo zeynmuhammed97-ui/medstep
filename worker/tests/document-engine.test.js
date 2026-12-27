@@ -110,3 +110,19 @@ test("sparse long Arabic terms in prose do not trigger unnecessary OCR",()=>{
   assert.equal(engine.hasSuspiciousArabicLayout(("المصطلح العلمي في هذا الدرس يرد ضمن جملة مفيدة مع الكثير من الكلمات القصيرة لتوضيح معناه ودوره في المثال الأول البروستاغلاندينات ").repeat(3)),false);
   assert.equal(engine.hasSuspiciousArabicLayout("هذهالكلماتملتصقةببعضهادونأيفواصل"),true);
 });
+
+test("v2: interrupted recovery keeps a longer draft only for the same source and never promotes it",()=>{
+  const engine=load().MedStepAIEngine;
+  const record={sourceDigest:"a".repeat(64),pageCount:1,pageTexts:["نص عربي قابل للقراءة من مسودة سابقة مع تفاصيل كثيرة"],uncertainPages:[1],pageMethods:["ocr"],scanOcrPages:[1]};
+  const job={sourceDigest:"b".repeat(64),pages:[{pageNumber:1,text:"",extractionUncertain:true}],failedOcrPages:[1]};
+  engine.retainPriorDrafts(record,job);
+  assert.equal(job.pages[0].text,"");
+  job.sourceDigest=record.sourceDigest;
+  engine.retainPriorDrafts(record,job);
+  assert.equal(job.pages[0].text,record.pageTexts[0]);
+  assert.equal(job.pages[0].extractionUncertain,true);
+  assert.equal(job.pages[0].scanOcr,true);
+  job.pages[0]={pageNumber:1,text:"قراءة صحيحة ومؤكدة",extractionUncertain:false};
+  engine.retainPriorDrafts(record,job);
+  assert.equal(job.pages[0].text,"قراءة صحيحة ومؤكدة");
+});

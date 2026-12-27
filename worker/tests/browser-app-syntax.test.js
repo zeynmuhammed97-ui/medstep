@@ -96,7 +96,7 @@ const lecture = (count, emptyPages = []) => [{
   emptyPages
 }];
 
-function summaryHarness(respond, { quotaUntil = 0, audit, prepared, requireEvidence = false, economy = false } = {}) {
+function summaryHarness(respond, { quotaUntil = 0, audit, prepared, requireEvidence = false, economy = false, cooldown } = {}) {
   const requests = [];
   const audits = [];
   const cache = new Map();
@@ -107,7 +107,7 @@ function summaryHarness(respond, { quotaUntil = 0, audit, prepared, requireEvide
     medStepAISetThinkingState() {},
     medStepAIQuotaUntil: scope => typeof quotaUntil==="function"?quotaUntil(scope):quotaUntil,
     medStepAIIsQuotaError: error => error.message === "quota",
-    medStepAIStartQuotaCooldown() {},
+    setTimeout,clearTimeout,medStepAIStartQuotaCooldown:cooldown||(()=>{}),
     medStepAISummaryCacheHash: text => text,
     medStepAIGetCachedSummaryChunk: key => cache.get(key) || "",
     medStepAISaveSummaryChunk: (key, text) => cache.set(key, text),
@@ -1370,4 +1370,21 @@ test("compact summaries compare RTL percentage prefixes without accepting a chan
     assert.match(h.requests[0].text,/12\.5%/);
     assert.equal(r.summarizedPageCount,amount==="12.5"?1:0);
   }
+});
+
+test("v2: compact summary can honor one short retry window and cancel during the delay",async()=>{
+  let calls=0;
+  const limited=()=>Object.assign(Error("quota"),{aiCode:"rate_limit",retryMs:10});
+  const h=summaryHarness(()=>{
+    if(++calls===1)throw limited();
+    return "[[page:1]]\n### الفكرة\nأساسي: يتناول الموضوع تفاصيل العامل المرجعي وظروفه في الدراسة.\n[[MEDSTEP_END]]";
+  },{economy:true,cooldown:()=>Date.now()+10});
+  assert.equal((await h.summarize(lecture(1))).summarizedPageCount,1);
+  assert.equal(calls,2);
+  const ctrl=new AbortController();
+  const interrupted=summaryHarness(()=>{throw limited();},{economy:true,cooldown:()=>{
+    setTimeout(()=>ctrl.abort(),5);return Date.now()+1000;
+  }});
+  await assert.rejects(interrupted.summarize(lecture(1),ctrl.signal),{name:"AbortError"});
+  assert.equal(interrupted.requests.length,1);
 });

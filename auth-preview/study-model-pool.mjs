@@ -1,3 +1,4 @@
+import {dispatch,planInference,dailyBlocked,blockDaily} from "./nuwa-dispatch.mjs";
 import {directFlash,nuwaTask,enabled} from "./nuwa-router.mjs";
 import generator from "../worker/src/index.js";
 import { normalizeAssistantRequest } from "../worker/src/assistant/router.js";
@@ -390,102 +391,62 @@ export async function runStudyGenerator(endpoint, body, env) {
         }
         return false;
       };
-      // Keep the two independent per-model Groq allowances available for
-      // small tasks. A limited model is skipped while its cooldown is active.
-      let groqAttempted=false,groqDone=false;
-      const tryGroq=async()=>{
-        if(!env.GROQ_API_KEY||groqDone)return null;
-        groqDone=true;
-        for(const model of groqModels){
-          if((groqCoolingUntil.get(model)||0)>Date.now()){if((groqRateCoolingUntil.get(model)||0)>Date.now())groqRateLimited=true;continue;}
-          groqAttempted=true;
-          try{
-            const taskInput=route.openRouterQuestion?generalFlashInput(input,route):input;
-            const result=await bounded(()=>runAI({GROQ_API_KEY:env.GROQ_API_KEY,GROQ_MODEL:model},endpoint,
-              modelInput(taskInput,model,route.short)),route.compact?8000:extended||route.quiz?15000:12000);
-            if(accept(result,model))return acceptedResult;
-            // Compact summaries may use the other already-approved text
-            // models when the first model omits page markers.
-            if(route.compact)continue;
-            return null;
-          }catch(error){
+      const task=nuwaTask(route);
+      const plan=planInference(route,env,groqModels,enabled(env,task));
+      if(!enabled(env,task))zaiStatus=task+"/"+(env["ZAI_"+(task==="quiz"?"STUDY":task.toUpperCase())+"_ENABLED"]==="true"?"missing-key":"flag-off");
+      let stopGroq=false,flashModel="";
+      const done=await dispatch(plan,{
+        remaining:()=>deadline-Date.now(),compact:route.compact,
+        eligible({kind,model},probe=false){
+          const now=Date.now();
+          if(kind==="groq"){
+            if(!probe && groqRateCoolingUntil.get(model)>now)groqRateLimited=true;
+            return !stopGroq && !(groqCoolingUntil.get(model)>now);
+          }
+          if(kind==="workers"){
+            if(dailyBlocked(env.AI)){if(!probe)cloudflareQuotaReached=true;return false;}
+            return !route.summaryPages || !(summaryCoolingUntil.get(model)>now);
+          }
+          return true;
+        },
+        async invoke({kind,model,index},budget){
+          const run=(fn,ms)=>bounded(fn,Math.min(ms,budget));
+          const data=route.openRouterQuestion?generalFlashInput(input,route):input;
+          if(kind==="groq")return run(()=>runAI({GROQ_API_KEY:env.GROQ_API_KEY,GROQ_MODEL:model},endpoint,
+            modelInput(data,model,route.short)),route.compact?8000:extended||route.quiz?15000:12000);
+          if(kind==="flash"){
+            const max=task==="general"?(route.short?SHORT_FLASH_TIMEOUT_MS:GENERAL_FLASH_TIMEOUT_MS):12000;
+            const candidate=await directFlash(env,task,data,Math.min(max,budget),outcome=>{zaiStatus=task+"/"+outcome;});
+            flashModel=candidate?.model;
+            return candidate?.result;
+          }
+          if(kind==="public")return run(()=>runOpenRouter(route.openRouterQuestion,env.OPENROUTER_API_KEY,route.short?700:2000),10000);
+          const ms=route.compact?9000:extended?(model===COMPARE_MODEL?14000:30000)
+            :route.quiz?(index?11000:21000):route.grounded?(index?15000:22000):(index?9000:14000);
+          return run(()=>env.AI.run(model,modelInput(input,model,route.short)),ms);
+        },
+        result(value,{kind,model}){
+          const ok=accept(value,kind==="flash"?flashModel:kind==="public"?resolvedOpenRouterModel(value):model);
+          if(kind==="flash")zaiStatus=task+"/"+(ok?"accepted":"rejected-answer");
+          if(kind==="groq"&&!route.compact)stopGroq=true;
+          if(!ok)lastError=new Error("Incomplete model response");
+          return ok;
+        },
+        failure(error,{kind,model}){
+          lastError=error;
+          if(kind==="groq"){
             rememberGroqFailure(model,error);
-            if(Number(error?.status)===429)groqRateLimited=true;
             const status=Number(error?.status);
-            if(!route.compact&&![404,429].includes(status)&&!(status>=500)&&error?.code!=="MODEL_DEADLINE"&&!["TimeoutError","AbortError"].includes(error?.name))return null;
+            if(status===429)groqRateLimited=true;
+            if([401,403].includes(status)||(!route.compact&&![404,429].includes(status)&&!(status>=500)&&error?.code!=="MODEL_DEADLINE"&&!["TimeoutError","AbortError"].includes(error?.name)))stopGroq=true;
+          }
+          if(kind==="workers"){
+            if(sharedLimit(error)){blockDaily(env.AI);cloudflareQuotaReached=true;}
+            if(route.summaryPages&&error?.code==="MODEL_DEADLINE")summaryCoolingUntil.set(model,Date.now()+SUMMARY_COOLDOWN_MS);
           }
         }
-        return null;
-      };
-      if(!route.audit){const preferred=await tryGroq();if(preferred)return preferred;}
-      const flash=async()=>{
-        const remaining=deadline-Date.now();
-        if(remaining<1500)return null;
-        const task=nuwaTask(route);
-        const general=task==="general";
-        const timeout=general?(route.short?SHORT_FLASH_TIMEOUT_MS:GENERAL_FLASH_TIMEOUT_MS):12000;
-        // If the primary provider has already used part of the deadline,
-        // leave time for the existing Workers AI fallback.
-        const reserve=general&&groqAttempted?7000:500;
-        if(remaining<reserve+1000)return null;
-        const candidate=await directFlash(env,task,general?generalFlashInput(input,route):input,Math.min(remaining-reserve,timeout),outcome=>{zaiStatus=task+"/"+outcome;});
-        if(candidate){
-          if(accept(candidate.result,candidate.model)){zaiStatus=task+"/accepted";return acceptedResult;}
-          zaiStatus=task+"/rejected-answer";
-        }
-        return null;
-      };
-      // Keep the independent auditor on a separate provider first.
-      if(!route.audit){
-        const result=await flash();
-        if(result)return result;
-      }
-      for (const [index, model] of route.models.entries()) {
-        // Do not repeatedly wait for an already timed-out model in a long
-        // lecture. Circuit breaking is temporary and scoped to summary calls.
-        if (route.summaryPages && (summaryCoolingUntil.get(model) || 0) > Date.now()) {
-          lastError = new Error("Study model timeout cooldown");
-          continue;
-        }
-        try {
-          const invoke = () => env.AI.run(model, modelInput(input, model, route.short));
-          const allowance = route.compact ? 9000 : extended ? (model === COMPARE_MODEL ? 14000 : 30000)
-            : route.quiz ? (index === 0 ? 21000 : 11000)
-              : route.grounded ? (index === 0 ? 22000 : 15000) : (index === 0 ? 14000 : 9000);
-          const result = await bounded(invoke, allowance);
-          if (accept(result, model)) return acceptedResult;
-          lastError = new Error("Study model returned an incomplete answer");
-        } catch (error) {
-          if (route.summaryPages && error?.code === "MODEL_DEADLINE") {
-            summaryCoolingUntil.set(model, Date.now() + SUMMARY_COOLDOWN_MS);
-          }
-          if (sharedLimit(error)) {
-            cloudflareQuotaReached = true;
-            lastError = new Error("Cloudflare daily free allocation exhausted");
-            break;
-          }
-          // The student request was already validated before invoking the binding.
-          // Even an unfamiliar provider error can be model-specific. Try the
-          // configured alternate rather than ending a valid student request.
-          // Shared quota errors are handled above, and the total deadline still
-          // caps all attempts. No provider credentials or student data are logged.
-          lastError = error;
-        }
-      }
-      if(route.audit){
-        const result=await flash();
-        if(result)return result;
-      }
-      const remainingGroq=await tryGroq();
-      if(remainingGroq)return remainingGroq;
-      if (route.openRouterQuestion && env.OPENROUTER_ENABLED === "true" && env.OPENROUTER_API_KEY) {
-        try {
-          const result = await bounded(() => runOpenRouter(route.openRouterQuestion, env.OPENROUTER_API_KEY, route.short ? 700 : 2000), 10000);
-          if (accept(result, resolvedOpenRouterModel(result))) return acceptedResult;
-        } catch {
-          // Keep provider errors and credential details out of student responses.
-        }
-      }
+      });
+      if(done)return acceptedResult;
       if (partial) {
         usedModel = partial.model;
         return partial.result;

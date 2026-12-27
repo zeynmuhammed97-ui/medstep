@@ -5867,7 +5867,7 @@ async function medStepAIUnifiedRun(lecture,{explicit=false}={}) {
     const prior=medStepAISavedReading(view.scope,view.id,"index");
     const localEnabled=document.documentElement?.hasAttribute("data-document-ocr");
     const localResume=Boolean(localEnabled&&!record?.manuallyReviewed&&prior?.state==="pending"&&prior.phase==="ocr");
-    const localRetry=Boolean(localEnabled&&explicit&&!record?.manuallyReviewed&&(record?.uncertainPages?.length||record?.failedOcrPages?.length));
+    const localRetry=Boolean(localEnabled&&explicit&&!record?.localPassDone&&!record?.manuallyReviewed&&(record?.uncertainPages?.length||record?.failedOcrPages?.length));
     if(medStepAIUnifiedNeedsIndex(record)||nativeUpgrade||localRetry||localResume) {
       update("المرحلة 1 · استخراج النص الرقمي أولًا؛ تُرسل الصفحات المحتاجة للمراجعة إلى الخلفية.");
       const readResult=await medStepAIAutoIndexLecture(lecture,prior?.state==="pending"?
@@ -7943,9 +7943,10 @@ function medStepAIExtractSummaryPoints(source, limit = 4) {
 // A study view only. Original page records remain intact for exact quotations.
 function medStepStudyText(raw) {
   const brand=/^(?:جامعة\s+(?:إدلب|ادلب|دمشق|حلب|[\p{L}]+(?: [\p{L}]+)?)|كلية (?:الطب|الصيدلة|العلوم|الهندسة|طب الأسنان)(?: البشري)?|(?:إعداد|اعداد|تدقيق|تنسيق|تفريغ|إشراف|اشراف)\s*[:：-]?\s*(?:فريق|د\.|الدكتور|الطالب|الطالبة|الدكتورة|مكتب)[\p{L} .:ـ-]{0,55}|(?:شعار (?:جامعة|مكتبة|فريق)|فريق (?:التفريغ|الطباعة|المحاضرات)|مكتبة [\p{L}]+ للطباعة|الدكتور(?:ة)?\s*[:：]|د\.)[\p{L} .:ـ-]{0,45}|(?:علامة مائية|watermark|شعار الجامعة|جميع الحقوق محفوظة|university of idlib|idlib university)\s*[:：-]?.{0,35}|(?:https?:\/\/)?(?:t\.me|telegram\.me|wa\.me)\/\S+)$/iu;
-  return String(raw||"").replace(/\[(?:علامة مائية|watermark|شعار الجامعة)\s*[:：][^\]\n]{1,80}\]/giu," ")
+  return String(raw||"").normalize("NFC").replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu,"")
+    .replace(/\[(?:علامة مائية|watermark|شعار الجامعة)\s*[:：][^\]\n]{1,80}\]/giu," ")
     .split(/\r?\n/u).map(line=>{
-      const clean=line.replace(/[\u200b-\u200f\u0640\u064b-\u065f]/gu,"").replace(/^[#>*•\s«]+|[»*\s]+$/gu,"").trim();
+      const clean=line.replace(/^#{1,6}\s*/u,"").replace(/[\u200b-\u200f\u0640\u064b-\u065f]/gu,"").replace(/^[#>*•\s«]+|[»*\s]+$/gu,"").trim();
       if(brand.test(clean)||/^هذا العمل جهد طلابي تطوعي.{0,300}مسؤوليتها الأكاديمية.{0,35}$/u.test(clean))return "";
       return line.replace(/^(?:(?:جامعة إدلب|جامعة ادلب|كلية الطب البشري|إعداد فريق التفريغ)\s*[،|–—-]\s*)+/u,"");
     }).join("\n").replace(/\n{3,}/g,"\n\n").trim();
@@ -8226,7 +8227,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     return [...expected].every(n => actual.has(n)) && [...actual].every(n => allSourceValues.has(n));
   }
   let aiAvailable = !quotaBlocked;
-  let completed = 0;
+  let shortLimit=false;
   const compactDeadline=Date.now()+105000;
   const compactBudget=()=>compactDeadline-Date.now();
 
@@ -8284,6 +8285,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
       }catch(error){
         ensureCurrent();
         if(medStepAIIsQuotaError(error)){
+          shortLimit=error?.aiCode==="rate_limit"&&Number(error.retryMs)>0;
           quotaUntil=medStepAIStartQuotaCooldown(error,quotaScope);
           quotaBlocked=true;aiAvailable=false;
         }else if([401,403].includes(error?.status)||error?.aiCode==="account_verification_unavailable"){
@@ -8301,7 +8303,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   }
 
   async function summarizeChunk(chunk, retry = false, fineRetry = false) {
-    if(economy)return compactChunk(chunk,retry);
+
     const lectureSubject = chunk.source.subject || subject;
     const sourceConfirmed = unit => !chunk.source.staleExtraction &&
       !chunk.source.pages.find(item => item.pageNumber === unit.pageNumber)?.extractionUncertain;
@@ -8473,45 +8475,77 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     return { source: chunk.source, parts, serviceFailed };
   }
 
-  // Two requests at a time keep progress steady without flooding the provider.
-  // After repeated service failures, use only previously validated summaries.
-  const batchSize = economy ? 1 : 2;
-  let failedBatches = 0;
-  for (let index = 0; index < chunks.length; index += batchSize) {
-    ensureCurrent();
-    medStepAISetThinkingState((explain ? "يشرح الصفحات · " : "يلخّص المحاضرة · ") + completed + " من " + chunks.length + " مقطع");
-    const batch = await Promise.all(chunks.slice(index, index + batchSize).map(chunk => summarizeChunk(chunk)));
-    failedBatches = batch.every(result => result.serviceFailed) ? failedBatches + 1 : 0;
-    if (failedBatches >= 2) aiAvailable = false;
-    sections.push(...batch);
-    completed += batch.length;
-  }
-  if(economy){
-    // First visit every readable chunk. Then repair only rejected/missing
-    // units, in smaller batches, with a bounded number of additional calls.
-    // Retain a missing split-page unit as a gap even if its neighbour worked.
-    let repairs=0;
-    const maxRepairs=Math.min(8,Math.max(2,Math.ceil(chunks.length/2)));
-    for(let i=0;i<sections.length;i++){
-      const result=sections[i],chunk=chunks[i];
-      if(!result.missing?.length)continue;
-      for(let j=0;j<result.missing.length;j+=2){
+  // Keep strict evidence audits independent of compact generation.
+  if(!economy){
+    let failures=0;
+    for(let i=0;i<chunks.length;i+=2){
+      ensureCurrent();
+      medStepAISetThinkingState((explain?"يشرح الصفحات · ":"يلخّص المحاضرة · ")+i+" من "+chunks.length+" مقطع");
+      const batch=await Promise.all(chunks.slice(i,i+2).map(c=>summarizeChunk(c)));
+      failures=batch.every(r=>r.serviceFailed)?failures+1:0;
+      if(failures>=2)aiAvailable=false;
+      sections.push(...batch);
+    }
+  }else{
+    const byUnit=new Map();
+    const jobs=chunks.map(c=>({source:c.source,units:c.units}));
+    let failures=0,waited=false;
+    async function perform(job,repair){
+      ensureCurrent();
+      let result=await compactChunk(job,repair);
+      // A single bounded wait only for an explicit temporary provider delay.
+      // Daily limits, expired deadlines and invalid responses never spin.
+      const delay=quotaUntil-Date.now();
+      if(result.missing.length&&shortLimit&&!waited&&delay>0&&delay+15500<compactBudget()){
+        waited=true;
+        medStepAISetThinkingState("حُفظ التقدم · استئناف تلقائي بعد "+Math.ceil(delay/1000)+" ثانية");
+        await new Promise((resolve,reject)=>{
+          const finish=()=>{signal?.removeEventListener("abort",cancel);resolve();};
+          const timer=setTimeout(finish,delay+100);
+          const cancel=()=>{clearTimeout(timer);reject(new DOMException("تم الإلغاء","AbortError"));};
+          signal?.addEventListener("abort",cancel,{once:true});
+          if(signal?.aborted)cancel();
+        });
         ensureCurrent();
-        if(!aiAvailable||repairs>=maxRepairs||compactBudget()<15000)break;
-        const units=result.missing.slice(j,j+2);
-        medStepAISetThinkingState("يستكمل المقاطع غير المكتملة · "+repairs+" من "+maxRepairs);
-        const fixed=await compactChunk({...chunk,units,pages:units.map(unit=>unit.pageNumber)},true);
-        repairs++;
-        result.parts.push(...fixed.parts);
-        failedBatches=fixed.serviceFailed?failedBatches+1:0;
-        if(failedBatches>=2)aiAvailable=false;
+        quotaUntil=medStepAIQuotaUntil(quotaScope);
+        quotaBlocked=Boolean(quotaUntil);
+        aiAvailable=!quotaBlocked;
+        if(aiAvailable)result=await compactChunk(job,repair);
       }
-      const foundPages=new Set(result.parts.map(part=>part.page));
-      result.parts.sort((a,b)=>a.page-b.page);
-      for(const unit of result.missing)if(!foundPages.has(unit.pageNumber)){
-        if(!gaps.has(chunk.source))gaps.set(chunk.source,new Set());
-        gaps.get(chunk.source).add(unit.pageNumber);
+      for(const part of result.parts){
+        const unit=job.units.find(u=>u.pageNumber===part.page);
+        if(unit)byUnit.set(unit,part);
       }
+      failures=result.serviceFailed?failures+1:0;
+      if(failures>=2)aiAvailable=false;
+    }
+    const totalUnits=jobs.reduce((n,x)=>n+x.units.length,0);
+    for(const job of jobs){
+      medStepAISetThinkingState("يلخّص المحاضرة · "+byUnit.size+" من "+totalUnits+" مقطع");
+      await perform(job,false);
+    }
+    // Pack only gaps. Never combine different lectures or duplicate page IDs.
+    const repairs=[];
+    for(const {source,units} of jobs)for(const unit of units){
+      if(byUnit.has(unit))continue;
+      let group=repairs.at(-1);
+      if(!group||group.source!==source||group.units.length>=2||group.length+unit.text.length>8000||
+         group.units.some(u=>u.pageNumber===unit.pageNumber)){
+        group={source,units:[],length:0};repairs.push(group);
+      }
+      group.units.push(unit);group.length+=unit.text.length+2;
+    }
+    const limit=Math.min(repairs.length,8,Math.max(2,Math.ceil(jobs.length/2)));
+    for(let i=0;i<limit&&aiAvailable&&compactBudget()>=15000;i++){
+      medStepAISetThinkingState("يستكمل المقاطع الناقصة · "+(i+1)+" من "+limit);
+      await perform(repairs[i],true);
+    }
+    for(const {source,units} of jobs){
+      for(const u of units)if(!byUnit.has(u)){
+        if(!gaps.has(source))gaps.set(source,new Set());
+        gaps.get(source).add(u.pageNumber);
+      }
+      sections.push({source,parts:units.map(u=>byUnit.get(u)).filter(Boolean)});
     }
   }
   ensureCurrent();
@@ -8796,9 +8830,10 @@ function medStepAIContainsSourceTerm(source, term) {
 }
 
 function medStepAIBuildSharedKnowledge(full, organized = []) {
-  const pages = (full.pages || []).map(page => ({
-    ...page, evidence: medStepAIEvidencePassages(page.text), studyTerms: []
-  }));
+  const pages = (full.pages || []).map(page => {
+    const text=medStepStudyText(page.text);
+    return {...page,text,evidence:medStepAIEvidencePassages(text),studyTerms:[]};
+  });
   const pagesByNumber = new Map(pages.map(page => [Number(page.pageNumber), page]));
   if (Array.isArray(organized) && organized.length) {
     const currentUnits = new Map(medStepAIOrganizationUnits(full).map(unit => [unit.id, unit]));
