@@ -1052,6 +1052,12 @@ test("lecture reference and page citation are not a whole-lecture extraction tas
   const engine=readFileSync(new URL("../../medstep-ai-engine.js",import.meta.url),"utf8");
   const declaration=appSource.slice(appSource.indexOf("function medStepAIClassifyRequest("),appSource.indexOf("async function medStepAIAddAssistantMessage("));
   const classify=new Script(engine+"\n"+declaration+"\nmedStepAIClassifyRequest").runInNewContext({window:{}});
+  for(const question of ["ما آلية عمل X في الصفحة 20؟","من الصفحة 20، كيف يعمل X؟ ثم اذكر موانع Y."]){
+    const direct=classify(question);
+    assert.ok(direct.pageRange);
+    assert.deepEqual([...direct.tasks],["answer"]);
+  }
+  assert.deepEqual([...classify("استخرج المصطلحات من الصفحة 20").tasks],["extract"]);
   const request=classify("وفق هذه المحاضرة فقط، ممّ يتألف العامل السطحي (Surfactant)، وكيف يمنع انخماص الأسناخ؟ اذكر رقم الصفحة.");
   assert.deepEqual([...request.tasks],["answer"]);assert.equal(request.scope,"request");
   assert.equal(classify("استخرج المصطلحات من المحاضرة كاملة").scope,"whole_lecture");

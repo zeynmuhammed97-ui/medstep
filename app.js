@@ -7141,7 +7141,12 @@ function medStepAIClassifyRequest(question) {
   const bareSummary = tasks.length===1 && tasks[0]==="summarize" &&
     /^(?:(?:لخص|اختصر)(?:\s+لي)?|(?:اعمل|اعطني|اعطيني|اريد|بدي|اريد ان احصل على)\s+(?:لي\s+)?ملخص(?:ا)?|ملخص|تلخيص)(?:\s+(?:مرتب|مبسط|شامل|مختصر))?[؟?!،.]*$/u.test(normalized);
   const scope = pageRange ? "page_range" : (wholeLecture || bareSummary || summaryScope?.outputPages) ? "whole_lecture" : targetedScope ? "selected_text" : "request";
-  const selectedTasks = verbatim ? ["extract"] : tasks.length ? Array.from(new Set(tasks)) : (pageRange ? ["extract"] : ["answer"]);
+  // A page citation restricts the evidence. It does not request a glossary.
+  const directPageQuestion = pageRange && !verbatim &&
+    tasks.every(task=>task==="extract") &&
+    /(?:[؟?]|(?:^|\s)(?:ما|ماذا|كيف|لماذا|هل|شو|ليش|كم|اين|متى)\s)/u.test(normalized) &&
+    !/(?:استخرج|استخراج|مصطلحات|المعلومات المستخرجه)/u.test(normalized);
+  const selectedTasks = directPageQuestion ? ["answer"] : verbatim ? ["extract"] : tasks.length ? Array.from(new Set(tasks)) : (pageRange ? ["extract"] : ["answer"]);
   return { tasks: selectedTasks, organize, wholeLecture: scope === "whole_lecture", scope, topic: cleanedTopic, pageRange, outputPages: summaryScope?.outputPages, invalidPageRange: (explicitPageSelection || window.MedStepAIEngine?.hasShorthandPageSelection?.(value)) && !pageRange, reindex, memorize, verbatim };
 }
 
@@ -8102,7 +8107,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     }));
     ensureCurrent();
   }
-  const chunks = sources.flatMap(source => medStepAIBuildLectureSummaryChunks(source, source.pages, economy ? 6200 : explain ? 1900 : 3400, economy ? 4 : explain ? 1 : 2)
+  const chunks = sources.flatMap(source => medStepAIBuildLectureSummaryChunks(source, source.pages, economy ? 8000 : explain ? 1900 : 3400, economy ? 4 : explain ? 1 : 2)
     .map(chunk => ({ ...chunk, source })));
   if (!chunks.length) throw new Error("لم أجد نصًا دراسيًا صالحًا بعد استبعاد الترويسات والشعارات. راجع الصفحة الأصلية أو جرّب صفحة أخرى.");
 
@@ -9669,7 +9674,8 @@ async function medStepAISearchLecture(lectureId) {
       medStepAISetThinkingState("يحضّر الإجابة");
       let answer;
       let compoundResult = null;
-      if (request.tasks.length > 1 || Boolean(pageRangeResult) || Boolean(fullLectureTaskResult)) {
+      const directPageAnswer = pageRangeResult && request.tasks.length===1 && request.tasks[0]==="answer";
+      if (!directPageAnswer && (request.tasks.length > 1 || Boolean(pageRangeResult) || Boolean(fullLectureTaskResult))) {
         compoundResult = await medStepAIExecuteCompoundTasks(question, request, context, subject, {
           history: previousHistory,
           evidenceCoverage,
@@ -9681,8 +9687,9 @@ async function medStepAISearchLecture(lectureId) {
         });
         answer = compoundResult.answer;
       } else {
-        answer = await medStepAICallAssistant(question, context, subject, {
-          history: previousHistory,
+        const prompt = directPageAnswer ? question + "\nأجب عن كل أجزاء السؤال فقط من الصفحات المرفقة. لا تسرد بقية الجدول. حافظ على الرموز والأرقام كما وردت." : question;
+        answer = await medStepAICallAssistant(prompt, context, subject, {
+          history: directPageAnswer ? [] : previousHistory,
           evidenceCoverage,
           readingFormat: true,
           mode: medStepAIMode,
