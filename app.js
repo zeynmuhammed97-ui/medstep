@@ -5820,6 +5820,17 @@ function medStepAIUpdateUnifiedButton(id=medStepAICurrentLectureId) {
   button.setAttribute("aria-label",button.title);
   if(status)status.textContent=job?.label||saved?.label||"يقرأ النص ثم يستعيد الصفحات الناقصة والصور ويجهّز المعلومات.";
 }
+// Asking a study question is not a request to redo durable OCR jobs.
+function medStepAIUsePreparedReading(record,request) {
+  if(request.reindex || !record?.chunkCount || !record.pageCount)return false;
+  if(medStepAICloudOcrEnabled() && record.sourceDigest &&
+     Number(record.engineVersion)>=Number(window.MedStepAIEngine.compatibleExtractionVersion||window.MedStepAIEngine.extractionVersion))return true;
+  if(!request.pageRange || !record.pageTexts)return false;
+  const pages=medStepAIRequestedPageNumbers(request.pageRange);
+  return pages.length>0 && pages.every(n=>String(record.pageTexts[n-1]||"").trim() &&
+    !record.uncertainPages?.includes(n) && !record.failedOcrPages?.includes(n) &&
+    !window.MedStepAIEngine.countBrokenGlyphs?.(record.pageTexts[n-1]));
+}
 function medStepAIUnifiedNeedsIndex(record) {
   // Never rebuild an existing index just because a page is uncertain. It is
   // the recovery queue's responsibility and requires review before replacement.
@@ -9151,7 +9162,7 @@ async function medStepAISearchLecture(lectureId) {
             const reviewedIndex = currentIndex.manuallyReviewed || (currentIndex.sourceSize === 0 && currentIndex.manuallyReviewed !== false);
             const compactSummary = fullSummaryIntent && medStepAIUsesCompactSummary(request, question, currentIndex.pageCount);
             needsIndex = !hasAnyText || (!compactSummary && !reviewedIndex && (pageCountMismatch ||
-              (!fullSummaryIntent && storedPages.some(page => window.MedStepAIEngine.countBrokenGlyphs?.(page.text) > 0))));
+              (!fullSummaryIntent && storedPages.some(page => window.MedStepAIEngine.countBrokenGlyphs?.(page.text) > 0) && !medStepAIUsePreparedReading(currentIndex,request))));
           }
         } catch (indexReadError) {
           needsIndex = true;
@@ -9324,6 +9335,7 @@ async function medStepAISearchLecture(lectureId) {
               if (selectedIds.length && !selectedIds.includes(String(lecture.id))) continue;
               const record = await window.MedStepAIEngine.getLectureStatus(lecture.id);
               if (visionAttemptedHere.has(String(lecture.id))) continue;
+              if (medStepAIUsePreparedReading(record,request)) continue;
               const stale = Number(record?.engineVersion) < (window.MedStepAIEngine.compatibleExtractionVersion || window.MedStepAIEngine.extractionVersion);
               const incomplete = record?.failedOcrPages?.length || record?.uncertainPages?.length || record?.readablePages < record?.pageCount;
               const needsVision = useVision && incomplete && !record?.visionAttempted;

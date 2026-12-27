@@ -111,3 +111,18 @@ test("details on completed preparation never restarts document conversion or OCR
   assert.deepEqual(calls,["details","GET"]);
   assert.equal(ctx.medStepAIUnifiedActive(lecture.id),undefined);
 });
+
+test("study requests reuse prepared pages without repairing the entire lecture",()=>{
+  const {ctx}=setup();
+  ctx.medStepAIRequestedPageNumbers=r=>[r.from];
+  const record={chunkCount:2,pageCount:2,sourceDigest:"abc",engineVersion:47,pageTexts:["نص سليم",""],uncertainPages:[2]};
+  const use=ctx.medStepAIUsePreparedReading;
+  assert.equal(use(record,{pageRange:{from:1}}),true);
+  assert.equal(use(record,{wholeLecture:true}),true);
+  assert.equal(use(record,{reindex:true}),false);
+  assert.equal(use({...record,chunkCount:0},{}),false);
+  ctx.medStepAICloudOcrEnabled=()=>false;
+  assert.equal(use(record,{pageRange:{from:1}}),true);
+  assert.equal(use(record,{pageRange:{from:2}}),false);
+  assert.match(app,/if \(medStepAIUsePreparedReading\(record,request\)\) continue;/);
+});
