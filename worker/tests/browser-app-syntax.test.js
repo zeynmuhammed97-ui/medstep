@@ -1360,3 +1360,14 @@ test("completed background drafts are digest-bound and atomically preserve nativ
   assert.equal(await window.MedStepAIEngine.mergeRecoveredDrafts("L",[row(2,correction)]),null);
   assert.equal(saved,null);
 });
+
+test("compact summaries compare RTL percentage prefixes without accepting a changed value",async()=>{
+  for(const amount of ["12.5","15.2"]){
+    const sources=lecture(1);
+    sources[0].pages[0].text="النسبة في المثال العلمي %12.5 ضمن هذه المجموعة. "+"شرح علمي يوضح الملاحظات في الدراسة. ".repeat(12);
+    const h=summaryHarness(()=> "[[page:1]]\n### المثال\nأساسي: تشير الملاحظات في المثال العلمي إلى نسبة "+amount+"% ضمن المجموعة المدروسة.\n[[MEDSTEP_END]]",{economy:true});
+    const r=await h.summarize(sources);
+    assert.match(h.requests[0].text,/12\.5%/);
+    assert.equal(r.summarizedPageCount,amount==="12.5"?1:0);
+  }
+});

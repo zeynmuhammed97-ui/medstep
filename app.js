@@ -8010,14 +8010,19 @@ function medStepAIFormatEvidenceSource(chunk) {
     "— الصفحة " + unit.pageNumber + " —\n" + medStepAIEvidencePassages(unit.sourceText)
       .map(passage => "[دليل " + passage.id + "] " + passage.source).join("\n")).join("\n\n");
 }
+// A visual RTL percentage can have its sign before the number. Only
+// normalize unambiguous prefixes, never a sign following another value.
+function medStepAIPercentOrder(value) {
+  return String(value || "").replace(/(?<![\p{N}.,٫])([%٪])([+-]?[0-9٠-٩۰-۹]+(?:[.٫][0-9٠-٩۰-۹]+)?)(?![\p{N}]|[.٫]\p{N})/gu,"$2$1");
+}
 function medStepAIEvidenceTokens(value) {
-  return new Set(String(value || "").normalize("NFKC").toLowerCase()
+  return new Set(String(value || "").normalize("NFKC").toLowerCase().replace(/ی/g,"ي").replace(/ھ/g,"ه")
     .replace(/[أإآٱ]/g, "ا").replace(/[\u064b-\u065fـ]/g, "").replace(/ة/g, "ه").replace(/ى/g, "ي")
     .split(/[^\p{L}\p{N}]+/u).map(term => term.replace(/^(?:[وف]?ال)(?=.{3,})/u, ""))
     .filter(term => term.length >= 3 && !/^(?:هذه|هذا|تلك|ذلك|التي|الذي|هناك|عند|على|الى|الى|معنى|المصدر|صفحه|النص|اساسي|تعريف|تفصيل|للحفظ|تنبيه|مخطط|استثناء|منها|ومن|وهي|يكون|يمكن|حيث)$/u.test(term)));
 }
 function medStepAIEvidenceMeasurements(value) {
-  const normalized = String(value || "").normalize("NFKC")
+  const normalized = medStepAIPercentOrder(value).normalize("NFKC")
     .replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660))
     .replace(/٫/g, ".").replace(/٪/g, "%").replace(/−/g, "-").toLowerCase();
   const matches = normalized.matchAll(/([+-]?\d+(?:\.\d+)?)\s*(%|mmhg|cmh2o|mmol\/l|mg\/dl|ml|µg|μg|kg|hz|cm|mm|مل|سم|كغ|درجة)(?![\p{L}\p{N}])/gu);
@@ -8195,7 +8200,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     // Preserve scientifically meaningful numeric tokens, not bullets or
     // page numbers. Arabic digits and typographic minus signs are equivalent.
     const values = (raw, all = false) => {
-      const normalized = String(raw || "").normalize("NFKC")
+      const normalized = medStepAIPercentOrder(raw).normalize("NFKC")
         .replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) >= 0x6f0 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660))
         .replace(/٫/g, ".").replace(/٪/g, "%").replace(/−/g, "-")
         .replace(/^\s*(?:[-*]\s*)?\d+[.)]\s+/gm, "");
@@ -8256,7 +8261,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
     }
     let serviceFailed=false;
     if(remaining.length&&aiAvailable&&compactBudget()>=15000) {
-      const context="المحاضرة: "+chunk.source.name+"\n"+remaining.map(unit=>unit.text).join("\n\n");
+      const context="المحاضرة: "+chunk.source.name+"\n"+remaining.map(unit=>medStepAIPercentOrder(unit.text)).join("\n\n");
       const prompt=[
         "تلخيص دراسي موجز للمقاطع المحددة: اعتمد على محتوى الصفحات فقط. استخلص المفاهيم العلمية والعلاقات والتعاريف والشروط والأرقام المهمة بأسلوبك، مع حذف التكرار والإدارة والشعارات والعلامات المائية. لا تضف معرفة خارجية ولا تخمّن المواضع المشوهة.",
         "لكل صفحة متاحة ابدأ بسطر مستقل [[page:N]] ثم عنوان ### باسم الموضوع و2–4 نقاط مركزة. استخدم «تعريف:»، «أساسي:»، «للحفظ:» أو «مخطط:» عند الاقتضاء فقط. اربط السبب والنتيجة فقط إذا وردا في المصدر. اختصر دون نسخ. لا تحقق أو تدّعي اعتماد النص.",
