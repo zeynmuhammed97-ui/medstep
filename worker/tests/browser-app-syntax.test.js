@@ -1058,6 +1058,14 @@ test("lecture reference and page citation are not a whole-lecture extraction tas
     assert.deepEqual([...direct.tasks],["answer"]);
   }
   assert.deepEqual([...classify("استخرج المصطلحات من الصفحة 20").tasks],["extract"]);
+  for (const suffix of ["بطاقتين","5 بطاقات"]) {
+    const cards=classify("حوّل معلومات الصفحة 20 إلى "+suffix);
+    assert.equal(cards.pageRange.from,20);
+    assert.equal(cards.pageRange.count,1);
+    assert.deepEqual([...cards.tasks],["answer"]);
+  }
+  assert.equal(classify("من الصفحة 2 إلى 5").pageRange.count,4);
+  assert.equal(classify("من الصفحة 2 إلى").invalidPageRange,true);
   const request=classify("وفق هذه المحاضرة فقط، ممّ يتألف العامل السطحي (Surfactant)، وكيف يمنع انخماص الأسناخ؟ اذكر رقم الصفحة.");
   assert.deepEqual([...request.tasks],["answer"]);assert.equal(request.scope,"request");
   assert.equal(classify("استخرج المصطلحات من المحاضرة كاملة").scope,"whole_lecture");

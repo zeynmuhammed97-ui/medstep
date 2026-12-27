@@ -7122,7 +7122,9 @@ function medStepAIClassifyRequest(question) {
     if (formattingIndex >= 0) tasks.splice(formattingIndex, 1);
   }
   const summaryScope = tasks.includes("summarize") ? window.MedStepAIEngine?.summaryPageScope?.(value) : null;
-  const pageRange = (summaryScope ? summaryScope.range : window.MedStepAIEngine?.parsePageRange?.(value)) || null;
+  // In "page 3 into 5 cards", 5 is the output size, not the last page.
+  const pageInput = value.replace(/(?:إلى|الى|الي|إلي)\s+(?=(?:[0-9٠-٩۰-۹]+\s+)?(?:بطاق(?:ة|ه|ات|تين|تان)|أسئلة|اسئلة|اسئله|سؤالين|اختبار|flashcards?)(?!\p{L}))/giu," بعدد ");
+  const pageRange = (summaryScope ? summaryScope.range : (pageInput === value ? window.MedStepAIEngine?.parsePageRange?.(value) : window.MedStepAIEngine?.parsePageRange?.(pageInput))) || null;
   const reindex = /(?:اصلح\s+(?:الصفحات|القراءه|الاستخراج)|اصلاح\s+(?:الصفحات|القراءه|الاستخراج)|اعد\s+فهرس(?:ه|ة)?|اعاده\s+فهرس(?:ه|ة)?|قم\s+ب(?:اعاده\s+)?فهرس(?:ه|ة)?|فهرس(?:ه|ة)?\s+من\s+جديد|^فهرس(?:ه|ة)?\s+(?:المحاضره|الملف)(?:\s|$))/.test(normalized);
   const memorize = /مفاتيح الحفظ|(?:جمل|عبارات) (?:جاهزه |مخصصه )?للحفظ|(?:لازم|يجب|المطلوب)\s+(?:ينحفظ|حفظه)|قالب الحفظ|(?:رتب|لخص|جهز|اعمل).{0,20}للحفظ/u.test(normalized);
   const organize = !memorize && !verbatim && tasks.includes("organize");
@@ -7146,7 +7148,9 @@ function medStepAIClassifyRequest(question) {
     tasks.every(task=>task==="extract") &&
     /(?:[؟?]|(?:^|\s)(?:ما|ماذا|كيف|لماذا|هل|شو|ليش|كم|اين|متى)\s)/u.test(normalized) &&
     !/(?:استخرج|استخراج|مصطلحات|المعلومات المستخرجه)/u.test(normalized);
-  const selectedTasks = directPageQuestion ? ["answer"] : verbatim ? ["extract"] : tasks.length ? Array.from(new Set(tasks)) : (pageRange ? ["extract"] : ["answer"]);
+  const directCards = pageRange?.count===1 && !verbatim && tasks.every(task=>task==="extract") &&
+    /(?:بطاقات|بطاقتين|بطاقتان|بطاقه|flashcards?)/u.test(normalized);
+  const selectedTasks = directPageQuestion || directCards ? ["answer"] : verbatim ? ["extract"] : tasks.length ? Array.from(new Set(tasks)) : (pageRange ? ["extract"] : ["answer"]);
   return { tasks: selectedTasks, organize, wholeLecture: scope === "whole_lecture", scope, topic: cleanedTopic, pageRange, outputPages: summaryScope?.outputPages, invalidPageRange: (explicitPageSelection || window.MedStepAIEngine?.hasShorthandPageSelection?.(value)) && !pageRange, reindex, memorize, verbatim };
 }
 
