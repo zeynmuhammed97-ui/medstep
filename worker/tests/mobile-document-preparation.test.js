@@ -51,7 +51,9 @@ test("reopening a saved OCR phase reuses the native index rather than reading al
 test("a failed explicit retry retains the earlier checkpoint token and shows a bounded storage error",async()=>{
   const prior={token:"saved-token",scope:"student",id:"lecture",kind:"index",phase:"ocr",retry:false,state:"error"};
   const saved=[],forgotten=[];
+  const updated=[];
   const ctx={AbortController,Promise,console:{warn(){}},window:{MedStepAIEngine:{getLectureStatus:async()=>meta,extractionVersion:50}},
+    medStepAICurrentLectureId:"lecture",medStepAIUpdateUnifiedButton:id=>updated.push(id),medStepAIRefreshLectureStatus:()=>{},
     medStepAIReadingScope:()=>"student",lectureDeleteRequests:new Set(),isLecturePdf:()=>true,medStepAIIndexingByLecture:new Map(),
     medStepAISavedReading:()=>prior,medStepAINewReading:()=>assert.fail("must retain old checkpoint"),
     medStepAIForgetReading:job=>forgotten.push(job.token),medStepAIStoreReading:(job,state)=>{job.state=state;saved.push([job.token,state,job.phase]);},
@@ -63,5 +65,6 @@ test("a failed explicit retry retains the earlier checkpoint token and shows a b
   new Script(errorCode+"\n"+autoCode).runInNewContext(ctx);
   const result=await ctx.medStepAIAutoIndexLecture(lecture,{retry:true});
   assert.equal(result.error,true);assert.match(result.message,/مساحة تخزين المتصفح غير كافية/);
+  assert.deepEqual(updated,["lecture"]);
   assert.deepEqual(forgotten,[]);assert.deepEqual(saved,[["saved-token","pending","ocr"],["saved-token","error","ocr"]]);
 });

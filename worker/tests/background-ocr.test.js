@@ -265,3 +265,14 @@ test("a quota wait does not consume the finite recognition retry count",async t=
   await h.tick(b=>answer(b));
   assert.equal((await (await h.get()).json()).pages[0].state,"done");
 });
+
+test("only pixel-only requests supply independent text evidence",async t=>{
+  const h=setup(t);
+  await h.post(1,{context:"",autoClassify:true});
+  await h.post(2,{context:"prior text",autoClassify:true});
+  await h.tick(b=>answer(b));
+  await h.tick(b=>answer(b));
+  const {pages}=await(await h.get()).json();
+  assert.equal(pages[0].result.independentPixels,true);
+  assert.equal(Boolean(pages[1].result.independentPixels),false);
+});

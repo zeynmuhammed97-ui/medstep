@@ -1906,6 +1906,7 @@
     const transaction = database.transaction([CHUNK_STORE, META_STORE, PREPARATION_STORE], "readwrite");
     const chunkStore = transaction.objectStore(CHUNK_STORE);
     const metaStore = transaction.objectStore(META_STORE);
+    let committedAt;
     const startIndex = () => {
     const existingRequest = chunkStore.index("lectureId").openCursor(IDBKeyRange.only(id));
     existingRequest.onsuccess = function () {
@@ -1916,6 +1917,7 @@
       } else {
         allChunks.forEach(function (chunk) { chunkStore.put(chunk); });
         invalidateSearchIndex(id);
+        committedAt=new Date(Math.max(Date.now(),(Date.parse(metadata?.expectedIndexedAt)||0)+1)).toISOString();
         metaStore.put({
           lectureId: id,
           name: String((metadata && metadata.name) || ""),
@@ -1947,7 +1949,7 @@
           visionAttempted: Boolean(metadata?.visionAttempted),
           manuallyReviewed: Boolean(metadata?.manuallyReviewed),
           failedVisionPages: metadata?.failedVisionPages ?? [],
-          indexedAt: new Date().toISOString(),
+          indexedAt: committedAt,
           engineVersion: metadata?.expectedIndexedAt ? (Number(metadata.engineVersion)||EXTRACTION_VERSION) : EXTRACTION_VERSION
         });
         if (safePages.every(page => !page.extractionUncertain) && !metadata?.failedOcrPages?.length) {
@@ -1973,7 +1975,7 @@
       chunkCount: allChunks.length,
       readablePages: safePages.filter(page => !page.extractionUncertain && !metadata?.failedOcrPages?.includes(page.pageNumber)).length,
       characterCount: characterCount,
-      indexedAt: new Date().toISOString()
+      indexedAt: committedAt
     };
   }
 
@@ -2028,6 +2030,15 @@
       verifiedPriorPages: previousGood, priorFingerprint: previous?.fingerprint, priorSourceDigest:previous?.sourceDigest });
     options?.signal?.throwIfAborted();
     retainPriorDrafts(previous,extraction);
+    if(previous?.sourceDigest&&previous.sourceDigest===extraction.sourceDigest&&previous.pageCount===extraction.pages.length){
+      for(const [i,method] of (previous.pageMethods||[]).entries()){
+        if(method!=="reviewed_page"||!isReadablePageText(previous.pageTexts?.[i]))continue;
+        Object.assign(extraction.pages[i],{text:previous.pageTexts[i],extractionMethod:method,
+          extractionUncertain:false,failedOcr:false,failedVision:false,nonStudy:false,imageOnly:false,needsImageReading:false});
+        extraction.failedOcrPages=extraction.failedOcrPages.filter(n=>n!==i+1);
+        extraction.failedVisionPages=(extraction.failedVisionPages||[]).filter(n=>n!==i+1);
+      }
+    }
     const result = await indexExtractedPages(id, extraction.pages, {
       localPassDone:Boolean(options?.deferOcr&&options?.localRecoveryBudgetMs>0&&!extraction.ocrErrors?.length),
       pageKinds:extraction.pages.map((page,i)=>page.sourceKind||previous?.pageKinds?.[i]||"unknown"),
@@ -2069,6 +2080,51 @@
     return original;
   }
 
+  // Independent pixel transcription and local OCR must agree in reading
+  // order. Never use search normalization: it drops signs and scientific case.
+  function readingKey(value) {
+    return String(value||"").normalize("NFC")
+      .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\u0640]/gu,"")
+      .replace(/[٠-٩۰-۹]/gu,d=>String(d.charCodeAt(0)%16))
+      .replace(/[٫]/gu,".").replace(/٪/gu,"%")
+      .replace(/^\s*#{1,6}[ \t]+/gmu,"")
+      .replace(/\s+/gu," ").trim();
+  }
+
+  function confirmedReading(local,method,row) {
+    const result=row?.result;
+    if(!["ocr","text"].includes(method)||result?.independentPixels!==true||
+       result.status!=="complete"||!Array.isArray(result.warnings)||result.warnings.length||
+       !isReadablePageText(local)||!isReadablePageText(result.text))return false;
+    const key=readingKey(local);
+    if(key.length<55||key.split(" ").length<8||/[�□]|\.{3}|…|غير (?:واضح|مقروء)/u.test(key))return false;
+    return key===readingKey(result.text);
+  }
+
+  // One reviewed page must not make its neighbours appear approved.
+  async function saveReviewedPage(id,number,value,revision,digest) {
+    const record=await getLectureStatus(id);
+    const text=String(value||"").trim();
+    if(!digest||!revision||record?.sourceDigest!==digest||record.indexedAt!==revision||record.manuallyReviewed||
+       !Number.isInteger(number)||number<1||number>record.pageCount||
+       record.pageTexts?.length!==record.pageCount||record.imageOnlyPages?.includes(number)||
+       record.nonStudyPages?.includes(number))throw Error("تغيّر الملف أو الفهرس. افتح المراجعة مجدداً.");
+    if(!isReadablePageText(text)||text.length>40000)throw Error("راجع النص وأكمل المواضع غير المقروءة قبل الحفظ.");
+    const pending=new Set([...(record.uncertainPages||[]),...(record.failedOcrPages||[])]);
+    if(!pending.delete(number))throw Error("سبق حفظ مراجعة هذه الصفحة.");
+    const pages=Array.from(record.pageTexts,(old,i)=>({
+      pageNumber:i+1,text:i+1===number?text:old,
+      extractionMethod:i+1===number?"reviewed_page":record.pageMethods?.[i]||"text",
+      extractionUncertain:pending.has(i+1),imageOnly:record.imageOnlyPages?.includes(i+1),
+      nonStudy:record.nonStudyPages?.includes(i+1)
+    }));
+    return indexExtractedPages(id,pages,{...record,expectedIndexedAt:revision,
+      nativePageTexts:record.nativePageTexts||record.pageTexts,
+      failedOcrPages:(record.failedOcrPages||[]).filter(n=>n!==number),
+      failedVisionPages:(record.failedVisionPages||[]).filter(n=>n!==number),
+      ocrErrors:(record.ocrErrors||[]).filter(e=>e.page!==number)},record.sourceSize);
+  }
+
   async function mergeRecoveredDrafts(lectureId,rows) {
     const record=await getLectureStatus(lectureId);
     if(!record?.sourceDigest||record.manuallyReviewed||!record.pageCount)return null;
@@ -2082,7 +2138,11 @@
       const n=i+1,old=String(record.pageTexts?.[i]||""), row=byPage.get(n);
       let imageOnly=record.imageOnlyPages?.includes(n)||false;const nonStudy=record.nonStudyPages?.includes(n)||false;
       let text=old;
-      if(row&&!imageOnly&&!nonStudy&&(uncertain.has(n)||!old.trim())){
+      if(row&&!imageOnly&&!nonStudy&&methods[i]!=="reviewed_page"&&(uncertain.has(n)||!old.trim())){
+        if(uncertain.has(n)&&row.result?.page===n&&confirmedReading(old,methods[i],row)){
+          failed.delete(n);uncertain.delete(n);changed=true;methods[i]="matched_pixels";
+          return {pageNumber:n,text:old,extractionMethod:methods[i],extractionUncertain:false};
+        }
         if(row.result?.status==="image_only"&&!row.result.warnings?.length&&!old.trim()){
           imageOnly=true;changed=true;uncertain.add(n);failed.delete(n);methods[i]="image_only";
         }
@@ -2104,7 +2164,9 @@
     });
     if(!changed)return null;
     return indexExtractedPages(lectureId,pages,{...record,allowEmptyIndex:true,nativePageTexts:raw,
-      expectedIndexedAt:record.indexedAt,failedOcrPages:[...failed]}, record.sourceSize);
+      expectedIndexedAt:record.indexedAt,failedOcrPages:[...failed],
+      failedVisionPages:(record.failedVisionPages||[]).filter(n=>methods[n-1]!=="matched_pixels"),
+      ocrErrors:(record.ocrErrors||[]).filter(e=>methods[e.page-1]!=="matched_pixels")}, record.sourceSize);
   }
 
   async function getLectureStatus(lectureId) {
@@ -2980,7 +3042,7 @@
     deleteChatConversation: deleteChatConversation,
     indexReviewedPages: indexReviewedPages,
     indexPdf: indexPdf,
-    mergeRecoveredDrafts,
+    mergeRecoveredDrafts,saveReviewedPage,
     chooseRecoveredText,
     getLectureStatus: getLectureStatus,
     getIndexedLectureIds: getIndexedLectureIds,

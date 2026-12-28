@@ -137,7 +137,8 @@ export async function runStudentOcrAlarm(storage,env,{now=Date.now,read=runLectu
     }
     if(!visual&&response.ok&&value.success&&value.page===row.page&&["complete","partial","image_only"].includes(value.status)&&
        typeof value.text==="string"&&Array.isArray(value.warnings)) {
-      result={page:row.page,status:value.status,text:value.text,warnings:value.warnings,extractionUncertain:true};
+      result={page:row.page,status:value.status,text:value.text,warnings:value.warnings,extractionUncertain:true,
+        ...(!combined||material.context===""?{independentPixels:true}:{})};
       if(combined)try{classified={...validatedClassification(value.visual,row.page),extractionUncertain:true};}catch{}
     }
   } catch {}
