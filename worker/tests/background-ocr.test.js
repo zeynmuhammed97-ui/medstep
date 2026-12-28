@@ -276,3 +276,42 @@ test("only pixel-only requests supply independent text evidence",async t=>{
   assert.equal(pages[0].result.independentPixels,true);
   assert.equal(Boolean(pages[1].result.independentPixels),false);
 });
+
+test("legacy complete drafts are rechecked on read and on explicit retry without discarding text",async t=>{
+  const h=setup(t);
+  await h.post(1);await h.post(2);
+  const text="مؤشر الاختبار DI = (ABC - ABC) / ABC X 100";
+  await h.tick(()=>Response.json({success:true,page:1,status:"complete",text,warnings:[]}));
+  await h.tick(b=>answer(b));
+  const read=async()=> (await (await h.get()).json()).pages;
+  const scheduledBeforeRead=h.alarm();
+  for(let i=0;i<2;i++){
+    const [disputed,clean]=await read();
+    assert.equal(disputed.result.status,"partial");
+    assert.equal(disputed.result.warnings.length,1);
+    assert.equal(disputed.result.text,text);
+    assert.equal(clean.result.status,"complete");
+    assert.equal(h.alarm(),scheduledBeforeRead);
+  }
+  await h.post(1,{retryPartial:true});
+  const rows=await read();
+  assert.equal(rows[0].state,"queued");
+  assert.equal(rows[0].result.text,text);
+  assert.equal(rows[1].state,"done");
+});
+test("a separately stored diagram can flag missing signed values only on its own page and PDF",async t=>{
+  const h=setup(t);
+  await h.post(1);await h.post(2);
+  const reply=page=>Response.json({success:true,page,status:"complete",text:"قراءة الرسم 4 و −14 و ٨٫٥٪",warnings:[]});
+  await h.tick(()=>reply(1));await h.tick(()=>reply(2));
+  await h.post(1,{context:""},url+"?kind=visual");
+  await h.tick(()=>Response.json({success:true,page:1,purpose:"classify",classification:"educational",limitations:[],
+    regions:[{box:[20,30,420,520],kind:"diagram",caption:"رسم",observation:"القيم −٤ و -14 و 8.5%",relevance:"تعليمي"}]}));
+  const read=async()=> (await (await h.get()).json()).pages;
+  const [a,b]=await read();
+  assert.equal(a.result.status,"partial");assert.equal(a.result.warnings.length,1);
+  assert.match(a.result.warnings[0],/إشارتها/);
+  assert.equal(b.result.status,"complete");
+  h.db.prepare("UPDATE student_ocr_visuals SET digest=?").run("b".repeat(64));
+  assert.equal((await read())[0].result.status,"complete");
+});

@@ -3,7 +3,7 @@
 import { RequestError } from "./library-http.mjs";
 import { isLectureId } from "./study-plans.mjs";
 import { verifyStudent } from "./student-tools-worker.mjs";
-import { runLectureVision, validatedClassification } from "./lecture-vision.mjs";
+import { auditVisionDraft, runLectureVision, validatedClassification } from "./lecture-vision.mjs";
 import { hasLectureTable, scheduleLectureAlarm } from "./student-lecture-alarm.mjs";
 
 const prefix = "/api/student/ocr/";
@@ -43,10 +43,24 @@ function ensure(storage, table) {
 export function deleteStudentOcr(storage,id) {
   for (const table of OCR_TABLES) if (hasLectureTable(storage.sql,table)) storage.sql.exec("DELETE FROM " + table + " WHERE id = ?",id);
 }
+function auditedText(raw,visual,page) {
+  const result=JSON.parse(raw);
+  if(result.page!==page||result.status!=="complete")return result;
+  let classified;
+  if(visual)try{classified=validatedClassification(JSON.parse(visual),page);}catch{}
+  return auditVisionDraft(result,classified);
+}
+function visualResults(sql,id,version,table,page) {
+  if(table!==OCR_TABLES[0]||!hasLectureTable(sql,OCR_TABLES[1]))return new Map();
+  const rows=sql.exec("SELECT page,result FROM student_ocr_visuals WHERE id=? AND digest=? AND state='done'"+
+    (page?" AND page=?":""),id,version,...(page?[page]:[])).toArray();
+  return new Map(rows.map(r=>[r.page,r.result]));
+}
 function snapshot(sql,id,version,table) {
   const rows=sql.exec("SELECT page,state,result,message,next_at FROM " + table + " WHERE id = ? AND digest = ? ORDER BY page",id,version).toArray();
+  const visuals=visualResults(sql,id,version,table);
   return {success:true,pdfDigest:version,pages:rows.map(row=>({page:row.page,state:row.state,
-    result:row.result ? JSON.parse(row.result) : null,message:row.message,
+    result:row.result ? (table===OCR_TABLES[0]?auditedText(row.result,visuals.get(row.page),row.page):JSON.parse(row.result)) : null,message:row.message,
     retryAt:row.state==="queued" ? row.next_at : null}))};
 }
 export async function studentOcrOperation(request,storage,readBody,now=Date.now) {
@@ -86,7 +100,7 @@ export async function studentOcrOperation(request,storage,readBody,now=Date.now)
       if (digest(sql,id)!==version) throw new RequestError(404,"تغير الملف أو حُذف.");
       const existing=sql.exec("SELECT state,digest,result FROM " + table + " WHERE id = ? AND page = ?",id,page).toArray()[0];
       const partialRetry=retryPartial===true&&!visual&&existing?.digest===version&&existing.state==="done"&&
-        existing.result&&JSON.parse(existing.result).status==="partial";
+        existing.result&&auditedText(existing.result,visualResults(sql,id,version,table,page).get(page),page).status==="partial";
       if(existing?.digest===version && !partialRetry && (existing.state!=="error"||retry!==true)) return;
       if(retry===true&&existing?.state!=="error") throw new RequestError(409,"لا توجد صفحة متوقفة لإعادة قراءتها.");
       const active=tables.reduce((n,name)=>n+sql.exec("SELECT COUNT(*) AS count FROM "+name+" WHERE state = 'queued'").toArray()[0].count,0);
