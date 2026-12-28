@@ -68,3 +68,22 @@ test("a failed explicit retry retains the earlier checkpoint token and shows a b
   assert.deepEqual(updated,["lecture"]);
   assert.deepEqual(forgotten,[]);assert.deepEqual(saved,[["saved-token","pending","ocr"],["saved-token","error","ocr"]]);
 });
+
+test("a suspended tab does not recreate an expired reading or repeat completed local OCR",async()=>{
+  const restoreJob={token:"resume",scope:"student",id:"lecture",kind:"index",state:"pending",phase:"ocr",retry:true};
+  const events=[];
+  let prior=null;
+  const ctx={AbortController,Promise,window:{MedStepAIEngine:{getLectureStatus:async()=>({...meta,localPassDone:true}),extractionVersion:50}},
+    medStepAIReadingScope:()=>"student",lectureDeleteRequests:new Set(),isLecturePdf:()=>true,medStepAIIndexingByLecture:new Map(),
+    medStepAISavedReading:()=>prior,medStepAIStoreReading:()=>assert.fail("must not republish a stale checkpoint"),
+    medStepAIForgetReading:()=>events.push("finish"),medStepAIReadingCurrent:()=>true,readyLecturePreparation:()=>events.push("ready"),
+    setLecturePreparation(){},medStepAICurrentLectureId:"other",medStepAIQueueReading:async(id,signal,work)=>work(),
+    medStepAIRunAutoIndexLecture:()=>assert.fail("must not run OCR")};
+  new Script(autoCode).runInNewContext(ctx);
+  assert.equal((await ctx.medStepAIAutoIndexLecture(lecture,{restoreJob})).skipped,true);
+  prior={...restoreJob,token:"newer"};
+  assert.equal((await ctx.medStepAIAutoIndexLecture(lecture,{restoreJob})).skipped,true);
+  prior={...restoreJob};
+  assert.equal((await ctx.medStepAIAutoIndexLecture(lecture,{restoreJob})).reused,true);
+  assert.deepEqual(events,["ready","finish"]);
+});

@@ -3065,12 +3065,16 @@ function medStepAIAutoIndexLecture(lecture, { retry = false, vision = false, req
     return pending.indexing;
   }
   const prior = medStepAISavedReading(scope, id, "index");
+  // A restored request is a snapshot, not ownership of a job. Another tab
+  // may have committed it (or replaced it) while this tab was suspended.
+  if(restoreJob && (!prior || prior.token!==restoreJob.token || prior.state!=="pending"))
+    return Promise.resolve({skipped:true});
   const reusable = prior && (prior.state === "pending" || (retry && prior.state === "error")) && (!vision || prior.vision);
-  const job = restoreJob || (reusable ? prior : medStepAINewReading(scope, id, "index", { retry, vision }));
+  const job = restoreJob ? prior : (reusable ? prior : medStepAINewReading(scope, id, "index", { retry, vision }));
   if (prior && prior.token !== job.token) medStepAIForgetReading(prior);
   job.retry = Boolean(job.retry || retry);
   job.errorLabel = "";
-  medStepAIStoreReading(job, "pending");
+  if(!restoreJob)medStepAIStoreReading(job, "pending");
   job.controller = new AbortController();
   const { signal } = job.controller;
   setLecturePreparation(id, "queued", restoreJob ? "بانتظار استئناف تجهيز النص" : "بانتظار تجهيز النص");
@@ -3082,6 +3086,17 @@ function medStepAIAutoIndexLecture(lecture, { retry = false, vision = false, req
       const existing = await window.MedStepAIEngine?.getLectureStatus(id);
       if (existing?.chunkCount && medStepAIReadingCurrent(job)) readyLecturePreparation(id, existing);
       return existing || { skipped: true };
+    }
+    if(restoreJob && !job.vision && !job.forceOcr) {
+      const existing=await window.MedStepAIEngine.getLectureStatus(id);
+      signal.throwIfAborted();
+      if(!medStepAIReadingCurrent(job))return {skipped:true};
+      if(existing?.manuallyReviewed || (existing?.pageCount&&existing.sourceDigest&&existing.localPassDone&&
+        Number(existing.engineVersion)>=Number(window.MedStepAIEngine.extractionVersion))) {
+        readyLecturePreparation(id,existing);
+        medStepAIForgetReading(job);
+        return {...existing,reused:true};
+      }
     }
     if (!job.retry && job.phase !== "ocr") {
       const existing = await window.MedStepAIEngine?.getLectureStatus(id);
@@ -6179,10 +6194,18 @@ async function medStepAIPageReview(view,rows) {
         if(busy()){message.textContent="انتظر انتهاء المهمة الحالية قبل الحفظ.";return;}
         save.disabled=cancel.disabled=field.disabled=true;
         try{
-          await medStepAIQueueReading(view.id,new AbortController().signal,async()=>{
+          const commit=async()=>{
+
             if(!active()||busy())throw Error("تغيّرت حالة المحاضرة، أعد فتح الصفحة.");
             await engine.saveReviewedPage(view.id,n,field.value,record.indexedAt,record.sourceDigest);
+          };
+          // Retain the edit and return to the student immediately if another
+          // tab is still extracting this same document.
+          if(navigator.locks)await navigator.locks.request("medstep-pdf-"+view.id,{ifAvailable:true},lock=>{
+            if(!lock)throw Error("تبويب آخر يجهّز المحاضرة. بقي تعديلك هنا، أعد الحفظ بعد انتهائه.");
+            return commit();
           });
+          else await commit();
           if(!active())return;
           reset();
           const next=await engine.getLectureStatus(view.id);
