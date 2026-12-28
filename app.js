@@ -6457,15 +6457,107 @@ function medStepAIClassifiedRegions(rows) {
 }
 // Independent numeric evidence stays beside its original figure. Never feed
 // an unverified value to the approved text, answers or exam generator.
-function medStepAIInspectFigure(canvas,caption,region,current){
+// Cache only local observations, never a cloud decision or a rendered page.
+const medStepAIFigureReadings=new Map();
+function medStepAIFigureKey(view,r){
+  return JSON.stringify([view.scope,view.id,r.pdfDigest,r.page,r.kind,r.box]);
+}
+async function medStepAIReadFigureValues(canvas,view,r,current){
+  const key=medStepAIFigureKey(view,r);
+  if(medStepAIFigureReadings.has(key))return medStepAIFigureReadings.get(key);
+  const modulePath="/study/document/figures/reader.mjs";
+  const {inspectFigure}=await import(modulePath);
+  const values=await inspectFigure(canvas,r.kind,current);
+  if(values.length&&current()){
+    if(medStepAIFigureReadings.size>=48)medStepAIFigureReadings.delete(medStepAIFigureReadings.keys().next().value);
+    medStepAIFigureReadings.set(key,values);
+  }
+  return values;
+}
+function medStepAIFigureNumberText(text){
+  return String(text||"").normalize("NFC").replace(/[٠-٩۰-۹]/gu,d=>String(d.charCodeAt(0)%16))
+    .replace(/[\u200e\u200f\u2066-\u2069]/gu,"").replace(/−/gu,"-").replace(/٪/gu,"%")
+    .replace(/٫/gu,".").replace(/(\d)\s*%/gu,"$1%");
+}
+// Only a labelled measurement can supplement a source. No surrounding
+// prose, visual interpretation or generated formula is imported into context.
+function medStepAIFigureFacts(page,row,local){
+  const result=row?.result;
+  if(row?.state!=="done"||result?.page!==page.pageNumber||row.page!==result.page||
+    result.independentPixels!==true||!Array.isArray(result.warnings)||page.imageOnly||page.nonStudy||
+    !page.text?.trim()||page.recoveredDraft||page.reviewedPage)return [];
+  const equationOnly=result.status==="partial"&&result.warnings.length===1&&
+    result.warnings[0]==="يوجد موضع غير واضح أو حدّ مكرر أو ناقص في معادلة. راجع الأصل.";
+  if(!equationOnly&&(result.status!=="complete"||result.warnings.length))return [];
+  const body=medStepAIFigureNumberText(page.text),lines=medStepAIFigureNumberText(result.text).split(/\r?\n/).map(x=>x.trim());
+  const found=[];
+  for(let i=0;i<lines.length;i++){
+    const m=/^([A-Za-z][A-Za-z0-9₀-₉/%_.-]{0,30})\s*[=:]\s*(-?\d{1,5}(?:\.\d+)?%?)$/u.exec(lines[i]);
+    if(!m||(!m[2].endsWith("%")&&!m[2].startsWith("-")))continue;
+    const group=lines.slice(Math.max(0,i-3),i).reverse().find(x=>/^[A-Z]$/u.test(x));
+    found.push({label:m[1],group,value:m[2]});
+  }
+  if(!local)return found;
+  if(!found.length||found.length>12)return [];
+  // A reversed pair of panels is not evidence for either assignment.
+  const ordered=local.map(medStepAIFigureNumberText);
+  if(ordered.length!==found.length||found.some((f,i)=>ordered[i]!==f.value))return [];
+  const compact=s=>s.normalize("NFKC").toLowerCase().replace(/[\s%]/g,"");
+  const facts=[];
+  for(const {label,group,value} of found){
+    if(found.filter(f=>f.value===value).length!==1)return [];
+    const same=found.filter(f=>compact(f.label)===compact(label));
+    if(same.length>1&&(!group||same.some((f,i)=>f.group!==String.fromCharCode(65+i))))return [];
+    // Never supersede a measurement already present in the indexed page.
+    if(compact(body).includes(compact(label)+"=")||compact(body).includes(compact(label)+":"))continue;
+    facts.push((group?group+" · ":"")+label+" = "+value);
+  }
+  return facts;
+}
+async function medStepAIWithFigureEvidence(id,full,selected,signal){
+  if(!full?.sourceDigest||full.manuallyReviewed||!full.pages?.length||
+    typeof medStepAICloudOcrEnabled!=="function"||!medStepAICloudOcrEnabled()||
+    !document.documentElement.hasAttribute("data-document-ocr"))return full;
+  const view=medStepAIRecoveryView(id),allowed=new Set(selected||full.pages.map(p=>p.pageNumber));
+  if(signal?.aborted||typeof AbortSignal==="undefined"||!AbortSignal.timeout||(signal&&!AbortSignal.any))return full;
+  const timeout=AbortSignal.timeout(12000),stop=signal?AbortSignal.any([signal,timeout]):timeout;
+  const current=()=>!stop.aborted&&medStepAIOcrCurrent(view);
+  try{
+    const visuals=await medStepAICloudOcrRequest(view,null,"visual",stop);
+    const regions=medStepAIClassifiedRegions(visuals.filter(v=>allowed.has(v.page))).filter(r=>r.pdfDigest===full.sourceDigest&&
+      ["diagram","table"].includes(r.kind)&&visuals.find(v=>v.page===r.page)?.result?.regions?.length===1);
+    if(!regions.length||!current())return full;
+    const rows=await medStepAICloudOcrRequest(view,null,"text",stop);
+    const pages=new Map(full.pages.map(p=>[p.pageNumber,p])),evidence=new Map(),pending=[];
+    for(const r of regions){
+      const page=pages.get(r.page),row=rows.find(q=>q.page===r.page&&q.pdfDigest===r.pdfDigest);
+      if(!page||!medStepAIFigureFacts(page,row).length)continue;
+      const cached=medStepAIFigureReadings.get(medStepAIFigureKey(view,r));
+      if(cached)evidence.set(r.page,cached);
+      else if(!navigator.connection?.saveData&&!(navigator.deviceMemory<=2)&&pending.length<4)pending.push(r);
+    }
+    if(pending.length&&current()){
+      await medStepAIRenderClassifiedRegions(null,view,pending,{current,signal:stop,accept:(r,v)=>evidence.set(r.page,v)});
+    }
+    if(!current()||!evidence.size)return full;
+    const actual=await window.MedStepAIEngine.getLectureStatus(view.id);
+    if(!current()||!actual||actual.indexedAt!==full.indexedAt||actual.sourceDigest!==full.sourceDigest)return full;
+    return {...full,pages:full.pages.map(page=>{
+      const local=evidence.get(page.pageNumber);
+      if(!local?.length||actual.pageMethods?.[page.pageNumber-1]==="reviewed_page")return page;
+      const row=rows.find(q=>q.page===page.pageNumber&&q.pdfDigest===full.sourceDigest);
+      const facts=medStepAIFigureFacts(page,row,local);
+      return facts.length?{...page,text:page.text+"\nقيم الرسم المطابقة لقراءتين\n"+facts.join("\n")}:page;
+    })};
+  }catch{return full;}
+}
+function medStepAIInspectFigure(canvas,caption,region,current,view){
   if(!document.documentElement.hasAttribute("data-document-ocr")||
      !["diagram","table"].includes(region.kind)||typeof IntersectionObserver!=="function")return;
   const check=async()=>{
     if(!current()||!canvas.isConnected)return;
     try{
-      const modulePath="/study/document/figures/reader.mjs";
-      const {inspectFigure}=await import(modulePath);
-      const values=await inspectFigure(canvas,region.kind,()=>current()&&canvas.isConnected);
+      const values=await medStepAIReadFigureValues(canvas,view,region,()=>current()&&canvas.isConnected);
       if(!values.length||!current()||!caption.isConnected)return;
       const line=document.createElement("div"),numbers=document.createElement("bdi");
       numbers.dir="ltr";numbers.textContent=[...new Set(values)].join(" · ");
@@ -6510,15 +6602,15 @@ function medStepAIFigureCrops(regions,images,viewport){
   });
   return matches.map((match,i)=>match&&matches.indexOf(match)===matches.lastIndexOf(match)?match:regions[i].box);
 }
-async function medStepAIRenderClassifiedRegions(container,view,regions) {
-  if(!container?.isConnected||!regions.length||!medStepAIOcrCurrent(view))return;
+async function medStepAIRenderClassifiedRegions(container,view,regions,collect=null) {
+  if((!collect&&!container?.isConnected)||!regions.length||!medStepAIOcrCurrent(view))return;
   let loading,surface;
-  const current=()=>container.isConnected&&medStepAIOcrCurrent(view)&&!container.hidden;
+  const current=collect?.current||(()=>container.isConnected&&medStepAIOcrCurrent(view)&&!container.hidden);
   try {
     const lecture=lectures.find(item=>String(item.id)===view.id);
     const source=await getLectureSourceUrl(lecture);
     if(!source||!current())return;
-    const response=await fetch(source);
+    const response=await fetch(source,{signal:collect?.signal});
     if(!response.ok)return;
     const bytes=new Uint8Array(await response.arrayBuffer());
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
@@ -6558,9 +6650,15 @@ async function medStepAIRenderClassifiedRegions(container,view,regions) {
         button.addEventListener("click",event=>{event.stopPropagation();button.setAttribute("aria-pressed",String(button.getAttribute("aria-pressed")!=="true"));});
         const canvas=document.createElement("canvas");canvas.width=Math.ceil(sw);canvas.height=Math.ceil(sh);canvas.setAttribute("role","img");canvas.setAttribute("aria-label",r.caption);
         canvas.getContext("2d").drawImage(surface,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
+        if(collect){
+          try{collect.accept(r,await medStepAIReadFigureValues(canvas,view,r,current));}
+          finally{canvas.width=canvas.height=0;}
+          if(!current())break;
+          continue;
+        }
         const caption=document.createElement("figcaption");caption.textContent="ص "+n+" · "+r.caption+" · وصف آلي غير معتمد: "+r.observation;
         button.append(canvas);figure.append(button,caption);container.append(figure);
-        medStepAIInspectFigure(canvas,caption,r,current);
+        medStepAIInspectFigure(canvas,caption,r,current,view);
       }
       surface.width=surface.height=0;surface=null;page.cleanup?.();
     }
@@ -9086,8 +9184,17 @@ async function medStepAISearchSharedKnowledge(lectureId, question) {
     if (scope !== medStepAIReadingScope() || !before) throw new Error("تغيّر مصدر المحاضرة.");
     const pageSnapshot=Array.isArray(before.pageTexts)&&before.pageTexts.length>0&&
       before.pageTexts.length===Number(before.pageCount)&&before.pageTexts.every(text=>typeof text==="string");
+    let searchTexts=before.pageTexts;
+    if(pageSnapshot&&before.sourceDigest&&typeof medStepAIWithFigureEvidence==="function"&&
+       /رسم|مخطط|جدول|شكل|نسب|قيم|%|٪|[A-Za-z]{2,}/u.test(question)){
+      const projected=await medStepAIWithFigureEvidence(id,{...before,pages:searchTexts.map((text,i)=>({
+        text,pageNumber:i+1,imageOnly:before.imageOnlyPages?.includes(i+1),nonStudy:before.nonStudyPages?.includes(i+1),
+        reviewedPage:before.pageMethods?.[i]==="reviewed_page",recoveredDraft:before.pageMethods?.[i]==="vision_draft"
+      }))});
+      searchTexts=projected.pages.map(p=>p.text);
+    }
     const matches = await search(id, question, { limit: 10, cleanText: medStepStudyText,
-      ...(pageSnapshot?{pageTexts:before.pageTexts,pageCount:before.pageCount}:{}) });
+      ...(pageSnapshot?{pageTexts:searchTexts,pageCount:before.pageCount}:{}) });
     // A page snapshot already contains every original text. Do not rebuild a
     // full evidence catalog or repeat its literal source terms for each query.
     const knowledge = pageSnapshot?null:await medStepAIReadSharedKnowledge(id).catch(() => null);
@@ -9546,7 +9653,7 @@ async function medStepAISearchLecture(lectureId) {
               if (!rangeLecture) {
                 pageRangeError = "لم أجد فهرساً جاهزاً للمحاضرة المحددة. أعد فهرستها ثم حاول مجدداً.";
               } else {
-                const full = wantsFullSummary
+                let full = wantsFullSummary
                   ? await window.MedStepAIEngine.getLectureContent(rangeLecture.id)
                   : await medStepAIReadSharedKnowledge(rangeLecture.id, { includeTerms: false });
                 if (!isCurrentRequest()) return;
@@ -9559,6 +9666,10 @@ async function medStepAISearchLecture(lectureId) {
                 } else if (requestedNumbers.length > 200) {
                   pageRangeError = "النطاق المطلوب واسع جداً لطلب واحد. قسّمه إلى نطاقات لا تتجاوز 200 صفحة.";
                 } else {
+                  if(!request.verbatim&&!localOrganize){
+                    full=await medStepAIWithFigureEvidence(rangeLecture.id,full,requestedNumbers,requestController.signal);
+                    if(!isCurrentRequest())return;
+                  }
                   const rangePages = full.pages.filter(page => requestedNumbers.includes(Number(page.pageNumber))).sort((a,b) => a.pageNumber - b.pageNumber);
                   const textPages = rangePages.filter(page => String(page.text || "").trim());
                   const emptyPages = rangePages.filter(page => !String(page.text || "").trim()).map(page => page.pageNumber);
@@ -9693,6 +9804,10 @@ async function medStepAISearchLecture(lectureId) {
                   pages=allPages.filter(page=>String(page.text||"").trim());
                 }catch{/* Keep the original index and do not delay the summary. */}
               }
+              const augmented=await medStepAIWithFigureEvidence(source.id,{...full,pages:allPages},null,requestController.signal);
+              if(!isCurrentRequest())return;
+              allPages=augmented.pages;
+              pages=allPages.filter(page=>String(page.text||"").trim());
               const recordedPageNumbers = new Set(allPages
                 .map(page => Number(page.pageNumber))
                 .filter(pageNumber => Number.isInteger(pageNumber) && pageNumber > 0));
