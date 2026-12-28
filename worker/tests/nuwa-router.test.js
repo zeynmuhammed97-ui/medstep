@@ -198,3 +198,14 @@ test("background reader keeps the quota signal if backup fails, skips backup on 
   assert.equal((await readBackgroundText("{}",settings)).ok,false);
   assert.equal(calls,1);
 });
+test("final retry requires both page boundaries and remains an unverified draft",async()=>{
+  const body=JSON.stringify({page:3,image:"data:image/jpeg;base64,/9j/AAAA"});
+  let response="PAGE-3\nتظهر بنية النسيج في هذه الصورة\nEND-3";
+  const env={AI:{run:async(_,input)=>{assert.equal(input.response_format,undefined);return {response}}}};
+  const read=async()=>readBackgroundText(body,env,true);
+  const r=await (await read()).json();
+  assert.equal(r.status,"partial");assert.equal(r.page,3);assert.equal(r.text,"تظهر بنية النسيج في هذه الصورة");
+  for(response of ["PAGE-3\nنص غير مكتمل عند نهاية الصورة","PAGE-4\nنص الصفحة الرابعة فقط\nEND-4","PAGE-3\nEND-3"]){
+    assert.equal((await read()).status,502);
+  }
+});

@@ -142,7 +142,9 @@ export async function runStudentOcrAlarm(storage,env,{now=Date.now,read,table=OC
     // Retry failed combined inference in the smaller text-only mode first.
     const combined=!visual&&row.attempts===0&&!alreadyClassified&&typeof material.context==="string";
     const input=visual?{page:row.page,purpose:"classify",...material}:{page:row.page,image:material.image,...(combined?{autoClassify:true,context:material.context}:{})};
-    const response=await (read??(visual?runLectureVision:readBackgroundText))(JSON.stringify(input),env);
+    const body=JSON.stringify(input);
+    const response=read?await read(body,env):visual?await runLectureVision(body,env):
+      await readBackgroundText(body,env,row.attempts===MAX_ATTEMPTS-1);
     quota=response.status===429;
     const value=await response.json();
     if(visual && response.ok&&value.success&&value.page===row.page&&value.purpose==="classify"&&
