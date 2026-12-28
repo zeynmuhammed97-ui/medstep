@@ -535,3 +535,13 @@ test("UTF-8 wire budget excludes a complete oversized result rather than adverti
   assert.deepEqual(Array.from(assembled.sourcePages),[2]);
   assert.ok(new TextEncoder().encode(JSON.stringify(assembled.context)).length-2<=700);
 });
+
+test("Arabic dual forms identify source pages independently of output length",()=>{
+  const engine=browserWindow.MedStepAIEngine;
+  const scope=engine.summaryPageScope("لخص الصفحتين 32 و33 معاً حسب الموضوع، وادمج الأفكار المتكررة مرة واحدة فقط.");
+  assert.equal(scope.range.from,32);assert.equal(scope.range.to,33);
+  assert.deepEqual([...engine.parsePageRange("اشرح الصفحتين ٢ و٤").pages],[2,4]);
+  assert.equal(engine.summaryPageScope("لخص المحاضرة في صفحتين").outputPages,2);
+  assert.equal(engine.summaryPageScope("لخص في صفحتين ٣ و٥").outputPages,null);
+  assert.equal(engine.parsePageRange("الصفحتان ۵ و ۶").count,2);
+});

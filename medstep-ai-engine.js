@@ -621,7 +621,7 @@
   function parsePageRange(value) {
     const shorthand = shorthandPageSelection(value);
     const source = shorthand ? "الصفحات " + shorthand : normalizePageRequest(value);
-    const pageWord = "(?:الصفحات|الصفحه|صفحات|صفحه)";
+    const pageWord = "(?:الصفحات|الصفحه|صفحات|صفحه|(?:ال)?صفحت(?:ين|ان))";
     const pageNumber = pageWord + "\\s*(?:رقم\\s*)?";
     const rangeSeparator = "\\s*(?:الى|حتى|لغايه|للصفحات|للصفحه|ل(?=\\s*(?:الصفحه|صفحه|\\d))|[-–—])\\s*";
     const makeRange = (from, to) => from > 0 && to >= from ? { from, to, count: to - from + 1 } : null;
@@ -660,7 +660,9 @@
     const pageCount = countPattern + "(?:\\s+(?:صفحه|صفحات)(?!\\p{L}|\\d)|(?<=صفحتين|صفحتان)(?!\\p{L}))";
     const toCount = value => words[value] ?? (/^صفحت/u.test(value ?? "") ? 2 : Number(value) || 0);
     const output = text.match(new RegExp("(?:^|\\s)(?:في|بحدود|حوالي|نحو|ضمن|ب|الى)\\s*" + pageCount, "u"));
-    const outputPages = Math.min(100, toCount(output?.[1])) || null;
+    // "في صفحتين" describes output length; "في الصفحتين 2 و4" identifies sources.
+    const numberedDual=/(?:^|\s)(?:ال)?صفحت(?:ين|ان)\s*(?:رقم\s*)?\d/u.test(text);
+    const outputPages = numberedDual && /^صفحت/u.test(output?.[1]||"") ? null : Math.min(100, toCount(output?.[1])) || null;
     const explicit = parsePageRange(text);
     if (explicit) return { range: explicit, outputPages };
     const first = text.match(new RegExp("(?:^|\\s)اول\\s+" + pageCount, "u"));
