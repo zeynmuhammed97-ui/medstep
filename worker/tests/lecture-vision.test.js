@@ -346,3 +346,16 @@ test("staging uses bounded local OCR for repairable digital glyph damage before 
   assert.equal(result.pages[1].extractionUncertain,true);
   assert.deepEqual([...result.failedOcrPages],[2]);
 });
+
+test("diagram omissions and suspicious fractions keep the page in review without a second call",async()=>{
+  const visual={page:2,classification:"educational",regions:[{box:[10,20,900,700],kind:"diagram",caption:"المقارنة",observation:"80% و ٤٧٪",relevance:"قيم في الرسم"}],limitations:[]};
+  let calls=0;
+  for(const [text,expected] of [["قيمة الرسم 80%","partial"],["النسب 80% و47%","complete"],["80% و47% و X = (ABC − ABC) / ABC","partial"],["80% و47% [غير واضح]","partial"]]){
+    const response=await runLectureVision(JSON.stringify({page:2,image,autoClassify:true,context:""}),{AI:{run:async()=>{
+      calls++;return {response:JSON.stringify({...good,text,visual})};
+    }}});
+    const result=await response.json();
+    assert.equal(result.status,expected);assert.equal(result.text,text);
+  }
+  assert.equal(calls,4);
+});
