@@ -35,6 +35,31 @@ export async function runLectureVision(body,env){
   }
   return readValidatedPage(body,env,false);
 }
+// Use the original page only. Never send the first model's answer to the
+// verifier. A healthy page costs one call and an opt-out costs no Z.AI calls.
+export async function readBackgroundText(body,env){
+  const primary=await readValidatedPage(body,env,false);
+  if(!enabled(env,"vision"))return primary;
+  if(!primary.ok){
+    if(primary.status!==429&&primary.status<500)return primary;
+    const fallback=await readValidatedPage(body,env,true);
+    return fallback.ok?fallback:primary;
+  }
+  const first=await primary.clone().json();
+  if(first.status!=="partial"||!first.text||first.warnings.length>1)return primary;
+  const parts=first.text.split(/\[(?:غير واضح|غير مقروء|موضع غير مقروء)\]/u);
+  if(parts.length!==2||!/\p{L}{3,} \p{L}{3,} $/u.test(parts[0])||!/^ \p{L}{3,} \p{L}{3,}/u.test(parts[1]))return primary;
+  const backup=await readValidatedPage(body,env,true);
+  if(!backup.ok)return primary;
+  const second=await backup.json();
+  if(second.status!=="complete"||second.warnings.length||!second.text.startsWith(parts[0])||!second.text.endsWith(parts[1]))return primary;
+  const fill=second.text.slice(parts[0].length,-parts[1].length);
+  if(!/^[ء-ي]{4,22}(?: [ء-ي]{4,22}){0,2}$/u.test(fill))return primary;
+  // Retain the original warning. This alternate may ONLY confirm the local
+  // crop, never replace the stored draft or validate itself.
+  return Response.json({...first,cropConfirmation:fill},{headers:primary.headers});
+}
+
 async function readValidatedPage(body, env, direct) {
   let input;
   try { input = JSON.parse(typeof body === "string" ? body : new TextDecoder().decode(body)); }

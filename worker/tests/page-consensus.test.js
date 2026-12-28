@@ -85,3 +85,42 @@ test("weak numbers on short scans also require review",()=>{
   assert.equal(check(65).partial,true);
   assert.equal(check(92).partial,false);
 });
+
+test("a missing short phrase requires the matching crop and an independent page",async()=>{
+  const from="تنتشر الغازات عبر الغشاء التنفسي",to="تنتشر الغازات بصورة طبيعية عبر الغشاء التنفسي";
+  for(const mode of ["complete","disputed","alternate","context","reviewed"]){
+    const {record,merge}=setup();
+    record.pageTexts[0]=from+"\n"+clean;
+    record.lineReadings={1:[{from,to}]};
+    if(mode==="reviewed")record.pageMethods[0]="reviewed_page";
+    const result=await merge({text:(mode==="alternate"?to.replace("بصورة طبيعية","[غير واضح]"):mode==="disputed"?from:to)+"\n"+clean,
+      independentPixels:mode!=="context",...(mode==="alternate"?{status:"partial",cropConfirmation:"بصورة طبيعية",warnings:["غير واضح"]}:{})});
+    if(["context","reviewed"].includes(mode)){assert.equal(result,null);continue;}
+    assert.equal(result.pages[0].text,(mode==="disputed"?from:to)+"\n"+clean);
+    assert.equal(result.pages[0].extractionUncertain,mode==="alternate");
+    assert.equal(result.metadata.nativePageTexts[0],from+"\n"+clean);
+  }
+});
+test("short repairs reject inserted units, numbers, negation and unanchored fragments",async()=>{
+  for(const extra of ["بدون","ليست","ملغرام","سالب","موجب","15","mg","عدة كلمات خارج الحد"]){
+    const {record,merge}=setup(),from="تنتشر الغازات عبر الغشاء التنفسي",to=from.replace("عبر",extra+" عبر");
+    record.pageTexts[0]=from+"\n"+clean;
+    record.lineReadings={1:[{from,to}]};
+    assert.equal(await merge({text:to+"\n"+clean}),null,extra);
+  }
+});
+test("missing separators require exact independent evidence and retain review",()=>{
+  const {engine}=setup(),raw="تظهر القيمة 1[موضع غير مقروء]34 كما هي في السطر الأصلي";
+  const text=raw.replace("[موضع غير مقروء]",".");
+  const read=extra=>engine.chooseRecoveredText(raw,{result:{independentPixels:true,status:"complete",text,warnings:[],...extra}});
+  assert.equal(read({}),text);
+  for(const change of [{independentPixels:false},{text:text.replace("34","35")},{status:"partial"},{text:text.replace("1.34","134")},{warnings:["علامة"]}])assert.equal(read(change),raw);
+});
+test("a two-letter connector next to a longer anchor still permits bounded restoration",async()=>{
+  const {record,merge}=setup(),from="يتكون النسيج من عناصر مختلفة",to="يتكون النسيج من تراكيب بنيوية عناصر مختلفة";
+  record.pageTexts[0]=from+"\n"+clean;
+  record.lineReadings={1:[{from,to}]};
+  const result=await merge({text:to+"\n"+clean});
+  assert.equal(result.pages[0].text,to+"\n"+clean);
+  assert.equal(result.pages[0].extractionUncertain,false);
+});

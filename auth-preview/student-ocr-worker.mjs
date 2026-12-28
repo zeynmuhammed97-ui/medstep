@@ -3,7 +3,7 @@
 import { RequestError } from "./library-http.mjs";
 import { isLectureId } from "./study-plans.mjs";
 import { verifyStudent } from "./student-tools-worker.mjs";
-import { auditVisionDraft, runLectureVision, validatedClassification } from "./lecture-vision.mjs";
+import { auditVisionDraft, readBackgroundText, runLectureVision, validatedClassification } from "./lecture-vision.mjs";
 import { hasLectureTable, scheduleLectureAlarm } from "./student-lecture-alarm.mjs";
 
 const prefix = "/api/student/ocr/";
@@ -122,7 +122,7 @@ export async function studentOcrOperation(request,storage,readBody,now=Date.now)
     return reply(snapshot(sql,id,version,table),202);
   } catch(error) {return failure(error);}
 }
-export async function runStudentOcrAlarm(storage,env,{now=Date.now,read=runLectureVision,table=OCR_TABLES[0]}={}) {
+export async function runStudentOcrAlarm(storage,env,{now=Date.now,read,table=OCR_TABLES[0]}={}) {
   const sql=storage.sql;
   if(!OCR_TABLES.includes(table)||!hasLectureTable(sql,table)) return;
   const visual=table===OCR_TABLES[1];
@@ -142,7 +142,7 @@ export async function runStudentOcrAlarm(storage,env,{now=Date.now,read=runLectu
     // Retry failed combined inference in the smaller text-only mode first.
     const combined=!visual&&row.attempts===0&&!alreadyClassified&&typeof material.context==="string";
     const input=visual?{page:row.page,purpose:"classify",...material}:{page:row.page,image:material.image,...(combined?{autoClassify:true,context:material.context}:{})};
-    const response=await read(JSON.stringify(input),env);
+    const response=await (read??(visual?runLectureVision:readBackgroundText))(JSON.stringify(input),env);
     quota=response.status===429;
     const value=await response.json();
     if(visual && response.ok&&value.success&&value.page===row.page&&value.purpose==="classify"&&
@@ -153,6 +153,8 @@ export async function runStudentOcrAlarm(storage,env,{now=Date.now,read=runLectu
        typeof value.text==="string"&&Array.isArray(value.warnings)) {
       result={page:row.page,status:value.status,text:value.text,warnings:value.warnings,extractionUncertain:true,
         ...(!combined||material.context===""?{independentPixels:true}:{})};
+      if(result.independentPixels&&result.status==="partial"&&typeof value.cropConfirmation==="string")
+        result.cropConfirmation=value.cropConfirmation;
       if(combined)try{classified={...validatedClassification(value.visual,row.page),extractionUncertain:true};}catch{}
     }
   } catch {}

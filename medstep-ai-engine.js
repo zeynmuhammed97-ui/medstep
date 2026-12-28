@@ -5,7 +5,7 @@
 
   const DB_NAME = "medstep_ai_local";
   const DB_VERSION = 4;
-  const EXTRACTION_VERSION = 53;
+  const EXTRACTION_VERSION = 54;
   const COMPATIBLE_EXTRACTION_VERSION = 50;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
@@ -321,9 +321,14 @@
 
   // Keep only alternate readings of weak lines. Never keep image buffers or
   // certify a replacement until a separate, context-free reading agrees.
+  function weakOcrGap(line){
+    return /(?:^|\s)(?:□|\[(?:غير واضح|غير مقروء|موضع غير مقروء)\])(?:\s|$)/u.test(line.text||"") ||
+      (line.words||[]).some(w=>/\p{L}/u.test(w.text||"")&&Number(w.confidence)<40);
+  }
+
   async function readWeakLines(candidate,canvas,read,remaining,signal) {
     const lines=candidate.lines||[];
-    const weak=lines.filter(l=>l.bbox&&l.words?.some(w=>Number(w.confidence)<(/\p{N}/u.test(w.text)?75:60)))
+    const weak=lines.filter(l=>l.bbox&&(weakOcrGap(l)||l.words?.some(w=>Number(w.confidence)<(/\p{N}/u.test(w.text)?75:60))))
       .sort((a,b)=>Number(a.confidence)-Number(b.confidence));
     const evidence=[];
     for(const line of weak.slice(0,4)){
@@ -356,7 +361,30 @@
     return evidence;
   }
 
+  // Only add a short, bounded span confirmed by the crop AND the independent
+  // page reader. Never supply a missing number, unit, formula or negation.
+  function shortOcrGap(from,to){
+    const before=readingKey(from).replace(/\[(?:غير واضح|غير مقروء|موضع غير مقروء)\]/gu,"□").split(" ");
+    const after=readingKey(to).split(" ");
+    const marker=before.indexOf("□");
+    if(marker!==before.lastIndexOf("□")||after.length>70)return false;
+    const skip=Number(marker>=0),n=after.length-before.length+skip;
+    if(n<1||n>3)return false;
+    const anchors=(a,b)=>/^[ء-يA-Za-z]{2,}$/u.test(a)&&/^[ء-يA-Za-z]{2,}$/u.test(b)&&a.length+b.length>=6;
+    const allowed=w=>/^[ء-ي]{4,22}$/u.test(w)&&
+      !/^[وف]?(?:لا|ليس|لن|لم|غير|دون|بدون|عديم|انعدام|باستثناء|ماعدا|إلا|الا|عدم|ينفي|نفي|موجب|سالب|سلبي|إيجابي|ايجابي|ممنوع|ملغ|ميلي|ملي|غرام|ثوان|دقائق|واحد|اثن|ثلاث|أربع|خمس|ستة|سبع|ثمان|تسع|عشر)/u.test(w);
+    let matches=0;
+    for(let i=2;i<=before.length-skip-2;i++){
+      if(marker>=0&&i!==marker)continue;
+      if(!anchors(before[i-2],before[i-1])||!anchors(before[i+skip],before[i+skip+1]))continue;
+      if(!after.slice(i,i+n).every(allowed))continue;
+      if(before.every((w,j)=>j===marker||w===after[j<i?j:j+n-skip]))matches++;
+    }
+    return matches===1;
+  }
+
   function safeLineChange(from,to){
+    if(shortOcrGap(from,to))return true;
     // Permit spelling repairs only. Lock numeric, scientific and negation tokens.
     const a=readingKey(from).split(" "),b=readingKey(to).split(" ");
     if(a.length!==b.length)return false;
@@ -367,18 +395,25 @@
 
   function regionalMatch(local,method,row,alternates){
     if(method!=="ocr"||!Array.isArray(alternates)||!alternates.length||alternates.length>4||
-       !isReadablePageText(local)||!row.result?.text)return "";
-    if(row.result.independentPixels!==true||row.result.status!=="complete"||
-       !Array.isArray(row.result.warnings)||row.result.warnings.length)return "";
-    const target=" "+readingKey(row.result.text)+" ";
+       !isReadablePageText(local.replaceAll(unreadableMarker,"□"))||!row.result?.text)return "";
+    if(row.result.independentPixels!==true||!Array.isArray(row.result.warnings))return "";
+    const fill=row.result.cropConfirmation;
+    const backup=row.result.status==="partial"&&typeof fill==="string"&&/^[ء-ي]{4,22}(?: [ء-ي]{4,22}){0,2}$/u.test(fill)&&
+      row.result.text.replace(/\[(?:غير واضح|غير مقروء|موضع غير مقروء)\]/u,fill);
+    if(!backup&&(row.result.status!=="complete"||row.result.warnings.length))return "";
+    const target=" "+readingKey(backup||row.result.text)+" ";
     const lines=local.split("\n");
     let count=0;
     const repaired=lines.map(line=>{
       const change=alternates.find(e=>e?.from===line.trim()&&typeof e.to==="string");
-      if(!change||!safeLineChange(change.from,change.to)||!target.includes(" "+readingKey(change.to)+" "))return line;
+      if(!change||!safeLineChange(change.from,change.to))return line;
+      const phrase=" "+readingKey(change.to)+" ";
+      if(target.indexOf(phrase)<0||target.indexOf(phrase)!==target.lastIndexOf(phrase))return line;
+      if(shortOcrGap(change.from,change.to)&&(lines.filter(v=>v.trim()===change.from).length!==1||(" "+readingKey(local)+" ").includes(phrase)))return line;
       count++;
       return change.to;
     }).join("\n");
+    if(backup&&readingKey(repaired)!==readingKey(backup))return "";
     return count&&isReadablePageText(repaired)?repaired:"";
   }
 
@@ -393,7 +428,7 @@
     const partial=words.length>=10&&weak/words.length>.12||
       words.some(word=>/\p{N}/u.test(word.text)&&Number(word.confidence)<75);
     const lines=data?.lines||(data?.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>p.lines||[]));
-    return { lines, text, confidence, letters, partial, valid: isReadablePageText(text) && confidence >= 55 };
+    return { lines, text, confidence, letters, partial:partial||lines.some(weakOcrGap), valid: isReadablePageText(text) && confidence >= 55 };
   }
 
   // Choose a white horizontal gutter near the middle so no line is split.
@@ -1297,7 +1332,11 @@
     try { rows=engine?.gridRows?.(operators,pdfLib)||[]; } catch {}
     try { rasterShare=rasterCoverage(operators,pdfLib.OPS,viewport,pdfLib.Util?.transform); } catch {}
     const layout=engine?.extractPageLayout?.(content.items,content.styles,viewport.width,rows);
-    const text=(layout?.text || extractPageText(content.items)).replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]/gu,c=>c.normalize("NFKC")).trim();
+    let text=(layout?.text || extractPageText(content.items)).replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]/gu,c=>c.normalize("NFKC")).trim();
+    // An unmapped CID can appear as a Myanmar letter between Arabic
+    // digits. Mark the separator for image review rather than guessing it.
+    if(/\p{Script=Arabic}/u.test(text)&&!/\p{Script=Myanmar}{2}/u.test(text))
+      text=text.replace(/(?<=\p{Nd})\u1000(?=\p{Nd})/gu,"\uFFFD");
     const rawPdfText=content.items.map(p=>p.str||"").join(" ");
     const brokenGlyphs=Math.max(countBrokenGlyphs(text),countBrokenGlyphs(rawPdfText));
     const textLength=text.replace(/\s/g,"").length;
@@ -2102,6 +2141,7 @@
       for (let index = 0; index < previous.pageCount; index++) {
         const pageNumber = index + 1, text = previous.pageTexts?.[index];
         // Re-evaluate only older scan OCR under the stricter numeric check.
+        if(previous.engineVersion<EXTRACTION_VERSION&&previous.pageMethods?.[index]!=="reviewed_page"&&/(?<=\p{Nd})\u1000(?=\p{Nd})/u.test(text))continue;
         if(previous.engineVersion<EXTRACTION_VERSION&&previous.scanOcrPages?.includes(pageNumber)&&
            previous.pageMethods?.[index]==="ocr")continue;
         if (!previous.uncertainPages?.includes(pageNumber) && !previous.failedOcrPages?.includes(pageNumber) && isReadablePageText(text)) {
@@ -2149,6 +2189,14 @@
     const original=String(native||"");
     const candidate=String(row?.result?.text||"").trim();
     if(!["complete","partial"].includes(row?.result?.status)||!isReadablePageText(candidate))return original;
+    if(/\p{Nd}\[موضع غير مقروء\]\p{Nd}/u.test(original)){
+      // Retain the review flag even with visual support. Preserve all intact
+      // digits and require agreement on the entire page including signs/units.
+      if(row.result.independentPixels!==true||row.result.status!=="complete"||
+         !Array.isArray(row.result.warnings)||row.result.warnings.length)return original;
+      const restored=original.replace(/(?<=\p{Nd})\[موضع غير مقروء\](?=\p{Nd})/gu,".");
+      return readingKey(restored)===readingKey(candidate)?restored:original;
+    }
     const damaged=original.replaceAll(unreadableMarker,"\uFFFD");
     if(!isReadablePageText(damaged)&&(!original.trim()||(original.replaceAll(unreadableMarker,"").match(/\p{L}/gu)||[]).length<12))return candidate;
     if(countBrokenGlyphs(damaged)){
@@ -2225,7 +2273,7 @@
       const n=i+1,old=String(record.pageTexts?.[i]||""), row=byPage.get(n);
       let imageOnly=record.imageOnlyPages?.includes(n)||false;const nonStudy=record.nonStudyPages?.includes(n)||false;
       let text=old;
-      if(row&&!imageOnly&&!nonStudy&&methods[i]!=="reviewed_page"&&(uncertain.has(n)||!old.trim())){
+      if(row&&(row.result?.page===undefined||row.result.page===n)&&!imageOnly&&!nonStudy&&methods[i]!=="reviewed_page"&&(uncertain.has(n)||!old.trim())){
         const repaired=row.result?.page===n&&uncertain.has(n)&&record.scanOcrPages?.includes(n)
           ?regionalMatch(old,methods[i],row,record.lineReadings?.[n]):"";
         if(uncertain.has(n)&&row.result?.page===n&&confirmedReading(repaired||old,methods[i],row)){
@@ -2243,6 +2291,9 @@
         // text. Accept a complete independent draft only with substantial
         // agreement and all intact numeric evidence; keep both for review.
         const independent=String(row.result?.text||"").trim();
+        // A disputed crop must not be bypassed by copying the entire draft.
+        if((repaired||record.lineReadings?.[n]?.length)&&methods[i]==="ocr"&&old.trim())
+          return {pageNumber:n,text,imageOnly,nonStudy,extractionMethod:methods[i],extractionUncertain:true};
         const candidate=record.scanOcrPages?.includes(n)&&row.result?.status==="complete"&&!row.result.warnings?.length&&
           isReadablePageText(independent)&&independent.length>=first.length*.75&&preservesNativeEvidence(first,independent)
           ?independent:chooseRecoveredText(first,row);

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {directFlash,enabled,nuwaTask} from "../../auth-preview/nuwa-router.mjs";
-import {runLectureVision,VISION_MODEL} from "../../auth-preview/lecture-vision.mjs";
+import {readBackgroundText,runLectureVision,VISION_MODEL} from "../../auth-preview/lecture-vision.mjs";
 import {routeStudentTool} from "../../auth-preview/student-tools-worker.mjs";
 import {runStudyGenerator} from "../../auth-preview/study-model-pool.mjs";
 const env={ZAI_API_KEY:"mock",ZAI_GENERAL_ENABLED:"true"};
@@ -170,4 +170,31 @@ test("real study generator and authenticated assistant proxy distinguish malform
   const response=await routeStudentTool(new Request("https://medstep-staging.zeynmuhammed97.workers.dev/api/student/assistant",{method:"POST",headers:{Authorization:"Bearer "+token}}),config,body,async()=>Response.json({users:[{localId:uid,emailVerified:true}]}));
   assert.equal(response.status,502);
   assert.equal((await response.json()).code,"summary_format");
+});
+
+test("background text uses Gemma first and only verifies a bounded gap under explicit vision scope",async t=>{
+  const body=JSON.stringify({page:2,image:"data:image/jpeg;base64,/9j/AAAA"});
+  let calls=0,txt="تنتشر الغازات [غير واضح] عبر الغشاء التنفسي",fill="بصورة طبيعية",status="partial";
+  const settings={...env,AI:{run:async()=>({response:JSON.stringify({page:2,status,text:txt,warnings:[]})})}};
+  t.mock.method(globalThis,"fetch",async(url,opts)=>{
+    calls++;
+    assert.equal(JSON.parse(opts.body).model,"glm-4.6v-flash");
+    return completion(JSON.stringify({page:2,status:"complete",text:txt.replace("[غير واضح]",fill),warnings:[]}));
+  });
+  const check=async()=> (await readBackgroundText(body,settings)).json();
+  await check();assert.equal(calls,0);
+  settings.ZAI_VISION_ENABLED="true";
+  const r=await check();
+  assert.equal(r.text,txt);assert.equal(r.status,"partial");assert.equal(r.cropConfirmation,fill);
+  fill="47%";assert.equal((await check()).cropConfirmation,undefined);
+  status="complete";txt="هذا نص كامل ولا يتطلب طلبا آخر";await check();assert.equal(calls,2);
+});
+test("background reader keeps the quota signal if backup fails, skips backup on bad input",async t=>{
+  const body=JSON.stringify({page:2,image:"data:image/jpeg;base64,/9j/AAAA"});
+  const settings={...env,ZAI_VISION_ENABLED:"true",AI:{run:async()=>{throw Error("4006");}}};
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async()=>{calls++;return completion(JSON.stringify({page:3,status:"complete",text:"قراءة أخرى",warnings:[]}));});
+  assert.equal((await readBackgroundText(body,settings)).status,429);
+  assert.equal((await readBackgroundText("{}",settings)).ok,false);
+  assert.equal(calls,1);
 });
