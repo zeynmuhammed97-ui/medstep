@@ -6455,6 +6455,36 @@ function medStepAIClassifiedRegions(rows) {
       typeof r.caption==="string"&&typeof r.observation==="string"&&
       !/(?:شعار|علامة مائية|فريق التفريغ|إعلان تجاري|للطباعة|watermark|\blogo\b)/iu.test(r.caption+" "+r.observation)).map(r=>({...r,page:p.page,pdfDigest:p.pdfDigest}))).slice(0,16);
 }
+// Independent numeric evidence stays beside its original figure. Never feed
+// an unverified value to the approved text, answers or exam generator.
+function medStepAIInspectFigure(canvas,caption,region,current){
+  if(!document.documentElement.hasAttribute("data-document-ocr")||
+     !["diagram","table"].includes(region.kind)||typeof IntersectionObserver!=="function")return;
+  const check=async()=>{
+    if(!current()||!canvas.isConnected)return;
+    try{
+      const modulePath="/study/document/figures/reader.mjs";
+      const {inspectFigure}=await import(modulePath);
+      const values=await inspectFigure(canvas,region.kind,()=>current()&&canvas.isConnected);
+      if(!values.length||!current()||!caption.isConnected)return;
+      const line=document.createElement("div"),numbers=document.createElement("bdi");
+      numbers.dir="ltr";numbers.textContent=[...new Set(values)].join(" · ");
+      line.append("قيم محتملة من الرسم للمراجعة ",numbers);
+      caption.append(line);
+    }catch{/* The original and existing caption remain usable offline. */}
+  };
+  const observer=new IntersectionObserver(entries=>{
+    if(!entries.some(item=>item.isIntersecting))return;
+    observer.disconnect();
+    if(navigator.connection?.saveData||navigator.deviceMemory<=2){
+      const action=document.createElement("button");action.type="button";
+      action.textContent="فحص أرقام الرسم محلياً (تحميل أولي نحو 22 MB)";
+      action.addEventListener("click",()=>{action.remove();void check();},{once:true});
+      caption.append(action);
+    }else void check();
+  });
+  observer.observe(canvas);
+}
 async function medStepAIRenderClassifiedRegions(container,view,regions) {
   if(!container?.isConnected||!regions.length||!medStepAIOcrCurrent(view))return;
   let loading,surface;
@@ -6495,6 +6525,7 @@ async function medStepAIRenderClassifiedRegions(container,view,regions) {
         canvas.getContext("2d").drawImage(surface,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
         const caption=document.createElement("figcaption");caption.textContent="ص "+n+" · "+r.caption+" · وصف آلي غير معتمد: "+r.observation;
         button.append(canvas);figure.append(button,caption);container.append(figure);
+        medStepAIInspectFigure(canvas,caption,r,current);
       }
       surface.width=surface.height=0;surface=null;page.cleanup?.();
     }

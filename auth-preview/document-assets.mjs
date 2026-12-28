@@ -1,3 +1,4 @@
+import {copyFigureAssets} from "./figure-assets.mjs";
 import { copyFile, cp, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "esbuild";
@@ -9,6 +10,7 @@ export async function copyDocumentAssets(site,root,sourceRoot) {
   await mkdir(join(ocr,"models"),{recursive:true});
   const pdf=join(deps,"pdfjs-dist"),tess=join(deps,"tesseract.js"),core=join(deps,"tesseract.js-core");
   await Promise.all([
+    copyFigureAssets(out,root,sourceRoot),
     copyFile(join(sourceRoot,"medstep-document-loader.mjs"),join(out,"load.mjs")),
     copyFile(join(sourceRoot,"medstep-document-fonts.mjs"),join(out,"font-repair.mjs")),
     ...["pdf.mjs","pdf.worker.mjs"].map(name=>copyFile(join(pdf,"legacy/build",name),join(out,name))),
