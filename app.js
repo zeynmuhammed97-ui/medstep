@@ -7169,17 +7169,26 @@ function medStepAIRenderConversation() {
     const readingView = window.MedStepAILectureView;
     const isReadingSheet = Boolean(readingView && !message.verbatim);
     const lecture = message.sourceLectureId && lectures.find(item => String(item.id) === message.sourceLectureId);
+    let summaryFooter = false;
     const sheet = isReadingSheet ? readingView.render(message.text, {
       inline: medStepAIFormatInlineText, escape: escapeHTML, messageIndex: index,
       title: lecture && (message.pageCount || message.organized || message.studySheet) ? medStepAIDisplayLectureName(lecture.name) : (message.organized ? "المحاضرة المنظّمة" : ""),
       sourcePages: message.sourcePages,
       withFigures: Boolean(lecture),
-      thematic: Boolean(message.pageCount && !message.organized)
+      thematic: Boolean(message.pageCount && !message.organized),
+      sourceFooter(notes, caution) {
+        summaryFooter = true;
+        const label = partial || (coverage && Number(coverage[1]) < Number(coverage[2]))
+          ? "تغطية جزئية" : caution || qualityNote ? "بعض الصفحات تحتاج مراجعة" : "المصدر";
+        return '<details class="nuwa-source-disclosure"><summary>' + label + '</summary>' +
+          (noteText ? '<small class="medstep-ai-chat-source-note">' + escapeHTML(noteText) + '</small>' : "") +
+          qualityNote + notes + '</details>';
+      }
     }) : "";
     const excerpt = message.verbatim
       ? escapeHTML(medStepAIDisplayDigits(message.text)).replace(/\r?\n/g, "<br>")
       : sheet ? "" : medStepAIFormatExcerpt(message.text);
-    return '<article class="medstep-ai-chat-row is-assistant' + (isReadingSheet ? " has-reading-sheet" : "") + '"><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">نَوَى <span>المساعد الذكي</span></div>' + (sourceLabel || sourceNote ? '<div class="medstep-ai-chat-source">' + sourceLabel + sourceNote + '</div>' : '') + (sheet || '<div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + excerpt + '</div>') + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
+    return '<article class="medstep-ai-chat-row is-assistant' + (isReadingSheet ? " has-reading-sheet" : "") + '"><div class="medstep-ai-chat-content"><div class="medstep-ai-chat-label">نَوَى <span>المساعد الذكي</span></div>' + (!summaryFooter && (sourceLabel || sourceNote) ? '<div class="medstep-ai-chat-source">' + sourceLabel + sourceNote + '</div>' : '') + (sheet || '<div class="medstep-ai-chat-bubble medstep-ai-excerpt" dir="auto">' + excerpt + '</div>') + (message.hasMore ? '<button type="button" class="medstep-ai-next" onclick="medStepAIShowNextResult()">عرض المقطع التالي <span aria-hidden="true">←</span></button>' : "") + '</div></article>';
   }).join("");
   const figureQueue = [];
   let loadingFigures = false;
@@ -8935,7 +8944,7 @@ async function medStepAIGenerateFullLectureAnswer(question, sources, subject, ti
   const visualNote = visualSources.length ? "صفحات مصورة بلا نص دراسي مستخرج (راجع الصور في الأصل): " +
     visualSources.map(source => formatPages(source, source.imageOnlyPages)).join("؛ ") + "." : "";
   const status = !details.length ? "تعذّر توليد الرد من المحاضرة." :
-    incomplete ? "النتيجة جزئية. راجع الصفحات المحددة في التنبيه." :
+    incomplete ? "النتيجة جزئية. تفاصيل الصفحات في نهاية الرد." :
     memorize ? "مفاتيح الحفظ جاهزة." : economy ? "تم تلخيص النص المقروء بفحص آلي أساسي." : requireEvidence ? "اكتمل فحص الربط الآلي بالمصدر؛ راجع المعلومات العلمية عند الحاجة." : "تمت معالجة جميع الأجزاء المفهرسة.";
   const warning = notes.length ? "تنبيه: " + notes.join(" ") +
     (unclear.length || unverifiedExtraction.length ? " افتح ملف المحاضرة للتأكد من توفره، ثم اكتب «أصلح الصفحات غير المقروءة» بعد اختيار محاضرة واحدة." : "") : "";
@@ -10003,7 +10012,7 @@ async function medStepAISearchLecture(lectureId) {
         }, timing);
         if (!isCurrentRequest()) return;
         const status = document.getElementById("medstepAIStatus");
-        if (status) status.textContent = summary.status;
+        if (status) status.textContent = summary.hasContent ? "" : summary.status;
         return;
       }
 

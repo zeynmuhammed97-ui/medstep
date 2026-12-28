@@ -97,24 +97,15 @@
     function flushPlain() {
       if (!plain.some(line => line.trim())) { plain = []; return; }
       flushRun();
-      // Old responses contain a duplicate overview of the same topic excerpts:
-      // keep it available but folded, rather than deleting potentially unique facts.
-      let overview = false;
-      for (const line of plain) {
-        const match = line.trim().match(heading), label = match && labelOf(match[2]);
-        if (overview && match && match[1].length <= 2) {
-          result.push("[[overview:end]]");
-          overview = false;
-        }
-        if (match && label === "محاور مترابطة") {
-          result.push("[[overview:start]]");
-          overview = true;
-          continue;
-        }
-        if (match && label === "أهم النقاط والتفاصيل") continue;
-        result.push(line);
-      }
-      if (overview) result.push("[[overview:end]]");
+      // The generated preview repeats excerpts from the source sections.
+      // Only omit a bounded preview with source markers, never an arbitrary topic.
+      const start = plain.findIndex(line => line.trim() === "## محاور مترابطة");
+      const end = plain.findIndex((line,i) => i > start && line.trim() === "## أهم النقاط والتفاصيل");
+      const preview = start >= 0 && end > start && plain.slice(start+1,end).some(line => /^\[\[refs:[0-9,]+\]\]$/u.test(line.trim()));
+      plain.forEach((line,i) => {
+        if (preview && i >= start && i < end) return;
+        if (line.trim() !== "## أهم النقاط والتفاصيل") result.push(line);
+      });
       plain = [];
     }
     for (const line of lines) {
@@ -159,13 +150,26 @@
       topic: /(?:المشبك|مشبك|التشابك|النقل المشبكي|النقل التشابكي) الكيميائي|chemical synap(?:se|tic transmission)/iu }
   ];
 
-  function render(text, { inline, escape, messageIndex, title, sourcePages, withFigures, thematic = false }) {
+  function render(text, { inline, escape, messageIndex, title, sourcePages, withFigures, thematic = false, sourceFooter }) {
     const basicInline = inline, basicEscape = escape;
     inline = value => basicInline(latinDigits(value));
     escape = value => basicEscape(latinDigits(value));
     const originalLines = latinDigits(text).replace(/\r\n?/g, "\n").split("\n");
     thematic = thematic && originalLines.some(line => pageTag.test(line.trim()));
-    const lines = (thematic ? organizeTopics(originalLines) : originalLines).flatMap(line => line.split("\n"));
+    // Collect diagnostics before grouping topics, so one page cannot repeat
+    // the same OCR notice under each of its headings.
+    const diagnostics = new Map();
+    let currentPage = 0;
+    const studyLines = thematic ? originalLines.filter(raw => {
+      const line = raw.trim(), tag = line.match(pageTag);
+      if (tag) currentPage = Number(tag[1] || tag[2]);
+      if (line === "[[endpage]]") currentPage = 0;
+      if (!technicalNote(line)) return true;
+      if (!diagnostics.has(line)) diagnostics.set(line, new Set());
+      if (currentPage) diagnostics.get(line).add(currentPage);
+      return false;
+    }) : originalLines;
+    const lines = (thematic ? organizeTopics(studyLines) : studyLines).flatMap(line => line.split("\n"));
     const allowedPages = new Set(sourcePages || []);
     let pageHeadings = [];
     const replyHeadings = [];
@@ -175,7 +179,7 @@
     let section = 0;
     let gotPage = false;
     let pageOpen = false;
-    let foldedOverview = false, topicHeading = "", fragmentTarget = "", fragmentPages = [];
+    let topicHeading = "", fragmentTarget = "", fragmentPages = [];
     const pageLabel = value => "الصفحة " + number.format(value);
     const digits = value => Number(latinDigits(value));
     const pageTargets = new Map();
@@ -228,17 +232,6 @@
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
       if (!line) continue;
-      if (thematic && line === "[[overview:start]]") {
-        blocks.push('<details class="nuwa-folded-overview"><summary>محاور سريعة للمراجعة</summary>');
-        foldedOverview = true;
-        continue;
-      }
-      if (thematic && line === "[[overview:end]]") {
-        endOverview();
-        blocks.push("</details>");
-        foldedOverview = false;
-        continue;
-      }
       const fragment = thematic && pageOpen && line.match(/^\[\[topic-pages:([0-9]+(?:,[0-9]+)*)\]\]$/u);
       if (fragment) {
         fragmentPages = [...new Set(fragment[1].split(",").map(Number))];
@@ -283,7 +276,7 @@
       const titleLine = line.match(heading);
       if (titleLine) {
         (pageOpen ? pageHeadings : replyHeadings).push(titleLine[2]);
-        if (titleLine[1].length > 2 || foldedOverview) {
+        if (titleLine[1].length > 2) {
           if (topics && titleLine[1].length === 3) {
             blocks.push(gridOpen ? '</section>' : '<div class="nuwa-topic-grid">');
             gridOpen = true;
@@ -393,7 +386,7 @@
           }
           if (!body) {
             blocks.push('<p dir="auto"><strong>' + escape(callout[1]) + ':</strong></p>');
-          } else if (kind === " is-detail" && (callout[2].length > 120 || /<(?:ol|ul)>/.test(body))) {
+          } else if (!thematic && kind === " is-detail" && (callout[2].length > 120 || /<(?:ol|ul)>/.test(body))) {
             blocks.push('<details class="nuwa-callout is-detail nuwa-expandable-detail"><summary>تفصيل إضافي</summary><div>' + body + '</div></details>');
           } else {
             blocks.push('<aside class="nuwa-callout' + kind + '"><header>' +
@@ -426,8 +419,13 @@
       if (allowedPages.size === 1) blocks.push(illustrationSlot(allowedPages.values().next().value, replyHeadings));
     }
 
-    const tocLabel = thematic ? "محاور المحاضرة" : "محاور الرد";
-    const toc = contents.length > 1
+    const notes = [...diagnostics].map(([line, pages]) =>
+      '<p dir="auto">' + (pages.size ? "ص " + [...pages].join("، ") + " · " : "") + escape(line) + "</p>").join("");
+    const caution = [...diagnostics.keys()].some(line => line.startsWith("تنبيه:") || line.includes("صفحات مصورة"));
+    const footer = thematic && sourceFooter ? sourceFooter(notes, caution) : notes ?
+      '<details class="nuwa-source-disclosure"><summary>' + (caution ? "بعض الصفحات تحتاج مراجعة" : "تفاصيل المصدر") + "</summary>" + notes + "</details>" : "";
+    const tocLabel = "محاور الرد";
+    const toc = !thematic && contents.length > 1
       ? '<details class="nuwa-reading-toc"><summary>' + tocLabel + '</summary><nav aria-label="' + tocLabel + '"><ul>' +
           contents.map(item => '<li' + (item.section && item.page ? ' class="nuwa-toc-subsection"' : "") +
             '><button type="button" data-reading-target="' + item.target + '">' +
@@ -435,7 +433,7 @@
           "</ul></nav></details>"
       : "";
     return '<article class="nuwa-reading-sheet' + (thematic ? ' is-thematic' : '') + '" dir="rtl">' + (title ? "<h3>" + escape(title) + "</h3>" : "") + toc +
-      '<div class="nuwa-reading-body">' + blocks.join("") + "</div></article>";
+      '<div class="nuwa-reading-body">' + blocks.join("") + "</div>" + footer + "</article>";
   }
 
   // PDF.js draws raster figures in the transformed unit square. Use the actual

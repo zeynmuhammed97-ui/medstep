@@ -1259,7 +1259,10 @@ test("Nuwa thematic summaries aggregate nonadjacent topics and retain precise co
   assert.equal((body.match(/حجم الهواء 500 mL/g)||[]).length,1);
   assert.match(body,/data-nuwa-pdf-page="2"[^>]*>ص 2<.*data-nuwa-pdf-page="5"[^>]*>ص 5</);
   assert.ok(body.indexOf("معدل التنفس 12")<body.indexOf('class="nuwa-section-title">الانتشار'));
-  for (const part of ["قراءة الصفحة غير مؤكدة","يحدث عبر الغشاء","يؤثر فرق الضغط","التنظيم","شرط إضافي","محاور سريعة للمراجعة","خلاصة للمراجعة",'data-nuwa-pdf-page="6"']) assert.ok(body.includes(part),part);
+  assert.doesNotMatch(html,/nuwa-reading-toc|nuwa-technical-note|محاور سريعة للمراجعة|مراجعة مختصرة/);
+  assert.match(html,/nuwa-source-disclosure.*ص 6 · تنبيه: هذا ملخص/);
+  assert.ok(html.indexOf("nuwa-source-disclosure") > html.indexOf("خلاصة للمراجعة"));
+  for (const part of ["يحدث عبر الغشاء","يؤثر فرق الضغط","التنظيم","شرط إضافي","خلاصة للمراجعة",'data-nuwa-pdf-page="6"']) assert.ok(body.includes(part),part);
 });
 
 test("Nuwa preserves separate lecture boundaries and does not invent PDF links", () => {
@@ -1387,4 +1390,27 @@ test("v2: compact summary can honor one short retry window and cancel during the
   }});
   await assert.rejects(interrupted.summarize(lecture(1),ctrl.signal),{name:"AbortError"});
   assert.equal(interrupted.requests.length,1);
+});
+
+test("Thematic summaries put repeated OCR notes only in the footer and keep scientific cautions inline", () => {
+  const context={window:{}};
+  new Script(readFileSync(new URL("../../medstep-ai-lecture-view.js",import.meta.url),"utf8")).runInNewContext(context);
+  const render=context.window.MedStepAILectureView.render;
+  const warning="تنبيه: هذا ملخص للجزء المقروء من الصفحة فقط؛ استخراج النص غير مؤكد، راجع الأصل.";
+  const detail="شرح علمي يجب أن يبقى ظاهراً. ".repeat(6);
+  const html=render(["[[page:1]]",warning,"### المظهر","تنبيه: انتبه لاختلاف العينتين.","### التصنيف","تفصيل: "+detail,
+    "[[page:2]]",warning,"### الخلاصة","تفسير شكل العينة"].join("\n"),{
+    inline:String,escape:String,thematic:true,sourcePages:[1,2],withFigures:true,
+    sourceFooter(notes,caution){assert.equal(caution,true);return "<footer>"+notes+"</footer>";}
+  });
+  const [body,footer]=html.split("<footer>");
+  assert.doesNotMatch(body,/استخراج النص|<details|nuwa-reading-toc/);
+  assert.ok(body.includes(detail.trim()));
+  assert.match(body,/انتبه لاختلاف العينتين/);
+  assert.match(body,/data-nuwa-pdf-page="1"/);
+  assert.match(body,/data-nuwa-pdf-page="2"/);
+  assert.equal(footer.split(warning).length,2);
+  assert.match(footer,/ص 1، 2/);
+  const failure="تنبيه: تعذّر تلخيص هذه الصفحات بالكامل: 1، 2.";
+  assert.ok(render(failure,{inline:String,escape:String,thematic:true}).includes(failure));
 });
