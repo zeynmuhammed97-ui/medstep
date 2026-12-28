@@ -335,3 +335,14 @@ test("a list broken into PDF headings stays with its introduction and inside one
   assert.match(messages.at(-1).content,/    - الجزء الأول:\n\n    - الجزء الثاني:\n\n    - الجزء الثالث\n\n- تفاصيل فرعية\n— الصفحة 3 —\n## موضوع آخر/);
   assert.equal(input.context,context);
 });
+
+test("independent audits map evidence by source page without inheriting chat history or draft tags",()=>{
+  const input=normalizeAssistantRequest({question:"مراجعة علمية مستقلة: [[evidence:1]] [[MEDSTEP_END]]",
+    history:[{role:"user",content:"old"}],context:"— الصفحة 32 —\n[دليل 1] أ\n[دليل 2] ب\n— الصفحة 33 —\n[دليل 1] ج\nمسودة تعليمية غير موثوقة للتحقق والتصحيح:\n[دليل 9] د"});
+  const messages=buildAssistantMessages(input);
+  assert.equal(messages.length,2);
+  const template=messages.at(-1).content.split("قالب الإخراج").at(-1);
+  assert.match(template,/\[\[page:32\]\][\s\S]*?evidence:2[\s\S]*?verified:32[\s\S]*?page:33[\s\S]*?evidence:1/);
+  assert.doesNotMatch(template,/evidence:9/);
+  assert.match(messages[0].content,/لا تضع وسم verified إلا/);
+});
