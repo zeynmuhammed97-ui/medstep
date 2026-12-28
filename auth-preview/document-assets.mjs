@@ -14,7 +14,7 @@ export async function copyDocumentAssets(site,root,sourceRoot) {
     ...["pdf.mjs","pdf.worker.mjs"].map(name=>copyFile(join(pdf,"legacy/build",name),join(out,name))),
     ...["cmaps","standard_fonts","wasm","iccs"].map(name=>cp(join(pdf,name),join(out,name),{recursive:true})),
     ...["tesseract.min.js","worker.min.js"].map(name=>copyFile(join(tess,"dist",name),join(ocr,name))),
-    ...["tesseract-core-lstm.js","tesseract-core-lstm.wasm"].map(name=>copyFile(join(core,name),join(ocr,name))),
+    ...["tesseract-core-lstm.js","tesseract-core-lstm.wasm","tesseract-core-simd-lstm.js","tesseract-core-simd-lstm.wasm"].map(name=>copyFile(join(core,name),join(ocr,name))),
     ...["ara","eng"].map(name=>copyFile(join(root,"models",name+".traineddata"),join(ocr,"models",name+".traineddata"))),
     copyFile(join(pdf,"LICENSE"),join(out,"PDFJS-LICENSE.txt")),
     copyFile(join(tess,"LICENSE.md"),join(ocr,"TESSERACT-LICENSE.txt")),

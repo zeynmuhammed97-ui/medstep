@@ -24,11 +24,15 @@ export async function repair(bytes,signal){
 export async function createOcrWorker(language){
   ocrPromise||=script(root+"ocr/tesseract.min.js","Tesseract").catch(e=>{ocrPromise=null;throw e;});
   const T=await ocrPromise;
-  // Explicit LSTM core works on mobile without requiring SIMD. A dedicated
-  // same-origin worker fetches only the language(s) actually requested.
+  // Probe v128 support before requesting a core. Download only one variant.
+  let simd=false;
+  try{simd=WebAssembly.validate(new Uint8Array([
+    0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11
+  ]));}catch{}
+
   return T.createWorker(language,1,{
     workerPath:root+"ocr/worker.min.js",
-    corePath:root+"ocr/tesseract-core-lstm.js",
+    corePath:root+(simd?"ocr/tesseract-core-simd-lstm.js":"ocr/tesseract-core-lstm.js"),
     langPath:root+"ocr/models",
     gzip:false,workerBlobURL:false,cachePath:"medstep-document-v50-fast"
   });

@@ -54,3 +54,34 @@ test("editing one page keeps other pages, raw text, uncertainty and revision gua
   for(const args of [[1,clean,"r2",digest],[1,clean,"r1","wrong"],[3,clean,"r1",digest],[1,"[موضع غير مقروء]","r1",digest]])
     await assert.rejects(engine.saveReviewedPage("id",...args));
 });
+test("only the independently corroborated crop changes, and the whole page must agree to clear review",async()=>{
+  const {record,merge}=setup();
+  const from="المصطاح العلمي",to="المصطلح العلمي";
+  record.pageTexts[0]=from+"\n"+clean;
+  record.lineReadings={1:[{from,to}]};
+  const agreed=await merge({text:to+"\n"+clean});
+  assert.equal(agreed.pages[0].text,to+"\n"+clean);
+  assert.equal(agreed.pages[0].extractionMethod,"matched_pixels");
+  assert.equal(agreed.metadata.nativePageTexts[0],from+"\n"+clean);
+  const disputed=await merge({text:to+"\n"+clean.replace("-12.5","12.5")});
+  assert.equal(disputed.pages[0].text,to+"\n"+clean);
+  assert.equal(disputed.pages[0].extractionUncertain,true);
+  assert.ok(disputed.metadata.failedOcrPages.includes(1));
+});
+test("a crop cannot rewrite values or units even if a second reader proposes the same change",async()=>{
+  for(const to of ["التركيز +20 mg","التركيز -20 Mg","التركيز -21 mg","التركيز -20 mg²"]){
+    const {record,merge}=setup();
+    const from="التركيز -20 mg";
+    record.pageTexts[0]=from+"\n"+clean;
+    record.lineReadings={1:[{from,to}]};
+    const saved=await merge({text:to+"\n"+clean});
+    if(saved)assert.equal(saved.pages[0].extractionUncertain,true);
+  }
+});
+test("weak numbers on short scans also require review",()=>{
+  const window={};
+  new Script(source.replace("    mergeRecoveredDrafts,saveReviewedPage,","    ocrCandidate,mergeRecoveredDrafts,saveReviewedPage,")).runInNewContext({window});
+  const check=confidence=>window.MedStepAIEngine.ocrCandidate({text:"عنوان له عدد قليل من الكلمات 45",confidence:94,words:[{text:"45",confidence}]},1000);
+  assert.equal(check(65).partial,true);
+  assert.equal(check(92).partial,false);
+});

@@ -5,7 +5,7 @@
 
   const DB_NAME = "medstep_ai_local";
   const DB_VERSION = 4;
-  const EXTRACTION_VERSION = 52;
+  const EXTRACTION_VERSION = 53;
   const COMPATIBLE_EXTRACTION_VERSION = 50;
   const CHUNK_STORE = "lecture_chunks";
   const META_STORE = "lecture_meta";
@@ -319,6 +319,69 @@
     ).join("\n");
   }
 
+  // Keep only alternate readings of weak lines. Never keep image buffers or
+  // certify a replacement until a separate, context-free reading agrees.
+  async function readWeakLines(candidate,canvas,read,remaining,signal) {
+    const lines=candidate.lines||[];
+    const weak=lines.filter(l=>l.bbox&&l.words?.some(w=>Number(w.confidence)<(/\p{N}/u.test(w.text)?75:60)))
+      .sort((a,b)=>Number(a.confidence)-Number(b.confidence));
+    const evidence=[];
+    for(const line of weak.slice(0,4)){
+      signal?.throwIfAborted();
+      if(remaining()<2500)break;
+      const from=String(line.text||"").trim();
+      const {x0,y0,x1,y1}=line.bbox;
+      const h=y1-y0,w=x1-x0;
+      if(!(h>=8&&w>h&&w*h<550000&&x0>=0&&y0>=0&&x1<=canvas.width&&y1<=canvas.height)||
+         from.length<5||from.length>300||candidate.text.split(from).length!==2)continue;
+      const crop=document.createElement("canvas");
+      try{
+        const scale=Math.min(2,70/h,2600/w);
+        crop.width=Math.ceil(w*scale)+24;crop.height=Math.ceil(h*scale)+24;
+        const ctx=crop.getContext("2d");
+        ctx.fillStyle="white";ctx.fillRect(0,0,crop.width,crop.height);
+        ctx.drawImage(canvas,x0,y0,w,h,12,12,w*scale,h*scale);
+        const data=await read(crop);
+        let to=String(data?.text||"").trim();
+        // A two-part RTL heading can come back in display order. Retain the
+        // original Latin label, punctuation and position, even in the draft.
+        const title=readingKey(from).match(/^([ء-ي]{4,}) ([A-Za-z]+:)$/u);
+        const flipped=readingKey(to).match(/^([A-Za-z]+:) ([ء-ي]{4,})$/u);
+        if(title&&flipped&&title[2]===flipped[1])to=from.replace(title[1],flipped[2]);
+        if(data?.confidence>=80&&to.length<=300&&to.length>=5&&!/[\r\n]/.test(to)&&
+           readingKey(from)!==readingKey(to)&&safeLineChange(from,to))
+          evidence.push({from,to});
+      }finally{crop.width=crop.height=0;}
+    }
+    return evidence;
+  }
+
+  function safeLineChange(from,to){
+    // Permit spelling repairs only. Lock numeric, scientific and negation tokens.
+    const a=readingKey(from).split(" "),b=readingKey(to).split(" ");
+    if(a.length!==b.length)return false;
+    const editable=s=>/^[\u0621-\u063a\u0641-\u064a]{4,}$/u.test(s)&&!/^(?:بدون|ليست|وليس|وغير|عديم|انعدام|ماعدا|باستثناء)$/u.test(s);
+    return a.every((word,i)=>word===b[i]||(editable(word)&&editable(b[i])&&
+      Math.abs(word.length-b[i].length)<=2&&word.slice(0,2)===b[i].slice(0,2)));
+  }
+
+  function regionalMatch(local,method,row,alternates){
+    if(method!=="ocr"||!Array.isArray(alternates)||!alternates.length||alternates.length>4||
+       !isReadablePageText(local)||!row.result?.text)return "";
+    if(row.result.independentPixels!==true||row.result.status!=="complete"||
+       !Array.isArray(row.result.warnings)||row.result.warnings.length)return "";
+    const target=" "+readingKey(row.result.text)+" ";
+    const lines=local.split("\n");
+    let count=0;
+    const repaired=lines.map(line=>{
+      const change=alternates.find(e=>e?.from===line.trim()&&typeof e.to==="string");
+      if(!change||!safeLineChange(change.from,change.to)||!target.includes(" "+readingKey(change.to)+" "))return line;
+      count++;
+      return change.to;
+    }).join("\n");
+    return count&&isReadablePageText(repaired)?repaired:"";
+  }
+
   function ocrCandidate(data, width) {
     const text = formatOcrLayout(data, width);
     const letters = (text.match(/\p{L}/gu) || []).length;
@@ -327,8 +390,10 @@
     const weak=words.filter(word=>Number(word.confidence)<60).length;
     // A high average can conceal unreadable rows, labels or numbers. Keep a
     // usable draft but never certify an image transcription on average alone.
-    const partial=words.length>=10&&(weak/words.length>.12||words.some(word=>/\p{N}/u.test(word.text)&&Number(word.confidence)<65));
-    return { text, confidence, letters, partial, valid: isReadablePageText(text) && confidence >= 55 };
+    const partial=words.length>=10&&weak/words.length>.12||
+      words.some(word=>/\p{N}/u.test(word.text)&&Number(word.confidence)<75);
+    const lines=data?.lines||(data?.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>p.lines||[]));
+    return { lines, text, confidence, letters, partial, valid: isReadablePageText(text) && confidence >= 55 };
   }
 
   // Choose a white horizontal gutter near the middle so no line is split.
@@ -1468,10 +1533,11 @@
                 for(const item of cropItems){
                   if(localRemaining()<1800)break;
                   let text=String(item.str||"");
-                  for(const mode of [{expanded:false,psm:"7"},{expanded:true,psm:"7"},{expanded:true,psm:"13"}]){
+                  for(const mode of [{expanded:false,psm:"7"},{expanded:true,psm:"7"},{expanded:false,psm:"7",scale:1.1},{expanded:false,psm:"7",scale:1.2},{expanded:true,psm:"13"}]){
                     if(localRemaining()<1800||!countBrokenGlyphs(text))break;
                     const bounds=nativeDamageCrop(page,item,content.items,mode.expanded);
                     if(!bounds)continue;
+                    if(mode.scale)bounds.scale=Math.min(bounds.scale*mode.scale,Math.sqrt(1800000/(bounds.width*bounds.height)));
                     if(mode.psm==="13")await boundedOcr(worker.setParameters({tessedit_pageseg_mode:"13"}),operationTimeout(),settings.signal);
                     const reading=await recognizeNativeCrop(page,bounds,worker,operationTimeout,settings.signal);
                     if(mode.psm==="13")await boundedOcr(worker.setParameters({tessedit_pageseg_mode:"7"}),operationTimeout(),settings.signal);
@@ -1508,6 +1574,7 @@
           if(localAllowed&&!localDeadline)localDeadline=Date.now()+localBudget;
           let usedOcr = localizedRepairs>0&&!needsOcr;
           if(usedOcr)ocrPages++;
+          let lineReadings=[];
           let usedVision = false;
           let imageOnly = false;
           let ocrError = localizedOcrError;
@@ -1647,9 +1714,20 @@
                 }
               };
               let candidate = await recognize();
+              if(candidate.valid&&candidate.partial&&nativeLettersBefore<12&&rasterShare>=.60){
+                try{
+                  lineReadings=await readWeakLines(candidate,canvas,async crop=>{
+                    const r=await boundedOcr(ocrWorker.recognize(crop,{tessedit_pageseg_mode:"7"},{text:true}),operationTimeout(),settings.signal);
+                    return r?.data;
+                  },()=>settings.deferOcr?localRemaining():Infinity,settings.signal);
+                }catch(error){
+                  settings.signal?.throwIfAborted();
+                  const worker=ocrWorker;ocrWorker=null;await disposeWorker(worker);
+                }
+              }
               // A second, independent segmentation is especially important
               // on scanned slides containing tables and microscopic images.
-              if ((!settings.deferOcr || localRemaining()>4500) && canvas.height >= 200 && (!candidate.valid || candidate.partial&&candidate.confidence<78 || severelyDamaged || hasLayoutDamage || (mixedRaster&&textLength>=40&&!settings.deferOcr))) {
+              if (ocrWorker && (!settings.deferOcr || localRemaining()>4500) && canvas.height >= 200 && (!candidate.valid || candidate.partial&&candidate.confidence<78&&!lineReadings.length || severelyDamaged || hasLayoutDamage || (mixedRaster&&textLength>=40&&!settings.deferOcr))) {
                 const split = ocrSplitY(canvas, context);
                 const halves = [
                   { left: 0, top: 0, width: canvas.width, height: split },
@@ -1679,6 +1757,7 @@
                 }
               }
               const decision=chooseOcrReading(plan,candidate,nativeEvidence,localAllowed,settings.forceOcr);
+              if(!decision.used||decision.text!==candidate.text||!candidate.lines)lineReadings=[];
               text=decision.text;
               usedOcr=decision.used;
               if(usedOcr)ocrPages++;
@@ -1733,6 +1812,7 @@
             ocrError: !usedVision && !imageOnly ? ocrError : "",
             regionRecovered,
             localizedRepairs,
+            lineReadings:usedOcr&&failedOcrPages.includes(pageNumber)?lineReadings:[],
             scanOcr:usedOcr&&nativeLettersBefore<12&&rasterShare>=.60,
             needsImageReading: needsOcr,
             extractionVersion: EXTRACTION_VERSION,
@@ -1931,6 +2011,7 @@
           nativePageTexts: metadata?.nativePageTexts,
           ocrErrors:(metadata?.ocrErrors||[]).slice(0,58),
           fontRepair:metadata?.fontRepair||null,
+          lineReadings:metadata?.lineReadings||Object.fromEntries((Array.isArray(pages)?pages:[]).filter(p=>p.lineReadings?.length&&p.extractionMethod==="ocr").map(p=>[p.pageNumber,p.lineReadings])),
           scanOcrPages:metadata?.scanOcrPages||(Array.isArray(pages)?pages.filter(page=>page.scanOcr).map(page=>page.pageNumber):[]),
           uncertainPages: safePages.filter(page => page.extractionUncertain || metadata?.failedOcrPages?.includes(page.pageNumber)).map(page => page.pageNumber),
           chunkCount: allChunks.length,
@@ -1998,6 +2079,7 @@
       const method=previous.pageMethods?.[i];
       if(!isReadablePageText(old)||!["ocr","vision_draft","vision"].includes(method))continue;
       if(isReadablePageText(page.text)&&page.text.length>=old.length*.75&&method!=="vision_draft")continue;
+      page.lineReadings=[];
       page.text=old;
       page.extractionMethod=method;
       page.scanOcr=Boolean(previous.scanOcrPages?.includes(n));
@@ -2016,9 +2098,12 @@
     const preparationId = options?.preparationId || (options?.resume ? id : "");
     const previous = preparationId ? await getLectureStatus(id).catch(() => null) : null;
     const previousGood = new Map();
-    if (previous?.fingerprint && !previous.manuallyReviewed && previous.engineVersion >= EXTRACTION_VERSION) {
+    if (previous?.fingerprint && !previous.manuallyReviewed && previous.engineVersion >= 52) {
       for (let index = 0; index < previous.pageCount; index++) {
         const pageNumber = index + 1, text = previous.pageTexts?.[index];
+        // Re-evaluate only older scan OCR under the stricter numeric check.
+        if(previous.engineVersion<EXTRACTION_VERSION&&previous.scanOcrPages?.includes(pageNumber)&&
+           previous.pageMethods?.[index]==="ocr")continue;
         if (!previous.uncertainPages?.includes(pageNumber) && !previous.failedOcrPages?.includes(pageNumber) && isReadablePageText(text)) {
           previousGood.set(pageNumber, { pageNumber, text, extractionVersion: EXTRACTION_VERSION,
             extractionMethod: previous.pageMethods?.[index] || "text", scanOcr:previous.scanOcrPages?.includes(pageNumber)||false, extractionUncertain: false, needsImageReading: false });
@@ -2141,9 +2226,14 @@
       let imageOnly=record.imageOnlyPages?.includes(n)||false;const nonStudy=record.nonStudyPages?.includes(n)||false;
       let text=old;
       if(row&&!imageOnly&&!nonStudy&&methods[i]!=="reviewed_page"&&(uncertain.has(n)||!old.trim())){
-        if(uncertain.has(n)&&row.result?.page===n&&confirmedReading(old,methods[i],row)){
+        const repaired=row.result?.page===n&&uncertain.has(n)&&record.scanOcrPages?.includes(n)
+          ?regionalMatch(old,methods[i],row,record.lineReadings?.[n]):"";
+        if(uncertain.has(n)&&row.result?.page===n&&confirmedReading(repaired||old,methods[i],row)){
           failed.delete(n);uncertain.delete(n);changed=true;methods[i]="matched_pixels";
-          return {pageNumber:n,text:old,extractionMethod:methods[i],extractionUncertain:false};
+          return {pageNumber:n,text:repaired||old,extractionMethod:methods[i],extractionUncertain:false};
+        }
+        if(repaired&&repaired!==old){
+          text=repaired;changed=true;
         }
         if(row.result?.status==="image_only"&&!row.result.warnings?.length&&!old.trim()){
           imageOnly=true;changed=true;uncertain.add(n);failed.delete(n);methods[i]="image_only";
@@ -2156,7 +2246,7 @@
         const candidate=record.scanOcrPages?.includes(n)&&row.result?.status==="complete"&&!row.result.warnings?.length&&
           isReadablePageText(independent)&&independent.length>=first.length*.75&&preservesNativeEvidence(first,independent)
           ?independent:chooseRecoveredText(first,row);
-        if(candidate!==String(raw[i]||"")&&candidate!==old&&(methods[i]!=="vision_draft"||
+        if(!repaired&&candidate!==String(raw[i]||"")&&candidate!==old&&(methods[i]!=="vision_draft"||
             (row.result.status==="complete"&&preservesNativeEvidence(old,candidate)))){
           text=candidate;changed=true;methods[i]="vision_draft";uncertain.add(n);
           if(row.result.status==="complete"&&!row.result.warnings?.length&&isReadablePageText(candidate))failed.delete(n);
