@@ -34,3 +34,25 @@ test("unmarked areas and isolated dashes produce no inference candidates",()=>{
   ink(40,20,12,2);
   assert.deepEqual(regions(),[]);
 });
+
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+const app=readFileSync(new URL("../../app.js",import.meta.url),"utf8");
+const snap=runInNewContext(app.slice(app.indexOf("function medStepAIFigureCrops"),app.indexOf("async function medStepAIRenderClassifiedRegions"))+"\nmedStepAIFigureCrops");
+const viewport={width:1000,height:1000};
+const upper={left:390,top:90,width:490,height:370},lower={...upper,top:520};
+const diagram=box=>({kind:"diagram",box});
+test("single clipped plot is recovered from original image placement",()=>{
+  const crop=diagram([445,416,720,611]);
+  assert.deepEqual([...snap([crop],[upper],viewport)[0]],[390,90,880,460]);
+  assert.equal(snap([crop],[],viewport)[0],crop.box);
+  assert.equal(snap([crop],[upper,lower],viewport)[0],crop.box);
+});
+test("ambiguous matches, unrelated pictures and scans retain their initial regions",()=>{
+  const item=diagram([420,160,790,450]),other=diagram([410,110,840,435]);
+  assert.equal(snap([item,other],[upper],viewport)[0],item.box);
+  assert.equal(snap([{...item,kind:"image"}],[upper],viewport)[0],item.box);
+  assert.equal(snap([item],[{left:0,top:0,width:1000,height:1000}],viewport)[0],item.box);
+  const bottom=diagram([400,550,840,870]);
+  assert.deepEqual([...snap([bottom],[upper,lower],viewport)[0]],[390,520,880,890]);
+});

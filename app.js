@@ -6485,6 +6485,31 @@ function medStepAIInspectFigure(canvas,caption,region,current){
   });
   observer.observe(canvas);
 }
+// The classifier may return a label or an edge of the plot. Snap only
+// unambiguous matches to the embedded image on the same verified page.
+function medStepAIFigureCrops(regions,images,viewport){
+  const native=images.map(({left,top,width,height})=>[
+    left/viewport.width,top/viewport.height,(left+width)/viewport.width,(top+height)/viewport.height
+  ].map(v=>Math.min(1000,Math.max(0,v*1000))));
+  const area=([x,y,r,b])=>Math.max(0,r-x)*Math.max(0,b-y);
+  const matches=regions.map(({kind,box})=>{
+    if(!["diagram","table"].includes(kind))return null;
+    const [x,y,r,b]=box;
+    const candidates=native.filter(rect=>{
+      const [l,t,u,v]=rect;
+      const overlap=area([Math.max(x,l),Math.max(y,t),Math.min(r,u),Math.min(b,v)]);
+      const share=overlap/area(box),coverage=overlap/area(rect);
+      if(area(rect)>area(box)*6||area(rect)>700000)return false;
+      if(coverage>.62&&share>.50)return true;
+      if(native.length!==1||regions.length!==1||area(rect)<80000)return false;
+      const aligned=Math.min(r,u)-Math.max(x,l)>.75*(r-x)||
+        Math.min(b,v)-Math.max(y,t)>.75*(b-y);
+      return aligned&&share>=.10&&coverage>=.025;
+    });
+    return candidates.length===1?candidates[0]:null;
+  });
+  return matches.map((match,i)=>match&&matches.indexOf(match)===matches.lastIndexOf(match)?match:regions[i].box);
+}
 async function medStepAIRenderClassifiedRegions(container,view,regions) {
   if(!container?.isConnected||!regions.length||!medStepAIOcrCurrent(view))return;
   let loading,surface;
@@ -6515,8 +6540,18 @@ async function medStepAIRenderClassifiedRegions(container,view,regions) {
       surface=document.createElement("canvas");surface.width=Math.ceil(vp.width);surface.height=Math.ceil(vp.height);
       await page.render({canvasContext:surface.getContext("2d",{alpha:false}),viewport:vp,intent:"print",background:"#fff"}).promise;
       if(!current())break;
-      for(const r of approved.filter(r=>r.page===n)) {
-        const [x1,y1,x2,y2]=r.box;
+      const pageRegions=approved.filter(r=>r.page===n);
+      let images=[];
+      if(pageRegions.some(r=>r.kind==="diagram"||r.kind==="table")&&window.MedStepAILectureView?.figureBounds){
+        try{
+          const lib=window.pdfjsLib;
+          images=window.MedStepAILectureView.figureBounds(await page.getOperatorList({intent:"print"}),lib.OPS,vp,lib.Util.transform);
+        }catch{/* Keep the original region for vector art and unsupported PDFs. */}
+      }
+      if(!current())break;
+      const crops=medStepAIFigureCrops(pageRegions,images,vp);
+      for(const [index,r] of pageRegions.entries()) {
+        const [x1,y1,x2,y2]=crops[index];
         const sx=surface.width*x1/1000,sy=surface.height*y1/1000,sw=surface.width*(x2-x1)/1000,sh=surface.height*(y2-y1)/1000;
         const figure=document.createElement("figure");figure.className="nuwa-original-figure";
         const button=document.createElement("button");button.type="button";button.className="nuwa-figure-zoom";button.setAttribute("aria-label","تكبير الصورة الأصلية");button.setAttribute("aria-pressed","false");
