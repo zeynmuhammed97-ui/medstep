@@ -24,6 +24,13 @@ test("student experience works through navigation, diagnostic, recommendation an
   await import("./student.mjs");
   assert.match(text(),/أهلاً بك/);
   nav[1].click();assert.match(text(),/المقررات/);
+  assert.match(text(),/2025–2026/);assert.match(text(),/الجزء الأول/);assert.match(text(),/الجزء الثاني/);
+  const unitButtons=nodes().filter(x=>x.tagName==="button"&&x.textContent==="عرض الدروس");
+  assert.equal(unitButtons.length,14);
+  unitButtons[0].click();assert.match(text(),/عموميات عن المتتاليات/);
+  assert.match(text(),/البرهان بالتدريج/);assert.match(text(),/قيد التجهيز/);
+  assert.equal(button("ابدأ التدريب المستقل"),undefined);
+  button("عودة للمقررات").click();assert.match(text(),/عينة تجريبية مستقلة/);
   nav[0].click();button("ابدأ تحديد المستوى").click();
   for (let [i,choice] of [0,2,0,1].entries()){
     opt(choice);assert.match(text(),/تم تسجيل إجابتك/);assert.doesNotMatch(text(),/إجابة صحيحة/);

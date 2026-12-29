@@ -1,4 +1,5 @@
 import { curriculum } from "./preview-content.mjs";
+import { mathCatalog, getUnitReference } from "./math-catalog.mjs";
 import { createStudentAccountClient } from "./student-account-client.mjs";
 import { validatePreviewCurriculum, questionsFor, recordChoice, conceptEvidence, nextConcept } from "./student-core.mjs";
 const concepts = validatePreviewCurriculum(curriculum);
@@ -124,7 +125,23 @@ function renderHome(){
     panel(heading("خطوتك القادمة"),d.answered<d.total?el("p","أكمل التقييم الأولي حتى نحدد الدرس الأنسب."):suggestion?conceptRow(suggestion):el("p","أكملت التقييم الأولي لهذا النموذج. يمكنك التدرب على الدروس بشكل مستقل من المقررات.")));
 }
 function renderSubjects(){
-  root.append(el("h1","المقررات"),panel(heading("الرياضيات","محتوى تجريبي"),el("p","مراجعة أساسيات الجبر"),...all.map(conceptRow)));
+  root.append(el("h1","المقررات"),panel(heading("الرياضيات","منهاج "+mathCatalog.year),
+    el("p","فهرس الكتابين؛ الشرح والتمارين لكل وحدة قيد التجهيز."),
+    ...mathCatalog.books.map(book=>panel(heading(book.title),...book.units.map(unit=>
+      append(el("div",undefined,"task"),append(el("div"),el("h3",unit.title),el("p","ص "+unit.start+" · "+unit.lessons.length+" دروس")),
+        button("عرض الدروس",()=>showCatalogUnit(unit.id))))))),
+    panel(heading("مراجعة الأساسيات","عينة تجريبية مستقلة"),el("p","اختبر هذه العينة قبل اكتمال المحتوى المدرسي."),...all.map(conceptRow)));
+}
+function showCatalogUnit(id){
+  const reference=getUnitReference(id);
+  if(!reference)return;
+  const {book,unit,end}=reference;
+  root.replaceChildren(panel(heading(unit.title,book.title),
+    el("p","الصفحات "+unit.start+"–"+end+" · فهرس مرجعي لمنهاج "+mathCatalog.year),
+    ...unit.lessons.map(lesson=>append(el("div",undefined,"task"),append(el("div"),el("h3",lesson.title),el("p","ص "+lesson.start)),el("span","قيد التجهيز","tag"))),
+    ...(unit.activities?[el("p","الأنشطة: ص "+unit.activities)]:[]),
+    el("p","تمرينات ومسائل: ص "+unit.exercises),button("عودة للمقررات",()=>navigate("subjects"))));
+  root.focus();
 }
 function renderPlan(){
   const d=score("diagnostic"), next=nextConcept(concepts,attempts);
