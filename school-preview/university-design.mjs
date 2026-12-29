@@ -97,6 +97,15 @@ function schoolLocalControls(knowledge){
         medStepAIConversationsByLecture[medStepAICurrentLectureId]=medStepAIConversation.slice(-30);
         medStepAIRenderConversation();medStepAISyncSendButton();
       };
+      // The opaque sandbox intentionally prohibits form submission. Invoke
+      // the local handler from the existing button/Enter, never navigate or
+      // relax the form-action policy. Preserve the original appearance.
+      document.getElementById("medstepAISearchButton")?.addEventListener("click",event=>{
+        event.preventDefault();event.stopImmediatePropagation();void window.medStepAISearchLecture();
+      },true);
+      document.getElementById("medstepAIQuestion")?.addEventListener("keydown",event=>{
+        if(event.key==="Enter"&&!event.isComposing){event.preventDefault();event.stopImmediatePropagation();void window.medStepAISearchLecture();}
+      },true);
     }
     // Original PDF/OCR, smart AI, account and PWA functions stay visible,
     // but requests cannot leave the sandbox. Do not navigate external links.

@@ -64,20 +64,22 @@ test("embedded local knowledge drives the original conversation and preserves it
   const {html}=await renderUniversitySchoolDesign();
   const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
   assert.match(script,/createSchoolKnowledge/);
-  const input={value:""};
+  const handlers={};
+  const input={value:"",addEventListener:(name,fn)=>handlers[name]=fn};
+  const button={addEventListener:(name,fn)=>handlers[name]=fn};
   let renders=0,syncs=0;
   const env={
-    window:null,document:{readyState:"complete",getElementById:id=>id==="medstepAIQuestion"?input:null,querySelectorAll:()=>[],addEventListener:()=>{}},
+    window:null,document:{readyState:"complete",getElementById:id=>id==="medstepAIQuestion"?input:id==="medstepAISearchButton"?button:null,querySelectorAll:()=>[],addEventListener:()=>{}},
     medStepAIConversation:[],medStepAIConversationsByLecture:{},medStepAICurrentLectureId:"school",
     medStepAIRenderConversation:()=>renders++,medStepAISyncSendButton:()=>syncs++,
     medStepAISearchLecture:()=>{throw Error("original network call must not run")}
   };
   env.window=env;
   vm.runInNewContext(script,env);
-  input.value="اشرح المتتالية الحسابية";await env.medStepAISearchLecture();
+  input.value="اشرح المتتالية الحسابية";handlers.click({preventDefault(){},stopImmediatePropagation(){}});
   assert.match(env.medStepAIConversation.at(-1).text,/قيد مراجعة/);
   assert.equal(input.value,"");
-  input.value="متتالية حسابية: u1=2، r=3، احسب u5";await env.medStepAISearchLecture();
+  input.value="متتالية حسابية: u1=2، r=3، احسب u5";handlers.keydown({key:"Enter",preventDefault(){},stopImmediatePropagation(){}});
   assert.match(env.medStepAIConversation.at(-1).text,/= 14/);
   input.value="متتالية حسابية: u₁=٢، r=٣، أوجد u₅";await env.medStepAISearchLecture();
   assert.match(env.medStepAIConversation.at(-1).text,/استُرجعت النتيجة/);
