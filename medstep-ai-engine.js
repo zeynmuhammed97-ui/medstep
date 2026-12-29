@@ -2335,17 +2335,18 @@
         const independent=String(row.result?.text||"").trim();
         // Only the exact line covered by a disputed local crop is blocked.
         // Preserve the original index, even where its older scan flag is absent.
-        if(row.result?.page===n&&["ocr","text","vision_draft"].includes(methods[i])&&
-           first.includes(unreadableMarker)&&!repaired){
-          const patched=anchoredScanWords(first,row.result,record.lineReadings?.[n]);
-          if(patched!==first&&(old===first||old===patched)){
-            if(old!==patched)changed=true;
-            methods[i]="vision_draft";uncertain.add(n);
+        if(row.result?.page===n&&text.includes(unreadableMarker)&&methods[i]!=="matched_pixels"){
+          const patched=anchoredScanWords(text,row.result,record.lineReadings?.[n]);
+          if(patched!==text){
+            changed=true;methods[i]="vision_draft";uncertain.add(n);
             return {pageNumber:n,text:patched,imageOnly,nonStudy,extractionMethod:methods[i],extractionUncertain:true};
           }
-          if(methods[i]==="ocr"&&first.length>=60&&old.trim()&&!/\p{Nd}\[موضع غير مقروء\]\p{Nd}/u.test(first))
-            return {pageNumber:n,text:old,imageOnly,nonStudy,extractionMethod:methods[i],extractionUncertain:true};
+          if(methods[i]==="ocr"&&text.length>=60&&!/\p{Nd}\[موضع غير مقروء\]\p{Nd}/u.test(text))
+            return {pageNumber:n,text,imageOnly,nonStudy,extractionMethod:methods[i],extractionUncertain:true};
         }
+        if(methods[i]==="vision_draft"&&old!==first&&(!first.trim()||first.includes(unreadableMarker)&&
+           anchoredScanWords(first,row.result,record.lineReadings?.[n])===old))
+          return {pageNumber:n,text:old,imageOnly,nonStudy,extractionMethod:methods[i],extractionUncertain:true};
         // A disputed crop must not be bypassed by copying the entire draft.
         if((repaired||record.lineReadings?.[n]?.length)&&methods[i]==="ocr"&&old.trim())
           return {pageNumber:n,text,imageOnly,nonStudy,extractionMethod:methods[i],extractionUncertain:true};
@@ -3240,7 +3241,7 @@
     deleteChatConversation: deleteChatConversation,
     indexReviewedPages: indexReviewedPages,
     indexPdf: indexPdf,
-    ocrSplitY,
+    anchoredScanWords,ocrSplitY,
     mergeRecoveredDrafts,saveReviewedPage,
     chooseRecoveredText,
     getLectureStatus: getLectureStatus,

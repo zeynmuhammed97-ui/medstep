@@ -162,3 +162,13 @@ test("an unrelated disputed line does not block restoration of a unique Arabic f
     else assert.equal(result.pages[0].text,to+"\n"+clean);
   }
 });
+test("an empty native page captured before local OCR cannot eclipse newer scanned text",async()=>{
+  const {record,merge}=setup();
+  const from="تظهر العلاقة ب[موضع غير مقروء] العناصر المرسومة ضمن الشكل المرفق";
+  record.nativePageTexts=["",clean,""];
+  record.pageTexts[0]=from+"\n"+clean;
+  const to=from.replace("ب[موضع غير مقروء]","بين");
+  const saved=await merge({text:to+"\n"+clean.replace("-12.5","125")});
+  assert.equal(saved.pages[0].text,to+"\n"+clean);
+  assert.equal(saved.pages[0].extractionUncertain,true);
+});

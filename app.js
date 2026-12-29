@@ -6206,6 +6206,26 @@ async function medStepAIPageReview(view,rows) {
       message.textContent="ص "+n+" · طابق النص والأرقام مع الأصل. يُحفظ تصحيح هذه الصفحة على الجهاز فقط.";
       editor.replaceChildren(canvas,field);
       const alt=row?.result?.text;
+      // A late draft can arrive after the preparation job already stopped.
+      // Offer only independently anchored repairs, not manual certification.
+      const previousText=record.pageTexts[n-1];
+      if(previousText&&row?.result?.page===n&&record.pageMethods?.[n-1]!=="reviewed_page"&&
+          engine.anchoredScanWords&&engine.anchoredScanWords(previousText,row.result,record.lineReadings?.[n])!==previousText){
+        const apply=button("استكمال الكلمات المطابقة من القراءة المحفوظة",async()=>{
+          if(!active()||busy()||apply.disabled||field.value!==previousText)return;
+          apply.disabled=true;
+          try{
+            const latest=await engine.getLectureStatus(view.id);
+            if(!active()||latest?.indexedAt!==record.indexedAt||field.value!==previousText)return;
+            const merged=await engine.mergeRecoveredDrafts(view.id,[row]);
+            if(!active())return;
+            if(!merged)throw Error();
+            reset();await medStepAIPageReview(view,rows);
+          }catch{if(active()){message.textContent="تعذّر حفظ الاستكمال. بقي النص الأصلي محفوظاً.";apply.disabled=false;}}
+        });
+        field.addEventListener("input",()=>{apply.disabled=field.value!==previousText;});
+        editor.append(apply);
+      }
       if(alt&&alt!==field.value){
         const comparison=create("details","");
         comparison.append(create("summary","عرض قراءة الخادم للمقارنة"),create("p",alt));
@@ -6367,6 +6387,7 @@ async function medStepAICloudOcrStart(options={}) {
           const halves=medStepAIRetryHalves(canvas,context);
           if(!halves)throw Error("تعذّر تجهيز جزأَي الصفحة. راجع الأصل.");
           current=await medStepAICloudOcrRequest(view,{page,pdfDigest,retry:true,halves},kind);
+          (view.retrySent??=new Set()).add(page);
         }else{
         let image = canvas.toDataURL("image/jpeg",.85);
         if (image.length>1200000) image=canvas.toDataURL("image/jpeg",.65);
