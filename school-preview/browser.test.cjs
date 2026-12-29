@@ -10,7 +10,7 @@ test("desktop diagnostic -> recommended lesson -> distinct independent practice"
     const page=await browser.newPage({viewport:{width:1280,height:900},colorScheme:"light"}),errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto(url);
-    await page.getByRole("heading",{name:"أهلاً بك في مساحتك الدراسية"}).waitFor();
+    await page.getByRole("heading",{name:"أهلاً بك في MedStep"}).waitFor();
     await page.screenshot({path:"/tmp/medstep-school-desktop.png",fullPage:true});
     await page.getByRole("button",{name:"ابدأ تحديد المستوى"}).click();
     for(const [i,choice] of [0,2,0,1].entries()){
@@ -40,14 +40,16 @@ test("mobile layout stays within screen and all four navigation items work",asyn
   try {
     const page=await browser.newPage({viewport:{width:360,height:800},colorScheme:"light"});
     await page.goto(url);
-    await page.getByRole("heading",{name:"أهلاً بك في مساحتك الدراسية"}).waitFor();
+    await page.getByRole("heading",{name:"أهلاً بك في MedStep"}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:"/tmp/medstep-school-mobile.png",fullPage:true});
-    await page.getByRole("button",{name:"المقررات",exact:true}).click();
+    await page.locator('.main-nav-btn[data-school-view="subjects"]').click();
     assert.match(await page.locator("main h1").textContent(),/المقررات/);
-    await page.getByRole("button",{name:"خطتي",exact:true}).click();
+    await page.locator("#mainNavigationMore").click();
+    await page.locator('.main-nav-btn[data-school-view="plan"]').click();
     assert.match(await page.locator("main h1").textContent(),/مساري الدراسي/);
-    await page.getByRole("button",{name:"تحديد المستوى",exact:true}).click();
+    await page.locator('.main-nav-btn[data-school-view="quizzes"]').click();
+    await page.getByRole("button",{name:"ابدأ",exact:true}).first().click();
     assert.equal(await page.locator(".option").count(),4);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.getByRole("button",{name:"الرئيسية",exact:true}).first().click();

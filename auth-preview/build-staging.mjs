@@ -7,6 +7,7 @@ import { studyPages } from "./study-html.mjs";
 import { renderLibraryPage } from "./library-panels.mjs";
 import { credentialPanels } from "./account-credentials-html.mjs";
 import {copyDocumentAssets} from "./document-assets.mjs";
+import { renderSchoolShell } from "../school-preview/medstep-shell.mjs";
 import { schoolPreviewSettings } from "./school-preview-settings.mjs";
 
 const directory = fileURLToPath(new URL("./", import.meta.url));
@@ -142,11 +143,7 @@ async function buildSite(account, library, production, schoolPreview) {
       entryPoints["school-preview/account-entry"]="school-account-entry.mjs";
       const schoolSource=join(directory,"..","school-preview");
       additional.push(
-        readFile(join(schoolSource,"index.html"),"utf8").then(html=>writeFile(join(site,"school-preview","index.html"),
-          html.replace('<html lang="ar"', '<html data-school-account lang="ar"')
-            .replace('src="student.mjs"', 'src="account-entry.js"')
-            .replace("لا تُرسل بيانات ولا تُحفظ بعد إعادة تحميل الصفحة.","تُحفظ إجابات العينة في الحساب التجريبي بعد تأكيد الخادم.")
-            .replace('<div class="grade">', '<a class="account-link" href="/account/">الحساب</a><div class="grade">'))),
+        writeFile(join(site,"school-preview","index.html"),renderSchoolShell(homeHtml,{account:true})),
         copyFile(join(schoolSource,"student.css"),join(site,"school-preview","student.css"))
       );
     }

@@ -17,6 +17,8 @@ let writtenAttempts={},writtenDrafts={};
 let tutorSessions={},tutorDrafts={},tutorExtras={};
 let account = null, pendingAnswer = false, answerError = "";
 function setNavAvailable(value) {
+  document.querySelectorAll("[data-view], [data-school-action]").forEach(b=>{b.disabled=!value;});
+  // Tests and older direct shell: all navigation views are separately disabled.
   document.querySelectorAll("[data-view]").forEach(b=>{b.disabled=!value;});
 }
 function accountScreen(message, action) {
@@ -84,10 +86,10 @@ const el = (tag, text, cls) => {
   return node;
 };
 const append = (parent,...nodes) => (parent.append(...nodes),parent);
-const panel = (...nodes) => append(el("section",undefined,"panel"),...nodes);
-const heading = (title, label) => append(el("div",undefined,"panel-head"),el("h2",title),...(label?[el("span",label,"tag")]:[]));
+const panel = (...nodes) => append(el("section",undefined,"card-panel panel"),...nodes);
+const heading = (title, label) => append(el("div",undefined,"section-head panel-head"),el("h2",title),...(label?[el("span",label,"tag")]:[]));
 function button(label, run, cls="secondary", disabled=false) {
-  const node = el("button",label,cls); node.type="button"; node.disabled=disabled; node.addEventListener("click",run); return node;
+  const node = el("button",label,(cls==="primary"?"btn btn-primary ":cls==="secondary"?"btn btn-ghost ":cls.startsWith("option")?"btn btn-ghost ":"")+cls); node.type="button"; node.disabled=disabled; node.addEventListener("click",run); return node;
 }
 function score(kind) {
   return all.reduce((acc,c)=>{
@@ -110,27 +112,103 @@ function progressBar(value,total){
   bar.setAttribute("role","progressbar");bar.setAttribute("aria-label","إنجاز التقييم");bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax",String(total));bar.setAttribute("aria-valuenow",String(value));
   fill.style.width = (total ? 100*value/total : 0)+"%";bar.append(fill);return bar;
 }
+const viewFor=b=>b.dataset.schoolView??b.dataset.view;
+function markView(view){
+  currentView=view;
+  document.querySelectorAll("[data-view]").forEach(b=>{
+    const active=viewFor(b)===view;
+    b.classList?.toggle("active",active);
+    active?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
+  });
+}
+function toggleSchoolNav(force){
+  const body=document.body;if(!body?.classList)return;
+  const mobile=globalThis.matchMedia?.("(max-width: 760px)").matches??false;
+  const toggle=document.getElementById?.("mainNavigationToggle"),more=document.getElementById?.("mainNavigationMore");
+  if(mobile){
+    const open=typeof force==="boolean"?force:!body.classList.contains("main-nav-open");
+    body.classList.toggle("main-nav-open",open);
+    toggle?.setAttribute("aria-expanded",String(open));more?.setAttribute("aria-expanded",String(open));
+    if(open)document.querySelector("#mainNavigation .main-navigation-close")?.focus();
+  }else if(force!==false){
+    const collapsed=body.classList.toggle("main-nav-collapsed");
+    toggle?.setAttribute("aria-expanded",String(collapsed));
+  }
+}
 function navigate(view,focus=true) {
   if(account&&(!account.ready||pendingAnswer))return;
-  currentView=view;sequenceQuiz=null;
-  document.querySelectorAll("[data-view]").forEach(b=>b.dataset.view===view?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  markView(view);sequenceQuiz=null;toggleSchoolNav(false);
   root.replaceChildren();
   if(view==="home") renderHome();
   else if(view==="subjects") renderSubjects();
   else if(view==="diagnostic") startQuiz(diagnostic,"diagnostic");
   else if(view==="plan") renderPlan();
+  else if(view==="quizzes")renderSchoolQuizzes();
+  else if(view==="stats")renderSchoolStats();
+  else if(view==="tutor")showTutorList();
+  else if(view==="settings")renderSchoolSettings();
+  else if(view==="cards")renderPendingTool("البطاقات","بطاقات المراجعة الخاصة بالمنهاج المدرسي لم تُربط بعد. يمكنك مراجعة مفاهيم الوحدة من المقررات.");
+  else if(view==="focus")renderPendingTool("التركيز","أداة التركيز الحالية في MedStep ستُربط بالمساحة المدرسية لاحقاً. بيانات الجامعة غير مرتبطة بها.");
+  else if(view==="account")renderPendingTool("المعلومات الشخصية","هذه معاينة محلية دون حساب حقيقي.");
   if(focus)root.focus();
 }
+// Same university home sections, icon geometry, and CSS classes; school content only.
+const homeIcons={
+  subjects:['M4 19.5A2.5 2.5 0 0 1 6.5 17H20','M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z'],
+  cards:['M4 4h13v16H4z','M7 8h6M7 12h6M7 16h3M17 8h4v12h-4'],
+  quizzes:['M9 5H5v16h14V5h-4','M9 3h6v4H9z','m9 14 2 2 4-4'],
+  plan:['M3 5h18v16H3z','M16 3v4M8 3v4M3 10h18']
+};
+function homeLink(label,view){
+  const node=button("",()=>navigate(view),"home-link"),svg=document.createElementNS?.("http://www.w3.org/2000/svg","svg")??el("svg");
+  svg.setAttribute("class","lucide-icon");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+  for(const d of homeIcons[view]){const path=document.createElementNS?.("http://www.w3.org/2000/svg","path")??el("path");path.setAttribute("d",d);svg.append(path);}
+  node.append(svg,el("span",label));return node;
+}
 function renderHome(){
-  const d=score("diagnostic"), p=score("practice"), suggestion=nextConcept(concepts,attempts);
-  const copy=append(el("div",undefined,"intro-copy"),el("h1","أهلاً بك في مساحتك الدراسية"),el("p",d.answered<d.total?"ابدأ بتقييم قصير، ثم راجع الدروس التي تحتاجها.":"تابع خطواتك الدراسية وفق نتيجة تقييمك الأولي."));
-  const avatar = el("img");avatar.className="avatar";avatar.src="../assets/medstep-ai-avatar.webp";avatar.alt="نُوى";avatar.addEventListener("error",()=>avatar.remove());
-  const hero=append(el("section",undefined,"intro"),append(el("div",undefined,"hero-inner"),avatar,copy),button(d.answered<d.total?"ابدأ تحديد المستوى":"تابع مسارك",()=>d.answered<d.total?navigate("diagnostic"):navigate("plan"),"primary"));
-  root.append(hero,sequenceUnitCard(),append(el("div",undefined,"grid"),
-    panel(heading("التقييم الأولي"),el("strong",d.answered+" / "+d.total,"stat"),el("p","أسئلة مجاب عنها"),progressBar(d.answered,d.total)),
-    panel(heading("التدريب المستقل"),el("strong",p.answered+" / "+p.total,"stat"),el("p","تمارين مجاب عنها"),progressBar(p.answered,p.total))),
-    panel(heading("الرياضيات","مراجعة تأسيسية"),...all.map(conceptRow)),
-    panel(heading("خطوتك القادمة"),d.answered<d.total?el("p","أكمل التقييم الأولي حتى نحدد الدرس الأنسب."):suggestion?conceptRow(suggestion):el("p","أكملت التقييم الأولي لهذا النموذج. يمكنك التدرب على الدروس بشكل مستقل من المقررات.")));
+  const d=score("diagnostic"),t=tutorProgress(tutorSessions);
+  const evidence=sequenceConcepts.map(c=>sequenceEvidence(c,sequenceAttempts));
+  const total=evidence.reduce((n,c)=>n+c.total,0),answered=evidence.reduce((n,c)=>n+c.answered,0);
+  const home=el("div",undefined,"app-view active home-minimal");home.setAttribute("id","homeView");
+  const welcome=append(el("section",undefined,"home-minimal-welcome"),
+    el("h2","أهلاً بك في MedStep"),el("p","ماذا تريد أن تدرس اليوم؟ · الثالث الثانوي العلمي"),
+    button("ابدأ الدراسة ←",()=>showCatalogUnit(sequenceUnit.id),"home-primary-action"));
+  const tools=append(el("section",undefined,"home-minimal-tools"),el("h3","أدوات الدراسة"),
+    append(el("div",undefined,"home-minimal-links"),homeLink("المقررات","subjects"),homeLink("البطاقات","cards"),homeLink("الاختبارات","quizzes"),homeLink("خطة الدراسة","plan")));
+  const resume=append(el("section",undefined,"home-minimal-resume"),el("h3","تابع دراستك"),
+    append(el("div",undefined,"home-recent-lecture"),
+      append(el("div",undefined,"home-recent-file"),
+        el("span","∑","home-file-icon"),append(el("div"),el("strong","المتتاليات والإثبات بالتدريج"),el("span","الرياضيات · الجزء الأول · مسودة تعليمية"))),
+      append(el("div",undefined,"toolbar"),button("افتح الوحدة الأولى",()=>showCatalogUnit(sequenceUnit.id),"primary"),button("تدرّب مع نُوى",()=>showTutorList()),button("تدريب المسائل الكتابية",()=>showWrittenList()))));
+  const stat=(label,v)=>append(el("article"),el("span",label),el("strong",v));
+  const stats=append(el("section",undefined,"home-minimal-stats"),el("h3","ملخص الدراسة"),
+    append(el("div",undefined,"home-minimal-stats-row"),
+      stat("التدريب المنجز:",answered+" / "+total),stat("المسائل الكتابية:",Object.keys(writtenAttempts).length+" / "+writtenProblems.length),stat("جلسات نُوى:",t.completed+" / "+t.total),stat("التقييم الأولي:",d.answered+" / "+d.total)),
+    button(d.answered<d.total?"ابدأ تحديد المستوى":"عرض نتيجة التقييم",()=>navigate("diagnostic"),"btn-small-ghost"));
+  home.append(welcome,tools,resume,stats);root.append(home);
+}
+function renderPendingTool(title,copy){
+  root.append(panel(heading(title),el("p",copy),button("عودة للرئيسية",()=>navigate("home"))));
+}
+function renderSchoolQuizzes(){
+  root.append(panel(heading("الاختبارات"),el("p","اختر طريقة الاختبار التي تناسبك."),
+    ...[["تحديد المستوى","تقييم تأسيسي قصير",()=>navigate("diagnostic")],["التدريب المستقل","أسئلة الوحدة الأولى",()=>showCatalogUnit(sequenceUnit.id)],["المسائل الكتابية","حل خطوات المسألة وتصحيحها",()=>showWrittenList()]].map(([title,desc,run])=>append(el("div",undefined,"task"),append(el("div"),el("h3",title),el("p",desc)),button("ابدأ",run,"primary")))));
+}
+function renderSchoolStats(){
+  const d=score("diagnostic"),t=tutorProgress(tutorSessions);
+  root.append(el("h1","لوحة الأداء الدراسي"),panel(heading("التقييم الأولي"),el("strong",d.answered+" / "+d.total,"stat"),progressBar(d.answered,d.total)),sequenceUnitCard(),
+    panel(heading("جلسات نُوى"),el("p","إجابات مستقلة صحيحة: "+t.independent+" من "+t.completed+" جلسة مكتملة."),el("p","النتائج التدريبية مؤقتة في هذه المعاينة وليست علامات وزارية.","small")));
+}
+function renderSchoolSettings(){
+  const area=panel(heading("المظهر والألوان"),el("p","نفس هويات MedStep اللونية والوضع الفاتح والداكن. تغييرات هذه الجلسة لا تمس إعدادات الجامعة."));
+  const chooser=el("select",undefined,"settings-select"),choices=[["violet","فحمي وزهري"],["vibrant","عاجي وبرتقالي"],["bold","الكحلي النيون"]];
+  for(const [value,label] of choices){const opt=el("option",label);opt.value=value;chooser.append(opt);}
+  chooser.value=document.body?.dataset.palette??"vibrant";
+  chooser.setAttribute("aria-label","اختيار الهوية اللونية");
+  chooser.addEventListener("change",()=>{if(document.body&&choices.some(([v])=>v===chooser.value))document.body.dataset.palette=chooser.value;});
+  area.append(append(el("div",undefined,"settings-control-row"),el("strong","هوية MedStep"),chooser),
+    append(el("div",undefined,"settings-control-row"),el("strong","الوضع الفاتح والداكن"),button("تبديل المظهر",()=>{const light=document.body?.classList.toggle("light-mode");if(document.documentElement?.style)document.documentElement.style.colorScheme=light?"light":"dark";},"settings-theme-button")));
+  root.append(el("h1","الإعدادات"),area);
 }
 function renderSubjects(){
   root.append(el("h1","المقررات"),panel(heading("الرياضيات","منهاج "+mathCatalog.year),
@@ -141,8 +219,7 @@ function renderSubjects(){
     panel(heading("مراجعة الأساسيات","عينة تجريبية مستقلة"),el("p","اختبر هذه العينة قبل اكتمال المحتوى المدرسي."),...all.map(conceptRow)));
 }
 function showCatalogUnit(id){
-  sequenceQuiz=null; currentView="subjects";
-  document.querySelectorAll("[data-view]").forEach(b=>b.dataset.view==="subjects"?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  sequenceQuiz=null;markView("subjects");toggleSchoolNav(false);
   const reference=getUnitReference(id);
   if(!reference)return;
   const {book,unit,end}=reference;
@@ -257,8 +334,7 @@ function tutorReviewIds(){
 }
 function showTutorList(lessonId=null){
   if(account&&(!account.ready||pendingAnswer))return;
-  sequenceQuiz=null;currentView="subjects";
-  document.querySelectorAll("[data-view]").forEach(b=>b.dataset.view==="subjects"?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  sequenceQuiz=null;markView(currentView==="tutor"?"tutor":"subjects");toggleSchoolNav(false);
   const selected=tutorPaths.filter(p=>!lessonId||tutorLessonId(p.conceptId)===lessonId);
   const recommendation=recommendTutor(tutorSessions,tutorReviewIds());
   const suggested=recommendation&&selected.some(p=>p.conceptId===recommendation.id)?recommendation:null;
@@ -367,8 +443,7 @@ function addTutorExtra(section,id,state){
 }
 
 function showWrittenList(lessonId=null){
-  sequenceQuiz=null;currentView="subjects";
-  document.querySelectorAll("[data-view]").forEach(b=>b.dataset.view==="subjects"?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  sequenceQuiz=null;markView(currentView==="quizzes"?"quizzes":"subjects");toggleSchoolNav(false);
   const selected=writtenProblems.filter(p=>!lessonId||p.lessonId===lessonId);
   root.replaceChildren(panel(heading("المسائل الكتابية","تدريب تجريبي"),
     el("p","اكتب خطوات الحل. تُقيَّم الحقول الرياضية المحددة آلياً، أما البرهان الحر فيبقى بحاجة لمراجعة بشرية. السلم تدريبي وليس وزارياً، والنتائج لا تُحفظ بعد انتهاء الجلسة.","warning"),
@@ -417,7 +492,7 @@ function showWrittenResult(id){
     ...(result.pending?[el("p",result.pending+" درجات بحاجة لمراجعة؛ هذه ليست علامة نهائية. لا يوجد مراجع بشري متصل بهذه المعاينة.","warning")]:[el("p","اكتمل تقييم هذه الحقول المحددة، وليس تقييماً رسمياً للامتحان.","small")]));
   const labels={correct:"صحيح",incorrect:"غير مطابق",blank:"لم يُجب",review:"بحاجة لمراجعة"};
   for(const item of result.items){
-    const line=append(el("section",undefined,"written-result"),append(el("div",undefined,"panel-head"),el("h3",item.label),el("span",item.status==="review"?"غير محسومة / "+item.max:item.awarded+" / "+item.max,"tag")),
+    const line=append(el("section",undefined,"written-result"),append(el("div",undefined,"section-head panel-head"),el("h3",item.label),el("span",item.status==="review"?"غير محسومة / "+item.max:item.awarded+" / "+item.max,"tag")),
       el("p",labels[item.status],item.status==="review"?"warning":"small"),
       el("p","إجابتك: "+(answers[item.id].trim()||"—"),"written-answer"),
       el("p",item.feedback,"feedback"));
@@ -474,6 +549,22 @@ function renderQuizSummary(){
   }
   root.focus();
 }
-document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(viewFor(b))));
+document.querySelectorAll("[data-school-action]").forEach(node=>node.addEventListener("click",()=>{
+  const action=node.dataset.schoolAction;
+  if(action==="toggle-nav")toggleSchoolNav();
+  else if(action==="close-nav")toggleSchoolNav(false);
+  else if(action==="review")navigate("subjects");
+  else navigate(action);
+}));
+document.getElementById?.("mainNavigation")?.addEventListener("keydown",e=>{if(e.key==="Escape")toggleSchoolNav(false);});
+// Read the same saved palette for visual continuity; never write university settings.
+if(document.body&&document.documentElement?.style){
+  try{
+    const palette=localStorage.getItem("medstep_palette");
+    if(["violet","vibrant","bold"].includes(palette))document.body.dataset.palette=palette;
+    const light=localStorage.getItem("medstep_theme")==="light";document.body.classList.toggle("light-mode",light);document.documentElement.style.colorScheme=light?"light":"dark";
+  }catch{}
+}
 if(document.documentElement?.hasAttribute("data-school-account"))accountScreen("جارٍ التحقق من حسابك…");
 else navigate("home",false);
