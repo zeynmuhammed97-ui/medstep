@@ -17,3 +17,12 @@ main{display:flex;flex-direction:column;gap:16px;min-width:0;outline:none}.intro
 .worked-example{padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
 .worked-example h3{color:var(--green)}.worked-steps{margin:8px 0 0;padding-inline-start:22px;line-height:1.9}.worked-steps li+li{margin-top:8px}.panel>.feedback,.panel>.options,.panel>.toolbar{margin-top:12px}
 @media(max-width:760px){.study-formula{font-size:.97rem}.worked-example{padding:12px}}
+
+.written-field{display:flex;flex-direction:column;gap:7px;margin:16px 0}
+.written-field label{font-weight:700}
+.written-input{font:inherit;line-height:1.7;min-height:46px;min-width:0;width:100%;padding:10px 12px;color:var(--ink);background:var(--cream);border:1px solid var(--line);border-radius:10px}
+.written-input:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+textarea.written-input{resize:vertical}
+.written-result{padding:14px 0;border-top:1px solid var(--line);margin-top:12px}
+.written-result .panel-head{margin-bottom:6px}
+.written-answer{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}

@@ -1,5 +1,6 @@
 import { curriculum } from "./preview-content.mjs";
 import { mathCatalog, getUnitReference } from "./math-catalog.mjs";
+import { writtenProblems, getWrittenProblem, writtenMaximum, submitWritten, answerLimit } from "./written-practice.mjs";
 import { sequenceUnit, sequenceConcepts, getSequenceLesson, getSequenceConcept, recordSequenceAnswer, sequenceEvidence } from "./sequence-unit.mjs";
 import { createStudentAccountClient } from "./student-account-client.mjs";
 import { validatePreviewCurriculum, questionsFor, recordChoice, conceptEvidence, nextConcept } from "./student-core.mjs";
@@ -10,6 +11,7 @@ const root = document.querySelector("#content");
 let attempts = {}, currentView = "home", activeQuiz = null;
 // Draft lesson evidence is session-only, separate from server-scored legacy fixture.
 let sequenceAttempts = {}, sequenceHints = new Set(), sequenceQuiz = null;
+let writtenAttempts={},writtenDrafts={};
 let account = null, pendingAnswer = false, answerError = "";
 function setNavAvailable(value) {
   document.querySelectorAll("[data-view]").forEach(b=>{b.disabled=!value;});
@@ -29,7 +31,7 @@ export function connectStudentAccount({auth,subscribe,fetcher=fetch}) {
   const valid=(epoch,user)=>account.epoch===epoch && account.user===user && auth.currentUser===user;
   const sync=async(user)=>{
     const epoch=++account.epoch;
-    account.user=user;account.ready=false;pendingAnswer=false;answerError="";attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;
+    account.user=user;account.ready=false;pendingAnswer=false;answerError="";attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;writtenAttempts={};writtenDrafts={};
     if(!user?.emailVerified){accountScreen("سجّل الدخول بحساب MedStep وأكّد بريدك الإلكتروني.");return;}
     accountScreen("جارٍ تحميل مساحتك الدراسية…");
     async function display(data) {
@@ -66,7 +68,7 @@ async function answerQuestion(q,choice) {
   }finally{
     if(account.epoch===epoch){
       pendingAnswer=false;
-      if(account.auth.currentUser!==account.user){attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;account.ready=false;accountScreen("انتهت جلسة الحساب.");return;}
+      if(account.auth.currentUser!==account.user){attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;writtenAttempts={};writtenDrafts={};account.ready=false;accountScreen("انتهت جلسة الحساب.");return;}
       if(activeQuiz===quiz)renderQuestion();
       else if(currentView==="home")renderHome();
     }
@@ -147,7 +149,7 @@ function showCatalogUnit(id){
     ...unit.lessons.map(lesson=>append(el("div",undefined,"task"),append(el("div"),el("h3",lesson.title),el("p","ص "+lesson.start)),
       unit.id===sequenceUnit.id && getSequenceLesson(lesson.id)?button("ابدأ الدرس",()=>showSequenceLesson(lesson.id),"primary"):el("span","قيد التجهيز","tag"))),
     ...(unit.activities?[el("p","الأنشطة: ص "+unit.activities)]:[]),
-    el("p","تمرينات ومسائل: ص "+unit.exercises),button("عودة للمقررات",()=>navigate("subjects"))));
+    el("p","تمرينات ومسائل: ص "+unit.exercises),...(unit.id===sequenceUnit.id?[button("تدريب المسائل الكتابية",()=>showWrittenList(),"primary")]:[]),button("عودة للمقررات",()=>navigate("subjects"))));
   root.focus();
 }
 
@@ -157,7 +159,8 @@ function sequenceUnitCard(){
   return panel(heading("المتتاليات والإثبات بالتدريج","مسودة تعليمية"),
     el("p","درسـان · "+sequenceConcepts.length+" مفاهيم · "+total+" سؤال تدريب"),
     el("p","التدريب المنجز: "+answered+" / "+total+" (الجلسة الحالية)","small"),progressBar(answered,total),
-    append(el("div",undefined,"toolbar"),button("افتح الوحدة الأولى",()=>showCatalogUnit(sequenceUnit.id),"primary")));
+    el("p","المسائل الكتابية: "+Object.keys(writtenAttempts).length+" / "+writtenProblems.length+" مسلّمة","small"),
+    append(el("div",undefined,"toolbar"),button("افتح الوحدة الأولى",()=>showCatalogUnit(sequenceUnit.id),"primary"),button("تدريب المسائل الكتابية",()=>showWrittenList())));
 }
 function sequenceStatus(c){
   const e=sequenceEvidence(c,sequenceAttempts);
@@ -170,7 +173,7 @@ function showSequenceLesson(id){
   root.replaceChildren(panel(heading(ref.title,"ص "+ref.start),
     el("p","شرح وأمثلة أصلية للتجربة · النتائج مؤقتة ولا تمثل العلامة الوزارية.","small"),
     ...lesson.concepts.map(c=>append(el("div",undefined,"task"),append(el("div"),el("h3",c.title),el("p",sequenceStatus(c))),button("افتح المفهوم",()=>showSequenceConcept(id,c.id)))),
-    button("عودة للوحدة",()=>showCatalogUnit(sequenceUnit.id))));
+    button("تدريب المسائل الكتابية",()=>showWrittenList(id)),button("عودة للوحدة",()=>showCatalogUnit(sequenceUnit.id))));
   root.focus();
 }
 function showSequenceConcept(lessonId,id){
@@ -187,7 +190,7 @@ function showSequenceConcept(lessonId,id){
     }else lessonBody.append(el("p",block.text,"study-text"));
   }
   root.replaceChildren(panel(heading(c.title),el("p",c.goal,"study-goal"),lessonBody,
-    append(el("div",undefined,"toolbar"),button("ابدأ تدريب المفهوم",()=>startSequenceQuiz(lessonId,c),"primary"),button("عودة للدرس",()=>showSequenceLesson(lessonId)))));
+    append(el("div",undefined,"toolbar"),button("ابدأ تدريب المفهوم",()=>startSequenceQuiz(lessonId,c),"primary"),...writtenProblems.filter(p=>p.conceptId===id).map(p=>button("حل مسألة كتابية",()=>showWrittenProblem(p.id))),button("عودة للدرس",()=>showSequenceLesson(lessonId)))));
   root.focus();
 }
 function startSequenceQuiz(lessonId,c){
@@ -234,6 +237,67 @@ function showSequenceSummary(){
     ...c.questions.map(q=>append(el("div",undefined,"task"),append(el("div"),el("h3",q.prompt),el("p",q.feedback)),el("span",sequenceAttempts[q.id]?.choice===q.correct?"صحيح":"راجع","tag"))),
     append(el("div",undefined,"toolbar"),...(next?[button("المفهوم التالي",()=>showSequenceConcept(lessonId,next.id),"primary")]:nextLesson?[button("الدرس التالي",()=>showSequenceLesson(nextLesson.id),"primary")]:[button("عودة للوحدة",()=>showCatalogUnit(sequenceUnit.id),"primary")]),button("مراجعة الشرح",()=>showSequenceConcept(lessonId,c.id)),button("عودة للدرس",()=>showSequenceLesson(lessonId)))));
   root.focus();
+}
+
+
+function showWrittenList(lessonId=null){
+  sequenceQuiz=null;currentView="subjects";
+  document.querySelectorAll("[data-view]").forEach(b=>b.dataset.view==="subjects"?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  const selected=writtenProblems.filter(p=>!lessonId||p.lessonId===lessonId);
+  root.replaceChildren(panel(heading("المسائل الكتابية","تدريب تجريبي"),
+    el("p","اكتب خطوات الحل. تُقيَّم الحقول الرياضية المحددة آلياً، أما البرهان الحر فيبقى بحاجة لمراجعة بشرية. السلم تدريبي وليس وزارياً، والنتائج لا تُحفظ بعد انتهاء الجلسة.","warning"),
+    ...selected.map(p=>{
+      const r=writtenAttempts[p.id]?.result;
+      return append(el("div",undefined,"task"),append(el("div"),el("h3",p.title),
+        el("p",r?"مؤكدة: "+r.earned+" / "+r.max+(r.pending?" · "+r.pending+" غير محسومة":""):writtenMaximum(p)+" درجات · لم تُسلَّم")),
+        button(r?"عرض التصحيح":"ابدأ الحل",()=>showWrittenProblem(p.id)));
+    }),
+    button("عودة للوحدة",()=>showCatalogUnit(sequenceUnit.id))));
+  root.focus();
+}
+function showWrittenProblem(id){
+  const problem=getWrittenProblem(id);if(!problem)return;
+  if(writtenAttempts[id]){showWrittenResult(id);return;}
+  sequenceQuiz=null;
+  const draft=writtenDrafts[id]??(writtenDrafts[id]={});
+  const section=panel(heading(problem.title,writtenMaximum(problem)+" درجات"),
+    el("p",problem.prompt,"question"),
+    el("p","اكتب الأعداد أو التعبيرات في الحقول المحددة (مثل 1/2 أو 2*(3+1))؛ اكتب شرحك الحر في حقل الطريقة. يمكن ترك حقل فارغ. لا تتغير الإجابة الأولى بعد التسليم.","small"));
+  for(const c of problem.criteria){
+    const field=el(c.type==="review"?"textarea":"input",undefined,"written-input"),fid="written-"+id+"-"+c.id;
+    field.setAttribute("id",fid);field.setAttribute("maxlength",String(answerLimit));
+    if(c.type==="review"){field.setAttribute("rows","4");field.setAttribute("placeholder","اكتب خطواتك وتبريرك هنا");}
+    else{field.setAttribute("type","text");field.setAttribute("dir","ltr");field.setAttribute("autocomplete","off");field.setAttribute("placeholder",c.variable?"مثال: 3m+2":"قيمة أو تعبير رياضي");}
+    field.value=draft[c.id]??"";
+    field.addEventListener("input",()=>{draft[c.id]=field.value.slice(0,answerLimit);});
+    const label=el("label",c.label+" · "+c.marks+" درجات");label.setAttribute("for",fid);
+    section.append(append(el("div",undefined,"written-field"),label,field));
+  }
+  const error=el("p","","small");error.setAttribute("role","status");
+  section.append(error,append(el("div",undefined,"toolbar"),button("سلّم الحل للتصحيح",()=>{
+    try{
+      const updated=submitWritten(writtenAttempts,problem,draft);
+      if(updated===writtenAttempts){error.textContent="اكتب إجابة واحدة على الأقل قبل التسليم.";return;}
+      writtenAttempts=updated;delete writtenDrafts[id];showWrittenResult(id);
+    }catch{error.textContent="تعذّر تقييم الإدخال. تحقّق من طول الإجابات.";}
+  },"primary"),button("عودة للمسائل",()=>showWrittenList())));
+  root.replaceChildren(section);root.focus();
+}
+function showWrittenResult(id){
+  const problem=getWrittenProblem(id),attempt=writtenAttempts[id];if(!problem||!attempt)return;
+  const {result,answers}=attempt;
+  const section=panel(heading("تصحيح "+problem.title,"سلم تدريبي"),
+    el("strong",result.earned+" / "+result.max,"stat"),el("p","درجات مؤكدة آلياً"),
+    ...(result.pending?[el("p",result.pending+" درجات بحاجة لمراجعة؛ هذه ليست علامة نهائية. لا يوجد مراجع بشري متصل بهذه المعاينة.","warning")]:[el("p","اكتمل تقييم هذه الحقول المحددة، وليس تقييماً رسمياً للامتحان.","small")]));
+  const labels={correct:"صحيح",incorrect:"غير مطابق",blank:"لم يُجب",review:"بحاجة لمراجعة"};
+  for(const item of result.items){
+    const line=append(el("section",undefined,"written-result"),append(el("div",undefined,"panel-head"),el("h3",item.label),el("span",item.status==="review"?"غير محسومة / "+item.max:item.awarded+" / "+item.max,"tag")),
+      el("p",labels[item.status],item.status==="review"?"warning":"small"),
+      el("p","إجابتك: "+(answers[item.id].trim()||"—"),"written-answer"),
+      el("p",item.feedback,"feedback"));
+    section.append(line);
+  }
+  section.append(button("عودة للمسائل",()=>showWrittenList()));root.replaceChildren(section);root.focus();
 }
 
 function renderPlan(){

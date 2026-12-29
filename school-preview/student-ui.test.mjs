@@ -78,6 +78,21 @@ test("draft unit navigation, hints survive revisiting, independent evidence and 
   assert.match(text(),/قيد التجهيز/);assert.equal(button("ابدأ الدرس"),undefined);
 });
 
+test("written practice persists a session draft, awards only confirmed steps and shows unresolved reasoning",async()=>{
+  await import("./student.mjs");nav[0].click();button("تدريب المسائل الكتابية").click();
+  function fields(){return nodes().filter(x=>["input","textarea"].includes(x.tagName));}
+  const write=(index,value)=>{const field=fields()[index];field.value=value;field.listeners.input();};
+  button("ابدأ الحل").click();button("سلّم الحل للتصحيح").click();assert.match(text(),/اكتب إجابة واحدة/);
+  write(0,"4");write(1,"34");write(2,"100");write(3,"استعملت صيغة الحد العام");
+  button("عودة للمسائل").click();button("ابدأ الحل").click();assert.equal(fields()[0].value,"4");
+  button("سلّم الحل للتصحيح").click();assert.match(text(),/5 \/ 10/);
+  assert.match(text(),/2 درجات بحاجة لمراجعة/);assert.match(text(),/هذه ليست علامة نهائية/);
+  assert.match(text(),/إجابتك: استعملت صيغة الحد العام/);assert.match(text(),/غير مطابق/);
+  assert.equal(fields().length,0);
+  button("عودة للمسائل").click();button("عرض التصحيح").click();assert.match(text(),/5 \/ 10/);
+  nav[0].click();assert.match(text(),/المسائل الكتابية: 1 \/ 3/);assert.match(text(),/3 \/ 22/);
+});
+
 test("authenticated student loads, enrolls, saves only confirmed answers and clears on account switch",async()=>{
   const {connectStudentAccount}=await import("./student.mjs");
   const auth={currentUser:{emailVerified:true,getIdToken:async()=>"token-a"}};
@@ -96,7 +111,7 @@ test("authenticated student loads, enrolls, saves only confirmed answers and cle
   await listener(auth.currentUser);
   assert.match(text(),/فعّل المساحة/);
   button("تهيئة مساحة الطالب").click();await wait();
-  assert.match(text(),/أهلاً بك/);assert.match(text(),/0 \/ 22/);
+  assert.match(text(),/أهلاً بك/);assert.match(text(),/0 \/ 22/);assert.match(text(),/المسائل الكتابية: 0 \/ 3/);
   button("ابدأ تحديد المستوى").click();
   opt(1);await wait();
   assert.match(text(),/تعذّر تأكيد حفظ الإجابة/);

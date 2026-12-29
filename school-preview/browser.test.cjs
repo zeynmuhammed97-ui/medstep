@@ -85,3 +85,27 @@ test("first unit works in actual Chromium on desktop and mobile",async()=>{
     }
   }finally{await browser.close();}
 });
+test("structured written practice shows partial score and pending reasoning on desktop and mobile",async()=>{
+  const browser=await launch();
+  try{
+    for(const width of [1280,360]){
+      const page=await browser.newPage({viewport:{width,height:850},colorScheme:"light"}),errors=[];
+      page.on("pageerror",e=>errors.push(e.message));
+      await page.goto(url);
+      await page.getByRole("button",{name:"تدريب المسائل الكتابية"}).click();
+      await page.getByRole("button",{name:"ابدأ الحل"}).first().click();
+      await page.locator(".written-input").nth(0).fill("4");
+      await page.locator(".written-input").nth(1).fill("34");
+      await page.locator(".written-input").nth(2).fill("100");
+      await page.locator(".written-input").nth(3).fill("استعملت صيغة الحد العام");
+      await page.screenshot({path:"/tmp/medstep-written-form-"+width+".png",fullPage:true});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.getByRole("button",{name:"سلّم الحل للتصحيح"}).click();
+      assert.match(await page.locator("main").textContent(),/5 \/ 10/);
+      assert.match(await page.locator("main").textContent(),/2 درجات بحاجة لمراجعة/);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.screenshot({path:"/tmp/medstep-written-result-"+width+".png",fullPage:true});
+      assert.deepEqual(errors,[]);await page.close();
+    }
+  }finally{await browser.close();}
+});
