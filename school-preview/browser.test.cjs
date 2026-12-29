@@ -54,3 +54,34 @@ test("mobile layout stays within screen and all four navigation items work",asyn
     assert.match(await page.locator("main h1").textContent(),/أهلاً بك/);
   } finally {await browser.close();}
 });
+test("first unit works in actual Chromium on desktop and mobile",async()=>{
+  const browser=await launch();
+  try{
+    for(const width of [1280,360]){
+      const page=await browser.newPage({viewport:{width,height:850},colorScheme:"light"}),errors=[];
+      page.on("pageerror",e=>errors.push(e.message));
+      await page.goto(url);
+      await page.getByRole("button",{name:"افتح الوحدة الأولى"}).click();
+      await page.getByRole("button",{name:"ابدأ الدرس"}).first().click();
+      await page.getByRole("button",{name:"افتح المفهوم"}).nth(1).click();
+      await page.getByText("مثال: حساب الأساس والمجموع").waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.screenshot({path:"/tmp/medstep-sequence-"+width+".png",fullPage:true});
+      await page.getByRole("button",{name:"ابدأ تدريب المفهوم"}).click();
+      await page.getByRole("button",{name:"أحتاج تلميحاً"}).click();
+      await page.locator(".option").nth(1).click();
+      assert.match(await page.locator("main").textContent(),/لا تُحتسب إجابة مستقلة/);
+      await page.getByRole("button",{name:"السؤال التالي"}).click();
+      await page.locator(".option").nth(0).click();
+      await page.getByRole("button",{name:"السؤال التالي"}).click();
+      await page.locator(".option").nth(1).click();
+      await page.getByRole("button",{name:"نتيجة المفهوم"}).click();
+      assert.match(await page.locator("main").textContent(),/دون تلميح: 2 من 3/);
+      await page.getByRole("button",{name:"المفهوم التالي"}).click();
+      await page.getByText("المتتالية الهندسية",{exact:true}).waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.deepEqual(errors,[]);
+      await page.close();
+    }
+  }finally{await browser.close();}
+});

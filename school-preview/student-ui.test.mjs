@@ -28,7 +28,7 @@ test("student experience works through navigation, diagnostic, recommendation an
   const unitButtons=nodes().filter(x=>x.tagName==="button"&&x.textContent==="عرض الدروس");
   assert.equal(unitButtons.length,14);
   unitButtons[0].click();assert.match(text(),/عموميات عن المتتاليات/);
-  assert.match(text(),/البرهان بالتدريج/);assert.match(text(),/قيد التجهيز/);
+  assert.match(text(),/البرهان بالتدريج/);assert.match(text(),/مسودة تعليمية للمراجعة/);
   assert.equal(button("ابدأ التدريب المستقل"),undefined);
   button("عودة للمقررات").click();assert.match(text(),/عينة تجريبية مستقلة/);
   nav[0].click();button("ابدأ تحديد المستوى").click();
@@ -53,6 +53,31 @@ test("student experience works through navigation, diagnostic, recommendation an
   assert.doesNotMatch(text(),/ولي الأمر/);
 });
 
+test("draft unit navigation, hints survive revisiting, independent evidence and separate scores",async()=>{
+  await import("./student.mjs");
+  nav[0].click();button("افتح الوحدة الأولى").click();
+  let lessons=nodes().filter(x=>x.tagName==="button"&&x.textContent==="ابدأ الدرس");
+  assert.equal(lessons.length,2);lessons[0].click();
+  assert.match(text(),/المتتالية الحسابية/);
+  button("افتح المفهوم").click();assert.match(text(),/مثال: حساب الحدود/);
+  button("ابدأ تدريب المفهوم").click();
+  button("أحتاج تلميحاً").click();assert.match(text(),/الحد الرابع رتبته 3/);
+  button("مراجعة الشرح").click();button("ابدأ تدريب المفهوم").click();
+  assert.match(text(),/الحد الرابع رتبته 3/);opt(1);
+  assert.match(text(),/لا تُحتسب إجابة مستقلة/);
+  button("السؤال التالي").click(); opt(1);
+  button("السؤال التالي").click(); opt(2);
+  button("نتيجة المفهوم").click();
+  assert.match(text(),/3 من 3/);assert.match(text(),/دون تلميح: 2 من 3/);
+  button("عودة للدرس").click();button("عودة للوحدة").click();
+  lessons=nodes().filter(x=>x.tagName==="button"&&x.textContent==="ابدأ الدرس");
+  lessons[1].click();assert.match(text(),/القابلية للقسمة/);
+  nav[0].click();assert.match(text(),/3 \/ 22/);
+  assert.match(text(),/4 \/ 4/); // existing diagnostic unchanged
+  nav[1].click();nodes().filter(x=>x.tagName==="button"&&x.textContent==="عرض الدروس")[1].click();
+  assert.match(text(),/قيد التجهيز/);assert.equal(button("ابدأ الدرس"),undefined);
+});
+
 test("authenticated student loads, enrolls, saves only confirmed answers and clears on account switch",async()=>{
   const {connectStudentAccount}=await import("./student.mjs");
   const auth={currentUser:{emailVerified:true,getIdToken:async()=>"token-a"}};
@@ -71,7 +96,7 @@ test("authenticated student loads, enrolls, saves only confirmed answers and cle
   await listener(auth.currentUser);
   assert.match(text(),/فعّل المساحة/);
   button("تهيئة مساحة الطالب").click();await wait();
-  assert.match(text(),/أهلاً بك/);
+  assert.match(text(),/أهلاً بك/);assert.match(text(),/0 \/ 22/);
   button("ابدأ تحديد المستوى").click();
   opt(1);await wait();
   assert.match(text(),/تعذّر تأكيد حفظ الإجابة/);

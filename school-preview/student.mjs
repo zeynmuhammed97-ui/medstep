@@ -1,5 +1,6 @@
 import { curriculum } from "./preview-content.mjs";
 import { mathCatalog, getUnitReference } from "./math-catalog.mjs";
+import { sequenceUnit, sequenceConcepts, getSequenceLesson, getSequenceConcept, recordSequenceAnswer, sequenceEvidence } from "./sequence-unit.mjs";
 import { createStudentAccountClient } from "./student-account-client.mjs";
 import { validatePreviewCurriculum, questionsFor, recordChoice, conceptEvidence, nextConcept } from "./student-core.mjs";
 const concepts = validatePreviewCurriculum(curriculum);
@@ -7,6 +8,8 @@ const all = [...concepts.values()];
 const diagnostic = questionsFor(concepts,"diagnostic");
 const root = document.querySelector("#content");
 let attempts = {}, currentView = "home", activeQuiz = null;
+// Draft lesson evidence is session-only, separate from server-scored legacy fixture.
+let sequenceAttempts = {}, sequenceHints = new Set(), sequenceQuiz = null;
 let account = null, pendingAnswer = false, answerError = "";
 function setNavAvailable(value) {
   document.querySelectorAll("[data-view]").forEach(b=>{b.disabled=!value;});
@@ -26,7 +29,7 @@ export function connectStudentAccount({auth,subscribe,fetcher=fetch}) {
   const valid=(epoch,user)=>account.epoch===epoch && account.user===user && auth.currentUser===user;
   const sync=async(user)=>{
     const epoch=++account.epoch;
-    account.user=user;account.ready=false;pendingAnswer=false;answerError="";attempts={};activeQuiz=null;
+    account.user=user;account.ready=false;pendingAnswer=false;answerError="";attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;
     if(!user?.emailVerified){accountScreen("سجّل الدخول بحساب MedStep وأكّد بريدك الإلكتروني.");return;}
     accountScreen("جارٍ تحميل مساحتك الدراسية…");
     async function display(data) {
@@ -63,7 +66,7 @@ async function answerQuestion(q,choice) {
   }finally{
     if(account.epoch===epoch){
       pendingAnswer=false;
-      if(account.auth.currentUser!==account.user){attempts={};activeQuiz=null;account.ready=false;accountScreen("انتهت جلسة الحساب.");return;}
+      if(account.auth.currentUser!==account.user){attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;account.ready=false;accountScreen("انتهت جلسة الحساب.");return;}
       if(activeQuiz===quiz)renderQuestion();
       else if(currentView==="home")renderHome();
     }
@@ -104,7 +107,7 @@ function progressBar(value,total){
 }
 function navigate(view,focus=true) {
   if(account&&(!account.ready||pendingAnswer))return;
-  currentView=view;
+  currentView=view;sequenceQuiz=null;
   document.querySelectorAll("[data-view]").forEach(b=>b.dataset.view===view?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   root.replaceChildren();
   if(view==="home") renderHome();
@@ -118,7 +121,7 @@ function renderHome(){
   const copy=append(el("div",undefined,"intro-copy"),el("h1","أهلاً بك في مساحتك الدراسية"),el("p",d.answered<d.total?"ابدأ بتقييم قصير، ثم راجع الدروس التي تحتاجها.":"تابع خطواتك الدراسية وفق نتيجة تقييمك الأولي."));
   const avatar = el("img");avatar.className="avatar";avatar.src="../assets/medstep-ai-avatar.webp";avatar.alt="نُوى";avatar.addEventListener("error",()=>avatar.remove());
   const hero=append(el("section",undefined,"intro"),append(el("div",undefined,"hero-inner"),avatar,copy),button(d.answered<d.total?"ابدأ تحديد المستوى":"تابع مسارك",()=>d.answered<d.total?navigate("diagnostic"):navigate("plan"),"primary"));
-  root.append(hero,append(el("div",undefined,"grid"),
+  root.append(hero,sequenceUnitCard(),append(el("div",undefined,"grid"),
     panel(heading("التقييم الأولي"),el("strong",d.answered+" / "+d.total,"stat"),el("p","أسئلة مجاب عنها"),progressBar(d.answered,d.total)),
     panel(heading("التدريب المستقل"),el("strong",p.answered+" / "+p.total,"stat"),el("p","تمارين مجاب عنها"),progressBar(p.answered,p.total))),
     panel(heading("الرياضيات","مراجعة تأسيسية"),...all.map(conceptRow)),
@@ -126,29 +129,119 @@ function renderHome(){
 }
 function renderSubjects(){
   root.append(el("h1","المقررات"),panel(heading("الرياضيات","منهاج "+mathCatalog.year),
-    el("p","فهرس الكتابين؛ الشرح والتمارين لكل وحدة قيد التجهيز."),
+    el("p","الوحدة الأولى متاحة للتجربة والمراجعة. باقي الدروس قيد التجهيز."),
     ...mathCatalog.books.map(book=>panel(heading(book.title),...book.units.map(unit=>
-      append(el("div",undefined,"task"),append(el("div"),el("h3",unit.title),el("p","ص "+unit.start+" · "+unit.lessons.length+" دروس")),
+      append(el("div",undefined,"task"),append(el("div"),el("h3",unit.title),el("p","ص "+unit.start+" · "+unit.lessons.length+" دروس"+(unit.id===sequenceUnit.id?" · مسودة متاحة":""))),
         button("عرض الدروس",()=>showCatalogUnit(unit.id))))))),
     panel(heading("مراجعة الأساسيات","عينة تجريبية مستقلة"),el("p","اختبر هذه العينة قبل اكتمال المحتوى المدرسي."),...all.map(conceptRow)));
 }
 function showCatalogUnit(id){
+  sequenceQuiz=null; currentView="subjects";
+  document.querySelectorAll("[data-view]").forEach(b=>b.dataset.view==="subjects"?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   const reference=getUnitReference(id);
   if(!reference)return;
   const {book,unit,end}=reference;
   root.replaceChildren(panel(heading(unit.title,book.title),
     el("p","الصفحات "+unit.start+"–"+end+" · فهرس مرجعي لمنهاج "+mathCatalog.year),
-    ...unit.lessons.map(lesson=>append(el("div",undefined,"task"),append(el("div"),el("h3",lesson.title),el("p","ص "+lesson.start)),el("span","قيد التجهيز","tag"))),
+    ...(unit.id===sequenceUnit.id?[el("p","مسودة تعليمية للمراجعة؛ التدريب محفوظ ضمن الجلسة الحالية فقط.","warning")]:[]),
+    ...unit.lessons.map(lesson=>append(el("div",undefined,"task"),append(el("div"),el("h3",lesson.title),el("p","ص "+lesson.start)),
+      unit.id===sequenceUnit.id && getSequenceLesson(lesson.id)?button("ابدأ الدرس",()=>showSequenceLesson(lesson.id),"primary"):el("span","قيد التجهيز","tag"))),
     ...(unit.activities?[el("p","الأنشطة: ص "+unit.activities)]:[]),
     el("p","تمرينات ومسائل: ص "+unit.exercises),button("عودة للمقررات",()=>navigate("subjects"))));
   root.focus();
 }
+
+function sequenceUnitCard(){
+  const checks=sequenceConcepts.map(c=>sequenceEvidence(c,sequenceAttempts));
+  const answered=checks.reduce((sum,c)=>sum+c.answered,0),total=checks.reduce((sum,c)=>sum+c.total,0);
+  return panel(heading("المتتاليات والإثبات بالتدريج","مسودة تعليمية"),
+    el("p","درسـان · "+sequenceConcepts.length+" مفاهيم · "+total+" سؤال تدريب"),
+    el("p","التدريب المنجز: "+answered+" / "+total+" (الجلسة الحالية)","small"),progressBar(answered,total),
+    append(el("div",undefined,"toolbar"),button("افتح الوحدة الأولى",()=>showCatalogUnit(sequenceUnit.id),"primary")));
+}
+function sequenceStatus(c){
+  const e=sequenceEvidence(c,sequenceAttempts);
+  return e.state==="unassessed"?"لم يبدأ التدريب":e.answered+" / "+e.total+" مجاب · "+e.independent+" صحيحة دون تلميح";
+}
+function showSequenceLesson(id){
+  const lesson=getSequenceLesson(id),ref=getUnitReference(sequenceUnit.id)?.unit.lessons.find(l=>l.id===id);
+  if(!lesson||!ref)return;
+  sequenceQuiz=null;
+  root.replaceChildren(panel(heading(ref.title,"ص "+ref.start),
+    el("p","شرح وأمثلة أصلية للتجربة · النتائج مؤقتة ولا تمثل العلامة الوزارية.","small"),
+    ...lesson.concepts.map(c=>append(el("div",undefined,"task"),append(el("div"),el("h3",c.title),el("p",sequenceStatus(c))),button("افتح المفهوم",()=>showSequenceConcept(id,c.id)))),
+    button("عودة للوحدة",()=>showCatalogUnit(sequenceUnit.id))));
+  root.focus();
+}
+function showSequenceConcept(lessonId,id){
+  const lesson=getSequenceLesson(lessonId),c=getSequenceConcept(id);
+  if(!lesson?.concepts.includes(c))return;
+  sequenceQuiz=null;
+  const lessonBody=el("div",undefined,"study-body");
+  for(const block of c.blocks){
+    if(block.type==="formula"){
+      const f=el("div",block.text,"study-formula");f.setAttribute("dir","ltr");lessonBody.append(f);
+    }else if(block.type==="example"){
+      const list=el("ol",undefined,"worked-steps");for(const step of block.steps)list.append(el("li",step));
+      lessonBody.append(append(el("section",undefined,"worked-example"),el("h3",block.title),list));
+    }else lessonBody.append(el("p",block.text,"study-text"));
+  }
+  root.replaceChildren(panel(heading(c.title),el("p",c.goal,"study-goal"),lessonBody,
+    append(el("div",undefined,"toolbar"),button("ابدأ تدريب المفهوم",()=>startSequenceQuiz(lessonId,c),"primary"),button("عودة للدرس",()=>showSequenceLesson(lessonId)))));
+  root.focus();
+}
+function startSequenceQuiz(lessonId,c){
+  const index=c.questions.findIndex(q=>!Object.hasOwn(sequenceAttempts,q.id));
+  sequenceQuiz={lessonId,c,index};
+  index===-1?showSequenceSummary():renderSequenceQuestion();
+}
+function renderSequenceQuestion(){
+  if(!sequenceQuiz)return;
+  const {lessonId,c,index}=sequenceQuiz,q=c.questions[index],record=sequenceAttempts[q.id],hint=sequenceHints.has(q.id);
+  const section=panel(heading(c.title,"السؤال "+(index+1)+" من "+c.questions.length),
+    progressBar(index+(record?1:0),c.questions.length),el("div",q.prompt,"question"));
+  const choices=el("div",undefined,"options");
+  q.options.forEach((opt,i)=>{
+    const cls=record?(i===q.correct?"option correct":record.choice===i?"option wrong":"option"):"option";
+    const b=button(opt,()=>{
+      if(!sequenceQuiz||sequenceQuiz.c!==c||sequenceQuiz.index!==index)return;
+      sequenceAttempts=recordSequenceAnswer(sequenceAttempts,q,i,sequenceHints.has(q.id));renderSequenceQuestion();
+    },cls,!!record);
+    b.setAttribute("aria-pressed",String(record?.choice===i));choices.append(b);
+  });
+  section.append(choices);
+  if(!record){
+    if(hint)section.append(el("p",q.hint,"feedback"));
+    else section.append(button("أحتاج تلميحاً",()=>{sequenceHints.add(q.id);renderSequenceQuestion();}));
+  }else{
+    const feedback=el("p",(record.choice===q.correct?"إجابة صحيحة. ":"تحتاج مراجعة. ")+q.feedback,"feedback");
+    feedback.setAttribute("role","status");section.append(feedback);
+    if(record.hinted)section.append(el("p","استُخدم تلميح؛ لا تُحتسب إجابة مستقلة.","small"));
+    section.append(button(index===c.questions.length-1?"نتيجة المفهوم":"السؤال التالي",()=>{
+      const next=c.questions.findIndex((item,i)=>i>index&&!Object.hasOwn(sequenceAttempts,item.id));
+      sequenceQuiz.index=next;
+      next===-1?showSequenceSummary():renderSequenceQuestion();
+    },"primary"));
+  }
+  root.replaceChildren(section,button("مراجعة الشرح",()=>showSequenceConcept(lessonId,c.id)));root.focus();
+}
+function showSequenceSummary(){
+  const {lessonId,c}=sequenceQuiz,e=sequenceEvidence(c,sequenceAttempts);
+  const lesson=getSequenceLesson(lessonId),next=lesson?.concepts[lesson.concepts.indexOf(c)+1],nextLesson=sequenceUnit.lessons[sequenceUnit.lessons.indexOf(lesson)+1];
+  root.replaceChildren(panel(heading("نتيجة تدريب المفهوم"),
+    el("strong",e.correct+" من "+e.total,"stat"),el("p","إجابات صحيحة دون تلميح: "+e.independent+" من "+e.total),
+    el("p",e.state==="passed"?"أتممت هذه العينة دون تلميحات. انتقل للمفهوم التالي.":"راجع الشرح والنقاط التي أخطأت فيها. النتيجة دليل أولي فقط."),
+    ...c.questions.map(q=>append(el("div",undefined,"task"),append(el("div"),el("h3",q.prompt),el("p",q.feedback)),el("span",sequenceAttempts[q.id]?.choice===q.correct?"صحيح":"راجع","tag"))),
+    append(el("div",undefined,"toolbar"),...(next?[button("المفهوم التالي",()=>showSequenceConcept(lessonId,next.id),"primary")]:nextLesson?[button("الدرس التالي",()=>showSequenceLesson(nextLesson.id),"primary")]:[button("عودة للوحدة",()=>showCatalogUnit(sequenceUnit.id),"primary")]),button("مراجعة الشرح",()=>showSequenceConcept(lessonId,c.id)),button("عودة للدرس",()=>showSequenceLesson(lessonId)))));
+  root.focus();
+}
+
 function renderPlan(){
   const d=score("diagnostic"), next=nextConcept(concepts,attempts);
   root.append(el("h1","مساري الدراسي"));
   if(d.answered<d.total)root.append(panel(heading("أول خطوة"),el("p","أكمل التقييم الأولي لاقتراح الدرس المناسب."),button("متابعة التقييم",()=>navigate("diagnostic"),"primary")));
   else root.append(panel(heading("المهمة المقترحة"),next?conceptRow(next):el("p","لا توجد حاجة مراجعة محددة في التقييم الأولي. تابع التدريب المستقل من المقررات.")));
-  root.append(panel(heading("متابعة المفاهيم"),...all.map(conceptRow)),el("p","هذا المسار يعتمد على نتائج العينة فقط؛ ليس خطة كاملة حتى الامتحان.","small"));
+  root.append(sequenceUnitCard(),panel(heading("متابعة المفاهيم"),...all.map(conceptRow)),el("p","هذا المسار يعتمد على نتائج العينة فقط؛ ليس خطة كاملة حتى الامتحان.","small"));
 }
 function showLesson(c){
   root.replaceChildren(panel(heading(c.title,"درس تجريبي"),el("p",c.explanation,"lesson"),
