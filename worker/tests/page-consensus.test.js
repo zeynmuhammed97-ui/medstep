@@ -149,3 +149,16 @@ test("ambiguous, negated or contextual word completions do not bypass the guard"
     assert.equal(result,null,mode);
   }
 });
+test("an unrelated disputed line does not block restoration of a unique Arabic fragment",async()=>{
+  const from="تظهر العلاقة ب[موضع غير مقروء] العناصر المرسومة ضمن الشكل المرفق";
+  for(const conflict of [true,false]){
+    const {record,merge}=setup();
+    record.scanOcrPages=[];
+    record.pageTexts[0]=from+"\n"+clean;
+    record.lineReadings={1:[{from:conflict?from:clean,to:"قراءة مختلفة"}]};
+    const to=from.replace("ب[موضع غير مقروء]","بين");
+    const result=await merge({text:to+"\n"+clean.replace("-12.5","125")});
+    if(conflict)assert.equal(result,null);
+    else assert.equal(result.pages[0].text,to+"\n"+clean);
+  }
+});

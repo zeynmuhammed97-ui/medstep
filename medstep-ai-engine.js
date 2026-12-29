@@ -2262,7 +2262,7 @@
 
   // Salvage a broken Arabic word even when an unrelated number elsewhere
   // prevents whole-page agreement. The page must remain a review draft.
-  function anchoredScanWords(original,result) {
+  function anchoredScanWords(original,result,alternates) {
     if(!original.includes(unreadableMarker)||original.includes("�")||result?.independentPixels!==true||
       result.status!=="complete"||!Array.isArray(result.warnings)||result.warnings.length||
       !result.text||result.text.length>25000||original.length>40000)return original;
@@ -2279,6 +2279,8 @@
       const left=src[i-1].word,right=src[i+1].word;
       if(!arabic(left)||!arabic(right)||left.length+right.length<7)continue;
       if(!/^\s+$/u.test(local.slice(src[i-1].end,start))||!/^\s+$/u.test(local.slice(end,src[i+1].start)))continue;
+      const line=local.slice(local.lastIndexOf("\n",start)+1,local.indexOf("\n",end)<0?local.length:local.indexOf("\n",end)).trim();
+      if(alternates?.some(a=>a.from?.replaceAll(unreadableMarker,"�").trim()===line))continue;
       checked++;
       let repair="",matches=0;
       for(let j=1;j<ref.length-1;j++){
@@ -2331,15 +2333,18 @@
         // text. Accept a complete independent draft only with substantial
         // agreement and all intact numeric evidence; keep both for review.
         const independent=String(row.result?.text||"").trim();
-        if(row.result?.page===n&&record.scanOcrPages?.includes(n)&&["ocr","vision_draft"].includes(methods[i])&&
-           first.includes(unreadableMarker)&&!repaired&&!record.lineReadings?.[n]?.length){
-          const patched=anchoredScanWords(first,row.result);
+        // Only the exact line covered by a disputed local crop is blocked.
+        // Preserve the original index, even where its older scan flag is absent.
+        if(row.result?.page===n&&["ocr","text","vision_draft"].includes(methods[i])&&
+           first.includes(unreadableMarker)&&!repaired){
+          const patched=anchoredScanWords(first,row.result,record.lineReadings?.[n]);
           if(patched!==first&&(old===first||old===patched)){
             if(old!==patched)changed=true;
             methods[i]="vision_draft";uncertain.add(n);
             return {pageNumber:n,text:patched,imageOnly,nonStudy,extractionMethod:methods[i],extractionUncertain:true};
           }
-          if(first.length>=60&&old.trim())return {pageNumber:n,text:old,imageOnly,nonStudy,extractionMethod:methods[i],extractionUncertain:true};
+          if(methods[i]==="ocr"&&first.length>=60&&old.trim()&&!/\p{Nd}\[موضع غير مقروء\]\p{Nd}/u.test(first))
+            return {pageNumber:n,text:old,imageOnly,nonStudy,extractionMethod:methods[i],extractionUncertain:true};
         }
         // A disputed crop must not be bypassed by copying the entire draft.
         if((repaired||record.lineReadings?.[n]?.length)&&methods[i]==="ocr"&&old.trim())
