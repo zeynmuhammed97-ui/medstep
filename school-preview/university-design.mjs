@@ -8,6 +8,8 @@ import { studyPages } from "../auth-preview/study-html.mjs";
 import { mathCatalog } from "./math-catalog.mjs";
 import { sequenceUnit } from "./sequence-unit.mjs";
 import { curriculum } from "./preview-content.mjs";
+import { knowledgeSnapshot } from "./knowledge-catalog.mjs";
+import { createSchoolKnowledge } from "./knowledge-engine.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const read = (path) => readFile(join(root,path),"utf8");
@@ -64,9 +66,9 @@ export function memoryBootstrap(seed){
 }
 const csp="default-src 'none'; script-src 'unsafe-inline' data: blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data: blob:; connect-src data: blob:; worker-src 'none'; form-action 'none'; base-uri 'none'";
 
-function schoolLocalControls(draft){
+function schoolLocalControls(knowledge){
   // Same dialog, same original chat renderer and original send button.
-  // Only response generation is a bounded offline example.
+  // Response generation is versioned, bounded local retrieval and exact arithmetic.
   const wire=()=>{
     const account=document.getElementById("studentAccountTrigger"),dialog=document.getElementById("studentAccountDialog");
     if(account&&dialog){
@@ -89,8 +91,7 @@ function schoolLocalControls(draft){
       window.medStepAISearchLecture=async function(){
         const input=document.getElementById("medstepAIQuestion"),question=input?.value.trim();
         if(!question)return;
-        const selected=draft.find(c=>question.includes(c.token));
-        const answer=selected?selected.text:"أنا نُوى، وهذه معاينة محلية لشكل المحادثة المدرسية. جرّب سؤالي عن المتتاليات أو الإثبات بالتدريج. لم تُربط المحادثة المفتوحة بخدمة الذكاء الاصطناعي بعد.";
+        const answer=knowledge.ask(question).text;
         input.value="";
         medStepAIConversation.push({role:"user",text:question,savedAt:new Date().toISOString()},{role:"assistant",text:answer,verbatim:true,savedAt:new Date().toISOString()});
         medStepAIConversationsByLecture[medStepAICurrentLectureId]=medStepAIConversation.slice(-30);
@@ -167,8 +168,8 @@ export async function renderUniversitySchoolDesign(){
   html=embedAssets(html);
   const seed=qjson(schoolFixture());
   html=html.replace(/<body\b[^>]*>/,tag=>tag+"<script>("+memoryBootstrap.toString()+")("+seed+");</script>");
-  const examples=[{token:"متتالي",text:sequenceUnit.lessons[0].concepts[0].blocks[0].text+"\n\n"+sequenceUnit.lessons[0].concepts[0].blocks[2].steps.join("\n")},{token:"تدريج",text:sequenceUnit.lessons[1].concepts[0].blocks[0].text}];
-  html=html.replace("</body>","<script>("+schoolLocalControls.toString()+")("+qjson(examples)+");</script></body>");
+  const knowledge=qjson(knowledgeSnapshot());
+  html=html.replace("</body>","<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+"));</script></body>");
   // Hard isolation boundary: opaque frame, no same-origin access, no forms,
   // no popups, no top navigation, no network. File can be opened offline.
   const b64=Buffer.from(html).toString("base64");
