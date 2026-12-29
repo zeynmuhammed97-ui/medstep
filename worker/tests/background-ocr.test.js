@@ -315,3 +315,26 @@ test("a separately stored diagram can flag missing signed values only on its own
   h.db.prepare("UPDATE student_ocr_visuals SET digest=?").run("b".repeat(64));
   assert.equal((await read())[0].result.status,"complete");
 });
+
+test("last scheduled attempt saves a bounded partial draft, never requeues a successful neighbour",async t=>{
+  const h=setup(t);
+  await h.post(2);await h.post(3);
+  await h.tick(b=>answer(b));
+  const fail=()=>Response.json({success:false},{status:502});
+  await h.tick(fail);await h.tick(fail);
+  const text="نص تجريبي للصفحة الثالثة يحتاج للمراجعة";
+  let plain=false;
+  const env={AI:{run:async(_,payload)=>{
+    plain=!payload.response_format;
+    return {response:"PAGE-3\n"+text+"\nEND-3"};
+  }}};
+  await runStudentOcrAlarm(h.storage,env,{now:()=>h.alarm()});
+  const [other,page]=(await (await h.get()).json()).pages;
+  assert.equal(plain,true);
+  assert.equal(other.result.status,"complete");
+  assert.equal(page.state,"done");
+  assert.equal(page.result.text,text);
+  assert.equal(page.result.status,"partial");
+  assert.equal(page.result.extractionUncertain,true);
+  assert.equal(nextLectureWork(h.storage),undefined);
+});

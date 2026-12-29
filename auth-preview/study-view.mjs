@@ -174,7 +174,7 @@ async function start() {
     if(!document.documentElement.hasAttribute("data-document-ocr"))void loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js").catch(() => {});
   }
   await Promise.all([
-    loadScript("/medstep-subjects.js").then(() => loadScript("/app.js?v=20261229-nuwa3h")),
+    loadScript("/medstep-subjects.js").then(() => loadScript("/app.js?v=20261229-nuwa3j")),
     import(pdfModule).then(pdf => {
       pdf.GlobalWorkerOptions.workerSrc = "/study/pdf.worker.mjs";
       window.pdfjsLib = pdf;

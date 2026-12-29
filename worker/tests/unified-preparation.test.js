@@ -146,3 +146,22 @@ test("signed-in study view and main entry point use the same reading scripts",()
     assert.ok(current && view.includes('/'+name+'?v='+current+'"'));
   }
 });
+
+test("a stopped page opens details read-only and reconciles with late OCR results",async()=>{
+  const {ctx,lecture,calls}=setup(),view=ctx.medStepAIRecoveryView(lecture.id);
+  ctx.document.documentElement={hasAttribute:()=>true};
+  ctx.medStepAICloudOcrOpen=()=>calls.push("details");
+  ctx.showDocumentReading=(_,start)=>calls.push(start?"POST":"GET");
+  ctx.medStepAIUnifiedStore(view,"error","توقفت 1 مهمة استعادة؛ النتائج السليمة محفوظة.");
+  await ctx.medStepAIUnifiedPrepareLecture();
+  assert.deepEqual(calls,["details","GET"]);
+  ctx.medStepAIOcrVisible=()=>true;
+  const saved=()=>ctx.medStepAIUnifiedSaved(view.scope,view.id);
+  const refresh=(state,digest="a")=>ctx.medStepAIRefreshRecoveryState(view,[{state,pdfDigest:digest}],{sourceDigest:"a",indexedAt:"r2"},[3]);
+  refresh("done","other");assert.equal(saved().state,"error");
+  refresh("queued");assert.match(saved().label,/بالخلفية/);
+  refresh("done");assert.match(saved().label,/تحتاج مراجعة/);
+  assert.doesNotMatch(saved().label,/توقفت|اكتمل/);
+  ctx.medStepAIUnifiedStore(view,"error","تعذّر الاتصال");
+  refresh("done");assert.equal(saved().state,"error");
+});

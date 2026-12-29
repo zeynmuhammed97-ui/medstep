@@ -5821,6 +5821,27 @@ function medStepAIUnifiedStore(job,state,label) {
   try {localStorage.setItem(medStepAIUnifiedKey(job.scope,job.id),JSON.stringify({state,label,revision:job.revision||""}));}catch{}
   if(job.scope===medStepAIReadingScope()&&job.id===medStepAICurrentLectureId)medStepAIUpdateUnifiedButton(job.id);
 }
+// A failed background page still has a valid index and its own retry action.
+function medStepAIRecoveryOnly(saved) {
+  return saved?.state==="error"&&/^توقفت [0-9]+ مهمة استعادة/u.test(saved.label||"");
+}
+function medStepAIRefreshRecoveryState(view,rows,record,pending) {
+  if(!medStepAIOcrVisible(view)||medStepAIUnifiedActive(view.id,view.scope)||
+     medStepAIIndexingByLecture.has(view.id)||!record?.sourceDigest||!rows.length||
+     rows.some(r=>r.pdfDigest!==record.sourceDigest))return;
+  const saved=medStepAIUnifiedSaved(view.scope,view.id);
+  if(!medStepAIRecoveryOnly(saved)&&saved?.state!=="done")return;
+  const waiting=rows.filter(r=>r.state==="queued").length;
+  const errors=rows.filter(r=>r.state==="error").length;
+  const remaining=pending.length;
+  const state=errors?"error":"done";
+  const label=errors?"توقفت "+errors+" مهمة استعادة؛ راجع التفاصيل.":
+    waiting?"تستمر قراءة "+waiting+" صفحة بالخلفية.":
+    remaining?"النص المتاح محفوظ · "+remaining+" صفحة تحتاج مراجعة أو قراءة إضافية.":
+    "اكتمل استخراج النص الدراسي.";
+  if(saved.label!==label||saved.state!==state)
+    medStepAIUnifiedStore({id:view.id,scope:view.scope,revision:record.indexedAt},state,label);
+}
 function medStepAIUpdateUnifiedButton(id=medStepAICurrentLectureId) {
   if(id!==medStepAICurrentLectureId)return;
   const button=document.getElementById("medstepAIIndexButton");
@@ -5835,7 +5856,7 @@ function medStepAIUpdateUnifiedButton(id=medStepAICurrentLectureId) {
   button.disabled=button.hidden||review?.state==="approving";
   const action = review?.state==="review"?"مراجعة":
     job||medStepAIIndexingByLecture.has(id)||medStepAIOrganizationJobs.has(id)||review?.state==="pending"?"متابعة":
-    saved?.state==="done"?"التفاصيل":"تجهيز";
+    saved?.state==="done"||medStepAIRecoveryOnly(saved)?"التفاصيل":"تجهيز";
   button.textContent=action;
   button.title=action==="تجهيز"?"تجهيز المحاضرة":action==="التفاصيل"?"عرض تفاصيل تجهيز المحاضرة":action+" تجهيز المحاضرة";
   button.setAttribute("aria-label",button.title);
@@ -6053,7 +6074,7 @@ async function medStepAIUnifiedPrepareLecture() {
   medStepAIUpdateUnifiedButton(id);
   // Opening details must not enqueue document conversion or a second OCR pass.
   // Uncertain pages have their own explicit recovery and review actions.
-  if(medStepAIUnifiedActive(id)||saved?.state==="done") {
+  if(medStepAIUnifiedActive(id)||saved?.state==="done"||medStepAIRecoveryOnly(saved)) {
     void showDocumentReading(id,false);
     return;
   }
@@ -6135,6 +6156,7 @@ async function medStepAIPageReview(view,rows) {
   if(!record?.sourceDigest||record.manuallyReviewed||!record.indexedAt||!engine.saveReviewedPage||record.pageTexts?.length!==record.pageCount)return;
   const pending=[...new Set([...(record.uncertainPages||[]),...(record.failedOcrPages||[])])]
     .filter(n=>!record.nonStudyPages?.includes(n)&&!record.imageOnlyPages?.includes(n)).sort((a,b)=>a-b);
+  medStepAIRefreshRecoveryState(view,rows,record,pending);
   if(!pending.length)return;
   const create=(tag,label)=>{const el=document.createElement(tag);el.textContent=label;return el;};
   const button=(name,action)=>{const el=create("button",name);el.type="button";el.className="btn btn-ghost";el.onclick=action;return el;};
@@ -6227,16 +6249,18 @@ async function medStepAICloudOcrRefresh(view) {
   clearTimeout(medStepAIOcrPollTimer);
   if (!medStepAIOcrVisible(view)) return;
   let shouldPoll = false;
+  const epoch=view.refreshEpoch=(view.refreshEpoch||0)+1;
   try {
     const [pages,visuals] = await Promise.all([medStepAICloudOcrRequest(view),medStepAICloudOcrRequest(view,null,"visual")]);
+    if(!medStepAIOcrVisible(view)||epoch!==view.refreshEpoch)return;
     medStepAICloudOcrRender(view,pages);
     medStepAICloudVisualRender(view,visuals);
     void medStepAIPageReview(view,pages).catch(()=>{});
     shouldPoll = [...pages,...visuals].some(p=>p.state==="queued") || medStepAIOcrUploads.has(view.key);
   } catch(error) {
-    if (medStepAIOcrVisible(view)) document.getElementById("medstepAIOcrStatus").textContent = error.message;
+    if (medStepAIOcrVisible(view)&&epoch===view.refreshEpoch) document.getElementById("medstepAIOcrStatus").textContent = error.message;
   }
-  if (shouldPoll && medStepAIOcrVisible(view)) medStepAIOcrPollTimer = setTimeout(()=>medStepAICloudOcrRefresh(view),6000);
+  if (shouldPoll && epoch===view.refreshEpoch && medStepAIOcrVisible(view)) medStepAIOcrPollTimer = setTimeout(()=>medStepAICloudOcrRefresh(view),6000);
 }
 function medStepAICloudOcrOpen() {
   if (!medStepAICloudOcrEnabled() || !medStepAICurrentLectureId) return;
