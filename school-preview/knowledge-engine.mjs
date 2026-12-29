@@ -1,7 +1,9 @@
+import {createStructuredMath} from "./structured-math.mjs";
+import {createVerifiedLimits} from "./verified-limits.mjs";
 // A deliberately bounded local retrieval + deterministic computation service.
 // Storage adapter is injected, so no raw messages, UID, or history enter shared data.
 // The preview uses a Map, not a live persistent or shared multi-account service.
-export function createSchoolKnowledge(snapshot,cache=new Map()){
+export function createSchoolKnowledge(snapshot,cache=new Map(),limits=createVerifiedLimits(createStructuredMath())){
   const engineVersion="sequence-integers-v1";
   const concepts=snapshot.concepts;
   const arabic=s=>s.normalize("NFC").replace(/[\u064B-\u065F\u0670]/g,"").replace(/ـ/g,"")
@@ -22,8 +24,8 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
   }
   // Last reference is session-only and scoped by conversation. It is never a
   // cache key, profile, model prompt or shared student record.
-  let lastConcept=null,lastComparison=false;
-  const resetContext=()=>{lastConcept=null;lastComparison=false;};
+  let lastConcept=null,lastComparison=false,lastProblem=null;
+  const resetContext=()=>{lastConcept=null;lastComparison=false;lastProblem=null;};
   const followup=new Map([
     ...["ما فهمت","مو فاهم","ماني فاهم","ما عم افهم","ما استوعبت","عيدلي الشرح","عيد الشرح","رجع اشرحلي","اشرحلي ابسط","بسطلي","بسطلي اكتر","بسطها","بسطها شوي","فهمني اكتر","وضحلي اكتر","اشرحلي بطريقة ابسط","اشرحلي شوي شوي"].map(x=>[topicKey(x),"simple"]),
     ...["عطيني مثال","اعطيني مثال","فرجيني مثال","بدي مثال","في مثال","مثال تاني","عطيني مثال تاني","اعطيني مثال تاني","بدي مثال تاني","عطيني مثال عليها","عطيني مثال عليه"].map(x=>[topicKey(x),"example"]),
@@ -39,17 +41,17 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
     if(typeof input!=="string"||!input.trim()||input.length>500)return null;
     const s=digits(stripPolite(arabic(input))).replace(/[،؛,]/g," ").replace(/\s+/g," ").trim();
     const match=s.match(/^(?:(?:عندي|اذا عندي|اذا كان عندي)\s+)?متتالي[ةه] (حسابي[ةه]|هندسي[ةه])(?:\s+فيها)?\s*[: ]\s*u_?(\d{1,2})\s*=\s*([+-]?\d{1,6})\s+([rq])\s*=\s*([+-]?\d{1,4})\s+(?:(?:شلون|كيف)\s+)?(?:(?:بدي|بدنا)\s+)?(?:احسب|اوجد|طلعلي|طلع|قديش|كم(?: قيمة| قيمه)?)\s+(?:(?:مجموع (?:الحدود )?من)\s+u_?(\d{1,2})\s+(?:الي|ل)\s+)?u_?(\d{1,2})[؟?!.]?$/i);
-    if(!match)return null;
+    if(!match)return limits.parse(s);
     const [,kind,from,first,parameter,step,sumFrom,to]=match;
     const type=kind.startsWith("حسابي")?"arithmetic":"geometric";
     const p={type,from:Number(from),first:Number(first),step:Number(step),to:Number(to),...(sumFrom!==undefined?{operation:"sum"}:{})};
     if(sumFrom!==undefined&&Number(sumFrom)!==p.from)return null;
-    if(parameter.toLowerCase()!==(type==="arithmetic"?"r":"q")||!validProblem(p))return null;
+    if(parameter.toLowerCase()!==(type==="arithmetic"?"r":"q")||!validSequence(p))return null;
     return p;
   }
   // Both browser and server enforce the exact same bounded request contract.
   // Extra fields (including raw prompt, uid, token, answer and metadata) fail closed.
-  function validProblem(p){
+  function validSequence(p){
     return p!==null&&typeof p==="object"&&!Array.isArray(p)&&(Object.keys(p).length===5&&!Object.hasOwn(p,"operation")||Object.keys(p).length===6&&Object.hasOwn(p,"operation")&&p.operation==="sum")&&
       ["type","from","first","step","to"].every(k=>Object.hasOwn(p,k))&&
       ["arithmetic","geometric"].includes(p.type)&&
@@ -57,7 +59,7 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
       p.from>=0&&p.from<=99&&p.to>=p.from&&p.to<=99&&p.to-p.from<=30&&
       Math.abs(p.first)<=100000&&Math.abs(p.step)<=100;
   }
-  const keyFor=p=>[snapshot.version,engineVersion,p.type,p.from,p.first,p.step,p.to,p.operation??"term"].join(":");
+  const keyFor=p=>p.type==="rational-limit"?[snapshot.version,"rational-polynomial-limits-v1",p.numerator.join(","),p.denominator.join(","),p.point,p.side].join(":"):[snapshot.version,engineVersion,p.type,p.from,p.first,p.step,p.to,p.operation??"term"].join(":");
   function verified(p){
     const n=BigInt(p.to-p.from),start=BigInt(p.first),step=BigInt(p.step);
     // Formula and independently iterated recurrence must agree. Supports
@@ -72,10 +74,14 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
     }
     return closed===iterative?closed.toString():null;
   }
+  function canonicalProblem(p){
+    if(p?.type==="rational-limit")return limits.canonical(p);
+    return validSequence(p)?{type:p.type,from:p.from,first:p.first,step:p.step,to:p.to,...(p.operation==="sum"?{operation:"sum"}:{})}:null;
+  }
   function verifyProblem(p){
-    if(!validProblem(p))return null;
-    const value=verified(p);
-    return value===null?null:{key:keyFor(p),value};
+    p=canonicalProblem(p);if(!p)return null;
+    const value=p.type==="rational-limit"?limits.solve(p)?.value:verified(p);
+    return value==null?null:{key:keyFor(p),value};
   }
   function validMemoryResult(p,result){
     const checked=verifyProblem(p);
@@ -96,14 +102,19 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
       if(cache.size>=256&&!cache.has(key))cache.delete(cache.keys().next().value);
       cache.set(key,value);
     }
+    const cacheLabel=hit?"استُرجعت النتيجة المحفوظة في هذه الجلسة.":"حُفظت المعطيات الرقمية والنتيجة في ذاكرة هذه الجلسة.";
+    if(p.type==="rational-limit"){
+      const solution=limits.solve(p);
+      return {kind:hit?"cache-hit":"verified-calculation",key,value,text:"حل النهاية خطوة بخطوة\n"+solution.lines.join("\n")+"\n\nالتحقق: "+solution.verification+" هذا حل حسابي آلي وليس حلاً وزارياً منقولاً.\n"+reviewGuide(p)+"\n"+cacheLabel};
+    }
     const n=p.to-p.from,count=n+1,sum=p.operation==="sum",formula=sum
       ? p.type==="arithmetic"?"S = "+count+" × [2 × ("+p.first+") + "+n+" × ("+p.step+")]/2"
         :p.step===1?"S = "+count+" × ("+p.first+")":"S = ("+p.first+") × [1 − ("+p.step+")^"+count+"]/[1 − ("+p.step+")]"
       :p.type==="arithmetic"?"u"+p.to+" = "+p.first+" + ("+p.to+" − "+p.from+") × ("+p.step+")"
       : n===0?"u"+p.to+" = "+p.first:"u"+p.to+" = "+p.first+" × ("+p.step+")^"+n;
     return {kind:hit?"cache-hit":"verified-calculation",text:"الحل الحسابي المحقق\n"+(sum?"مجموع الحدود من u"+p.from+" إلى u"+p.to+" (عددها "+count+")\n":"")+formula+" = "+value+
-      "\n\nالتحقق: "+(sum?"تتطابق صيغة المجموع مع الجمع المباشر للحدود.":"تتطابق صيغة الحد مع حساب الحدود المتتابعة.")+" هذا حل حسابي آلي وليس حلاً وزارياً منقولاً.\n"+
-      (hit?"استُرجعت النتيجة المحفوظة في هذه الجلسة.":"حُفظت المعطيات الرقمية والنتيجة في ذاكرة هذه الجلسة."),key,value};
+      "\n\nالتحقق: "+(sum?"تتطابق صيغة المجموع مع الجمع المباشر للحدود.":"تتطابق صيغة الحد مع حساب الحدود المتتابعة.")+" هذا حل حسابي آلي وليس حلاً وزارياً منقولاً.\n"+reviewGuide(p)+"\n"+
+      cacheLabel,key,value};
   }
   function explain(c,mode="full"){
     const source="\n\nمرجع نطاق الدرس: "+c.reference.title+"، بداية الدرس ص "+c.reference.lessonStart+
@@ -119,17 +130,65 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
   function compare(){
     return {kind:"draft-comparison",text:"ببساطة، الفرق بين المتتاليتين هو طريقة الانتقال من حد للحد اللي بعده.\n\nالحسابية: منضيف نفس العدد r بكل خطوة. مثلاً: 2، 5، 8، 11. الفرق ثابت ويساوي 3.\n\nالهندسية: منضرب بنفس العدد q بكل خطوة. مثلاً: 2، 6، 18، 54. الأساس يساوي 3.\n\nهذا شرح تعليمي أصلي قيد مراجعة مدرس."};
   }
+  function reviewGuide(p){
+    return !p?"ابعتلي المسألة أول شي، وبعدين اكتب خطوات حلك.":p.type==="rational-limit"?"راجع حلك بكتابة: صحح حلي: البسط=...؛ المقام=...؛ النهاية=...":"راجع حلك بكتابة: صحح حلي: فرق الرتب=...؛ "+(p.operation==="sum"?"عدد الحدود=...؛ الحد الأخير=...؛ المجموع=...":"الحد الأخير=...؛ الناتج=...");
+  }
+  function reviewSteps(input){
+    const normalized=digits(stripPolite(arabic(input.replace(/\r?\n/g,"؛"))));
+    const match=normalized.match(/^(?:(?:صحح|راجع)\s*(?:لي\s*)?حلي|خطوات حلي|حلي)\s*:\s*(.+)$/);
+    if(!match)return /^(?:(?:صحح|راجع)\s*(?:لي\s*)?حلي|خطوات حلي|حلي)[؟?!]?$/.test(normalized)?{kind:"clarify",text:reviewGuide(lastProblem)}:null;
+    if(!lastProblem)return {kind:"clarify",text:"ابعتلي المسألة أول شي، وبعدين اكتب خطوات حلك حتى راجعها بنفس المعطيات."};
+    const p=lastProblem,checked=verifyProblem(p);
+    if(!checked)return {kind:"unavailable",text:"ما قدرت حدد معطيات المسألة السابقة بدقة."};
+    const finite=p.type==="rational-limit"&&typeof p.point==="number";
+    const allowed=p.type==="rational-limit"?{
+      "البسط":{label:"البسط",hint:"وسّع الأقواس وقارن معاملات الحدود مع البسط الأصلي.",test:x=>limits.checkPolynomial(x,p.numerator)},
+      "المقام":{label:"المقام",hint:"وسّع الأقواس وقارن معاملات الحدود مع المقام الأصلي.",test:x=>limits.checkPolynomial(x,p.denominator)},
+      "النهايه":{label:"النهاية",expected:checked.value,test:x=>limits.checkResult(x,checked.value)},
+      "الناتج":{label:"الناتج",expected:checked.value,test:x=>limits.checkResult(x,checked.value)}
+    }:{
+      "فرق الرتب":{label:"فرق الرتب",expected:String(p.to-p.from)},
+      "عدد الحدود":{label:"عدد الحدود",expected:String(p.to-p.from+1)},
+      "الحد الاخير":{label:"الحد الأخير",expected:verified({...p,operation:undefined})},
+      "الناتج":{label:"الناتج",expected:checked.value}
+    };
+    if(p.type!=="rational-limit"&&p.operation==="sum")allowed["المجموع"]={label:"المجموع",expected:checked.value};
+    if(p.type==="rational-limit"&&!finite){
+      allowed["درجه البسط"]={label:"درجة البسط",expected:p.numerator.length===1&&p.numerator[0]===0?null:String(p.numerator.length-1)};
+      allowed["درجه المقام"]={label:"درجة المقام",expected:String(p.denominator.length-1)};
+    }
+    const fields=match[1].split(/[؛;،\n]/).map(s=>s.trim()).filter(Boolean);
+    if(fields.length<1||fields.length>6)return {kind:"clarify",text:"اكتب كل خطوة بصيغة اسم الخطوة = التعبير، وافصل بين الخطوات بفاصلة منقوطة."};
+    const seen=new Set(),items=[];
+    for(const field of fields){
+      const pair=field.match(/^([^=]+)=\s*(.+)$/);
+      if(!pair){items.push({label:"خطوة غير محددة",status:"review"});continue;}
+      const label=topicKey(pair[1].trim()),expression=pair[2].trim();
+      const criterion=Object.hasOwn(allowed,label)?allowed[label]:null;
+      if(!criterion||seen.has(label)){items.push({label:"خطوة غير محددة أو مكررة",status:"review"});continue;}
+      seen.add(label);
+      const status=criterion.test?criterion.test(expression):criterion.expected==null?"review":limits.checkResult(expression,criterion.expected);
+      items.push({label:criterion.label,status,...(status==="incorrect"&&criterion.expected!=null?{expected:criterion.expected==="no-two-sided-limit"?"لا توجد نهاية ثنائية":criterion.expected}:{}),...(status==="incorrect"&&criterion.hint?{hint:criterion.hint}:{})});
+    }
+    const feedback={correct:"صحيحة حسابياً",incorrect:"فيها خطأ حسابي",review:"بحاجة لمراجعة؛ ما فيني أحكم عليها آلياً"};
+    return {kind:"step-review",items,text:"خلينا نراجع اللي كتبته خطوة خطوة:\n"+items.map(i=>i.label+": "+feedback[i.status]+(i.expected!=null?" (القيمة الصحيحة: "+i.expected+")":"")+(i.hint?" — "+i.hint:"")).join("\n")+"\n\nتأكدت من التعبيرات والقيم المحددة فقط، مو من صحة البرهان أو تسلسل طريقة الحل كاملة. ما خزّنت خطواتك بالذاكرة المشتركة."};
+  }
   function ask(input){
     if(typeof input!=="string"||!input.trim()||input.length>500){resetContext();return {kind:"unavailable",text:"ابعتلي سؤال مختصر وواضح."};}
+    const review=reviewSteps(input);if(review)return review;
     const problem=parse(input);
-    if(problem){lastConcept=concepts.find(c=>c.id==="sequence-"+problem.type)??null;lastComparison=false;return compute(problem);}
+    if(problem){
+      lastProblem=canonicalProblem(problem);
+      const conceptId=problem.type==="rational-limit"?(typeof problem.point==="number"?"limits-finite-limit":"limits-infinite-limit"):"sequence-"+problem.type;
+      lastConcept=concepts.find(c=>c.id===conceptId)??null;lastComparison=false;return compute(problem);
+    }
     const utterance=topicKey(stripPolite(clean(input)));
     if(followup.has(utterance)){
       if(lastConcept)return explain(lastConcept,followup.get(utterance));
       if(lastComparison)return followup.get(utterance)==="rule"?{kind:"clarify",text:"قصدك قانون الحسابية ولا الهندسية؟ قلي أي وحدة."}:compare();
       return {kind:"clarify",text:"أكيد، بس قلي أي درس أو فكرة قصدك حتى اشرحلك بشكل صحيح."};
     }
-    if(comparisonRequests.has(utterance)){lastConcept=null;lastComparison=true;return compare();}
+    if(comparisonRequests.has(utterance)){lastProblem=null;lastConcept=null;lastComparison=true;return compare();}
     if(["مرحبا","اهلا","هلا","سلام","كيفك","كيف حالك","مرحبا نوى"].map(topicKey).includes(topicKey(clean(input))))
       return {kind:"greeting",text:"أهلا فيك! أنا نُوى. قلي شو حابب تدرس بالرياضيات، ومنمشي خطوة خطوة."};
     if(["شكرا","يسلمو","يعطيك العافيه","يعطيك العافية","شكراً كتير","تمام شكرا","يسلم ايديك","تمام","اي تمام"].map(topicKey).includes(topicKey(clean(input))))
@@ -154,7 +213,7 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
       const {u,l}=refs[0];
       return {kind:"reference-only",text:l.title+" — "+(u.part==="part-1"?"الجزء الأول":"الجزء الثاني")+"، بداية الدرس ص "+l.start+". هذا الدرس مفهرس فقط؛ الشرح لم يُعتمد بعد."};
     }
-    return {kind:"unavailable",text:"لسه ما عندي جواب موثوق لهالطلب بالمعاينة، وما حفظت السؤال. فيني اشرحلك مفاهيم المتتاليات والإثبات بالتدريج والنهايات والاستمرار، أو احسب حد أو مجموع لهالمتتالية بصيغة واضحة مثل: متتالية حسابية: u1=2، r=3، احسب u5. حل المسائل المفتوحة والربط بالذكاء الاصطناعي قيد التجهيز. (لا يوجد جواب موثوق لهذا الطلب حالياً.)"};
+    return {kind:"unavailable",text:"لسه ما عندي جواب موثوق لهالطلب بالمعاينة، وما حفظت السؤال. فيني اشرحلك مفاهيم المتتاليات والإثبات بالتدريج والنهايات والاستمرار، أو احسب حد أو مجموع لهالمتتالية بصيغة واضحة مثل: متتالية حسابية: u1=2، r=3، احسب u5. وكمان بحسب بعض النهايات مثل: احسب نهاية (x^2-4)/(x-2) عند x=2. حل المسائل المفتوحة والربط بالذكاء الاصطناعي قيد التجهيز. (لا يوجد جواب موثوق لهذا الطلب حالياً.)"};
   }
   // Only exact parsed mathematics is sent to an injected authenticated
   // transport. Local teaching stays offline; failed central calls are explicit.
@@ -170,5 +229,5 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
       return {...local,text:local.text+"\nتعذّر تأكيد التخزين المركزي؛ النتيجة محققة محلياً فقط.",centralUnavailable:true};
     }
   }
-  return {ask,resetContext,prepareProblem:parse,verifyProblem,validMemoryResult,askWithCentralMemory};
+  return {ask,resetContext,prepareProblem:parse,canonicalProblem,verifyProblem,validMemoryResult,askWithCentralMemory};
 }

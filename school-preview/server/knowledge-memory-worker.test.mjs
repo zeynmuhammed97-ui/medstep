@@ -29,7 +29,7 @@ function environment(s){
     return {fetch:async request=>{
       assert.equal(request.url,INTERNAL);assert.equal(request.headers.has("Authorization"),false);assert.equal(request.headers.has("Cookie"),false);
       const body=await request.clone().json();
-      assert.deepEqual(Object.keys(body).sort(),body.operation==="sum"?["first","from","operation","step","to","type"]:["first","from","step","to","type"]);
+      assert.deepEqual(Object.keys(body).sort(),body.type==="rational-limit"?["denominator","numerator","point","side","type"]:body.operation==="sum"?["first","from","operation","step","to","type"]:["first","from","step","to","type"]);
       return knowledgeMemoryOperation(request,s,envBase,readBody);
     }};
   }}};
@@ -144,4 +144,35 @@ test("memory-only second tester cannot open primary student's account ledger",as
   const env={...envBase,MEDSTEP_LIBRARY:{getByName(){opened++;throw Error("unexpected");}}};
   const r=await routeSchoolStudent(new Request("https://medstep-staging.zeynmuhammed97.workers.dev/api/student/school/state"),env,async()=>"bob",readBody);
   assert.equal(r.status,403);assert.equal(opened,0);
+});
+
+test("rational limits persist across separate database connections and users; only canonical parameters leave client",async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"medstep-limits-")),path=join(dir,"memory.sqlite");
+  let s=storage(path),calls=0;
+  const clientFor=name=>createStudentAccountClient({currentUser:{emailVerified:true,getIdToken:async()=>"token-"+name}},(route,options)=>{
+    calls++;return routeKnowledgeMemory(new Request("https://medstep-staging.zeynmuhammed97.workers.dev"+route,options),environment(s),async()=>name,readBody);
+  });
+  const a=createSchoolKnowledge(knowledgeSnapshot()),b=createSchoolKnowledge(knowledgeSnapshot());
+  const alice=clientFor("alice"),bob=clientFor("bob");
+  try{
+    const first=await a.askWithCentralMemory("احسب نهاية (3x^2+1)/(2x^2-1) عند +∞",p=>alice.knowledgeMemory(p));
+    assert.equal(first.kind,"central-saved");assert.equal(first.value,"3/2");
+    s.close();s=storage(path);
+    const second=await b.askWithCentralMemory("طيب قديش نهاية (1+3x²)/(2x²−1) عند اللانهاية؟",p=>bob.knowledgeMemory(p));
+    assert.equal(second.kind,"central-hit");assert.equal(second.key,first.key);
+    const check=await b.askWithCentralMemory("صحح حلي: درجة البسط=2؛ النهاية=1.5",p=>bob.knowledgeMemory(p));
+    assert.equal(check.kind,"step-review");assert.equal(calls,2);
+    assert.deepEqual(check.items.map(i=>i.status),["correct","correct"]);
+    const left=await b.askWithCentralMemory("احسب نهاية 1/x عند 0 من اليسار",p=>bob.knowledgeMemory(p));
+    const right=await b.askWithCentralMemory("احسب نهاية 1/x عند 0 من اليمين",p=>bob.knowledgeMemory(p));
+    const both=await b.askWithCentralMemory("احسب نهاية 1/x عند 0",p=>bob.knowledgeMemory(p));
+    assert.deepEqual([left.value,right.value,both.value],["-∞","+∞","no-two-sided-limit"]);
+    assert.equal(new Set([left.key,right.key,both.key]).size,3);
+    const rows=s.sql.exec("SELECT math_key,value FROM school_verified_math").toArray();
+    assert.equal(rows.length,4);assert.doesNotMatch(JSON.stringify(rows),/alice|bob|token|صحح|احسب/);
+    const canon=b.prepareProblem("احسب نهاية 1/x عند 0");
+    for(const bad of [{...canon,side:"bad"},{...canon,numerator:[1,0]},{...canon,denominator:[0]},{...canon,student:"test"}]){
+      assert.equal((await routeKnowledgeMemory(req(BASE,bad),environment(s),async()=>"alice",readBody)).status,400);
+    }
+  }finally{s.close();rmSync(dir,{recursive:true,force:true});}
 });

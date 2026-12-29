@@ -503,7 +503,7 @@ function showMemoryTrial(){
   const knowledge=createSchoolKnowledge(knowledgeSnapshot());
   layout("tutor","memory-trial");
   const section=namedPanel("school-tutor-session",heading("اسأل نُوى","تجربة الذاكرة المركزية"),
-    el("p","جرّب مسألة متتالية محددة، مثلاً: عندي متتالية حسابية فيها u1=2، r=3، قديش u5؟ أو اطلب شرح مفهوم. تُحفظ المعطيات الرياضية المحققة فقط، وليست محادثتك أو بياناتك.","small"));
+    el("p","جرّب سؤالاً مثل: احسب نهاية (x^2-4)/(x-2) عند x=2، أو اسأل عن متتالية. بعد الحل اكتب صحح حلي لمراجعة الخطوات المحددة. لا تُحفظ محادثتك أو خطواتك في الذاكرة المركزية.","small"));
   const field=el("input",undefined,"written-input tutor-input");
   field.setAttribute("id","school-memory-question");field.setAttribute("autocomplete","off");field.setAttribute("maxlength","500");
   field.setAttribute("placeholder","اسأل نُوى...");

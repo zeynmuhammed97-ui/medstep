@@ -99,4 +99,12 @@ test("embedded local knowledge drives the original conversation and preserves it
   env.medStepAIConversation=[]; // cleared same conversation
   input.value="ما فهمت";await env.medStepAISearchLecture();
   assert.match(env.medStepAIConversation.at(-1).text,/أي درس/);
+  input.value="احسب نهاية (x^2-4)/(x-2) عند x=2";await env.medStepAISearchLecture();
+  assert.match(env.medStepAIConversation.at(-1).text,/النهاية = 4/);
+  input.value="صحح حلي: البسط=(x-2)(x+2)؛ المقام=x+2؛ النهاية=4";await env.medStepAISearchLecture();
+  assert.match(env.medStepAIConversation.at(-1).text,/البسط: صحيحة حسابياً/);
+  assert.match(env.medStepAIConversation.at(-1).text,/المقام: فيها خطأ/);
+  env.medStepAIConversation=[];
+  input.value="صحح حلي: النهاية=4";await env.medStepAISearchLecture();
+  assert.match(env.medStepAIConversation.at(-1).text,/ابعتلي المسألة أول شي/);
 });

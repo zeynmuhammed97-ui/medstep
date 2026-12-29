@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import {sourceRegistry,unitCrosswalk,conceptRecords,knowledgeSnapshot} from "./knowledge-catalog.mjs";
+import {createStructuredMath} from "./structured-math.mjs";
+import {createVerifiedLimits} from "./verified-limits.mjs";
 import {createSchoolKnowledge} from "./knowledge-engine.mjs";
 
 test("all seven provided PDF identities and all 14 units have bounded textbook and guide references",()=>{
@@ -66,7 +68,7 @@ test("incorrect, version-mismatched or arbitrary cached content never becomes tr
   assert.equal(createSchoolKnowledge({...snapshot,version:"new"},cache).ask(q).kind,"verified-calculation");
 });
 test("exportable browser function is self-contained, bounded and preserves source status",()=>{
-  const engine=vm.runInNewContext("("+createSchoolKnowledge.toString()+")("+JSON.stringify(knowledgeSnapshot())+")");
+  const engine=vm.runInNewContext("("+createSchoolKnowledge.toString()+")("+JSON.stringify(knowledgeSnapshot())+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()))");
   assert.equal(engine.ask("المتتالية الحسابية").kind,"draft-knowledge");
   assert.equal(engine.ask("متتالية حسابية: u1=1، r=5، احسب u3").value,"11");
   assert.equal(engine.ask("متتالية حسابية: u1=1، r=5، احسب u3").kind,"cache-hit");

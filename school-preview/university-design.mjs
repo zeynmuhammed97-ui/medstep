@@ -8,6 +8,8 @@ import { studyPages } from "../auth-preview/study-html.mjs";
 import { mathCatalog } from "./math-catalog.mjs";
 import { curriculum } from "./preview-content.mjs";
 import { draftUnits, knowledgeSnapshot } from "./knowledge-catalog.mjs";
+import { createStructuredMath } from "./structured-math.mjs";
+import { createVerifiedLimits } from "./verified-limits.mjs";
 import { createSchoolKnowledge } from "./knowledge-engine.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -182,7 +184,7 @@ export async function renderUniversitySchoolDesign(){
   const seed=qjson(schoolFixture());
   html=html.replace(/<body\b[^>]*>/,tag=>tag+"<script>("+memoryBootstrap.toString()+")("+seed+");</script>");
   const knowledge=qjson(knowledgeSnapshot());
-  html=html.replace("</body>","<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+"));</script></body>");
+  html=html.replace("</body>","<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())));</script></body>");
   // Hard isolation boundary: opaque frame, no same-origin access, no forms,
   // no popups, no top navigation, no network. File can be opened offline.
   const b64=Buffer.from(html).toString("base64");

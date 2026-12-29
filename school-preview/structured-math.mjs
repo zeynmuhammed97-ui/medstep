@@ -1,5 +1,6 @@
 // Deliberately small exact-arithmetic interpreter for reviewed structured exercise fields.
 // Does not parse prose, equations, arbitrary LaTeX, variable denominators or variable powers.
+export function createStructuredMath(){
 const LIMIT=10n**60n;
 const MAX_DEGREE=4;
 function gcd(a,b){a=a<0n?-a:a;b=b<0n?-b:b;while(b){[a,b]=[b,a%b];}return a||1n;}
@@ -78,10 +79,27 @@ function parse(source,variable){
   function expression(){let a=term();while(["+","-"].includes(peek())){const op=ts[i++].kind;a=sum(a,term(),op==="-");}return a;}
   const result=expression();take("end");return result;
 }
-export function compareStructuredMath(input,expected,variable=null){
+function compareStructuredMath(input,expected,variable=null){
   if(typeof input!=="string"||!input.trim())return "blank";
   try{
     const a=parse(input,variable),b=parse(expected,variable);
     return a.length===b.length&&a.every((x,i)=>x.n===b[i].n&&x.d===b[i].d)?"correct":"incorrect";
   }catch{return "review";}
 }
+
+// The limit solver uses this restricted interface; no polynomial divisions
+// are accepted; negative powers require a nonzero constant base.
+function integerPolynomial(source){
+  if(typeof source!=="string"||/[\/÷⁄]/.test(source))return null;
+  try{
+    const p=parse(source,"x");
+    if(p.some(c=>c.d!==1n||c.n>1000000n||c.n< -1000000n))return null;
+    return p.map(c=>Number(c.n));
+  }catch{return null;}
+}
+function exactNumber(source){
+  try{const p=parse(source,null);if(p.length!==1)return null;const {n,d}=p[0];return d===1n?String(n):String(n)+"/"+String(d);}catch{return null;}
+}
+return {compareStructuredMath,integerPolynomial,exactNumber};
+}
+export const {compareStructuredMath}=createStructuredMath();

@@ -142,7 +142,7 @@ test("authenticated student loads, enrolls, saves only confirmed answers and cle
     if(path.endsWith("/enroll")){enrolled=true;return Response.json({enrolled,attempts:{...saved}});}
     const p=JSON.parse(options.body);
     if(path.endsWith("/knowledge-memory")){
-      memoryCalls++;assert.deepEqual(Object.keys(p).sort(),["first","from","step","to","type"]);
+      memoryCalls++;assert.deepEqual(Object.keys(p).sort(),p.type==="rational-limit"?["denominator","numerator","point","side","type"]:["first","from","step","to","type"]);
       const checked=memoryKernel.verifyProblem(p);assert.ok(checked);
       if(memoryCalls===3)return Response.json({error:"memory_storage_unavailable"},{status:503});
       return Response.json({...checked,source:memoryCalls===1?"central-saved":"central-hit"});
@@ -174,6 +174,10 @@ test("authenticated student loads, enrolls, saves only confirmed answers and cle
   memoryField.value="شو يعني المتتالية الحسابية";button("إرسال").click();await wait();
   assert.equal(memoryCalls,3);
   assert.match(text(),/قيد مراجعة مدرس/);
+  memoryField.value="احسب نهاية (x^2-4)/(x-2) عند x=2";button("إرسال").click();await wait();
+  assert.equal(memoryCalls,4);assert.match(text(),/النهاية = 4/);assert.match(text(),/ذاكرة نُوى المركزية/);
+  memoryField.value="صحح حلي: البسط=x^2-4؛ المقام=x+2؛ النهاية=4";button("إرسال").click();await wait();
+  assert.equal(memoryCalls,4);assert.match(text(),/المقام: فيها خطأ/);
   button("عودة لجلسات نُوى").click();button("ابدأ الجلسة المقترحة").click();
   button("شرح إضافي من نُوى").click();await wait();assert.equal(coachCalls,1);
   assert.match(text(),/اختار النموذج هذه البطاقة/);assert.doesNotMatch(text(),/untrusted/);
