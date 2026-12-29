@@ -126,3 +126,13 @@ test("v2: interrupted recovery keeps a longer draft only for the same source and
   engine.retainPriorDrafts(record,job);
   assert.equal(job.pages[0].text,"قراءة صحيحة ومؤكدة");
 });
+test("Arabic scan gaps preserve punctuation, negation and mirrored English labels",()=>{
+  const fill=load().MedStepAIEngine.anchoredScanWords;
+  const read=(s,text)=>fill(s.replaceAll("?","[موضع غير مقروء]"),{text,independentPixels:true,status:"complete",warnings:[]});
+  assert.equal(read("عائلة جزيئات السلكت?)Selectins (","عائلة جزيئات السلكتين (Selectins)"),"عائلة جزيئات السلكتين)Selectins (");
+  assert.equal(read("النسيج المصاب، م? يُحدث تغ?ا ً بنيويا","النسيج المصاب، مما يُحدث تغيُّراً بنيوياً"),"النسيج المصاب، مما يُحدث تغيرا ً بنيويا");
+  assert.equal(read("النسيج المصاب، مما يُحدث تغ?ا ً بنيويا","النسيج المصاب، مما يُحدث تغيُّراً بنيوياً"),"النسيج المصاب، مما يُحدث تغيرا ً بنيويا");
+  assert.equal(read("المحكم لا ?نع الدم الجاري","المحكم لا يمنع الدم الجاري"),"المحكم لا يمنع الدم الجاري");
+  for(const s of ["المحكم لا ?نع الدم","المحكم لا ?نع الدم الجاري"])assert.match(read(s,"المحكم لا، يمنع الدم الجاري"),/غير مقروء/);
+  assert.match(read("المحكم لا ?نع الدم الجاري","المحكم لا يمنع الدم الجاري لا يصنع الدم"),/غير مقروء/);
+});

@@ -2267,7 +2267,9 @@
       result.status!=="complete"||!Array.isArray(result.warnings)||result.warnings.length||
       !result.text||result.text.length>25000||original.length>40000)return original;
     const key=s=>s.normalize("NFC").replace(/[\u064B-\u065F\u0670\u0640]/gu,"");
-    const tokenize=s=>[...s.matchAll(/[\p{L}\p{M}\p{N}�]+/gu)].map(m=>({word:key(m[0]),start:m.index,end:m.index+m[0].length}));
+    const tokenize=s=>[...s.matchAll(/[\p{L}\p{M}\p{N}�]+/gu)].map(m=>({word:key(m[0]),start:m.index,end:m.index+m[0].length})).filter(t=>t.word);
+    // PDF RTL layout may mirror the bracket around an English term.
+    const gap=s=>/^[\s\u064B-\u065F]+$/u.test(s)?"space":/^\s*،\s*$/u.test(s)?"comma":/^\s*[()]\s*$/u.test(s)?"bracket":"";
     const local=original.replaceAll(unreadableMarker,"�"),src=tokenize(local),ref=tokenize(result.text);
     const arabic=w=>/^[ء-غف-ي]+$/u.test(w);
     const unsafe=w=>/^[وف]?(?:لا|لم|لن|ليس|غير|دون|بدون|إلا|عديم|عدم|نفي|موجب|سالب|ملغ|غرام|ملي|ميكرو)/u.test(w);
@@ -2277,8 +2279,10 @@
       const {word,start,end}=src[i],parts=word.split("�");
       if(parts.length!==2||!arabic(parts.join(""))||word.length>23)continue;
       const left=src[i-1].word,right=src[i+1].word;
-      if(!arabic(left)||!arabic(right)||left.length+right.length<7)continue;
-      if(!/^\s+$/u.test(local.slice(src[i-1].end,start))||!/^\s+$/u.test(local.slice(end,src[i+1].start)))continue;
+      const before=gap(local.slice(src[i-1].end,start)),after=gap(local.slice(end,src[i+1].start));
+      const term=after==="bracket"&&/^[A-Za-z]{5,}$/u.test(right)&&parts[0].length>=4;
+      if(!arabic(left)||!(arabic(right)||term)||!before||!after||before==="bracket"||after==="bracket"&&!term)continue;
+      const extra=left.length+right.length<7||term||before==="comma"||after==="comma"||word.length===2;
       const line=local.slice(local.lastIndexOf("\n",start)+1,local.indexOf("\n",end)<0?local.length:local.indexOf("\n",end)).trim();
       if(alternates?.some(a=>a.from?.replaceAll(unreadableMarker,"�").trim()===line))continue;
       checked++;
@@ -2288,11 +2292,11 @@
         matches++;
         const w=ref[j].word;
         if(!arabic(w)||unsafe(w)||!w.startsWith(parts[0])||!w.endsWith(parts[1]))continue;
-        if(!/^\s+$/u.test(result.text.slice(ref[j-1].end,ref[j].start))||
-           !/^\s+$/u.test(result.text.slice(ref[j].end,ref[j+1].start)))continue;
+        if(gap(result.text.slice(ref[j-1].end,ref[j].start))!==before||
+           gap(result.text.slice(ref[j].end,ref[j+1].start))!==after)continue;
         const size=w.length-word.length+1;
         if(size<1||size>4||w.length<3)continue;
-        if(word.length===2&&!([2,-2].some(k=>src[i+k]&&src[i+k].word.length>=3&&arabic(src[i+k].word)&&src[i+k].word===ref[j+k]?.word)))continue;
+        if(extra&&!([2,-2].some(k=>src[i+k]&&src[i+k].word.length>=3&&arabic(src[i+k].word)&&src[i+k].word===ref[j+k]?.word)))continue;
         repair=w.slice(parts[0].length,parts[0].length+size);
       }
       if(matches===1&&repair)edits.push({index:local.indexOf("�",start),repair});
