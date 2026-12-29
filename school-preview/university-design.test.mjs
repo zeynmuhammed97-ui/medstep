@@ -6,10 +6,11 @@ import { renderUniversitySchoolDesign, schoolFixture, memoryBootstrap } from "./
 
 test("school fixtures are original draft content, no saved scores or real student data",()=>{
   const f=schoolFixture(),lectures=JSON.parse(f.medstep_lectures),cards=JSON.parse(f.medstep_cards),quizzes=JSON.parse(f.medstep_manual_quizzes);
-  assert.equal(lectures.length,4);
+  assert.equal(lectures.length,12);
   assert.ok(lectures.every(l=>l.subject==="الرياضيات"&&l.dataUrl.startsWith("data:text/plain")));
-  assert.equal(cards.length,7);assert.equal(quizzes.length,3);
+  assert.equal(cards.length,15);assert.equal(quizzes.length,11);
   for(const q of quizzes.flatMap(x=>x.questions))assert.ok(["a","b","c","d"].includes(q.correctOption)&&q.options[q.correctOption]);
+  assert.equal(quizzes.find(q=>q.lectureId==="school-continuity").questions.length,2);
   assert.equal(Object.keys(f).some(k=>/result|account|token|email/i.test(k)),false);
 });
 

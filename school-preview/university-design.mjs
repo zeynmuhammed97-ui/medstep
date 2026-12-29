@@ -6,9 +6,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { studyPages } from "../auth-preview/study-html.mjs";
 import { mathCatalog } from "./math-catalog.mjs";
-import { sequenceUnit } from "./sequence-unit.mjs";
 import { curriculum } from "./preview-content.mjs";
-import { knowledgeSnapshot } from "./knowledge-catalog.mjs";
+import { draftUnits, knowledgeSnapshot } from "./knowledge-catalog.mjs";
 import { createSchoolKnowledge } from "./knowledge-engine.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -28,7 +27,7 @@ const assetPaths=[
   ...Array.from({length:7},(_,i)=>"assets/focus-scenes/nawa-studio-"+i+".webp")
 ];
 export function schoolFixture(){
-  const drafted=sequenceUnit.lessons.map(l=>{
+  const drafted=draftUnits.flatMap(u=>u.lessons).map(l=>{
     const title=mathCatalog.books.flatMap(b=>b.units).flatMap(u=>u.lessons).find(x=>x.id===l.id)?.title??l.id;
     const body=l.concepts.map(c=>[c.title,c.goal,...c.blocks.map(b=>b.type==="example"?b.title+"\n"+b.steps.join("\n"):b.text)].join("\n")).join("\n\n");
     return {id:"school-"+l.id,name:title,subject:"الرياضيات",type:"text/plain",sizeKB:Math.max(1,Math.ceil(Buffer.byteLength(body)/1024)),dataUrl:textUrl("مسودة تعليمية أصلية — للمراجعة\n\n"+body),createdAt:"2026-01-01T00:00:00.000Z"};
@@ -43,10 +42,10 @@ export function schoolFixture(){
   const convert=q=>({id:q.id,prompt:q.prompt,options:Object.fromEntries(letters.map((k,i)=>[k,q.options[i]])),correctOption:letters[q.correct],explanation:q.feedback});
   const diagnostic=curriculum.subjects.flatMap(s=>s.units).flatMap(u=>u.lessons).flatMap(l=>l.concepts).flatMap(c=>c.questions).filter(q=>q.kind==="diagnostic");
   const quizzes=[{id:"school-diagnostic",title:"تحديد المستوى — تدريب تجريبي",subject:"الرياضيات",durationMinutes:15,questions:diagnostic.map(convert)}];
-  for(const l of sequenceUnit.lessons){
+  for(const l of draftUnits.flatMap(u=>u.lessons)){
     quizzes.push({id:"school-quiz-"+l.id,title:"تدريب — "+drafted.find(x=>x.id==="school-"+l.id).name,subject:"الرياضيات",lectureId:"school-"+l.id,durationMinutes:25,questions:l.concepts.flatMap(c=>c.questions).map(convert)});
   }
-  const cards=sequenceUnit.lessons.flatMap(l=>l.concepts.map(c=>({id:"school-card-"+c.id,question:c.questions[0].prompt,answer:c.questions[0].options[c.questions[0].correct]+"\n"+c.questions[0].feedback,subject:"الرياضيات",lectureId:"school-"+l.id})));
+  const cards=draftUnits.flatMap(u=>u.lessons).flatMap(l=>l.concepts.map(c=>({id:"school-card-"+c.id,question:c.questions[0].prompt,answer:c.questions[0].options[c.questions[0].correct]+"\n"+c.questions[0].feedback,subject:"الرياضيات",lectureId:"school-"+l.id})));
   return {medstep_lectures:JSON.stringify([...drafted,...references]),medstep_cards:JSON.stringify(cards),medstep_manual_quizzes:JSON.stringify(quizzes),medstep_last_lecture_id:drafted[0].id};
 }
 

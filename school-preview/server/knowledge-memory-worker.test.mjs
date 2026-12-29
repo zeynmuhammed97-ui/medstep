@@ -28,7 +28,8 @@ function environment(s){
     assert.equal(name,memoryObjectName);
     return {fetch:async request=>{
       assert.equal(request.url,INTERNAL);assert.equal(request.headers.has("Authorization"),false);assert.equal(request.headers.has("Cookie"),false);
-      assert.deepEqual(Object.keys(await request.clone().json()).sort(),["first","from","step","to","type"]);
+      const body=await request.clone().json();
+      assert.deepEqual(Object.keys(body).sort(),body.operation==="sum"?["first","from","operation","step","to","type"]:["first","from","step","to","type"]);
       return knowledgeMemoryOperation(request,s,envBase,readBody);
     }};
   }}};
@@ -72,12 +73,19 @@ test("persistent SQLite survives closing the connection, independent clients and
     assert.doesNotMatch(JSON.stringify(rows),/alice|bob|student-token|عندي|متتالية/);
     assert.equal((await b.askWithCentralMemory("متتالية حسابية: u1=2، r=-3، احسب u5",problem=>client.knowledgeMemory(problem))).kind,"central-saved");
     assert.equal(s.sql.exec("SELECT COUNT(*) AS n FROM school_verified_math").toArray()[0].n,2);
+    const sum=await b.askWithCentralMemory("متتالية حسابية: u1=2، r=3، احسب مجموع الحدود من u1 إلى u5",problem=>client.knowledgeMemory(problem));
+    assert.equal(sum.kind,"central-saved");assert.equal(sum.value,"40");assert.notEqual(sum.key,first.key);
+    s.close();s=storage(path);
+    const other=createClient("alice",environment(s));
+    const hit=await a.askWithCentralMemory("عندي متتالية حسابية فيها u₁=٢، r=٣، قديش مجموع الحدود من u₁ إلى u₅",problem=>other.knowledgeMemory(problem));
+    assert.equal(hit.kind,"central-hit");assert.equal(hit.value,"40");assert.equal(hit.key,sum.key);
+    assert.equal(s.sql.exec("SELECT COUNT(*) AS n FROM school_verified_math").toArray()[0].n,3);
   }finally{s.close();rmSync(dir,{recursive:true,force:true});}
 });
 test("never accept client answers, raw prompt, UID, invalid arithmetic or arbitrary internal output",async()=>{
   const s=storage(),env=environment(s);
   try{
-    for(const bad of [{...p,value:"999"},{...p,raw:"private"},{...p,uid:"alice"},{...p,to:0},{...p,step:101},{...p,first:2.5},{...p,from:-1},{...p,from:"1"},{...p,type:"__proto__"},null,[]]){
+    for(const bad of [{...p,operation:"term"},{...p,operation:"sum",uid:"alice"},{...p,value:"999"},{...p,raw:"private"},{...p,uid:"alice"},{...p,to:0},{...p,step:101},{...p,first:2.5},{...p,from:-1},{...p,from:"1"},{...p,type:"__proto__"},null,[]]){
       assert.equal((await routeKnowledgeMemory(req(BASE,bad),env,async()=>"alice",readBody)).status,400);
     }
     const faulty={...env,MEDSTEP_LIBRARY:{getByName(){return{fetch:async()=>Response.json({key:"invented",value:"99",source:"central-hit",text:"untrusted"})};}}};

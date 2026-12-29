@@ -38,32 +38,38 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
   function parse(input){
     if(typeof input!=="string"||!input.trim()||input.length>500)return null;
     const s=digits(stripPolite(arabic(input))).replace(/[،؛,]/g," ").replace(/\s+/g," ").trim();
-    const match=s.match(/^(?:(?:عندي|اذا عندي|اذا كان عندي)\s+)?متتالي[ةه] (حسابي[ةه]|هندسي[ةه])(?:\s+فيها)?\s*[: ]\s*u_?(\d{1,2})\s*=\s*([+-]?\d{1,6})\s+([rq])\s*=\s*([+-]?\d{1,4})\s+(?:(?:شلون|كيف)\s+)?(?:(?:بدي|بدنا)\s+)?(?:احسب|اوجد|طلعلي|طلع|قديش|كم(?: قيمة| قيمه)?)\s+u_?(\d{1,2})[؟?!.]?$/i);
+    const match=s.match(/^(?:(?:عندي|اذا عندي|اذا كان عندي)\s+)?متتالي[ةه] (حسابي[ةه]|هندسي[ةه])(?:\s+فيها)?\s*[: ]\s*u_?(\d{1,2})\s*=\s*([+-]?\d{1,6})\s+([rq])\s*=\s*([+-]?\d{1,4})\s+(?:(?:شلون|كيف)\s+)?(?:(?:بدي|بدنا)\s+)?(?:احسب|اوجد|طلعلي|طلع|قديش|كم(?: قيمة| قيمه)?)\s+(?:(?:مجموع (?:الحدود )?من)\s+u_?(\d{1,2})\s+(?:الي|ل)\s+)?u_?(\d{1,2})[؟?!.]?$/i);
     if(!match)return null;
-    const [,kind,from,first,parameter,step,to]=match;
+    const [,kind,from,first,parameter,step,sumFrom,to]=match;
     const type=kind.startsWith("حسابي")?"arithmetic":"geometric";
-    const p={type,from:Number(from),first:Number(first),step:Number(step),to:Number(to)};
+    const p={type,from:Number(from),first:Number(first),step:Number(step),to:Number(to),...(sumFrom!==undefined?{operation:"sum"}:{})};
+    if(sumFrom!==undefined&&Number(sumFrom)!==p.from)return null;
     if(parameter.toLowerCase()!==(type==="arithmetic"?"r":"q")||!validProblem(p))return null;
     return p;
   }
   // Both browser and server enforce the exact same bounded request contract.
   // Extra fields (including raw prompt, uid, token, answer and metadata) fail closed.
   function validProblem(p){
-    return p!==null&&typeof p==="object"&&!Array.isArray(p)&&Object.keys(p).length===5&&
+    return p!==null&&typeof p==="object"&&!Array.isArray(p)&&(Object.keys(p).length===5&&!Object.hasOwn(p,"operation")||Object.keys(p).length===6&&Object.hasOwn(p,"operation")&&p.operation==="sum")&&
       ["type","from","first","step","to"].every(k=>Object.hasOwn(p,k))&&
       ["arithmetic","geometric"].includes(p.type)&&
       [p.from,p.first,p.step,p.to].every(Number.isSafeInteger)&&
       p.from>=0&&p.from<=99&&p.to>=p.from&&p.to<=99&&p.to-p.from<=30&&
       Math.abs(p.first)<=100000&&Math.abs(p.step)<=100;
   }
-  const keyFor=p=>[snapshot.version,engineVersion,p.type,p.from,p.first,p.step,p.to,"term"].join(":");
+  const keyFor=p=>[snapshot.version,engineVersion,p.type,p.from,p.first,p.step,p.to,p.operation??"term"].join(":");
   function verified(p){
     const n=BigInt(p.to-p.from),start=BigInt(p.first),step=BigInt(p.step);
     // Formula and independently iterated recurrence must agree. Supports
     // q=0 at initial rank without relying on the ambiguous 0^0 convention.
-    const closed=p.type==="arithmetic"?start+n*step:n===0n?start:start*step**n;
-    let iterative=start;
-    for(let i=p.from;i<p.to;i++)iterative=p.type==="arithmetic"?iterative+step:iterative*step;
+    const sum=p.operation==="sum",count=n+1n;
+    const last=p.type==="arithmetic"?start+n*step:n===0n?start:start*step**n;
+    const closed=!sum?last:p.type==="arithmetic"?count*(start+last)/2n:step===1n?count*start:start*(1n-step**count)/(1n-step);
+    let term=start,iterative=start;
+    for(let i=p.from;i<p.to;i++){
+      term=p.type==="arithmetic"?term+step:term*step;
+      iterative=sum?iterative+term:term;
+    }
     return closed===iterative?closed.toString():null;
   }
   function verifyProblem(p){
@@ -90,11 +96,13 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
       if(cache.size>=256&&!cache.has(key))cache.delete(cache.keys().next().value);
       cache.set(key,value);
     }
-    const n=p.to-p.from,formula=p.type==="arithmetic"
-      ? "u"+p.to+" = "+p.first+" + ("+p.to+" − "+p.from+") × ("+p.step+")"
+    const n=p.to-p.from,count=n+1,sum=p.operation==="sum",formula=sum
+      ? p.type==="arithmetic"?"S = "+count+" × [2 × ("+p.first+") + "+n+" × ("+p.step+")]/2"
+        :p.step===1?"S = "+count+" × ("+p.first+")":"S = ("+p.first+") × [1 − ("+p.step+")^"+count+"]/[1 − ("+p.step+")]"
+      :p.type==="arithmetic"?"u"+p.to+" = "+p.first+" + ("+p.to+" − "+p.from+") × ("+p.step+")"
       : n===0?"u"+p.to+" = "+p.first:"u"+p.to+" = "+p.first+" × ("+p.step+")^"+n;
-    return {kind:hit?"cache-hit":"verified-calculation",text:"الحل الحسابي المحقق\n"+formula+" = "+value+
-      "\n\nالتحقق: تتطابق صيغة الحد مع حساب الحدود المتتابعة. هذا حل حسابي آلي وليس حلاً وزارياً منقولاً.\n"+
+    return {kind:hit?"cache-hit":"verified-calculation",text:"الحل الحسابي المحقق\n"+(sum?"مجموع الحدود من u"+p.from+" إلى u"+p.to+" (عددها "+count+")\n":"")+formula+" = "+value+
+      "\n\nالتحقق: "+(sum?"تتطابق صيغة المجموع مع الجمع المباشر للحدود.":"تتطابق صيغة الحد مع حساب الحدود المتتابعة.")+" هذا حل حسابي آلي وليس حلاً وزارياً منقولاً.\n"+
       (hit?"استُرجعت النتيجة المحفوظة في هذه الجلسة.":"حُفظت المعطيات الرقمية والنتيجة في ذاكرة هذه الجلسة."),key,value};
   }
   function explain(c,mode="full"){
@@ -132,9 +140,9 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
     // that happen to mention a keyword. Never imply unseen official material.
     if(["فهرس الرياضيات","فهرس المنهاج","فهرس المقرر"].includes(target)){
       const lines=snapshot.units.map(u=>u.title+" — "+(u.part==="part-1"?"الجزء الأول":"الجزء الثاني")+"، ص "+u.textbook.from+" ("+u.lessons.length+" دروس)");
-      return {kind:"catalog",text:"فهرس الرياضيات (2025–2026)\n\n"+lines.join("\n")+"\n\nالوحدة الأولى فقط تحتوي على شرح تجريبي أصلي قيد المراجعة."};
+      return {kind:"catalog",text:"فهرس الرياضيات (2025–2026)\n\n"+lines.join("\n")+"\n\nالوحدتان الأولى والثانية تحتويان على شرح تجريبي أصلي قيد المراجعة."};
     }
-    const exactUnit=snapshot.units.filter(u=>topicKey(u.title)===target);
+    const exactUnit=snapshot.units.filter(u=>topicKey(u.title)===target||(u.id==="limits-continuity"&&["النهايات","النهايات والاستمرار"].includes(target)));
     if(exactUnit.length===1){
       const u=exactUnit[0];
       return {kind:"catalog",text:u.title+"\n"+u.lessons.map(l=>l.title+" — ص "+l.start).join("\n")+"\n\n"+(u.lessons.every(l=>l.status==="review-draft")?"توجد مسودة شرح لهذه الوحدة.":"هذا فهرس مرجعي؛ الشرح قيد التجهيز.")};
@@ -146,7 +154,7 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
       const {u,l}=refs[0];
       return {kind:"reference-only",text:l.title+" — "+(u.part==="part-1"?"الجزء الأول":"الجزء الثاني")+"، بداية الدرس ص "+l.start+". هذا الدرس مفهرس فقط؛ الشرح لم يُعتمد بعد."};
     }
-    return {kind:"unavailable",text:"لسه ما عندي جواب موثوق لهالطلب بالمعاينة، وما حفظت السؤال. فيني اشرحلك مفاهيم المتتاليات والإثبات بالتدريج، أو احسب حد لهالمتتالية بصيغة واضحة مثل: متتالية حسابية: u1=2، r=3، احسب u5. حل المسائل المفتوحة والربط بالذكاء الاصطناعي قيد التجهيز. (لا يوجد جواب موثوق لهذا الطلب حالياً.)"};
+    return {kind:"unavailable",text:"لسه ما عندي جواب موثوق لهالطلب بالمعاينة، وما حفظت السؤال. فيني اشرحلك مفاهيم المتتاليات والإثبات بالتدريج والنهايات والاستمرار، أو احسب حد أو مجموع لهالمتتالية بصيغة واضحة مثل: متتالية حسابية: u1=2، r=3، احسب u5. حل المسائل المفتوحة والربط بالذكاء الاصطناعي قيد التجهيز. (لا يوجد جواب موثوق لهذا الطلب حالياً.)"};
   }
   // Only exact parsed mathematics is sent to an injected authenticated
   // transport. Local teaching stays offline; failed central calls are explicit.

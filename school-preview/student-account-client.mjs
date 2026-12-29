@@ -37,7 +37,7 @@ export function createStudentAccountClient(auth, fetcher = fetch) {
     enroll:()=>call("enroll",{curriculumId:previewScope.curriculumId}),
     answer:(questionId,choice)=>call("answer",{curriculumId:previewScope.curriculumId,questionId,choice}),
     knowledgeMemory:problem=>{if(!memoryKernel.verifyProblem(problem))throw new SchoolAccountError("invalid_memory_request",400);
-      const payload={type:problem.type,from:problem.from,first:problem.first,step:problem.step,to:problem.to};
+      const payload={type:problem.type,from:problem.from,first:problem.first,step:problem.step,to:problem.to,...(problem.operation==="sum"?{operation:"sum"}:{})};
       return call("knowledge-memory",payload,data=>memoryKernel.validMemoryResult(payload,data));},
     coach:(conceptId,reason)=>{const payload={conceptId,reason};if(!validCoachRequest(payload))throw new SchoolAccountError("invalid_coach_request",400);
       return call("tutor-coach",payload,data=>["ai","local"].includes(data?.source)&&!!getTutorCard(conceptId,data?.cardId));}

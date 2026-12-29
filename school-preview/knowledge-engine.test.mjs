@@ -18,9 +18,9 @@ test("all seven provided PDF identities and all 14 units have bounded textbook a
   assert.equal(sourceRegistry.find(s=>s.id==="exam-2026").answerKind,"ministry-attributed-unverified");
   assert.equal(sourceRegistry.find(s=>s.id==="exam-2025").answerKind,"teacher-worked");
 });
-test("only two lessons and seven concepts have explicitly unreviewed teaching content",()=>{
-  assert.equal(unitCrosswalk.flatMap(u=>u.lessons).filter(l=>l.status==="review-draft").length,2);
-  assert.equal(conceptRecords.length,7);
+test("ten lessons and fifteen concepts have explicitly unreviewed teaching content",()=>{
+  assert.equal(unitCrosswalk.flatMap(u=>u.lessons).filter(l=>l.status==="review-draft").length,10);
+  assert.equal(conceptRecords.length,15);
   assert.ok(conceptRecords.every(c=>c.status==="review-draft"&&c.origin==="original-medstep-draft"&&c.blocks.length>0));
   const e=createSchoolKnowledge(knowledgeSnapshot());
   for(const c of conceptRecords){
@@ -127,4 +127,42 @@ test("dialect grammar refuses ambiguous/negated/unsupported questions without ca
   assert.equal(e.ask("شو الفرق بين الحسابية والهندسية").kind,"draft-comparison");
   assert.equal(e.ask("شو القانون").kind,"clarify");
   assert.equal(e.ask("مرحبا نوى").kind,"greeting");
+});
+
+test("second unit draft includes all eight lessons, distinct references, original questions, and tutor follow-ups",async()=>{
+  const {limitsUnit}=await import("./limits-unit.mjs");
+  const lessonIds=unitCrosswalk.find(u=>u.id==="limits-continuity").lessons.map(l=>l.id);
+  assert.deepEqual(limitsUnit.lessons.map(l=>l.id),lessonIds);
+  const engine=createSchoolKnowledge(knowledgeSnapshot());
+  const questions=limitsUnit.lessons.flatMap(l=>l.concepts.flatMap(c=>c.questions));
+  assert.equal(questions.length,16);
+  assert.equal(new Set(questions.map(q=>q.id)).size,16);
+  for(const q of questions){
+    assert.equal(q.options.length,4);assert.equal(new Set(q.options).size,4);
+    assert.ok(q.options[q.correct]&&q.hint&&q.feedback);
+  }
+  for(const c of conceptRecords.filter(c=>c.unitId===limitsUnit.id)){
+    assert.deepEqual(c.reference.unitRange,[19,66]);assert.deepEqual(c.reference.guideRange,[22,73]);
+    assert.equal(engine.ask("هلق شو يعني "+c.aliases[0]+"؟").conceptId,c.id);
+    for(const [p,mode] of [["ما فهمت","simple"],["عطيني مثال","example"],["شو قانونها","rule"]]){
+      const result=engine.ask(p);assert.equal(result.conceptId,c.id);assert.equal(result.mode,mode);assert.ok(!result.text.includes("undefined"));
+    }
+  }
+  assert.equal(engine.ask("النهايات").kind,"catalog");
+});
+test("verified sums use exact rank, independently checked integer arithmetic and distinct cache keys",()=>{
+  const e=createSchoolKnowledge(knowledgeSnapshot());
+  const term=e.ask("متتالية حسابية: u1=2، r=3، احسب u5");
+  const sum=e.ask("عندي متتالية حسابية فيها u₁=٢، r=٣، قديش مجموع الحدود من u₁ إلى u₅؟");
+  assert.equal(sum.value,"40");assert.notEqual(sum.key,term.key);assert.match(sum.key,/:sum$/);
+  assert.match(sum.text,/الجمع المباشر/);
+  assert.equal(e.ask("متتالية حسابية: u1=2، r=3، احسب مجموع الحدود من u1 إلى u5").kind,"cache-hit");
+  for(const [type,first,step,from,to,value] of [
+    ["arithmetic",2,-3,1,5,"-20"],["arithmetic",-2,0,1,5,"-10"],
+    ["geometric",3,2,1,4,"45"],["geometric",3,-2,1,4,"-15"],
+    ["geometric",7,0,2,5,"7"],["geometric",7,1,2,5,"28"],["geometric",-7,0,2,2,"-7"]
+  ])assert.equal(e.verifyProblem({type,first,step,from,to,operation:"sum"}).value,value);
+  assert.equal(e.ask("متتالية حسابية: u1=2، r=3، احسب مجموع الحدود من u2 إلى u5").kind,"unavailable");
+  assert.equal(e.verifyProblem({type:"arithmetic",first:2,step:3,from:1,to:5,operation:"term"}),null);
+  assert.equal(e.verifyProblem({type:"arithmetic",first:2,step:3,from:1,to:5,operation:"sum",raw:"private"}),null);
 });

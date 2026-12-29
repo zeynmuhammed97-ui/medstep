@@ -26,7 +26,7 @@ async function readProblem(request,readBody){
   const problem=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
   if(!kernel.verifyProblem(problem))throw Error("unsupported math");
   // Build a fresh exact object. No request headers, identity or raw text forwarded.
-  return {type:problem.type,from:problem.from,first:problem.first,step:problem.step,to:problem.to};
+  return {type:problem.type,from:problem.from,first:problem.first,step:problem.step,to:problem.to,...(problem.operation==="sum"?{operation:"sum"}:{})};
 }
 export async function routeKnowledgeMemory(request,env,verifyStudent,readBody){
   const u=new URL(request.url),allowed=pilotUids(env);
