@@ -1,6 +1,8 @@
 # School foundation — phase zero
 
-Status: design checkpoint; no runtime changes or deployments. 2026-12-29.
+Status: student-only prototype checkpoint; no live runtime changes or deployments. 2026-12-29.
+
+Scope update: guardian/parent pages, accounts, linking, dashboards, reports, and subscriptions are deferred in their entirety until the student experience is ready. Keep existing private-data isolation; do not add guardian rules or interfaces now.
 Baseline: staging/medstep-sync at a6ab8d55ae461b5e22a4f387c81fe7bab6b4a4f0.
 Preserved baseline: backup/school-baseline-20261229. Production main is separate.
 
@@ -21,11 +23,11 @@ These are existing automated run results, not a new live test or a complete secu
 - Question: stable ID, curriculum version, concept IDs, type, difficulty, rubric, reviewed expected answer and provenance. Start with existing MCQ, then support numerical/expression/step answers. Correctness checks must account for equivalent expressions, domains and grading rubric; a model answer alone is not a trusted score.
 - Student progress: UID plus curriculum version and concept ID; assessment attempt IDs, timestamps, confidence/coverage and mastery estimate. Distinguish unassessed from incorrect; repeat questions alone do not prove mastery. Server-calculated results are authoritative for reports; existing self-managed university results are not assumed authoritative.
 - Tutoring session: UID, lesson/concept, goal, current stage, selected reviewed reference, attempt IDs, feedback and resumable state. Steps: diagnose prerequisites, teach, practice with hints, independent attempt, verify, next action. Avoid leaking solutions before independent attempts.
-- Guardians: verified UID, revocable child-specific link and consent status; explicit aggregate progress read scope. Private conversations, personal notes, uploads and other student records remain inaccessible by default. Deny by default, server-side authorization, no universal student data access. No UI-only security.
-- Parent report: computed summarized learning activity, mastery evidence and improvement, date range and coverage; do not infer mental health, rank children or portray recorded minutes as proof of study quality.
+- Deferred future design only — guardians: verified UID, revocable child-specific link and consent status; explicit aggregate progress read scope. Private conversations, personal notes, uploads and other student records remain inaccessible by default. Deny by default, server-side authorization, no universal student data access. No UI-only security.
+- Deferred future design only — parent report: computed summarized learning activity, mastery evidence and improvement, date range and coverage; do not infer mental health, rank children or portray recorded minutes as proof of study quality.
 
 ## Baseline gaps confirmed in inspected staging code
-- auth-preview/firestore.rules permits verified owners only for six existing datasets; school records and guardian scopes need new, separately tested rules, not a broad relaxation.
+- auth-preview/firestore.rules permits verified owners only for six existing datasets; school records need new, separately tested student-only rules, not a broad relaxation. Guardian scopes are postponed.
 - auth-preview/study-assessments.mjs uses a four-option question schema and lecture-linked results; school diagnostics need concept mapping and trusted scoring.
 - auth-preview/study-plans.mjs uses lecture/task references; add concept-aware adaptive planning behind a school interface.
 - auth-preview/staging-library-store.mjs stores lecture metadata + PDF chunks; school content needs a versioned structured catalog and review lifecycle.
@@ -35,7 +37,7 @@ These are existing automated run results, not a new live test or a complete secu
 ## Validation gates before integration
 1. Run current baseline regressions on a fresh checkout and preserve all passing checks.
 2. Verify existing student account login, existing university records, logout/switch-account isolation and two-device sync in an authorized test environment.
-3. Add tests for legacy account compatibility, disabled school feature, school profile and curriculum IDs, curriculum publication/versioning, and student/guardian/admin access. Test unauthorized link, cross-child access, revocation and attempted privilege escalation.
+3. Add tests for legacy account compatibility, disabled school feature, school profile and curriculum IDs, curriculum publication/versioning, and student/admin access separation. Test cross-account access and attempted privilege escalation. Guardian linking and revocation tests belong to a later, separately approved phase.
 4. Pilot one reviewed sample math lesson with a versioned concept graph, answered diagnostic and independent mastery checks; verify equivalent expressions and incorrect-domain cases.
 5. Verify tutoring remains within a student's curriculum when appropriate, labels missing reference support and safely handles wrong or out-of-range answers; synthetic content first.
 6. Validate media/rendering and mobile layout; no changes to existing university pages or production configuration until tests pass.
@@ -43,4 +45,4 @@ These are existing automated run results, not a new live test or a complete secu
 8. Staging deployment only after explicit integration review; no direct production deployment from this branch.
 
 ## Next checkpoint
-Approve the proposed boundaries and implement the smallest isolated school foundation: profile type/schema, versioned curriculum skeleton and tests, without changing existing Firestore rules or production until the corresponding integration tests are ready. No fees, subscriptions, or live learner data are necessary for this checkpoint.
+Implemented the isolated school-preview/ student dashboard, pilot profile type/schema, synthetic versioned curriculum, diagnostic, practice, recommendation and 11 passing core/simulated-DOM checks. This is not included in the public asset allowlist or connected to Firebase/Nuwa. Chromium executable missing locally, so the real browser suite remains pending. Next: authorized math content, student-only server authorization and scoped persistent progress; verify desktop/mobile and full existing regression suite before Staging integration. No guardian implementation, fees, subscriptions, or live learner data in this checkpoint.

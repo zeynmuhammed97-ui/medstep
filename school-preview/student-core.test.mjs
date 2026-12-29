@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { curriculum } from "./preview-content.mjs";
+import { resolveStudentProfile, previewScope, validatePreviewCurriculum, recordChoice, conceptEvidence, questionsFor, nextConcept } from "./student-core.mjs";
+const school={workspace:"school",...previewScope};
+const concepts=validatePreviewCurriculum(curriculum),eq=concepts.get("linear-equations"), fn=concepts.get("function-values");
+test("legacy and disabled profiles remain university",()=>{assert.deepEqual(resolveStudentProfile(null,true),{workspace:"university"});assert.deepEqual(resolveStudentProfile(school),{workspace:"university"});});
+test("profile is limited to the pilot, does not grant roles",()=>{assert.deepEqual(resolveStudentProfile({...school,role:"admin"},true),school);assert.equal(resolveStudentProfile({...school,grade:9},true),null);});
+test("curriculum validates only synthetic sample",()=>{assert.equal(concepts.size,2);assert.throws(()=>validatePreviewCurriculum({...curriculum,status:"published"}));});
+test("reject duplicate IDs and cyclic prerequisites",()=>{let c=structuredClone(curriculum);let lessons=c.subjects[0].units[0].lessons;lessons[1].id=lessons[0].id;assert.throws(()=>validatePreviewCurriculum(c));c=structuredClone(curriculum);c.subjects[0].units[0].lessons[0].concepts[0].prerequisites=[fn.id];assert.throws(()=>validatePreviewCurriculum(c));});
+test("diagnostic and independent practice have different IDs",()=>{let d=questionsFor(concepts,"diagnostic"),p=questionsFor(concepts,"practice");assert.equal(d.length,4);assert.equal(p.length,4);assert.equal(d.some(q=>p.find(x=>q.id===x.id)),false);});
+test("one answer is recorded once, invalid choices ignored",()=>{let q=eq.questions[0],a={};assert.equal(recordChoice(a,q,-1),a);a=recordChoice(a,q,0);assert.equal(recordChoice(a,q,1),a);assert.equal(a[q.id],0);});
+test("unassessed, partial, and incorrect remain distinct",()=>{let d=eq.questions.filter(q=>q.kind==="diagnostic");assert.equal(conceptEvidence(eq,{}).state,"unassessed");assert.equal(conceptEvidence(eq,{[d[0].id]:0}).state,"partial");assert.equal(conceptEvidence(eq,{[d[0].id]:0,[d[1].id]:2}).state,"needs-review");});
+test("wrong prerequisite prioritizes review; distinct practice success clears it",()=>{let a={"eq-d1":0,"eq-d2":2,"fn-d1":0,"fn-d2":1};assert.equal(nextConcept(concepts,a).id,eq.id);a={"...":0,...a,"eq-p1":0,"eq-p2":2};assert.equal(nextConcept(concepts,a).id,fn.id);});
+test("diagnostic results are never counted as independent practice",()=>{assert.equal(conceptEvidence(eq,{"eq-d1":1,"eq-d2":2},"practice").state,"unassessed");});
+test("failed practice remains review even after diagnostic pass",()=>{let a={"eq-d1":1,"eq-d2":2,"eq-p1":1,"eq-p2":0};assert.equal(nextConcept(concepts,a).id,eq.id);});
