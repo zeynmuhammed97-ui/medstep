@@ -87,4 +87,15 @@ test("embedded local knowledge drives the original conversation and preserves it
   assert.match(env.medStepAIConversation.at(-1).text,/لا يوجد جواب موثوق/);
   assert.equal(renders,4);assert.equal(syncs,4);
   assert.equal(env.medStepAIConversationsByLecture.school.length,8);
+  input.value="شو يعني المتتاليه الحسابيه؟";await env.medStepAISearchLecture();
+  assert.match(env.medStepAIConversation.at(-1).text,/قيد مراجعة/);
+  input.value="ما فهمت";await env.medStepAISearchLecture();
+  assert.match(env.medStepAIConversation.at(-1).text,/خلينا نبسطها/);
+  env.medStepAICurrentLectureId="other-school-chat";env.medStepAIConversation=[];
+  input.value="عطيني مثال";await env.medStepAISearchLecture();
+  assert.match(env.medStepAIConversation.at(-1).text,/أي درس/);
+  input.value="شو يعني المتتالية الهندسية";await env.medStepAISearchLecture();
+  env.medStepAIConversation=[]; // cleared same conversation
+  input.value="ما فهمت";await env.medStepAISearchLecture();
+  assert.match(env.medStepAIConversation.at(-1).text,/أي درس/);
 });

@@ -76,3 +76,55 @@ test("cache is bounded at 256 canonical entries",()=>{
   for(let i=0;i<300;i++)assert.equal(e.ask("متتالية حسابية: u1="+i+"، r=1، احسب u5").kind,"verified-calculation");
   assert.equal(cache.size,256);
 });
+
+test("natural Syrian topic phrases select the exact concept, including common spelling and polite vocatives",()=>{
+  const e=createSchoolKnowledge(knowledgeSnapshot());
+  for(const [q,id] of [
+    ["شو يعني المتتاليه الحسابيه؟","sequence-arithmetic"],
+    ["بدي افهم شو يعني المتتاليه الحسابيه","sequence-arithmetic"],
+    ["شلون بدي احسب الحد العام للمتتالية الحسابية","sequence-arithmetic"],
+    ["يا نوى، فهمني عن المتتالية الهندسية","sequence-geometric"],
+    ["طيب ممكن تشرحلي المتتالية الحسابية","sequence-arithmetic"],
+    ["هلق شو هو البرهان بالتدريج؟","induction-principle"],
+    ["شلون بعرف اذا المتتالية متزايدة أو متناقصة","sequence-monotonicity"],
+    ["ماني فاهم القابلية للقسمة","induction-divisibility"],
+    ["شو قانون المتتالية الحسابية","sequence-arithmetic"],
+    ["شو يعني الحصر بالتدريج","induction-bounds"]
+  ]) {
+    const result=e.ask(q);assert.equal(result.kind,"draft-knowledge",q);assert.equal(result.conceptId,id,q);
+  }
+});
+test("topic follow-ups use a session-local last concept and distinct teaching cards",()=>{
+  const e=createSchoolKnowledge(knowledgeSnapshot());
+  assert.equal(e.ask("ما فهمت").kind,"clarify");
+  const original=e.ask("شو يعني المتتالية الحسابية");
+  assert.equal(original.mode,"full");
+  const simple=e.ask("ما فهمت");assert.equal(simple.conceptId,original.conceptId);assert.equal(simple.mode,"simple");assert.match(simple.text,/خلينا نبسطها/);assert.notEqual(simple.text,original.text);
+  const example=e.ask("طيب عطيني مثال");assert.equal(example.mode,"example");assert.match(example.text,/مثال مختلف/);
+  const rule=e.ask("شو قانونها");assert.equal(rule.mode,"rule");assert.match(rule.text,/هاي القاعدة/);
+  e.ask("يعطيك العافية");assert.equal(e.ask("عطيني مثال").conceptId,original.conceptId);
+  e.resetContext();assert.equal(e.ask("عطيني مثال").kind,"clarify");
+  e.ask("شو يعني المتتالية الهندسية");
+  assert.equal(e.ask("مو فاهم التكامل المحدد وخواصه").kind,"reference-only");
+  assert.equal(e.ask("عطيني مثال").kind,"clarify");
+});
+test("colloquial structured calculation preserves all signs, indices, types and cache equivalence",()=>{
+  const cache=new Map(),e=createSchoolKnowledge(knowledgeSnapshot(),cache);
+  const formal=e.ask("متتالية حسابية: u1=2، r=3، احسب u5");
+  const dialect=e.ask("عندي متتاليه حسابيه فيها u₁=٢، r=٣، قديش u₅؟");
+  assert.equal(dialect.kind,"cache-hit");assert.equal(dialect.key,formal.key);
+  assert.equal(e.ask("طيب عندي متتالية حسابية: u1=2، r=-3، بدي احسب u5").value,"-10");
+  assert.equal(e.ask("عندي متتالية هندسية فيها u0=3، q=-2، قديش u3؟").value,"-24");
+  assert.equal(e.ask("عندي متتالية هندسية: u0=3، q=2، شلون بدي احسب u3").value,"24");
+  assert.equal(cache.size,4);
+});
+test("dialect grammar refuses ambiguous/negated/unsupported questions without caching or carrying wrong context",()=>{
+  const cache=new Map(),e=createSchoolKnowledge(knowledgeSnapshot(),cache);
+  for(const q of ["ما بدي شرح المتتالية الحسابية","مو متتالية حسابية: u1=2، r=3، قديش u5","متتالية حسابية فيها u1=2، r=3، قديش المجموع","عندي متتالية هندسية فيها u0=3، r=-2، قديش u3","عندي متتالية حسابية فيها u1=2، r=3، قديش u5 إذا كان r=4","طيب حللي مسألة المتتالية الحسابية","عندي متتالية حسابية فيها u1=2، r=3، قديش u5، انا محمد"]){
+    assert.equal(e.ask(q).kind,"unavailable",q);
+  }
+  assert.equal(cache.size,0);
+  assert.equal(e.ask("شو الفرق بين الحسابية والهندسية").kind,"draft-comparison");
+  assert.equal(e.ask("شو القانون").kind,"clarify");
+  assert.equal(e.ask("مرحبا نوى").kind,"greeting");
+});

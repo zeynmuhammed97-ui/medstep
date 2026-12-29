@@ -88,9 +88,14 @@ function schoolLocalControls(knowledge){
     // Keep the original Nuwa modal, original conversation rows, composer,
     // menus, full-screen, close and character trigger. No cloud calls.
     if(typeof medStepAIRenderConversation==="function"&&typeof medStepAISearchLecture==="function"){
+      let knowledgeChat=null;
       window.medStepAISearchLecture=async function(){
         const input=document.getElementById("medstepAIQuestion"),question=input?.value.trim();
         if(!question)return;
+        // Reset dialect follow-up context on a changed or cleared chat.
+        const chat=medStepAICurrentLectureId;
+        if(knowledgeChat!==chat||medStepAIConversation.length===0)knowledge.resetContext();
+        knowledgeChat=chat;
         const answer=knowledge.ask(question).text;
         input.value="";
         medStepAIConversation.push({role:"user",text:question,savedAt:new Date().toISOString()},{role:"assistant",text:answer,verbatim:true,savedAt:new Date().toISOString()});
