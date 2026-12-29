@@ -39,7 +39,7 @@ export const tutorLessonId=id=>sequenceUnit.lessons.find(l=>l.concepts.some(c=>c
 export const tutorInputLimit=240;
 export function startTutor(id){
   if(!getTutorPath(id))return null;
-  return {id,stage:"guided",hints:0,errors:0,coachOutcome:null,checkOutcome:null,notice:null};
+  return {id,stage:"guided",hints:0,errors:0,extraHelp:false,coachOutcome:null,checkOutcome:null,notice:null};
 }
 // Only documented, bounded events advance the session. Unsupported expressions do not count as wrong.
 export function tutorTransition(state,event){
@@ -47,6 +47,7 @@ export function tutorTransition(state,event){
   const script=getTutorPath(state.id);
   if(state.stage==="bridge")return event.type==="continue"?{...state,stage:"check",notice:null}:state;
   if(state.stage==="check"&&event.type==="skip")return {...state,stage:"done",checkOutcome:"unresolved",notice:null};
+  if(state.stage==="guided"&&event.type==="extra-help")return state.extraHelp?state:{...state,extraHelp:true};
   if(state.stage==="guided"&&event.type==="hint"){
     if(state.hints>=script.hints.length)return state;
     return {...state,hints:state.hints+1,notice:null};
@@ -60,7 +61,7 @@ export function tutorTransition(state,event){
   const status=compareStructuredMath(event.value,problem.expected,problem.variable);
   if(status==="blank"||status==="review")return {...state,notice:status};
   if(state.stage==="check")return {...state,stage:"done",checkOutcome:status==="correct"?"independent-correct":"needs-review",notice:null};
-  if(status==="correct")return {...state,stage:"bridge",coachOutcome:state.hints||state.errors?"after-help":"first-try",notice:null};
+  if(status==="correct")return {...state,stage:"bridge",coachOutcome:state.hints||state.errors||state.extraHelp?"after-help":"first-try",notice:null};
   return {...state,errors:Math.min(state.errors+1,99),hints:Math.min(state.hints+1,script.hints.length),notice:"incorrect"};
 }
 // Return a recommendation, not a proficiency rating. Already assessed fixed items are not repeated.

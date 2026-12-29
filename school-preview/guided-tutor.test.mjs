@@ -59,3 +59,10 @@ test("recommendation prioritizes resuming then observed errors, never reuses com
   assert.equal(recommendTutor(all),null);
   assert.deepEqual(tutorProgress(all),{completed:7,total:7,independent:7});
 });
+test("extra teaching card counts as guided help and is blocked during independent check",()=>{
+  let s=startTutor("sequence-index");
+  s=advance(s,{type:"extra-help"});assert.equal(s.extraHelp,true);
+  s=submit(s,"18");assert.equal(s.coachOutcome,"after-help");
+  s=advance(s,{type:"continue"});assert.equal(advance(s,{type:"extra-help"}),s);
+  s=submit(s,"17");assert.equal(s.checkOutcome,"independent-correct");
+});

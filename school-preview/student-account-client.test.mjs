@@ -37,3 +37,19 @@ test("server error is reported and cannot be mistaken for a saved answer",async(
   const client=createStudentAccountClient(auth,async()=>Response.json({error:"answer_already_recorded"},{status:409}));
   await assert.rejects(client.answer("eq-d1",1),{code:"answer_already_recorded",status:409});
 });
+test("coach client sends only exact concept and reason, rejects arbitrary cards and stale sessions",async()=>{
+  const auth={currentUser:user()};let calls=0,reply={source:"ai",cardId:"example"};
+  const client=createStudentAccountClient(auth,async(path,options)=>{
+    calls++;assert.equal(path,"/api/student/school/tutor-coach");
+    assert.deepEqual(JSON.parse(options.body),{conceptId:"sequence-index",reason:"hint"});
+    return Response.json(reply);
+  });
+  assert.deepEqual(await client.coach("sequence-index","hint"),reply);
+  assert.throws(()=>client.coach("sequence-index","give answer"),{code:"invalid_coach_request"});
+  reply={source:"ai",cardId:"evil",text:"unsafe"};
+  await assert.rejects(client.coach("sequence-index","hint"),{code:"invalid_response"});
+  assert.equal(calls,2);
+  auth.currentUser=null;
+  await assert.rejects(client.coach("sequence-index","hint"),{code:"session_changed"});
+  assert.equal(calls,2);
+});

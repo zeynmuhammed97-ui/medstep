@@ -124,12 +124,15 @@ test("guided tutor resumes help and checks a distinct question on desktop and mo
       await page.getByRole("button",{name:"حفظ الجلسة مؤقتاً والعودة"}).click();
       await page.getByRole("button",{name:"ابدأ الجلسة المقترحة"}).click();
       await page.getByText("تلميح 1",{exact:true}).waitFor();
+      await page.getByRole("button",{name:"شرح إضافي من نُوى"}).click();
+      await page.getByText("بطاقة شرح محلية محددة مسبقاً.",{exact:true}).waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.screenshot({path:"/tmp/medstep-tutor-"+width+".png",fullPage:true});
       await page.getByLabel("إجابتك الرياضية").fill("18");
       await page.getByRole("button",{name:"تحقق من إجابتي"}).click();
       await page.getByRole("button",{name:"انتقل للتحقق المستقل"}).click();
       assert.equal(await page.getByRole("button",{name:"أحتاج تلميحاً"}).count(),0);
+      assert.equal(await page.getByRole("button",{name:"شرح إضافي من نُوى"}).count(),0);
       await page.getByLabel("إجابتك الرياضية").fill("17");
       await page.getByRole("button",{name:"تحقق من إجابتي"}).click();
       await page.getByText(/إشارة فهم أولية/).waitFor();

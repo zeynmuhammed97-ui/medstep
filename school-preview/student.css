@@ -33,3 +33,6 @@ textarea.written-input{resize:vertical}
 .tutor-suggestion{margin:14px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
 .tutor-suggestion button{margin-top:10px}
 .tutor-input{max-width:100%}
+.tutor-extra{padding:14px 0;margin-top:14px;border-top:1px solid var(--line);line-height:1.85}
+.tutor-extra h3{color:var(--green)}
+.tutor-extra p{overflow-wrap:anywhere}

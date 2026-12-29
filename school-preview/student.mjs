@@ -1,5 +1,6 @@
 import { curriculum } from "./preview-content.mjs";
 import { mathCatalog, getUnitReference } from "./math-catalog.mjs";
+import { getTutorCard,localTutorCard } from "./tutor-cards.mjs";
 import { tutorPaths, getTutorPath, tutorLessonId, startTutor, tutorTransition, recommendTutor, tutorProgress, tutorInputLimit } from "./guided-tutor.mjs";
 import { writtenProblems, getWrittenProblem, writtenMaximum, submitWritten, answerLimit } from "./written-practice.mjs";
 import { sequenceUnit, sequenceConcepts, getSequenceLesson, getSequenceConcept, recordSequenceAnswer, sequenceEvidence } from "./sequence-unit.mjs";
@@ -13,7 +14,7 @@ let attempts = {}, currentView = "home", activeQuiz = null;
 // Draft lesson evidence is session-only, separate from server-scored legacy fixture.
 let sequenceAttempts = {}, sequenceHints = new Set(), sequenceQuiz = null;
 let writtenAttempts={},writtenDrafts={};
-let tutorSessions={},tutorDrafts={};
+let tutorSessions={},tutorDrafts={},tutorExtras={};
 let account = null, pendingAnswer = false, answerError = "";
 function setNavAvailable(value) {
   document.querySelectorAll("[data-view]").forEach(b=>{b.disabled=!value;});
@@ -26,14 +27,14 @@ function accountScreen(message, action) {
 }
 // The host must explicitly supply the existing Firebase Auth instance and its auth-state
 // listener. Static local preview never calls this function or opens a network connection.
-export function connectStudentAccount({auth,subscribe,fetcher=fetch}) {
+export function connectStudentAccount({auth,subscribe,fetcher=fetch,tutorAIEnabled=false}) {
   if(account)throw new Error("Student account already connected");
   const client=createStudentAccountClient(auth,fetcher);
-  account={client,auth,epoch:0,ready:false,user:null};
+  account={client,auth,epoch:0,ready:false,user:null,tutorAIEnabled:tutorAIEnabled===true};
   const valid=(epoch,user)=>account.epoch===epoch && account.user===user && auth.currentUser===user;
   const sync=async(user)=>{
     const epoch=++account.epoch;
-    account.user=user;account.ready=false;pendingAnswer=false;answerError="";attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;writtenAttempts={};writtenDrafts={};tutorSessions={};tutorDrafts={};
+    account.user=user;account.ready=false;pendingAnswer=false;answerError="";attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;writtenAttempts={};writtenDrafts={};tutorSessions={};tutorDrafts={};tutorExtras={};
     if(!user?.emailVerified){accountScreen("سجّل الدخول بحساب MedStep وأكّد بريدك الإلكتروني.");return;}
     accountScreen("جارٍ تحميل مساحتك الدراسية…");
     async function display(data) {
@@ -70,7 +71,7 @@ async function answerQuestion(q,choice) {
   }finally{
     if(account.epoch===epoch){
       pendingAnswer=false;
-      if(account.auth.currentUser!==account.user){attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;writtenAttempts={};writtenDrafts={};tutorSessions={};tutorDrafts={};account.ready=false;accountScreen("انتهت جلسة الحساب.");return;}
+      if(account.auth.currentUser!==account.user){attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;writtenAttempts={};writtenDrafts={};tutorSessions={};tutorDrafts={};tutorExtras={};account.ready=false;accountScreen("انتهت جلسة الحساب.");return;}
       if(activeQuiz===quiz)renderQuestion();
       else if(currentView==="home")renderHome();
     }
@@ -262,7 +263,7 @@ function showTutorList(lessonId=null){
   const recommendation=recommendTutor(tutorSessions,tutorReviewIds());
   const suggested=recommendation&&selected.some(p=>p.conceptId===recommendation.id)?recommendation:null;
   const section=panel(heading("تدرّب مع نُوى","جلسات موجّهة"),
-    el("p","حوار تدريبي محدد مسبقاً يتكيف مع إجاباتك. لا توجد محادثة ذكاء اصطناعي مفتوحة في هذه المعاينة، ولا تُحفظ النتائج بعد انتهاء الجلسة.","small"));
+    el("p","حوار تدريبي محدد مسبقاً يتكيف مع إجاباتك. "+(account?.tutorAIEnabled?"يمكن طلب بطاقة تعليمية يختارها نموذج نُوى من شرح محدد مسبقاً. ":"بطاقات الشرح تعمل محلياً. ")+"لا توجد محادثة مفتوحة، ولا تُحفظ النتائج بعد انتهاء الجلسة.","small"));
   if(suggested){
     const c=getSequenceConcept(suggested.id),why={resume:"تابع من حيث وصلت.",review:"ظهرت أخطاء في تدريب هذا المفهوم.",next:"ابدأ بمفهوم لم تختبره هنا بعد."}[suggested.reason];
     section.append(append(el("div",undefined,"tutor-suggestion"),el("h3","خطوتك المقترحة: "+c.title),el("p",why),button("ابدأ الجلسة المقترحة",()=>openTutor(c.id),"primary")));
@@ -297,7 +298,7 @@ function renderTutor(id){
   if(!state||!p||!concept)return;
   const step={guided:"تدريب موجّه",bridge:"فهم الطريقة",check:"تحقق مستقل",done:"نتيجة الجلسة"}[state.stage];
   const section=panel(heading(concept.title,step),
-    el("p","جلسة نُوى الموجّهة · معاينة آلية دون ذكاء اصطناعي مفتوح","small"),
+    el("p","جلسة نُوى الموجّهة · شرح مرحلي دون محادثة مفتوحة","small"),
     progressBar({guided:1,bridge:2,check:3,done:4}[state.stage],4));
   const go=event=>tutorAction(id,state,event);
   if(state.stage==="guided"||state.stage==="check"){
@@ -329,8 +330,40 @@ function renderTutor(id){
       el("p",state.coachOutcome==="first-try"?"التدريب الموجّه: صحيح دون تلميح.":state.coachOutcome==="after-help"?"التدريب الموجّه: صحيح بعد مساعدة.":"التدريب الموجّه: راجعت مثالاً محلولاً.","small"),
       append(el("div",undefined,"toolbar"),button("راجع شرح المفهوم",()=>showSequenceConcept(tutorLessonId(id),id),"primary"),button("جلسات نُوى",()=>showTutorList())));
   }
+  if(state.stage==="guided"||state.stage==="done")addTutorExtra(section,id,state);
   if(state.stage!=="done")section.append(button("حفظ الجلسة مؤقتاً والعودة",()=>showTutorList()));
   root.replaceChildren(section);root.focus();
+}
+
+
+function addTutorExtra(section,id,state){
+  // Never offer additional model assistance during the independent check.
+  const reason=state.stage==="done"?"review":state.errors?"after-error":"hint",key=id+"/"+reason;
+  const box=el("div",undefined,"tutor-extra");
+  const show=selection=>{
+    const card=getTutorCard(id,selection.cardId);if(!card)return;
+    box.replaceChildren(el("h3",card.title),el("p",card.text),
+      el("p",selection.source==="ai"?"اختار النموذج هذه البطاقة من شرح محدد مسبقاً.":"بطاقة شرح محلية محددة مسبقاً.","small"));
+  };
+  if(tutorExtras[key])show(tutorExtras[key]);
+  else{
+    const status=el("p","","small");
+    const b=button("شرح إضافي من نُوى",async()=>{
+      const oldAccount=account,epoch=account?.epoch;
+      b.disabled=true;status.textContent=account?.tutorAIEnabled?"جارٍ اختيار بطاقة الشرح…":"";
+      let result={source:"local",cardId:localTutorCard(id,reason).id};
+      if(account?.tutorAIEnabled&&account.ready){
+        try{const r=await account.client.coach(id,reason);result={source:r.source,cardId:r.cardId};}catch{/* local safe fallback */}
+      }
+      // A late result must not change a different screen, stage or signed-in account.
+      if(root.children[0]!==section||tutorSessions[id]!==state||account!==oldAccount||account?.epoch!==epoch)return;
+      if(account&&account.auth.currentUser!==account.user)return;
+      tutorExtras[key]=result;
+      if(state.stage==="guided"){tutorSessions[id]=tutorTransition(state,{type:"extra-help"});renderTutor(id);}else show(result);
+    });
+    box.append(b,status);
+  }
+  section.append(box);
 }
 
 function showWrittenList(lessonId=null){

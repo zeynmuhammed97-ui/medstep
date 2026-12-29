@@ -104,10 +104,11 @@ test("guided tutor recommends remediation, resumes hints, checks a different que
   assert.equal(button("اشرح لي الحل"),undefined);
   button("حفظ الجلسة مؤقتاً والعودة").click();button("ابدأ الجلسة المقترحة").click();
   assert.match(text(),/تلميح 1/);
+  button("شرح إضافي من نُوى").click();assert.match(text(),/بطاقة شرح محلية/);
   button("أحتاج تلميحاً").click();assert.match(text(),/تلميح 2/);
   fill("3");button("تحقق من إجابتي").click();assert.match(text(),/وصلت للحل بعد المساعدة/);
   button("انتقل للتحقق المستقل").click();assert.match(text(),/u₂ = 4 و u₆ = 20/);
-  assert.equal(button("أحتاج تلميحاً"),undefined);assert.doesNotMatch(text(),/التدريب الموجّه: صحيح/);
+  assert.equal(button("أحتاج تلميحاً"),undefined);assert.equal(button("شرح إضافي من نُوى"),undefined);assert.doesNotMatch(text(),/التدريب الموجّه: صحيح/);
   fill("u8=28");button("تحقق من إجابتي").click();assert.match(text(),/لا أعدها إجابة خاطئة/);
   fill("28");button("تحقق من إجابتي").click();assert.match(text(),/إشارة فهم أولية/);
   assert.match(text(),/التدريب الموجّه: صحيح بعد مساعدة/);
@@ -118,22 +119,37 @@ test("guided tutor recommends remediation, resumes hints, checks a different que
 test("authenticated student loads, enrolls, saves only confirmed answers and clears on account switch",async()=>{
   const {connectStudentAccount}=await import("./student.mjs");
   const auth={currentUser:{emailVerified:true,getIdToken:async()=>"token-a"}};
-  let listener, fail=true, enrolled=false, saved={}, held;
+  let listener, fail=true, enrolled=false, saved={}, held,coachCalls=0,coachHeld;
   const wait=()=>new Promise(resolve=>setImmediate(resolve));
   const fetcher=async(path,options)=>{
     if(path.endsWith("/state"))return Response.json({enrolled,attempts:{...saved}});
     if(path.endsWith("/enroll")){enrolled=true;return Response.json({enrolled,attempts:{...saved}});}
     const p=JSON.parse(options.body);
+    if(path.endsWith("/tutor-coach")){
+      coachCalls++;assert.deepEqual(Object.keys(p).sort(),["conceptId","reason"]);
+      if(coachCalls===1)return Response.json({source:"ai",cardId:"example",grade:10,text:"untrusted"});
+      return new Promise(resolve=>{coachHeld=resolve;});
+    }
     if(fail){fail=false;return Response.json({error:"unavailable"},{status:503});}
     if(p.questionId==="eq-d2")return new Promise(resolve=>{held=resolve;});
     saved[p.questionId]=p.choice;
     return Response.json({enrolled,attempts:{...saved}});
   };
-  connectStudentAccount({auth,subscribe:(_,cb)=>{listener=cb;return ()=>{};},fetcher});
+  connectStudentAccount({auth,subscribe:(_,cb)=>{listener=cb;return ()=>{};},fetcher,tutorAIEnabled:true});
   await listener(auth.currentUser);
   assert.match(text(),/فعّل المساحة/);
   button("تهيئة مساحة الطالب").click();await wait();
   assert.match(text(),/أهلاً بك/);assert.match(text(),/0 \/ 22/);assert.match(text(),/المسائل الكتابية: 0 \/ 3/);assert.match(text(),/جلسات نُوى: 0 \/ 7/);
+  button("تدرّب مع نُوى").click();button("ابدأ الجلسة المقترحة").click();
+  button("شرح إضافي من نُوى").click();await wait();assert.equal(coachCalls,1);
+  assert.match(text(),/اختار النموذج هذه البطاقة/);assert.doesNotMatch(text(),/untrusted/);
+  const field=nodes().find(n=>n.tagName==="input");field.value="18";field.listeners.input();
+  button("تحقق من إجابتي").click();assert.match(text(),/وصلت للحل بعد المساعدة/);
+  button("انتقل للتحقق المستقل").click();assert.equal(button("شرح إضافي من نُوى"),undefined);
+  nav[0].click();button("تدرّب مع نُوى").click();
+  button("ابدأ جلسة").click();button("شرح إضافي من نُوى").click();await wait();assert.equal(coachCalls,2);
+  nav[0].click();coachHeld(Response.json({source:"ai",cardId:"rule"}));await wait();
+  assert.match(text(),/أهلاً بك/);assert.doesNotMatch(text(),/اختار النموذج هذه البطاقة/);
   button("ابدأ تحديد المستوى").click();
   opt(1);await wait();
   assert.match(text(),/تعذّر تأكيد حفظ الإجابة/);
