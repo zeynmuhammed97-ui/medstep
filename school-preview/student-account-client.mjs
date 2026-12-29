@@ -1,0 +1,36 @@
+// Uses the existing Firebase Auth instance supplied by the integration. Never stores tokens.
+import { previewScope } from "./student-core.mjs";
+export class SchoolAccountError extends Error {
+  constructor(code,status=0){super(code);this.code=code;this.status=status;}
+}
+export function createStudentAccountClient(auth, fetcher = fetch) {
+  // Require the same currentUser object throughout the call; no results after account switch.
+  const assertCurrent=user=>{
+    if(!user || auth.currentUser!==user || !user.emailVerified)throw new SchoolAccountError("session_changed",401);
+  };
+  async function call(action,payload) {
+    const user=auth.currentUser;assertCurrent(user);
+    let token;
+    try{token=await user.getIdToken();}catch{throw new SchoolAccountError("authentication_unavailable",401);}
+    assertCurrent(user);
+    let r;
+    try{
+      r=await fetcher("/api/student/school/"+action,{
+        method:payload===undefined?"GET":"POST",
+        headers:{Authorization:"Bearer "+token,...(payload===undefined?{}:{"Content-Type":"application/json"})},
+        ...(payload===undefined?{}:{body:JSON.stringify(payload)}), cache:"no-store", credentials:"same-origin", redirect:"error"
+      });
+    }catch{assertCurrent(user);throw new SchoolAccountError("connection_unavailable",503);}
+    assertCurrent(user);
+    const data=await r.json().catch(()=>null);
+    assertCurrent(user);
+    if(!r.ok)throw new SchoolAccountError(typeof data?.error==="string"?data.error:"school_unavailable",r.status);
+    if(typeof data?.enrolled!=="boolean")throw new SchoolAccountError("invalid_response",502);
+    return data;
+  }
+  return Object.freeze({
+    state:()=>call("state"),
+    enroll:()=>call("enroll",{curriculumId:previewScope.curriculumId}),
+    answer:(questionId,choice)=>call("answer",{curriculumId:previewScope.curriculumId,questionId,choice})
+  });
+}

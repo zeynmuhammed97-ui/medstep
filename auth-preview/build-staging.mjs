@@ -7,6 +7,7 @@ import { studyPages } from "./study-html.mjs";
 import { renderLibraryPage } from "./library-panels.mjs";
 import { credentialPanels } from "./account-credentials-html.mjs";
 import {copyDocumentAssets} from "./document-assets.mjs";
+import { schoolPreviewSettings } from "./school-preview-settings.mjs";
 
 const directory = fileURLToPath(new URL("./", import.meta.url));
 const productionOrigin = "https://medstep.zeynmuhammed97.workers.dev";
@@ -55,10 +56,11 @@ export function stagingSettings({ origin, firebase } = {}) {
 }
 
 export async function buildStaging(settings) {
-  return buildSite(stagingSettings(settings), settings.library, false);
+  return buildSite(stagingSettings(settings), settings.library, false, settings.schoolPreview);
 }
 
 export async function buildProduction(settings, stagingConfig) {
+  if (settings?.schoolPreview !== undefined) throw new Error("School preview is not a production feature.");
   if (settings?.origin !== productionOrigin) throw new Error(`Use the existing production origin ${productionOrigin}.`);
   const staging = stagingConfig === undefined ? null : stagingSettings(stagingConfig);
   const firebase = firebaseSettings(settings.firebase, "production");
@@ -81,13 +83,14 @@ export async function buildProduction(settings, stagingConfig) {
   return buildSite({ origin: productionOrigin, firebase }, settings.library, true);
 }
 
-async function buildSite(account, library, production) {
+async function buildSite(account, library, production, schoolPreview) {
   const publisherUid = library?.publisherUid ?? "";
   if (library !== undefined && (!library || typeof library !== "object" || Array.isArray(library) ||
       typeof publisherUid !== "string" || !/^[A-Za-z0-9_-]{0,128}$/.test(publisherUid))) {
     throw new Error("Use the isolated Firebase publisher account UID.");
   }
   const libraryEnabled = library !== undefined;
+  const schoolVars=schoolPreviewSettings(schoolPreview,{production,libraryEnabled});
   const libraryLink = libraryEnabled ? '<a class="btn btn-ghost" href="/library/">المكتبة العامة</a>' : "";
   const privateHeaders = production ? ["  X-Robots-Tag: noindex, nofollow"] : [];
   const output = await preparePublicPages();
@@ -97,7 +100,7 @@ async function buildSite(account, library, production) {
     const site = join(output, "site");
     await mkdir(site);
     await Promise.all(files.map(file => rename(join(output, file), join(site, file))));
-    const paths = ["account/action", "study", ...(libraryEnabled ? ["library", "admin"] : [])];
+    const paths = ["account/action", "study", ...(libraryEnabled ? ["library", "admin"] : []), ...(schoolVars ? ["school-preview"] : [])];
     await Promise.all(paths.map(path => mkdir(join(site, path), { recursive: true })));
     let accountHtml = (await readFile(join(directory, "index.html"), "utf8"))
       .replace("<!-- account-credential-panels -->", credentialPanels);
@@ -135,6 +138,18 @@ async function buildSite(account, library, production) {
     };
     const entryPoints = { "account/account": "account.mjs", "account/home": "home-account.mjs", "study/view": "study-view.mjs" };
     const additional = [];
+    if (schoolVars) {
+      entryPoints["school-preview/account-entry"]="school-account-entry.mjs";
+      const schoolSource=join(directory,"..","school-preview");
+      additional.push(
+        readFile(join(schoolSource,"index.html"),"utf8").then(html=>writeFile(join(site,"school-preview","index.html"),
+          html.replace('<html lang="ar"', '<html data-school-account lang="ar"')
+            .replace('src="student.mjs"', 'src="account-entry.js"')
+            .replace("لا تُرسل بيانات ولا تُحفظ بعد إعادة تحميل الصفحة.","تُحفظ إجابات العينة في الحساب التجريبي بعد تأكيد الخادم.")
+            .replace('<div class="grade">', '<a class="account-link" href="/account/">الحساب</a><div class="grade">'))),
+        copyFile(join(schoolSource,"student.css"),join(site,"school-preview","student.css"))
+      );
+    }
     if(documentAssetRoot)additional.push(copyDocumentAssets(site,documentAssetRoot,join(directory,"..")));
     const nuwaCheck = !production && restrictStudentTools;
     if (nuwaCheck) additional.push(copyFile(join(directory, "nuwa-check.mjs"), join(site, "nuwa-check.mjs")));
@@ -145,7 +160,7 @@ async function buildSite(account, library, production) {
       config.assets.run_worker_first = restrictStudentTools ? [...libraryRoutes, "/api/student/*"] : libraryRoutes;
       const libraryConfig = {
         main: "./library-worker.mjs",
-        vars: { MEDSTEP_FIREBASE_WEB_KEY: account.firebase.apiKey, MEDSTEP_PUBLISHER_UID: publisherUid },
+        vars: { MEDSTEP_FIREBASE_WEB_KEY: account.firebase.apiKey, MEDSTEP_PUBLISHER_UID: publisherUid, ...(schoolVars ?? {}) },
         durable_objects: { bindings: [{ name: "MEDSTEP_LIBRARY", class_name: "StagingLibrary" }] },
         migrations: [{ tag: "library-v1", new_sqlite_classes: ["StagingLibrary"] }]
       };
@@ -219,6 +234,7 @@ async function buildSite(account, library, production) {
         "/account/*", "  Content-Security-Policy: " + (libraryEnabled ? accountWithLibraryCsp : accountCsp), ...privateHeaders,
         "/study/*", "  Content-Security-Policy: " + (restrictStudentTools ? studyPdfCsp : studyCsp), ...privateHeaders,
         "/install/*", "  Content-Security-Policy: " + installCsp,
+        ...(schoolVars ? ["/school-preview/*", "  Content-Security-Policy: " + accountWithLibraryCsp] : []),
         ...(libraryEnabled ? ["/library/*", "  Content-Security-Policy: " + libraryCsp,
           "/admin/*", "  Content-Security-Policy: " + publisherCsp, ...privateHeaders] : []), ""
       ].join("\n")),

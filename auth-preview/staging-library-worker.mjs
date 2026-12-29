@@ -6,7 +6,8 @@ import { routeStagingLibrary } from "./staging-library-access.mjs";
 import { stagingLibraryStore } from "./staging-library-store.mjs";
 import { routeStudentFile, studentFileOperation } from "./student-files-worker.mjs";
 import { cachedNuwaBenchmark } from "./nuwa-benchmark.mjs";
-import { routeStudentTool } from "./student-tools-worker.mjs";
+import { routeStudentTool, verifyStudent } from "./student-tools-worker.mjs";
+import { routeSchoolStudent, schoolStudentOperation } from "../school-preview/server/student-account-worker.mjs";
 import { routeStudentPreparation, studentPreparationOperation, runStudentPreparationAlarm } from "./student-preparation-worker.mjs";
 
 import { routeStudentOcr, studentOcrOperation, runStudentOcrAlarm } from "./student-ocr-worker.mjs";
@@ -58,6 +59,7 @@ export class StagingLibrary extends DurableObject {
 
   async fetch(request) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith("/school-student/")) return schoolStudentOperation(request, this.storage, readBody);
     if (path === "/nuwa-benchmark" && new URL(request.url).hostname === "medstep-internal" && request.method === "POST") return cachedNuwaBenchmark(this.storage,this.preparationEnv,undefined,Date.now(),(["long","expansion"].includes(new URL(request.url).searchParams.get("kind"))?new URL(request.url).searchParams.get("kind"):"short"));
     if (path.startsWith("/api/student/files/")) return studentFileOperation(request, this.storage, readBody);
     if (path.startsWith("/api/student/ocr/")) return studentOcrOperation(request, this.storage, readBody);
@@ -81,6 +83,7 @@ export class StagingLibrary extends DurableObject {
 export default {
   fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith("/api/student/school/")) return routeSchoolStudent(request, env, verifyStudent, readBody);
     if (path.startsWith("/api/student/files/")) return routeStudentFile(request, env);
     if (path.startsWith("/api/student/ocr/")) return routeStudentOcr(request, env);
     if (path.startsWith("/api/student/preparation/")) return routeStudentPreparation(request, env);

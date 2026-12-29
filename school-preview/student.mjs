@@ -1,10 +1,73 @@
 import { curriculum } from "./preview-content.mjs";
+import { createStudentAccountClient } from "./student-account-client.mjs";
 import { validatePreviewCurriculum, questionsFor, recordChoice, conceptEvidence, nextConcept } from "./student-core.mjs";
 const concepts = validatePreviewCurriculum(curriculum);
 const all = [...concepts.values()];
 const diagnostic = questionsFor(concepts,"diagnostic");
 const root = document.querySelector("#content");
 let attempts = {}, currentView = "home", activeQuiz = null;
+let account = null, pendingAnswer = false, answerError = "";
+function setNavAvailable(value) {
+  document.querySelectorAll("[data-view]").forEach(b=>{b.disabled=!value;});
+}
+function accountScreen(message, action) {
+  setNavAvailable(false);
+  root.replaceChildren(panel(heading("حساب الطالب"),el("p",message),
+    ...(action?[button(action.label,action.run,"primary")]:[])));
+  root.focus();
+}
+// The host must explicitly supply the existing Firebase Auth instance and its auth-state
+// listener. Static local preview never calls this function or opens a network connection.
+export function connectStudentAccount({auth,subscribe,fetcher=fetch}) {
+  if(account)throw new Error("Student account already connected");
+  const client=createStudentAccountClient(auth,fetcher);
+  account={client,auth,epoch:0,ready:false,user:null};
+  const valid=(epoch,user)=>account.epoch===epoch && account.user===user && auth.currentUser===user;
+  const sync=async(user)=>{
+    const epoch=++account.epoch;
+    account.user=user;account.ready=false;pendingAnswer=false;answerError="";attempts={};activeQuiz=null;
+    if(!user?.emailVerified){accountScreen("سجّل الدخول بحساب MedStep وأكّد بريدك الإلكتروني.");return;}
+    accountScreen("جارٍ تحميل مساحتك الدراسية…");
+    async function display(data) {
+      if(!valid(epoch,user))return;
+      if(!data.enrolled){
+        accountScreen("فعّل المساحة المدرسية التجريبية لحسابك.",{label:"تهيئة مساحة الطالب",run:async()=>{
+          if(!valid(epoch,user))return;
+          accountScreen("جارٍ تهيئة مساحتك الدراسية…");
+          try{await display(await client.enroll());}
+          catch{if(valid(epoch,user))accountScreen("تعذّر تهيئة الحساب.",{label:"إعادة المحاولة",run:()=>sync(user)});}
+        }});
+        return;
+      }
+      attempts={...data.attempts};account.ready=true;setNavAvailable(true);navigate("home");
+    }
+    try{await display(await client.state());}
+    catch{if(valid(epoch,user))accountScreen("تعذّر تحميل المساحة أو لم يُفعّل الحساب التجريبي بعد.",{label:"إعادة المحاولة",run:()=>sync(user)});}
+  };
+  return subscribe(auth,sync);
+}
+async function answerQuestion(q,choice) {
+  if(pendingAnswer || Object.hasOwn(attempts,q.id))return;
+  if(!account){attempts=recordChoice(attempts,q,choice);renderQuestion();return;}
+  if(!account.ready || account.auth.currentUser!==account.user)return;
+  const epoch=account.epoch, quiz=activeQuiz;
+  pendingAnswer=true;answerError="";renderQuestion();
+  try{
+    const data=await account.client.answer(q.id,choice);
+    if(account.epoch!==epoch||account.auth.currentUser!==account.user)return;
+    attempts={...data.attempts};
+  }catch{
+    if(account.epoch!==epoch||account.auth.currentUser!==account.user)return;
+    answerError="تعذّر تأكيد حفظ الإجابة. أعد المحاولة.";
+  }finally{
+    if(account.epoch===epoch){
+      pendingAnswer=false;
+      if(account.auth.currentUser!==account.user){attempts={};activeQuiz=null;account.ready=false;accountScreen("انتهت جلسة الحساب.");return;}
+      if(activeQuiz===quiz)renderQuestion();
+      else if(currentView==="home")renderHome();
+    }
+  }
+}
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -39,6 +102,7 @@ function progressBar(value,total){
   fill.style.width = (total ? 100*value/total : 0)+"%";bar.append(fill);return bar;
 }
 function navigate(view,focus=true) {
+  if(account&&(!account.ready||pendingAnswer))return;
   currentView=view;
   document.querySelectorAll("[data-view]").forEach(b=>b.dataset.view===view?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   root.replaceChildren();
@@ -75,7 +139,7 @@ function showLesson(c){
   root.focus();
 }
 function startQuiz(questions,kind,concept=null){
-  activeQuiz={questions,kind,concept,index:questions.findIndex(q=>!Object.hasOwn(attempts,q.id))};
+  answerError="";activeQuiz={questions,kind,concept,index:questions.findIndex(q=>!Object.hasOwn(attempts,q.id))};
   if(activeQuiz.index===-1){ renderQuizSummary(); return; } renderQuestion();
 }
 function renderQuestion(){
@@ -86,10 +150,11 @@ function renderQuestion(){
   q.options.forEach((opt,i)=>{
     // In diagnostic mode do not reveal the item answer before the entire diagnostic is completed.
     const klass=answered&&kind==="practice"?(i===q.correct?"option correct":attempts[q.id]===i?"option wrong":"option"):"option";
-    const b=button(opt,()=>{attempts=recordChoice(attempts,q,i);renderQuestion();},klass,answered);
+    const b=button(opt,()=>answerQuestion(q,i),klass,answered||pendingAnswer);
     b.setAttribute("aria-pressed",String(answered&&attempts[q.id]===i));options.append(b);
   });
   section.append(options);
+  if(pendingAnswer||answerError){const status=el("p",pendingAnswer?"جارٍ حفظ الإجابة…":answerError,"feedback");status.setAttribute("role","status");section.append(status);}
   if(answered){
     const msg=kind==="diagnostic"?"تم تسجيل إجابتك.":(attempts[q.id]===q.correct?"إجابة صحيحة. ":"راجع طريقتك. ")+q.feedback;
     const feed=el("div",msg,"feedback");feed.setAttribute("role","status");section.append(feed,button(index===questions.length-1?"عرض النتيجة":"السؤال التالي",()=>{activeQuiz.index++;activeQuiz.index===questions.length?renderQuizSummary():renderQuestion();root.focus();},"primary"));
@@ -110,4 +175,5 @@ function renderQuizSummary(){
   root.focus();
 }
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
-navigate("home",false);
+if(document.documentElement?.hasAttribute("data-school-account"))accountScreen("جارٍ التحقق من حسابك…");
+else navigate("home",false);

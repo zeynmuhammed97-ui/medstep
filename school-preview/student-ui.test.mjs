@@ -45,3 +45,36 @@ test("student experience works through navigation, diagnostic, recommendation an
   nav[1].click();assert.match(text(),/نجح في تدريب مستقل/);
   assert.doesNotMatch(text(),/ولي الأمر/);
 });
+
+test("authenticated student loads, enrolls, saves only confirmed answers and clears on account switch",async()=>{
+  const {connectStudentAccount}=await import("./student.mjs");
+  const auth={currentUser:{emailVerified:true,getIdToken:async()=>"token-a"}};
+  let listener, fail=true, enrolled=false, saved={}, held;
+  const wait=()=>new Promise(resolve=>setImmediate(resolve));
+  const fetcher=async(path,options)=>{
+    if(path.endsWith("/state"))return Response.json({enrolled,attempts:{...saved}});
+    if(path.endsWith("/enroll")){enrolled=true;return Response.json({enrolled,attempts:{...saved}});}
+    const p=JSON.parse(options.body);
+    if(fail){fail=false;return Response.json({error:"unavailable"},{status:503});}
+    if(p.questionId==="eq-d2")return new Promise(resolve=>{held=resolve;});
+    saved[p.questionId]=p.choice;
+    return Response.json({enrolled,attempts:{...saved}});
+  };
+  connectStudentAccount({auth,subscribe:(_,cb)=>{listener=cb;return ()=>{};},fetcher});
+  await listener(auth.currentUser);
+  assert.match(text(),/فعّل المساحة/);
+  button("تهيئة مساحة الطالب").click();await wait();
+  assert.match(text(),/أهلاً بك/);
+  button("ابدأ تحديد المستوى").click();
+  opt(1);await wait();
+  assert.match(text(),/تعذّر تأكيد حفظ الإجابة/);
+  assert.equal(button("السؤال التالي"),undefined);
+  opt(1);await wait();
+  assert.match(text(),/تم تسجيل إجابتك/);
+  button("السؤال التالي").click();
+  opt(2);await wait();assert.match(text(),/جارٍ حفظ الإجابة/);
+  auth.currentUser=null;await listener(null);
+  assert.match(text(),/سجّل الدخول/);
+  held(Response.json({enrolled:true,attempts:{"eq-d1":1,"eq-d2":2}}));await wait();
+  assert.match(text(),/سجّل الدخول/);assert.doesNotMatch(text(),/السؤال 2/);
+});
