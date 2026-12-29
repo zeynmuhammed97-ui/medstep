@@ -6,7 +6,7 @@ Preserved baseline: backup/school-baseline-20261229. Production main is separate
 
 ## Verified baseline
 The Staging deploy workflow run 52510846997 passed app syntax, 360 Worker tests, 27 account/sync/focus tests, 18 focus layout tests and 1 Chromium document-assets test, followed by successful Staging deployment. Worker run 52510847010 independently reports 360/360 passing on the same SHA (not counted twice).
-These are existing automated run results, not a new live test or a complete security audit. Fresh local regression, two-device and live environment checks remain required before integration.
+These are existing automated run results, not a new live test or a complete security audit. A fresh targeted local Node 24 run of the exact baseline sources recovered through the repository connector passed 54/54 tests (assistant prompts/router/provider and account-record/Nuwa-account sync). A full local checkout was blocked by certificate verification; no TLS checks were disabled. Full fresh regression, two-device and live environment checks remain required before integration.
 
 ## Isolation and reuse decisions
 - Keep existing university data paths, IDs, auth and UI working unchanged. No data migration or new provider is required in phase zero.
