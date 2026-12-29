@@ -13,7 +13,7 @@ class Element {
   click(){if(!this.disabled)this.listeners.click?.();}
   focus(){}
 }
-const root=new Element("main"), nav=["home","subjects","diagnostic","plan"].map(view=>Object.assign(new Element("button"),{dataset:{view}}));
+const root=new Element("main"), nav=["home","subjects","diagnostic","plan","quizzes","stats","tutor","settings","cards","focus"].map(view=>Object.assign(new Element("button"),{dataset:{view}}));
 globalThis.document={createElement:t=>new Element(t),querySelector:s=>s==="#content"?root:null,querySelectorAll:s=>s==="[data-view]"?nav:[]};
 const nodes=(element=root)=>[element,...element.children.flatMap(child=>nodes(child))];
 const button=(label,element=root)=>nodes(element).find(x=>x.tagName==="button" && x.textContent===label);
@@ -114,6 +114,19 @@ test("guided tutor recommends remediation, resumes hints, checks a different que
   assert.match(text(),/التدريب الموجّه: صحيح بعد مساعدة/);
   nav[0].click();assert.match(text(),/جلسات نُوى: 1 \/ 7/);
   assert.match(text(),/المسائل الكتابية: 1 \/ 3/);assert.match(text(),/3 \/ 22/);
+});
+
+test("each school page uses the matching existing university UI components, not generic panels alone",async()=>{
+  await import("./student.mjs");
+  const has=cls=>nodes().some(n=>n.className.split(" ").includes(cls));
+  for(const [index,expected] of [[0,["home-minimal","home-minimal-links","home-resume-button"]],[1,["lecture-subject-group","lecture-folder-tile","cards-library-search"]],[3,["smart-planner-hero","smart-plan-card"]],[4,["quiz-landing","quiz-creation-choice","quiz-choice-icon"]],[5,["analytics-hero","analytics-kpis","stats-simple-section"]],[6,["school-tutor-list","lecture-details-row"]],[7,["settings-group","settings-section-card","settings-select-wrap"]],[8,["cards-library-panel","cards-count-pill"]],[9,["school-focus-placeholder","school-empty-state"]]]){
+    nav[index].click();for(const cls of expected)assert.ok(has(cls),"missing "+cls);
+  }
+  nav[0].click();button("افتح الوحدة الأولى").click();assert.ok(has("lecture-details-hero"));
+  button("ابدأ الدرس").click();button("افتح المفهوم").click();assert.ok(has("lecture-details-section"));
+  nav[0].click();button("تدريب المسائل الكتابية").click();assert.ok(has("quiz-landing"));
+  nav[0].click();button("تدرّب مع نُوى").click();button("ابدأ الجلسة المقترحة").click();assert.ok(has("medstep-ai-chat-bubble"));
+  nav[0].click();
 });
 
 test("authenticated student loads, enrolls, saves only confirmed answers and clears on account switch",async()=>{

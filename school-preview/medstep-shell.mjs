@@ -47,7 +47,7 @@ export function renderSchoolShell(universityHTML,{account=false}={}){
 </head>
 <body data-palette="vibrant" data-school-workspace>
 ${shell}
-<main class="workspace-main school-workspace" id="content" tabindex="-1"></main>
+<main class="workspace-main"><div id="schoolPage" class="app-view active" data-school-page><div class="school-workspace" id="content" tabindex="-1"></div></div></main>
 </div></div>
 ${mascot}
 <footer class="school-preview-footer">نسخة تطويرية · الثالث الثانوي العلمي · ${account?"تُحفظ إجابات العينة فقط بعد تأكيد الخادم.":"لا تُرسل بيانات ولا تُحفظ بعد إعادة تحميل الصفحة."}</footer>
