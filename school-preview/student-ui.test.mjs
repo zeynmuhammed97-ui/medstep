@@ -132,12 +132,21 @@ test("each school page uses the matching existing university UI components, not 
 test("authenticated student loads, enrolls, saves only confirmed answers and clears on account switch",async()=>{
   const {connectStudentAccount}=await import("./student.mjs");
   const auth={currentUser:{emailVerified:true,getIdToken:async()=>"token-a"}};
-  let listener, fail=true, enrolled=false, saved={}, held,coachCalls=0,coachHeld;
+  let listener, fail=true, enrolled=false, saved={}, held,coachCalls=0,coachHeld,memoryCalls=0;
+  const {createSchoolKnowledge}=await import("./knowledge-engine.mjs");
+  const {knowledgeSnapshot}=await import("./knowledge-catalog.mjs");
+  const memoryKernel=createSchoolKnowledge(knowledgeSnapshot());
   const wait=()=>new Promise(resolve=>setImmediate(resolve));
   const fetcher=async(path,options)=>{
     if(path.endsWith("/state"))return Response.json({enrolled,attempts:{...saved}});
     if(path.endsWith("/enroll")){enrolled=true;return Response.json({enrolled,attempts:{...saved}});}
     const p=JSON.parse(options.body);
+    if(path.endsWith("/knowledge-memory")){
+      memoryCalls++;assert.deepEqual(Object.keys(p).sort(),["first","from","step","to","type"]);
+      const checked=memoryKernel.verifyProblem(p);assert.ok(checked);
+      if(memoryCalls===3)return Response.json({error:"memory_storage_unavailable"},{status:503});
+      return Response.json({...checked,source:memoryCalls===1?"central-saved":"central-hit"});
+    }
     if(path.endsWith("/tutor-coach")){
       coachCalls++;assert.deepEqual(Object.keys(p).sort(),["conceptId","reason"]);
       if(coachCalls===1)return Response.json({source:"ai",cardId:"example",grade:10,text:"untrusted"});
@@ -148,12 +157,24 @@ test("authenticated student loads, enrolls, saves only confirmed answers and cle
     saved[p.questionId]=p.choice;
     return Response.json({enrolled,attempts:{...saved}});
   };
-  connectStudentAccount({auth,subscribe:(_,cb)=>{listener=cb;return ()=>{};},fetcher,tutorAIEnabled:true});
+  connectStudentAccount({auth,subscribe:(_,cb)=>{listener=cb;return ()=>{};},fetcher,tutorAIEnabled:true,knowledgeMemoryEnabled:true});
   await listener(auth.currentUser);
   assert.match(text(),/فعّل المساحة/);
   button("تهيئة مساحة الطالب").click();await wait();
   assert.match(text(),/أهلاً بك/);assert.match(text(),/0 \/ 22/);assert.match(text(),/المسائل الكتابية: 0 \/ 3/);assert.match(text(),/جلسات نُوى: 0 \/ 7/);
-  button("تدرّب مع نُوى").click();button("ابدأ الجلسة المقترحة").click();
+  button("تدرّب مع نُوى").click();button("اسأل نُوى — تجربة الذاكرة المركزية").click();
+  const memoryField=nodes().find(n=>n.attributes.id==="school-memory-question");
+  assert.ok(memoryField);
+  memoryField.value="عندي متتالية حسابية فيها u1=2، r=3، قديش u5؟";button("إرسال").click();await wait();
+  assert.match(text(),/تم حفظ النتيجة الموثوقة في ذاكرة نُوى المركزية/);
+  memoryField.value="متتالية حسابية: u₁=٢، r=٣، احسب u₅";button("إرسال").click();await wait();
+  assert.match(text(),/استُرجعت النتيجة الموثوقة من ذاكرة نُوى المركزية/);
+  memoryField.value="متتالية حسابية: u1=2، r=-3، احسب u5";button("إرسال").click();await wait();
+  assert.match(text(),/تعذّر تأكيد التخزين المركزي/);
+  memoryField.value="شو يعني المتتالية الحسابية";button("إرسال").click();await wait();
+  assert.equal(memoryCalls,3);
+  assert.match(text(),/قيد مراجعة مدرس/);
+  button("عودة لجلسات نُوى").click();button("ابدأ الجلسة المقترحة").click();
   button("شرح إضافي من نُوى").click();await wait();assert.equal(coachCalls,1);
   assert.match(text(),/اختار النموذج هذه البطاقة/);assert.doesNotMatch(text(),/untrusted/);
   const field=nodes().find(n=>n.tagName==="input");field.value="18";field.listeners.input();

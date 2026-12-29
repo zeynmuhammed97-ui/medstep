@@ -1,6 +1,9 @@
 // Uses the existing Firebase Auth instance supplied by the integration. Never stores tokens.
 import { validCoachRequest, getTutorCard } from "./tutor-cards.mjs";
 import { previewScope } from "./student-core.mjs";
+import { createSchoolKnowledge } from "./knowledge-engine.mjs";
+import { knowledgeVersion } from "./knowledge-catalog.mjs";
+const memoryKernel=createSchoolKnowledge({version:knowledgeVersion,concepts:[],units:[]});
 export class SchoolAccountError extends Error {
   constructor(code,status=0){super(code);this.code=code;this.status=status;}
 }
@@ -33,6 +36,9 @@ export function createStudentAccountClient(auth, fetcher = fetch) {
     state:()=>call("state"),
     enroll:()=>call("enroll",{curriculumId:previewScope.curriculumId}),
     answer:(questionId,choice)=>call("answer",{curriculumId:previewScope.curriculumId,questionId,choice}),
+    knowledgeMemory:problem=>{if(!memoryKernel.verifyProblem(problem))throw new SchoolAccountError("invalid_memory_request",400);
+      const payload={type:problem.type,from:problem.from,first:problem.first,step:problem.step,to:problem.to};
+      return call("knowledge-memory",payload,data=>memoryKernel.validMemoryResult(payload,data));},
     coach:(conceptId,reason)=>{const payload={conceptId,reason};if(!validCoachRequest(payload))throw new SchoolAccountError("invalid_coach_request",400);
       return call("tutor-coach",payload,data=>["ai","local"].includes(data?.source)&&!!getTutorCard(conceptId,data?.cardId));}
   });

@@ -36,14 +36,25 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
   // Only a full, explicitly recognized problem shape. No fuzzy matching on
   // numerical problems: a changed index, negative sign, base or goal is distinct.
   function parse(input){
+    if(typeof input!=="string"||!input.trim()||input.length>500)return null;
     const s=digits(stripPolite(arabic(input))).replace(/[،؛,]/g," ").replace(/\s+/g," ").trim();
     const match=s.match(/^(?:(?:عندي|اذا عندي|اذا كان عندي)\s+)?متتالي[ةه] (حسابي[ةه]|هندسي[ةه])(?:\s+فيها)?\s*[: ]\s*u_?(\d{1,2})\s*=\s*([+-]?\d{1,6})\s+([rq])\s*=\s*([+-]?\d{1,4})\s+(?:(?:شلون|كيف)\s+)?(?:(?:بدي|بدنا)\s+)?(?:احسب|اوجد|طلعلي|طلع|قديش|كم(?: قيمة| قيمه)?)\s+u_?(\d{1,2})[؟?!.]?$/i);
     if(!match)return null;
     const [,kind,from,first,parameter,step,to]=match;
     const type=kind.startsWith("حسابي")?"arithmetic":"geometric";
     const p={type,from:Number(from),first:Number(first),step:Number(step),to:Number(to)};
-    if(parameter.toLowerCase()!==(type==="arithmetic"?"r":"q")||p.to<p.from||p.to-p.from>30||Math.abs(p.first)>100000||Math.abs(p.step)>100)return null;
+    if(parameter.toLowerCase()!==(type==="arithmetic"?"r":"q")||!validProblem(p))return null;
     return p;
+  }
+  // Both browser and server enforce the exact same bounded request contract.
+  // Extra fields (including raw prompt, uid, token, answer and metadata) fail closed.
+  function validProblem(p){
+    return p!==null&&typeof p==="object"&&!Array.isArray(p)&&Object.keys(p).length===5&&
+      ["type","from","first","step","to"].every(k=>Object.hasOwn(p,k))&&
+      ["arithmetic","geometric"].includes(p.type)&&
+      [p.from,p.first,p.step,p.to].every(Number.isSafeInteger)&&
+      p.from>=0&&p.from<=99&&p.to>=p.from&&p.to<=99&&p.to-p.from<=30&&
+      Math.abs(p.first)<=100000&&Math.abs(p.step)<=100;
   }
   const keyFor=p=>[snapshot.version,engineVersion,p.type,p.from,p.first,p.step,p.to,"term"].join(":");
   function verified(p){
@@ -55,10 +66,21 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
     for(let i=p.from;i<p.to;i++)iterative=p.type==="arithmetic"?iterative+step:iterative*step;
     return closed===iterative?closed.toString():null;
   }
-  function compute(p){
-    const key=keyFor(p);
+  function verifyProblem(p){
+    if(!validProblem(p))return null;
     const value=verified(p);
-    if(value===null)return {kind:"unavailable",text:"تعذر التحقق من النتيجة؛ لم تُحفظ."};
+    return value===null?null:{key:keyFor(p),value};
+  }
+  function validMemoryResult(p,result){
+    const checked=verifyProblem(p);
+    return !!checked&&result!==null&&typeof result==="object"&&!Array.isArray(result)&&
+      Object.keys(result).length===3&&Object.hasOwn(result,"source")&&Object.hasOwn(result,"key")&&Object.hasOwn(result,"value")&&
+      ["central-saved","central-hit"].includes(result.source)&&result.key===checked.key&&result.value===checked.value;
+  }
+  function compute(p){
+    const checked=verifyProblem(p);
+    if(checked===null)return {kind:"unavailable",text:"تعذر التحقق من النتيجة؛ لم تُحفظ."};
+    const {key,value}=checked;
     let hit=false;
     const previous=cache.get(key);
     // Cache values are only a canonical number. Do not render arbitrary cached
@@ -126,5 +148,19 @@ export function createSchoolKnowledge(snapshot,cache=new Map()){
     }
     return {kind:"unavailable",text:"لسه ما عندي جواب موثوق لهالطلب بالمعاينة، وما حفظت السؤال. فيني اشرحلك مفاهيم المتتاليات والإثبات بالتدريج، أو احسب حد لهالمتتالية بصيغة واضحة مثل: متتالية حسابية: u1=2، r=3، احسب u5. حل المسائل المفتوحة والربط بالذكاء الاصطناعي قيد التجهيز. (لا يوجد جواب موثوق لهذا الطلب حالياً.)"};
   }
-  return {ask,resetContext};
+  // Only exact parsed mathematics is sent to an injected authenticated
+  // transport. Local teaching stays offline; failed central calls are explicit.
+  async function askWithCentralMemory(input,transport){
+    const p=parse(input),local=ask(input);
+    if(!p||typeof transport!=="function"||!["verified-calculation","cache-hit"].includes(local.kind))return local;
+    try{
+      const reply=await transport(p);
+      if(!validMemoryResult(p,reply))throw Error("invalid central result");
+      const label=reply.source==="central-hit"?"استُرجعت النتيجة الموثوقة من ذاكرة نُوى المركزية.":"تم حفظ النتيجة الموثوقة في ذاكرة نُوى المركزية.";
+      return {...local,kind:reply.source,text:local.text.slice(0,local.text.lastIndexOf("\n")+1)+label};
+    }catch{
+      return {...local,text:local.text+"\nتعذّر تأكيد التخزين المركزي؛ النتيجة محققة محلياً فقط.",centralUnavailable:true};
+    }
+  }
+  return {ask,resetContext,prepareProblem:parse,verifyProblem,validMemoryResult,askWithCentralMemory};
 }

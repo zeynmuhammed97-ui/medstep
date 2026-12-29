@@ -53,3 +53,20 @@ test("coach client sends only exact concept and reason, rejects arbitrary cards 
   await assert.rejects(client.coach("sequence-index","hint"),{code:"session_changed"});
   assert.equal(calls,2);
 });
+test("central math client sends only canonical params, verifies server result and discards switched-account response",async()=>{
+  const {createSchoolKnowledge}=await import("./knowledge-engine.mjs");
+  const {knowledgeSnapshot}=await import("./knowledge-catalog.mjs");
+  const p={type:"arithmetic",from:1,first:2,step:3,to:5};
+  const canonical=createSchoolKnowledge(knowledgeSnapshot()).verifyProblem(p);
+  const auth={currentUser:user()};let calls=0,reply={...canonical,source:"central-saved"},switchUser=false;
+  const client=createStudentAccountClient(auth,async(path,options)=>{
+    calls++;assert.equal(path,"/api/student/school/knowledge-memory");assert.deepEqual(JSON.parse(options.body),p);
+    if(switchUser)auth.currentUser=user();
+    return Response.json(reply);
+  });
+  assert.deepEqual(await client.knowledgeMemory(p),reply);
+  assert.throws(()=>client.knowledgeMemory({...p,text:"student input"}),{code:"invalid_memory_request"});
+  reply={...canonical,value:"999",source:"central-hit"};await assert.rejects(client.knowledgeMemory(p),{code:"invalid_response"});
+  reply={...canonical,source:"central-hit"};switchUser=true;await assert.rejects(client.knowledgeMemory(p),{code:"session_changed"});
+  assert.equal(calls,3);
+});

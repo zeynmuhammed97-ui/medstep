@@ -5,6 +5,8 @@ import { tutorPaths, getTutorPath, tutorLessonId, startTutor, tutorTransition, r
 import { writtenProblems, getWrittenProblem, writtenMaximum, submitWritten, answerLimit } from "./written-practice.mjs";
 import { sequenceUnit, sequenceConcepts, getSequenceLesson, getSequenceConcept, recordSequenceAnswer, sequenceEvidence } from "./sequence-unit.mjs";
 import { createStudentAccountClient } from "./student-account-client.mjs";
+import { createSchoolKnowledge } from "./knowledge-engine.mjs";
+import { knowledgeSnapshot } from "./knowledge-catalog.mjs";
 import { validatePreviewCurriculum, questionsFor, recordChoice, conceptEvidence, nextConcept } from "./student-core.mjs";
 const concepts = validatePreviewCurriculum(curriculum);
 const all = [...concepts.values()];
@@ -29,10 +31,10 @@ function accountScreen(message, action) {
 }
 // The host must explicitly supply the existing Firebase Auth instance and its auth-state
 // listener. Static local preview never calls this function or opens a network connection.
-export function connectStudentAccount({auth,subscribe,fetcher=fetch,tutorAIEnabled=false}) {
+export function connectStudentAccount({auth,subscribe,fetcher=fetch,tutorAIEnabled=false,knowledgeMemoryEnabled=false}) {
   if(account)throw new Error("Student account already connected");
   const client=createStudentAccountClient(auth,fetcher);
-  account={client,auth,epoch:0,ready:false,user:null,tutorAIEnabled:tutorAIEnabled===true};
+  account={client,auth,epoch:0,ready:false,user:null,tutorAIEnabled:tutorAIEnabled===true,knowledgeMemoryEnabled:knowledgeMemoryEnabled===true};
   const valid=(epoch,user)=>account.epoch===epoch && account.user===user && auth.currentUser===user;
   const sync=async(user)=>{
     const epoch=++account.epoch;
@@ -461,6 +463,7 @@ function showTutorList(lessonId=null){
   layout("tutor","tutor-list");
   const section=namedPanel("quiz-landing school-tutor-list",heading("تدرّب مع نُوى","جلسات موجّهة"),
     el("p","حوار تدريبي محدد مسبقاً يتكيف مع إجاباتك. "+(account?.tutorAIEnabled?"يمكن طلب بطاقة تعليمية يختارها نموذج نُوى من شرح محدد مسبقاً. ":"بطاقات الشرح تعمل محلياً. ")+"لا توجد محادثة مفتوحة، ولا تُحفظ النتائج بعد انتهاء الجلسة.","small"));
+  if(account?.knowledgeMemoryEnabled) section.append(button("اسأل نُوى — تجربة الذاكرة المركزية",showMemoryTrial));
   if(suggested){
     const c=getSequenceConcept(suggested.id),why={resume:"تابع من حيث وصلت.",review:"ظهرت أخطاء في تدريب هذا المفهوم.",next:"ابدأ بمفهوم لم تختبره هنا بعد."}[suggested.reason];
     section.append(append(el("div",undefined,"tutor-suggestion"),el("h3","خطوتك المقترحة: "+c.title),el("p",why),button("ابدأ الجلسة المقترحة",()=>openTutor(c.id),"primary")));
@@ -491,6 +494,36 @@ function tutorMessage(message){
     append(el("span",undefined,"medstep-ai-chat-avatar school-tutor-avatar"),avatar),
     append(el("div",undefined,"medstep-ai-chat-content"),append(el("div",undefined,"medstep-ai-chat-bubble"),el("strong","نُوى"),el("p",message))));
   content.setAttribute("role","status");return content;
+}
+// Only in the opt-in authenticated school pilot, never in the university
+// workspace or the offline design preview. No grades or learning records.
+function showMemoryTrial(){
+  if(!account?.knowledgeMemoryEnabled||!account.ready||account.auth.currentUser!==account.user)return;
+  const epoch=account.epoch,user=account.user;
+  const knowledge=createSchoolKnowledge(knowledgeSnapshot());
+  layout("tutor","memory-trial");
+  const section=namedPanel("school-tutor-session",heading("اسأل نُوى","تجربة الذاكرة المركزية"),
+    el("p","جرّب مسألة متتالية محددة، مثلاً: عندي متتالية حسابية فيها u1=2، r=3، قديش u5؟ أو اطلب شرح مفهوم. تُحفظ المعطيات الرياضية المحققة فقط، وليست محادثتك أو بياناتك.","small"));
+  const field=el("input",undefined,"written-input tutor-input");
+  field.setAttribute("id","school-memory-question");field.setAttribute("autocomplete","off");field.setAttribute("maxlength","500");
+  field.setAttribute("placeholder","اسأل نُوى...");
+  const label=el("label","سؤالك");label.setAttribute("for","school-memory-question");
+  const output=el("div",undefined,"school-memory-output");
+  const valid=()=>account.epoch===epoch&&account.ready&&account.user===user&&account.auth.currentUser===user&&root.children[0]===section;
+  let busy=false;
+  const send=button("إرسال",async()=>{
+    if(!valid()||busy||!field.value?.trim())return;
+    const q=field.value.trim();field.value="";
+    busy=true;send.disabled=true;
+    output.replaceChildren(el("p","جارٍ التحقق من الذاكرة…","small"));
+    const result=await knowledge.askWithCentralMemory(q,problem=>account.client.knowledgeMemory(problem));
+    if(!valid())return;
+    output.replaceChildren(tutorMessage(result.text));
+    busy=false;send.disabled=false;
+  },"primary");
+  field.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();send.click();}});
+  section.append(label,field,send,output,button("عودة لجلسات نُوى",()=>showTutorList()));
+  root.replaceChildren(section);field.focus();
 }
 function renderTutor(id){
   const state=tutorSessions[id],p=getTutorPath(id),concept=getSequenceConcept(id);
