@@ -1,5 +1,6 @@
 import { curriculum } from "./preview-content.mjs";
 import { mathCatalog, getUnitReference } from "./math-catalog.mjs";
+import { tutorPaths, getTutorPath, tutorLessonId, startTutor, tutorTransition, recommendTutor, tutorProgress, tutorInputLimit } from "./guided-tutor.mjs";
 import { writtenProblems, getWrittenProblem, writtenMaximum, submitWritten, answerLimit } from "./written-practice.mjs";
 import { sequenceUnit, sequenceConcepts, getSequenceLesson, getSequenceConcept, recordSequenceAnswer, sequenceEvidence } from "./sequence-unit.mjs";
 import { createStudentAccountClient } from "./student-account-client.mjs";
@@ -12,6 +13,7 @@ let attempts = {}, currentView = "home", activeQuiz = null;
 // Draft lesson evidence is session-only, separate from server-scored legacy fixture.
 let sequenceAttempts = {}, sequenceHints = new Set(), sequenceQuiz = null;
 let writtenAttempts={},writtenDrafts={};
+let tutorSessions={},tutorDrafts={};
 let account = null, pendingAnswer = false, answerError = "";
 function setNavAvailable(value) {
   document.querySelectorAll("[data-view]").forEach(b=>{b.disabled=!value;});
@@ -31,7 +33,7 @@ export function connectStudentAccount({auth,subscribe,fetcher=fetch}) {
   const valid=(epoch,user)=>account.epoch===epoch && account.user===user && auth.currentUser===user;
   const sync=async(user)=>{
     const epoch=++account.epoch;
-    account.user=user;account.ready=false;pendingAnswer=false;answerError="";attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;writtenAttempts={};writtenDrafts={};
+    account.user=user;account.ready=false;pendingAnswer=false;answerError="";attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;writtenAttempts={};writtenDrafts={};tutorSessions={};tutorDrafts={};
     if(!user?.emailVerified){accountScreen("سجّل الدخول بحساب MedStep وأكّد بريدك الإلكتروني.");return;}
     accountScreen("جارٍ تحميل مساحتك الدراسية…");
     async function display(data) {
@@ -68,7 +70,7 @@ async function answerQuestion(q,choice) {
   }finally{
     if(account.epoch===epoch){
       pendingAnswer=false;
-      if(account.auth.currentUser!==account.user){attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;writtenAttempts={};writtenDrafts={};account.ready=false;accountScreen("انتهت جلسة الحساب.");return;}
+      if(account.auth.currentUser!==account.user){attempts={};activeQuiz=null;sequenceAttempts={};sequenceHints=new Set();sequenceQuiz=null;writtenAttempts={};writtenDrafts={};tutorSessions={};tutorDrafts={};account.ready=false;accountScreen("انتهت جلسة الحساب.");return;}
       if(activeQuiz===quiz)renderQuestion();
       else if(currentView==="home")renderHome();
     }
@@ -149,18 +151,20 @@ function showCatalogUnit(id){
     ...unit.lessons.map(lesson=>append(el("div",undefined,"task"),append(el("div"),el("h3",lesson.title),el("p","ص "+lesson.start)),
       unit.id===sequenceUnit.id && getSequenceLesson(lesson.id)?button("ابدأ الدرس",()=>showSequenceLesson(lesson.id),"primary"):el("span","قيد التجهيز","tag"))),
     ...(unit.activities?[el("p","الأنشطة: ص "+unit.activities)]:[]),
-    el("p","تمرينات ومسائل: ص "+unit.exercises),...(unit.id===sequenceUnit.id?[button("تدريب المسائل الكتابية",()=>showWrittenList(),"primary")]:[]),button("عودة للمقررات",()=>navigate("subjects"))));
+    el("p","تمرينات ومسائل: ص "+unit.exercises),...(unit.id===sequenceUnit.id?[append(el("div",undefined,"toolbar"),button("تدرّب مع نُوى",()=>showTutorList(),"primary"),button("تدريب المسائل الكتابية",()=>showWrittenList()))]:[]),button("عودة للمقررات",()=>navigate("subjects"))));
   root.focus();
 }
 
 function sequenceUnitCard(){
+  const tutor=tutorProgress(tutorSessions);
   const checks=sequenceConcepts.map(c=>sequenceEvidence(c,sequenceAttempts));
   const answered=checks.reduce((sum,c)=>sum+c.answered,0),total=checks.reduce((sum,c)=>sum+c.total,0);
   return panel(heading("المتتاليات والإثبات بالتدريج","مسودة تعليمية"),
     el("p","درسـان · "+sequenceConcepts.length+" مفاهيم · "+total+" سؤال تدريب"),
     el("p","التدريب المنجز: "+answered+" / "+total+" (الجلسة الحالية)","small"),progressBar(answered,total),
     el("p","المسائل الكتابية: "+Object.keys(writtenAttempts).length+" / "+writtenProblems.length+" مسلّمة","small"),
-    append(el("div",undefined,"toolbar"),button("افتح الوحدة الأولى",()=>showCatalogUnit(sequenceUnit.id),"primary"),button("تدريب المسائل الكتابية",()=>showWrittenList())));
+    el("p","جلسات نُوى: "+tutor.completed+" / "+tutor.total+" مكتملة","small"),
+    append(el("div",undefined,"toolbar"),button("افتح الوحدة الأولى",()=>showCatalogUnit(sequenceUnit.id),"primary"),button("تدرّب مع نُوى",()=>showTutorList()),button("تدريب المسائل الكتابية",()=>showWrittenList())));
 }
 function sequenceStatus(c){
   const e=sequenceEvidence(c,sequenceAttempts);
@@ -173,7 +177,7 @@ function showSequenceLesson(id){
   root.replaceChildren(panel(heading(ref.title,"ص "+ref.start),
     el("p","شرح وأمثلة أصلية للتجربة · النتائج مؤقتة ولا تمثل العلامة الوزارية.","small"),
     ...lesson.concepts.map(c=>append(el("div",undefined,"task"),append(el("div"),el("h3",c.title),el("p",sequenceStatus(c))),button("افتح المفهوم",()=>showSequenceConcept(id,c.id)))),
-    button("تدريب المسائل الكتابية",()=>showWrittenList(id)),button("عودة للوحدة",()=>showCatalogUnit(sequenceUnit.id))));
+    append(el("div",undefined,"toolbar"),button("تدرّب مع نُوى",()=>showTutorList(id),"primary"),button("تدريب المسائل الكتابية",()=>showWrittenList(id))),button("عودة للوحدة",()=>showCatalogUnit(sequenceUnit.id))));
   root.focus();
 }
 function showSequenceConcept(lessonId,id){
@@ -190,7 +194,7 @@ function showSequenceConcept(lessonId,id){
     }else lessonBody.append(el("p",block.text,"study-text"));
   }
   root.replaceChildren(panel(heading(c.title),el("p",c.goal,"study-goal"),lessonBody,
-    append(el("div",undefined,"toolbar"),button("ابدأ تدريب المفهوم",()=>startSequenceQuiz(lessonId,c),"primary"),...writtenProblems.filter(p=>p.conceptId===id).map(p=>button("حل مسألة كتابية",()=>showWrittenProblem(p.id))),button("عودة للدرس",()=>showSequenceLesson(lessonId)))));
+    append(el("div",undefined,"toolbar"),button("ابدأ تدريب المفهوم",()=>startSequenceQuiz(lessonId,c),"primary"),button("جلسة نُوى",()=>openTutor(id)),...writtenProblems.filter(p=>p.conceptId===id).map(p=>button("حل مسألة كتابية",()=>showWrittenProblem(p.id))),button("عودة للدرس",()=>showSequenceLesson(lessonId)))));
   root.focus();
 }
 function startSequenceQuiz(lessonId,c){
@@ -239,6 +243,95 @@ function showSequenceSummary(){
   root.focus();
 }
 
+
+
+function tutorReviewIds(){
+  const ids=sequenceConcepts.filter(c=>{
+    const e=sequenceEvidence(c,sequenceAttempts);return e.answered>e.correct;
+  }).map(c=>c.id);
+  for(const p of writtenProblems){
+    if(writtenAttempts[p.id]?.result.items.some(i=>i.status==="incorrect"))ids.push(p.conceptId);
+  }
+  return ids;
+}
+function showTutorList(lessonId=null){
+  if(account&&(!account.ready||pendingAnswer))return;
+  sequenceQuiz=null;currentView="subjects";
+  document.querySelectorAll("[data-view]").forEach(b=>b.dataset.view==="subjects"?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  const selected=tutorPaths.filter(p=>!lessonId||tutorLessonId(p.conceptId)===lessonId);
+  const recommendation=recommendTutor(tutorSessions,tutorReviewIds());
+  const suggested=recommendation&&selected.some(p=>p.conceptId===recommendation.id)?recommendation:null;
+  const section=panel(heading("تدرّب مع نُوى","جلسات موجّهة"),
+    el("p","حوار تدريبي محدد مسبقاً يتكيف مع إجاباتك. لا توجد محادثة ذكاء اصطناعي مفتوحة في هذه المعاينة، ولا تُحفظ النتائج بعد انتهاء الجلسة.","small"));
+  if(suggested){
+    const c=getSequenceConcept(suggested.id),why={resume:"تابع من حيث وصلت.",review:"ظهرت أخطاء في تدريب هذا المفهوم.",next:"ابدأ بمفهوم لم تختبره هنا بعد."}[suggested.reason];
+    section.append(append(el("div",undefined,"tutor-suggestion"),el("h3","خطوتك المقترحة: "+c.title),el("p",why),button("ابدأ الجلسة المقترحة",()=>openTutor(c.id),"primary")));
+  }
+  const progress=tutorProgress(tutorSessions);
+  section.append(el("p","أكملت "+progress.completed+" من "+progress.total+" جلسات في هذه المعاينة؛ "+progress.independent+" إجابات تحقق مستقلة صحيحة.","small"));
+  for(const p of selected){
+    const c=getSequenceConcept(p.conceptId),state=tutorSessions[c.id];
+    const status=!state?"لم تبدأ":state.stage!=="done"?"قيد التدريب":({ "independent-correct":"تحقق صحيح","needs-review":"يحتاج مراجعة",unresolved:"لم يتحقق بعد"})[state.checkOutcome];
+    section.append(append(el("div",undefined,"task"),append(el("div"),el("h3",c.title),el("p",status)),
+      button(state?.stage==="done"?"عرض الجلسة":state?"متابعة الجلسة":"ابدأ جلسة",()=>openTutor(c.id))));
+  }
+  section.append(button("عودة للوحدة",()=>showCatalogUnit(sequenceUnit.id)));root.replaceChildren(section);root.focus();
+}
+function openTutor(id){
+  if(account&&(!account.ready||pendingAnswer))return;
+  if(!getTutorPath(id))return;
+  tutorSessions[id]??=startTutor(id);renderTutor(id);
+}
+function tutorAction(id,old,event){
+  if(tutorSessions[id]!==old||account&&(!account.ready||account.auth.currentUser!==account.user))return;
+  const next=tutorTransition(old,event);
+  if(next.stage!==old.stage)delete tutorDrafts[id];
+  tutorSessions[id]=next;renderTutor(id);
+}
+function tutorMessage(message){
+  const content=append(el("div",undefined,"tutor-message"),el("strong","نُوى"),el("p",message));
+  content.setAttribute("role","status");return content;
+}
+function renderTutor(id){
+  const state=tutorSessions[id],p=getTutorPath(id),concept=getSequenceConcept(id);
+  if(!state||!p||!concept)return;
+  const step={guided:"تدريب موجّه",bridge:"فهم الطريقة",check:"تحقق مستقل",done:"نتيجة الجلسة"}[state.stage];
+  const section=panel(heading(concept.title,step),
+    el("p","جلسة نُوى الموجّهة · معاينة آلية دون ذكاء اصطناعي مفتوح","small"),
+    progressBar({guided:1,bridge:2,check:3,done:4}[state.stage],4));
+  const go=event=>tutorAction(id,state,event);
+  if(state.stage==="guided"||state.stage==="check"){
+    const guided=state.stage==="guided",problem=guided?p.coach:p.check;
+    section.append(tutorMessage(guided?"جرّب هذه المسألة أولاً. إذا تعثرت، أستطيع إعطاءك تلميحات متدرجة.":"جرّب الآن سؤالاً مختلفاً بنفسك، بدون تلميح. هذه نتيجة عينة واحدة وليست تقديراً نهائياً لإتقان الدرس."),
+      el("div",problem.prompt,"question"));
+    if(state.notice==="incorrect")section.append(tutorMessage("الناتج غير مطابق. خلينا نرجع إلى خطوة أساسية ونحاول مرة ثانية."));
+    if(state.notice==="review")section.append(tutorMessage("لم أستطع قراءة العبارة الرياضية. جرّب كتابة الأرقام أو تعبير واضح مثل 1/2 أو 2*(3+1). لا أعدها إجابة خاطئة."));
+    if(state.notice==="blank")section.append(tutorMessage("اكتب إجابتك أولاً."));
+    if(guided)for(let i=0;i<state.hints;i++)section.append(append(el("div",undefined,"feedback"),el("strong","تلميح "+(i+1)),el("p",p.hints[i])));
+    const field=el("input",undefined,"written-input tutor-input");
+    field.setAttribute("id","tutor-answer");field.setAttribute("type","text");field.setAttribute("dir","ltr");
+    field.setAttribute("maxlength",String(tutorInputLimit));field.setAttribute("autocomplete","off");
+    field.setAttribute("placeholder",problem.variable?"تعبير بدلالة "+problem.variable:"قيمة أو تعبير");
+    field.value=tutorDrafts[id]??"";
+    field.addEventListener("input",()=>{if(tutorSessions[id]===state)tutorDrafts[id]=field.value.slice(0,tutorInputLimit);});
+    const label=el("label","إجابتك الرياضية");label.setAttribute("for","tutor-answer");
+    section.append(append(el("div",undefined,"written-field"),label,field));
+    const submit=()=>go({type:"answer",value:field.value});
+    field.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();submit();}});
+    section.append(append(el("div",undefined,"toolbar"),button("تحقق من إجابتي",submit,"primary"),
+      ...(guided?(state.hints<p.hints.length?[button("أحتاج تلميحاً",()=>go({type:"hint"}))]:[button("اشرح لي الحل",()=>go({type:"show-example"}))]):[button("تعذّر عليّ الحل",()=>go({type:"skip"}))])));
+  }else if(state.stage==="bridge"){
+    const feedback={ "first-try":"إجابتك صحيحة من أول محاولة. راجع الفكرة بسرعة قبل الانتقال.", "after-help":"وصلت للحل بعد المساعدة. خلينا نتأكد أنك فهمت الطريقة.", "worked-example":"إليك الحل الموضّح. راجع كل خطوة، ثم جرّب السؤال المختلف بنفسك."}[state.coachOutcome];
+    section.append(tutorMessage(feedback),el("p",p.coach.explanation,"lesson"),button("انتقل للتحقق المستقل",()=>go({type:"continue"}),"primary"));
+  }else{
+    const feedback={"independent-correct":"أحسنت، أجبت عن السؤال المستقل بشكل صحيح. هذه إشارة فهم أولية وليست إتقاناً مؤكداً.","needs-review":"تحتاج لمراجعة هذا المفهوم. لا مشكلة؛ اقرأ تفسير السؤال ثم تدرب على مثال آخر.","unresolved":"لم نحسم قدرتك على حل السؤال المستقل. راجع الفكرة وجرب تدريبات المفهوم."}[state.checkOutcome];
+    section.append(tutorMessage(feedback),el("p",p.check.explanation,"lesson"),
+      el("p",state.coachOutcome==="first-try"?"التدريب الموجّه: صحيح دون تلميح.":state.coachOutcome==="after-help"?"التدريب الموجّه: صحيح بعد مساعدة.":"التدريب الموجّه: راجعت مثالاً محلولاً.","small"),
+      append(el("div",undefined,"toolbar"),button("راجع شرح المفهوم",()=>showSequenceConcept(tutorLessonId(id),id),"primary"),button("جلسات نُوى",()=>showTutorList())));
+  }
+  if(state.stage!=="done")section.append(button("حفظ الجلسة مؤقتاً والعودة",()=>showTutorList()));
+  root.replaceChildren(section);root.focus();
+}
 
 function showWrittenList(lessonId=null){
   sequenceQuiz=null;currentView="subjects";

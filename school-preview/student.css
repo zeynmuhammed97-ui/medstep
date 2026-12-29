@@ -26,3 +26,10 @@ textarea.written-input{resize:vertical}
 .written-result{padding:14px 0;border-top:1px solid var(--line);margin-top:12px}
 .written-result .panel-head{margin-bottom:6px}
 .written-answer{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+
+.tutor-message{padding:14px 16px;background:var(--soft);border-radius:12px;margin-top:14px;border-inline-start:3px solid var(--green)}
+.tutor-message strong{display:block;color:var(--green);margin-bottom:4px}
+.tutor-message p{color:var(--ink);line-height:1.85;overflow-wrap:anywhere}
+.tutor-suggestion{margin:14px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.tutor-suggestion button{margin-top:10px}
+.tutor-input{max-width:100%}

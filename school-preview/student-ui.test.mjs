@@ -93,6 +93,28 @@ test("written practice persists a session draft, awards only confirmed steps and
   nav[0].click();assert.match(text(),/المسائل الكتابية: 1 \/ 3/);assert.match(text(),/3 \/ 22/);
 });
 
+test("guided tutor recommends remediation, resumes hints, checks a different question without help",async()=>{
+  await import("./student.mjs");nav[0].click();button("تدرّب مع نُوى").click();
+  assert.match(text(),/خطوتك المقترحة: المتتالية الحسابية/);
+  button("ابدأ الجلسة المقترحة").click();
+  const fill=value=>{const field=nodes().find(n=>n.tagName==="input");field.value=value;field.listeners.input();};
+  assert.match(text(),/u₃ = 6 و u₇ = 18/);
+  assert.doesNotMatch(text(),/الفرق بين القيم هو 12/);
+  fill("12");button("تحقق من إجابتي").click();assert.match(text(),/تلميح 1/);
+  assert.equal(button("اشرح لي الحل"),undefined);
+  button("حفظ الجلسة مؤقتاً والعودة").click();button("ابدأ الجلسة المقترحة").click();
+  assert.match(text(),/تلميح 1/);
+  button("أحتاج تلميحاً").click();assert.match(text(),/تلميح 2/);
+  fill("3");button("تحقق من إجابتي").click();assert.match(text(),/وصلت للحل بعد المساعدة/);
+  button("انتقل للتحقق المستقل").click();assert.match(text(),/u₂ = 4 و u₆ = 20/);
+  assert.equal(button("أحتاج تلميحاً"),undefined);assert.doesNotMatch(text(),/التدريب الموجّه: صحيح/);
+  fill("u8=28");button("تحقق من إجابتي").click();assert.match(text(),/لا أعدها إجابة خاطئة/);
+  fill("28");button("تحقق من إجابتي").click();assert.match(text(),/إشارة فهم أولية/);
+  assert.match(text(),/التدريب الموجّه: صحيح بعد مساعدة/);
+  nav[0].click();assert.match(text(),/جلسات نُوى: 1 \/ 7/);
+  assert.match(text(),/المسائل الكتابية: 1 \/ 3/);assert.match(text(),/3 \/ 22/);
+});
+
 test("authenticated student loads, enrolls, saves only confirmed answers and clears on account switch",async()=>{
   const {connectStudentAccount}=await import("./student.mjs");
   const auth={currentUser:{emailVerified:true,getIdToken:async()=>"token-a"}};
@@ -111,7 +133,7 @@ test("authenticated student loads, enrolls, saves only confirmed answers and cle
   await listener(auth.currentUser);
   assert.match(text(),/فعّل المساحة/);
   button("تهيئة مساحة الطالب").click();await wait();
-  assert.match(text(),/أهلاً بك/);assert.match(text(),/0 \/ 22/);assert.match(text(),/المسائل الكتابية: 0 \/ 3/);
+  assert.match(text(),/أهلاً بك/);assert.match(text(),/0 \/ 22/);assert.match(text(),/المسائل الكتابية: 0 \/ 3/);assert.match(text(),/جلسات نُوى: 0 \/ 7/);
   button("ابدأ تحديد المستوى").click();
   opt(1);await wait();
   assert.match(text(),/تعذّر تأكيد حفظ الإجابة/);

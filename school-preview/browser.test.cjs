@@ -109,3 +109,32 @@ test("structured written practice shows partial score and pending reasoning on d
     }
   }finally{await browser.close();}
 });
+test("guided tutor resumes help and checks a distinct question on desktop and mobile",async()=>{
+  const browser=await launch();
+  try{
+    for(const width of [1280,360]){
+      const page=await browser.newPage({viewport:{width,height:850},colorScheme:"light"}),errors=[];
+      page.on("pageerror",e=>errors.push(e.message));
+      await page.goto(url);
+      await page.getByRole("button",{name:"تدرّب مع نُوى"}).click();
+      await page.getByRole("button",{name:"ابدأ الجلسة المقترحة"}).click();
+      await page.getByLabel("إجابتك الرياضية").fill("8");
+      await page.getByRole("button",{name:"تحقق من إجابتي"}).click();
+      await page.getByText("تلميح 1",{exact:true}).waitFor();
+      await page.getByRole("button",{name:"حفظ الجلسة مؤقتاً والعودة"}).click();
+      await page.getByRole("button",{name:"ابدأ الجلسة المقترحة"}).click();
+      await page.getByText("تلميح 1",{exact:true}).waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.screenshot({path:"/tmp/medstep-tutor-"+width+".png",fullPage:true});
+      await page.getByLabel("إجابتك الرياضية").fill("18");
+      await page.getByRole("button",{name:"تحقق من إجابتي"}).click();
+      await page.getByRole("button",{name:"انتقل للتحقق المستقل"}).click();
+      assert.equal(await page.getByRole("button",{name:"أحتاج تلميحاً"}).count(),0);
+      await page.getByLabel("إجابتك الرياضية").fill("17");
+      await page.getByRole("button",{name:"تحقق من إجابتي"}).click();
+      await page.getByText(/إشارة فهم أولية/).waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.deepEqual(errors,[]);await page.close();
+    }
+  }finally{await browser.close();}
+});
