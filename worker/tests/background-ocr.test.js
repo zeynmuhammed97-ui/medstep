@@ -338,3 +338,30 @@ test("last scheduled attempt saves a bounded partial draft, never requeues a suc
   assert.equal(page.result.extractionUncertain,true);
   assert.equal(nextLectureWork(h.storage),undefined);
 });
+test("retry stores the first crop once and only resumes the second after interruption",async t=>{
+  const h=setup(t);
+  await h.post(3);
+  const fail=()=>Response.json({success:false},{status:502});
+  for(let i=0;i<3;i++)await h.tick(fail);
+  const halves=[image,image.replace("AAAA","BBBB")];
+  assert.equal((await h.post(3,{retry:true,image:undefined,halves:[image]})).status,422);
+  assert.equal((await h.post(3,{retry:true,image:undefined,halves})).status,202);
+  const indices=[];
+  const read=async body=>{
+    const {region,image:input,page}=JSON.parse(body);
+    indices.push(region.index);assert.equal(input,halves[region.index-1]);
+    return Response.json({success:true,page,region,status:"complete",text:"قسم "+region.index,warnings:[]});
+  };
+  const getPage=async()=> (await (await h.get()).json()).pages[0];
+  await h.tick(read);
+  const partial=await getPage();
+  assert.equal(partial.state,"queued");assert.equal(partial.result,null);
+  await h.tick(fail);await h.tick(fail);
+  assert.equal((await getPage()).resumeBottom,true);
+  await h.post(3,{retry:true,image:undefined});
+  await h.tick(read);
+  const result=await getPage();
+  assert.equal(result.state,"done");assert.equal(result.result.text,"قسم 1\n\nقسم 2");
+  assert.deepEqual(indices,[1,2]);
+  assert.equal(h.db.prepare("SELECT image FROM student_ocr_pages").get().image,"");
+});

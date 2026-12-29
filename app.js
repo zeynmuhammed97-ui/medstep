@@ -6286,6 +6286,25 @@ function medStepAICloudOcrPageNumbers(value) {
   if (pages.length > 8 || pages.some(p=>p<1||p>5000)) throw new Error("اختر من صفحة واحدة إلى 8 صفحات في كل مرة.");
   return pages;
 }
+// For a failed page only, reuse the rendered canvas. Keep the same total
+// upload ceiling, with one temporary surface and no retained full page copy.
+function medStepAIRetryHalves(canvas,context) {
+  const split=window.MedStepAIEngine?.ocrSplitY?.(canvas,context);
+  if(!Number.isInteger(split)||split<100||split>canvas.height-100)return null;
+  const part=document.createElement("canvas"),images=[];
+  try{
+    for(const [y,h] of [[0,split],[split,canvas.height-split]]){
+      for(const max of [1450,1100,850]){
+        const scale=Math.min(1,max/Math.max(canvas.width,h));
+        part.width=Math.round(canvas.width*scale);part.height=Math.round(h*scale);
+        part.getContext("2d",{alpha:false}).drawImage(canvas,0,y,canvas.width,h,0,0,part.width,part.height);
+        const url=part.toDataURL("image/jpeg",max===1450?.83:.72);
+        if(url.length<=595000&&url.startsWith("data:image/jpeg;base64,/9j/")){images.push(url);break;}
+      }
+    }
+    return images.length===2?images:null;
+  }finally{part.width=part.height=0;}
+}
 async function medStepAICloudOcrStart(options={}) {
   const view = options.view || medStepAIOcrView;
   if (!medStepAIOcrCurrent(view) || medStepAIOcrUploads.has(view.key)) return {busy:true,sent:0};
@@ -6333,8 +6352,9 @@ async function medStepAICloudOcrStart(options={}) {
       const saved = current.find(p=>p.page===page);
       const retryPartial=kind==="text"&&saved?.state==="done"&&saved.result?.status==="partial";
       update("جارٍ تجهيز الصفحة " + page + " من " + pdf.numPages + "…");
-      if (saved?.state === "error") current = await medStepAICloudOcrRequest(view,{page,pdfDigest,retry:true},kind);
-      else if (!saved||retryPartial) {
+      const retrySplit=kind==="text"&&saved?.state==="error"&&!saved.resumeBottom;
+      if (saved?.state === "error"&&!retrySplit) current = await medStepAICloudOcrRequest(view,{page,pdfDigest,retry:true},kind);
+      else if (!saved||retryPartial||retrySplit) {
         original = await pdf.getPage(page);
         const base = original.getViewport({scale:1});
         const viewport = original.getViewport({scale:Math.min(4,2800/Math.max(base.width,base.height))});
@@ -6343,6 +6363,11 @@ async function medStepAICloudOcrStart(options={}) {
         const context = canvas.getContext("2d",{alpha:false});
         await original.render({canvasContext:context,viewport,intent:"print",background:"#ffffff"}).promise;
         check();
+        if(retrySplit){
+          const halves=medStepAIRetryHalves(canvas,context);
+          if(!halves)throw Error("تعذّر تجهيز جزأَي الصفحة. راجع الأصل.");
+          current=await medStepAICloudOcrRequest(view,{page,pdfDigest,retry:true,halves},kind);
+        }else{
         let image = canvas.toDataURL("image/jpeg",.85);
         if (image.length>1200000) image=canvas.toDataURL("image/jpeg",.65);
         if(image.length>1200000){
@@ -6356,6 +6381,7 @@ async function medStepAICloudOcrStart(options={}) {
         const nearby=[String(record?.pageTexts?.[page-1]||"").slice(0,400),String(record?.pageTexts?.[page-2]||"").slice(-320),String(record?.pageTexts?.[page]||"").slice(0,220)].filter(Boolean).join("\n");
         const lectureContext=(String(lecture.name||"")+" "+String(resolveLectureSubject(lecture.subject)||"")+" "+nearby).slice(0,1200);
         current = await medStepAICloudOcrRequest(view,{page,pdfDigest,image,...(retryPartial?{retryPartial:true}:{}),...(kind==="visual"?{context:lectureContext}:options.work?{context:"",autoClassify:true}:{})},kind);
+        }
         canvas.width=canvas.height=0;canvas=null;
         original.cleanup();original=null;
       }

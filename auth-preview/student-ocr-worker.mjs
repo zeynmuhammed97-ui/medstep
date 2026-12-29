@@ -57,10 +57,10 @@ function visualResults(sql,id,version,table,page) {
   return new Map(rows.map(r=>[r.page,r.result]));
 }
 function snapshot(sql,id,version,table) {
-  const rows=sql.exec("SELECT page,state,result,message,next_at FROM " + table + " WHERE id = ? AND digest = ? ORDER BY page",id,version).toArray();
+  const rows=sql.exec("SELECT page,state,result,message,next_at,CASE WHEN state='error' AND substr(image,3,5)='first' THEN 1 ELSE 0 END AS resume FROM " + table + " WHERE id = ? AND digest = ? ORDER BY page",id,version).toArray();
   const visuals=visualResults(sql,id,version,table);
   return {success:true,pdfDigest:version,pages:rows.map(row=>({page:row.page,state:row.state,
-    result:row.result ? (table===OCR_TABLES[0]?auditedText(row.result,visuals.get(row.page),row.page):JSON.parse(row.result)) : null,message:row.message,
+    ...(row.resume?{resumeBottom:true}:{}),result:row.result ? (table===OCR_TABLES[0]?auditedText(row.result,visuals.get(row.page),row.page):JSON.parse(row.result)) : null,message:row.message,
     retryAt:row.state==="queued" ? row.next_at : null}))};
 }
 export async function studentOcrOperation(request,storage,readBody,now=Date.now) {
@@ -91,7 +91,10 @@ export async function studentOcrOperation(request,storage,readBody,now=Date.now)
       await scheduleLectureAlarm(storage,now());
       return reply(snapshot(sql,id,version,table));
     }
-    const {page,image,pdfDigest,retry,retryPartial,context,autoClassify}=data||{};
+    const {page,image,pdfDigest,retry,retryPartial,context,autoClassify,halves}=data||{};
+    if(halves!==undefined&&(visual||retry!==true||image!==undefined||!Array.isArray(halves)||halves.length!==2||
+      halves.some(v=>typeof v!=="string"||v.length>MAX_IMAGE/2||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(v))))
+      throw new RequestError(422,"جزآ الصفحة غير صالحين.");
     if ((visual||autoClassify===true) && retry!==true && (typeof context!=="string" || context.length>1200)) throw new RequestError(422,"سياق الصورة غير صالح.");
     if ((retry===true&&retryPartial===true)||!Number.isInteger(page)||page<1||page>5000||pdfDigest!==version||
        (retry!==true&&(typeof image!=="string"||image.length>MAX_IMAGE||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(image))))
@@ -110,6 +113,9 @@ export async function studentOcrOperation(request,storage,readBody,now=Date.now)
       if(partialRetry) {
         sql.exec("UPDATE " + table + " SET state='queued',image=?,attempts=0,next_at=?,message='',job=? WHERE id=? AND page=?",
           autoClassify===true?JSON.stringify({image,context}):image,startAt,crypto.randomUUID(),id,page);
+      } else if(halves) {
+        sql.exec("UPDATE "+table+" SET state='queued',image=?,attempts=0,next_at=?,message='',job=? WHERE id=? AND page=?",
+          JSON.stringify({image:halves[0],bottom:halves[1]}),startAt,crypto.randomUUID(),id,page);
       } else if(retry===true) {
         sql.exec("UPDATE " + table + " SET state='queued',attempts=0,next_at=?,message='',job=? WHERE id=? AND page=?",startAt,crypto.randomUUID(),id,page);
       } else {
@@ -142,6 +148,7 @@ export async function runStudentOcrAlarm(storage,env,{now=Date.now,read,table=OC
     // Retry failed combined inference in the smaller text-only mode first.
     const combined=!visual&&row.attempts===0&&!alreadyClassified&&typeof material.context==="string";
     const input=visual?{page:row.page,purpose:"classify",...material}:{page:row.page,image:material.image,...(combined?{autoClassify:true,context:material.context}:{})};
+    if(!visual&&(material.bottom||material.first))input.region={index:material.first?2:1,total:2};
     const body=JSON.stringify(input);
     const response=read?await read(body,env):visual?await runLectureVision(body,env):
       await readBackgroundText(body,env,row.attempts===MAX_ATTEMPTS-1);
@@ -151,7 +158,7 @@ export async function runStudentOcrAlarm(storage,env,{now=Date.now,read,table=OC
       ["educational","irrelevant","uncertain"].includes(value.classification)&&Array.isArray(value.regions)&&Array.isArray(value.limitations)) {
       result={page:row.page,classification:value.classification,regions:value.regions,limitations:value.limitations,extractionUncertain:true};
     }
-    if(!visual&&response.ok&&value.success&&value.page===row.page&&["complete","partial","image_only"].includes(value.status)&&
+    if(!visual&&(!input.region||value.region?.index===input.region.index&&value.region.total===2)&&response.ok&&value.success&&value.page===row.page&&["complete","partial","image_only"].includes(value.status)&&
        typeof value.text==="string"&&Array.isArray(value.warnings)) {
       result={page:row.page,status:value.status,text:value.text,warnings:value.warnings,extractionUncertain:true,
         ...(!combined||material.context===""?{independentPixels:true}:{})};
@@ -163,6 +170,20 @@ export async function runStudentOcrAlarm(storage,env,{now=Date.now,read,table=OC
   storage.transactionSync(()=>{
     const latest=sql.exec("SELECT job,attempts FROM " + table + " WHERE id=? AND page=?",row.id,row.page).toArray()[0];
     if(latest?.job!==row.job||latest.attempts!==row.attempts+1||digest(sql,row.id)!==row.digest)return;
+    if(result&&material.bottom){
+      // Persist the first transcript, remove its image and never resend it.
+      sql.exec("UPDATE "+table+" SET image=?,next_at=?,message=?,job=? WHERE id=? AND page=? AND job=?",
+        JSON.stringify({first:result,image:material.bottom}),now(),"اكتملت قراءة الجزء الأول.",crypto.randomUUID(),row.id,row.page,row.job);
+      return;
+    }
+    if(result&&material.first){
+      const a=material.first,b=result;
+      const text=[a.text,b.text].filter(Boolean).join("\n\n");
+      const warnings=[...new Set([...a.warnings,...b.warnings])];
+      if(!text||a.status!=="complete"||b.status!=="complete")warnings.push("راجع حدود جزأَي الصفحة في الأصل.");
+      result=auditVisionDraft({page:row.page,status:!text?"image_only":warnings.length?"partial":"complete",
+        text,warnings,extractionUncertain:true,independentPixels:true});
+    }
     if(result) {
       sql.exec("UPDATE " + table + " SET state='done',image='',result=?,message='',next_at=0 WHERE id=? AND page=? AND job=?",JSON.stringify(result),row.id,row.page,row.job);
       // Store both results for the same original PDF version atomically. No

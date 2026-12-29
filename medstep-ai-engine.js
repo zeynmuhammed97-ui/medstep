@@ -3185,6 +3185,7 @@
     deleteChatConversation: deleteChatConversation,
     indexReviewedPages: indexReviewedPages,
     indexPdf: indexPdf,
+    ocrSplitY,
     mergeRecoveredDrafts,saveReviewedPage,
     chooseRecoveredText,
     getLectureStatus: getLectureStatus,
