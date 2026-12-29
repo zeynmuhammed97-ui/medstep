@@ -2260,6 +2260,46 @@
       ocrErrors:(record.ocrErrors||[]).filter(e=>e.page!==number)},record.sourceSize);
   }
 
+  // Salvage a broken Arabic word even when an unrelated number elsewhere
+  // prevents whole-page agreement. The page must remain a review draft.
+  function anchoredScanWords(original,result) {
+    if(!original.includes(unreadableMarker)||original.includes("�")||result?.independentPixels!==true||
+      result.status!=="complete"||!Array.isArray(result.warnings)||result.warnings.length||
+      !result.text||result.text.length>25000||original.length>40000)return original;
+    const key=s=>s.normalize("NFC").replace(/[\u064B-\u065F\u0670\u0640]/gu,"");
+    const tokenize=s=>[...s.matchAll(/[\p{L}\p{M}\p{N}�]+/gu)].map(m=>({word:key(m[0]),start:m.index,end:m.index+m[0].length}));
+    const local=original.replaceAll(unreadableMarker,"�"),src=tokenize(local),ref=tokenize(result.text);
+    const arabic=w=>/^[ء-غف-ي]+$/u.test(w);
+    const unsafe=w=>/^[وف]?(?:لا|لم|لن|ليس|غير|دون|بدون|إلا|عديم|عدم|نفي|موجب|سالب|ملغ|غرام|ملي|ميكرو)/u.test(w);
+    const edits=[];
+    let checked=0;
+    for(let i=1;i<src.length-1&&checked<32;i++){
+      const {word,start,end}=src[i],parts=word.split("�");
+      if(parts.length!==2||!arabic(parts.join(""))||word.length>23)continue;
+      const left=src[i-1].word,right=src[i+1].word;
+      if(!arabic(left)||!arabic(right)||left.length+right.length<7)continue;
+      if(!/^\s+$/u.test(local.slice(src[i-1].end,start))||!/^\s+$/u.test(local.slice(end,src[i+1].start)))continue;
+      checked++;
+      let repair="",matches=0;
+      for(let j=1;j<ref.length-1;j++){
+        if(ref[j-1].word!==left||ref[j+1].word!==right)continue;
+        matches++;
+        const w=ref[j].word;
+        if(!arabic(w)||unsafe(w)||!w.startsWith(parts[0])||!w.endsWith(parts[1]))continue;
+        if(!/^\s+$/u.test(result.text.slice(ref[j-1].end,ref[j].start))||
+           !/^\s+$/u.test(result.text.slice(ref[j].end,ref[j+1].start)))continue;
+        const size=w.length-word.length+1;
+        if(size<1||size>4||w.length<3)continue;
+        if(word.length===2&&!([2,-2].some(k=>src[i+k]&&src[i+k].word.length>=3&&arabic(src[i+k].word)&&src[i+k].word===ref[j+k]?.word)))continue;
+        repair=w.slice(parts[0].length,parts[0].length+size);
+      }
+      if(matches===1&&repair)edits.push({index:local.indexOf("�",start),repair});
+    }
+    let out=local;
+    for(const {index,repair} of edits.reverse())out=out.slice(0,index)+repair+out.slice(index+1);
+    return out.replaceAll("�",unreadableMarker);
+  }
+
   async function mergeRecoveredDrafts(lectureId,rows) {
     const record=await getLectureStatus(lectureId);
     if(!record?.sourceDigest||record.manuallyReviewed||!record.pageCount)return null;
@@ -2291,6 +2331,16 @@
         // text. Accept a complete independent draft only with substantial
         // agreement and all intact numeric evidence; keep both for review.
         const independent=String(row.result?.text||"").trim();
+        if(row.result?.page===n&&record.scanOcrPages?.includes(n)&&["ocr","vision_draft"].includes(methods[i])&&
+           first.includes(unreadableMarker)&&!repaired&&!record.lineReadings?.[n]?.length){
+          const patched=anchoredScanWords(first,row.result);
+          if(patched!==first&&(old===first||old===patched)){
+            if(old!==patched)changed=true;
+            methods[i]="vision_draft";uncertain.add(n);
+            return {pageNumber:n,text:patched,imageOnly,nonStudy,extractionMethod:methods[i],extractionUncertain:true};
+          }
+          if(first.length>=60&&old.trim())return {pageNumber:n,text:old,imageOnly,nonStudy,extractionMethod:methods[i],extractionUncertain:true};
+        }
         // A disputed crop must not be bypassed by copying the entire draft.
         if((repaired||record.lineReadings?.[n]?.length)&&methods[i]==="ocr"&&old.trim())
           return {pageNumber:n,text,imageOnly,nonStudy,extractionMethod:methods[i],extractionUncertain:true};

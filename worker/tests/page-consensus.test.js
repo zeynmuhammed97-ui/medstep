@@ -124,3 +124,28 @@ test("a two-letter connector next to a longer anchor still permits bounded resto
   assert.equal(result.pages[0].text,to+"\n"+clean);
   assert.equal(result.pages[0].extractionUncertain,false);
 });
+test("damaged Arabic words use unique matching neighbours, never copy a conflicting value",async()=>{
+  const from="تظهر العلاقة ب[موضع غير مقروء] العناصر المرسومة ضمن الشكل المرفق";
+  const to=from.replace("ب[موضع غير مقروء]","بين");
+  const {merge,record}=setup();
+  record.pageTexts[0]=from+"\n"+clean;
+  const changed=await merge({text:to+"\n"+clean.replace("-12.5","125")});
+  assert.equal(changed.pages[0].text,to+"\n"+clean);
+  assert.equal(changed.pages[0].extractionUncertain,true);
+  assert.equal(changed.pages[0].extractionMethod,"vision_draft");
+  assert.equal(changed.metadata.nativePageTexts[0],from+"\n"+clean);
+  record.nativePageTexts=[...record.pageTexts];
+  record.pageTexts[0]=changed.pages[0].text;record.pageMethods[0]="vision_draft";
+  assert.equal(await merge({text:to+"\n"+clean.replace("-12.5","125")}),null);
+});
+test("ambiguous, negated or contextual word completions do not bypass the guard",async()=>{
+  for(const mode of ["repeat","negation","context","partial","wrong"]){
+    const {merge,record}=setup();
+    const from="تظهر العلاقة ل[موضع غير مقروء] العناصر المرسومة ضمن الشكل المرفق";
+    const to=from.replace("ل[موضع غير مقروء]",mode==="negation"?"ليست":"لجميع");
+    record.pageTexts[0]=from+"\n"+clean;
+    const result=await merge({text:to+"\n"+clean+(mode==="repeat"?"\n"+to:""),independentPixels:mode!=="context",
+      status:mode==="partial"?"partial":"complete",page:mode==="wrong"?3:1});
+    assert.equal(result,null,mode);
+  }
+});
