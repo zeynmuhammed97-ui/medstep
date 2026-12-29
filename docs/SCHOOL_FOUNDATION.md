@@ -1,0 +1,46 @@
+# School foundation — phase zero
+
+Status: design checkpoint; no runtime changes or deployments. 2026-12-29.
+Baseline: staging/medstep-sync at a6ab8d55ae461b5e22a4f387c81fe7bab6b4a4f0.
+Preserved baseline: backup/school-baseline-20261229. Production main is separate.
+
+## Verified baseline
+The Staging deploy workflow run 52510846997 passed app syntax, 360 Worker tests, 27 account/sync/focus tests, 18 focus layout tests and 1 Chromium document-assets test, followed by successful Staging deployment. Worker run 52510847010 independently reports 360/360 passing on the same SHA (not counted twice).
+These are existing automated run results, not a new live test or a complete security audit. Fresh local regression, two-device and live environment checks remain required before integration.
+
+## Isolation and reuse decisions
+- Keep existing university data paths, IDs, auth and UI working unchanged. No data migration or new provider is required in phase zero.
+- Use a separate school module and routes; feature defaults off and no school access through client-selected role alone. Shared auth, account sync, presentation components, quiz UI, planner, and assistant provider abstraction can be reused behind explicit interfaces.
+- Do not expand app.js/style.css with an additional monolithic implementation. Add small dedicated modules and theme-aware school styles. Do not replace unrelated files.
+- Latest Staging has independent account-record sync, Nuwa-account sync, document preparation and model routing. Preserve them. University lecture OCR stays available; school reference content is processed and reviewed once centrally, not per student.
+- Default school rollout: Syrian scientific secondary, mathematics pilot. No official content in this design file. Confirm authorized sources and version before publication.
+
+## Proposed data contracts (logical; storage choice tested later)
+- Profile: authenticated uid, school/university workspace, country, curriculum version and grade/track; server-authorized role distinct from editable profile fields. Legacy accounts remain university by default.
+- Curriculum: immutable version ID -> subject ID -> unit ID -> lesson ID -> concept ID; prerequisites are explicit concept references. Draft/reviewed/published status, source attribution and page locator, revision and reviewer metadata. Only reviewed published content is served. No per-user copy of the entire curriculum.
+- Question: stable ID, curriculum version, concept IDs, type, difficulty, rubric, reviewed expected answer and provenance. Start with existing MCQ, then support numerical/expression/step answers. Correctness checks must account for equivalent expressions, domains and grading rubric; a model answer alone is not a trusted score.
+- Student progress: UID plus curriculum version and concept ID; assessment attempt IDs, timestamps, confidence/coverage and mastery estimate. Distinguish unassessed from incorrect; repeat questions alone do not prove mastery. Server-calculated results are authoritative for reports; existing self-managed university results are not assumed authoritative.
+- Tutoring session: UID, lesson/concept, goal, current stage, selected reviewed reference, attempt IDs, feedback and resumable state. Steps: diagnose prerequisites, teach, practice with hints, independent attempt, verify, next action. Avoid leaking solutions before independent attempts.
+- Guardians: verified UID, revocable child-specific link and consent status; explicit aggregate progress read scope. Private conversations, personal notes, uploads and other student records remain inaccessible by default. Deny by default, server-side authorization, no universal student data access. No UI-only security.
+- Parent report: computed summarized learning activity, mastery evidence and improvement, date range and coverage; do not infer mental health, rank children or portray recorded minutes as proof of study quality.
+
+## Baseline gaps confirmed in inspected staging code
+- auth-preview/firestore.rules permits verified owners only for six existing datasets; school records and guardian scopes need new, separately tested rules, not a broad relaxation.
+- auth-preview/study-assessments.mjs uses a four-option question schema and lecture-linked results; school diagnostics need concept mapping and trusted scoring.
+- auth-preview/study-plans.mjs uses lecture/task references; add concept-aware adaptive planning behind a school interface.
+- auth-preview/staging-library-store.mjs stores lecture metadata + PDF chunks; school content needs a versioned structured catalog and review lifecycle.
+- auth-preview/nuwa-router.mjs and docs/NUWA_ROUTER.md document provider scopes and defaults; do not enable new data processors automatically. Classify school tasks and age-appropriate policy separately from provider selection.
+- docs/ACCOUNT_SYNC_PHASE2.md notes that live two-device checks are still required.
+
+## Validation gates before integration
+1. Run current baseline regressions on a fresh checkout and preserve all passing checks.
+2. Verify existing student account login, existing university records, logout/switch-account isolation and two-device sync in an authorized test environment.
+3. Add tests for legacy account compatibility, disabled school feature, school profile and curriculum IDs, curriculum publication/versioning, and student/guardian/admin access. Test unauthorized link, cross-child access, revocation and attempted privilege escalation.
+4. Pilot one reviewed sample math lesson with a versioned concept graph, answered diagnostic and independent mastery checks; verify equivalent expressions and incorrect-domain cases.
+5. Verify tutoring remains within a student's curriculum when appropriate, labels missing reference support and safely handles wrong or out-of-range answers; synthetic content first.
+6. Validate media/rendering and mobile layout; no changes to existing university pages or production configuration until tests pass.
+7. Review provider privacy/retention, child safety and data minimization before real student trials. Set request/usage limits, measure latency and cost, and test fallback using synthetic data.
+8. Staging deployment only after explicit integration review; no direct production deployment from this branch.
+
+## Next checkpoint
+Approve the proposed boundaries and implement the smallest isolated school foundation: profile type/schema, versioned curriculum skeleton and tests, without changing existing Firestore rules or production until the corresponding integration tests are ready. No fees, subscriptions, or live learner data are necessary for this checkpoint.
