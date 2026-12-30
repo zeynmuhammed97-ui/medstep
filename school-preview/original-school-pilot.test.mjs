@@ -253,3 +253,54 @@ test("deadline rejects hanging operations and cancellation promptly",async()=>{
   const pending=schoolDeadline(()=>new Promise(()=>{}),10000,c.signal);c.abort();
   await assert.rejects(pending,{name:"AbortError"});
 });
+
+test("optional Focus bytes are digest-pinned, scoped to the parent and independent of math",async()=>{
+  const {loadSchoolFocusResources}=await import("./school-frame-loader.mjs");
+  const {createHash}=await import("node:crypto");
+  const data={images:{"asset-1":"data:image/webp;base64,AAAA"},scripts:{"three-studio":"data:text/javascript;charset=utf-8;base64,AAAA","nawa-live":"data:text/javascript;charset=utf-8;base64,AAAA"}};
+  const raw=JSON.stringify(data),revision=createHash("sha256").update(raw).digest("hex");
+  let calls=0,finish;
+  const fetcher=async(path,opts)=>{calls++;assert.equal(path,"/school-original-preview/focus-resources/"+revision+".json");assert.equal(opts.headers,undefined);return new Response(raw);};
+  assert.deepEqual(await loadSchoolFocusResources(revision,fetcher),data);
+  await assert.rejects(loadSchoolFocusResources(revision,async()=>new Response(raw+" ")),/focus integrity/);
+  await assert.rejects(loadSchoolFocusResources("../other",fetcher),/invalid focus revision/);
+  assert.equal(calls,1);
+  const link=new MessageChannel(),win=events();win.parent={postMessage(){}};
+  const services=connectSchoolFrame(nonce,win,originalPilotOrigin,()=>link);
+  const broker=createSchoolBroker({port:link.port2,features:caps,isCurrent:()=>true,client:{knowledgeMemory:async()=>memory},focusRevision:revision,
+    loadFocus:(hash,_fetch,signal)=>{assert.equal(hash,revision);return new Promise((resolve,reject)=>{finish=()=>resolve(data);signal.addEventListener("abort",()=>reject(Error("closed")),{once:true});});}});
+  link.port2.postMessage({type:"connected",nonce,capabilities:caps});
+  try{
+    await spin(()=>services.features().memory);
+    assert.equal(finish,undefined);
+    const loading=services.focus();await spin(()=>!!finish);
+    assert.deepEqual(await services.memory(p),memory);
+    finish();assert.deepEqual(await loading,data);
+  }finally{broker.close();services.close();}
+});
+
+test("current entry revision unlocks verified cached boot without a second network round trip",async()=>{
+  const source="<!doctype html><html>"+frameNonceMarker+"</html>",raw=packSchoolFrame(source);
+  const revision=bundleSchoolFrame(source).manifest.revision;
+  const cacheStorage={open:async()=>({match:async()=>new Response(raw,{headers:{"X-MedStep-Frame-Revision":revision}})})};
+  let calls=0;
+  const result=await loadOriginalFrame(async()=>{calls++;throw Error("unexpected network");},()=>{},undefined,undefined,{authorizedStatic:true,cacheStorage,expectedRevision:revision});
+  assert.equal(result,source);assert.equal(calls,0);
+});
+
+test("static prefetch cannot mount before server enrollment or survive account rejection",async()=>{
+  const win=events(),gate={hidden:false},status={textContent:""},enroll={...events(),hidden:true};
+  const mount={hidden:true,children:[],replaceChildren(...nodes){this.children=nodes;}};
+  let listener,resolveState,created=0,prefetchSignal,receivedToken;
+  const doc={getElementById:id=>({schoolPilotGate:gate,schoolPilotStatus:status,schoolPilotEnroll:enroll,schoolPilotMount:mount}[id]),createElement(){created++;throw Error("unauthorized mount");}};
+  const user={uid:"operator",emailVerified:true},auth={currentUser:user};
+  const app=connectOriginalSchoolPilot({auth,subscribe:(_a,fn)=>{listener=fn;return ()=>{};},features:caps,
+    preloadPublicFrame:true,doc,win,client:{state:()=>new Promise(resolve=>{resolveState=resolve;})},
+    loadFrame:async(_fetch,_progress,signal,getToken,options)=>{prefetchSignal=signal;receivedToken=getToken;assert.equal(options.staticOnly,true);return "<!doctype html>"+frameNonceMarker;}});
+  try{
+    const checking=listener(user);await spin(()=>!!resolveState&&!!prefetchSignal);
+    assert.equal(created,0);assert.equal(gate.hidden,false);assert.equal(receivedToken,undefined);
+    resolveState({enrolled:false});await checking;
+    assert.equal(created,0);assert.equal(prefetchSignal.aborted,true);assert.equal(enroll.hidden,false);
+  }finally{app.close();}
+});

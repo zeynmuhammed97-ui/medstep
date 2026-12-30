@@ -65,6 +65,11 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     const frame=chunks.join("");
     assert.equal(frame.length,manifest.characters);
     const packed=await readFile(join(pilot,"frame-package.bin"));
+    assert.ok(packed.length<=1024*1024,"school opening bundle must stay below 1 MiB");
+    const focusRevision=frame.match(/<meta name="medstep-school-focus-revision" content="([a-f0-9]{64})">/)[1];
+    const focus=await read(join(pilot,"focus-resources",focusRevision+".json"));
+    assert.equal(createHash("sha256").update(focus).digest("hex"),focusRevision);
+    assert.ok(JSON.parse(focus).scripts["three-studio"]);
     assert.equal(packed.subarray(0,64).toString(),manifest.revision);
     assert.equal(gunzipSync(packed.subarray(65)).toString(),frame);
     assert.equal(createHash("sha256").update(frame).digest("hex"),manifest.revision);

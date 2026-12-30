@@ -13,9 +13,17 @@ export function packSchoolFrame(source){
   const hash=createHash("sha256").update(source,"utf8").digest("hex");
   return Buffer.concat([Buffer.from(hash+"\n","ascii"),gzipSync(Buffer.from(source),{level:6})]);
 }
-export async function writeSchoolFrameAssets(directory,source){
+export async function writeSchoolFrameAssets(directory,source,focusPayload=null){
   const {manifest,parts}=bundleSchoolFrame(source),partDirectory=join(directory,"frame-parts",manifest.revision);
   await mkdir(partDirectory,{recursive:true});
   await Promise.all(parts.map((part,i)=>writeFile(join(partDirectory,i+".json"),JSON.stringify(part))));
-  await Promise.all([writeFile(join(directory,"frame-manifest.json"),JSON.stringify(manifest)),writeFile(join(directory,"frame-package.bin"),packSchoolFrame(source))]);
+  const packed=packSchoolFrame(source);
+  if(focusPayload!==null){
+    if(packed.length>1024*1024)throw Error("School boot exceeds 1 MiB budget");
+    const digest=createHash("sha256").update(focusPayload).digest("hex");
+    if(!source.includes('<meta name="medstep-school-focus-revision" content="'+digest+'">'))throw Error("Focus revision mismatch");
+    const focusDirectory=join(directory,"focus-resources");await mkdir(focusDirectory,{recursive:true});
+    await writeFile(join(focusDirectory,digest+".json"),focusPayload);
+  }
+  await Promise.all([writeFile(join(directory,"frame-manifest.json"),JSON.stringify(manifest)),writeFile(join(directory,"frame-package.bin"),packed)]);
 }

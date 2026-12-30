@@ -4,6 +4,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 import { studyPages } from "../auth-preview/study-html.mjs";
 import { mathCatalog } from "./math-catalog.mjs";
 import { curriculum } from "./preview-content.mjs";
@@ -223,7 +224,60 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",wire,{once:true});else wire();
 }
 
-export async function renderUniversitySchoolDesign({authenticated=false}={}){
+// The authenticated fast frame keeps the same markup, styles, navigation and
+// study logic. Optional focus photography and WebGL code are transported only
+// on entering Focus; offline export remains a completely self-contained file.
+export function wireSchoolFocusResources(services,placeholderPrefix){
+  let promise=null,scriptsPromise=null,assets=null;
+  const tokenPattern=new RegExp(placeholderPrefix.replace(/[.*+?^$\{\}()|[\]\\]/g,"\\$&")+"([a-z0-9-]+)","g");
+  function replace(value){return String(value).replace(tokenPattern,(whole,id)=>assets?.images?.[id]||whole);}
+  function updateImages(){
+    for(const img of document.querySelectorAll("img")){
+      for(const attr of ["onerror","data-focus-thumb","src"]){
+        const value=img.getAttribute(attr);
+        if(value&&value.includes(placeholderPrefix)){const next=replace(value);if(next!==value)img.setAttribute(attr,next);}
+      }
+    }
+  }
+  function ensure(){
+    if(assets)return Promise.resolve(assets);
+    if(promise)return promise;
+    const focus=document.getElementById("focusView");
+    if(focus)focus.dataset.schoolAssets="loading";
+    promise=services.focus().then(data=>{
+      if(!data||typeof data.images!=="object"||typeof data.scripts!=="object")throw Error("focus assets");
+      assets=data;
+      for(const [id,url] of Object.entries(data.images)){
+        if(/^[a-z0-9-]+$/.test(id)&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(url))
+          document.documentElement.style.setProperty("--school-focus-"+id,'url("'+url+'")');
+      }
+      updateImages();
+      if(focus)focus.dataset.schoolAssets="ready";
+      return data;
+    }).catch(error=>{promise=null;if(focus)focus.dataset.schoolAssets="unavailable";throw error;});
+    return promise;
+  }
+  function loadScript(url){
+    return new Promise((resolve,reject)=>{
+      if(typeof url!=="string"||!url.startsWith("data:text/javascript;charset=utf-8;base64,")){reject(Error("focus script"));return;}
+      const el=document.createElement("script");el.async=false;el.onload=resolve;el.onerror=reject;el.src=url;document.head.append(el);
+    });
+  }
+  window.MedStepSchoolFocusScript=()=>scriptsPromise??=(ensure().then(async data=>{
+    if(!window.THREE)await loadScript(data.scripts["three-studio"]);
+    if(!window.createNawaLive)await loadScript(data.scripts["nawa-live"]);
+  }).catch(error=>{scriptsPromise=null;throw error;}));
+  function observe(){
+    const focus=document.getElementById("focusView");if(!focus)return;
+    const start=()=>{if(focus.classList.contains("active"))void ensure().catch(()=>{});};
+    new MutationObserver(start).observe(focus,{attributes:true,attributeFilter:["class"]});
+    new MutationObserver(()=>{if(assets)updateImages();}).observe(focus,{subtree:true,childList:true,attributes:true,attributeFilter:["src","data-focus-thumb","onerror"]});
+    start();
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",observe,{once:true});else observe();
+}
+export async function renderUniversitySchoolDesign({authenticated=false,fast=false}={}){
+  if(fast&&!authenticated)throw Error("Fast school frame requires the isolated parent service");
   const source=await read("index.html");
   // Use the same embedded-account page builder as production, including its
   // original head styles and all original page markup. Only offline services
@@ -235,18 +289,29 @@ export async function renderUniversitySchoolDesign({authenticated=false}={}){
   html=html.replace(translator,"").replace(/<span>المحاضرات<\/span>/g,"<span>المقررات</span>").replace("<h2>مكتبة المحاضرات</h2>","<h2>مكتبة المقررات</h2>");
   html=html.replace("<head>","<head><meta http-equiv=\"Content-Security-Policy\" content=\""+csp+"\">");
   html=html.replace("</head>",'<style data-school-nuwa> #medstepAIResults .school-nuwa-source-label{display:inline-flex;align-self:flex-start;font:600 .77rem Cairo,sans-serif;color:#a34b16;background:#fff5e9;border:1px solid #f0d5bb;border-radius:999px;padding:3px 11px;margin-block:0 8px;line-height:1.8} #medstepAIResults .nuwa-reading-sheet{font-family:Cairo,sans-serif;line-height:1.95} #medstepAIResults .nuwa-reading-sheet h3,#medstepAIResults .nuwa-reading-sheet h4{font-weight:800} #medstepAIResults .nuwa-reading-sheet .nuwa-callout.is-review{border-inline-start:3px solid #db742f} </style></head>');
-  // Declared project originals only, no downloaded public/third-party music or other material.
-  const imageMap=new Map();
-  for(const path of assetPaths){
-    const ext=path.slice(path.lastIndexOf("."));
-    imageMap.set(path,dataUrl(mime[ext],await readFile(join(root,path))));
+  // Declared project originals only, no downloaded assets. Photos only used
+  // by Focus (and a superseded mascot background) are outside the boot frame.
+  const imageMap=new Map(),deferredImages={},deferredScripts={};
+  const placeholderPrefix="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==#school-focus-";
+  const essential=new Set(["assets/cairo/cairo-arabic-wght-normal.woff2","assets/cairo/cairo-latin-wght-normal.woff2","assets/cairo/cairo-latin-ext-wght-normal.woff2","assets/medstep-wordmark-med.png","assets/medstep-wordmark-step.png","assets/nuwa-home-512.webp","assets/medstep-nuwa-thinking.webp","assets/medstep-app-192.png"]);
+  const allPaths=[...assetPaths,"./medStep%20AI%20Dostu%20T%C4%B1p%20Asistan%C4%B1.png.jpeg"];
+  for(const [i,path] of allPaths.entries()){
+    const file=path.startsWith("./medStep%")?"medStep AI Dostu Tıp Asistanı.png.jpeg":path;
+    const ext=file.slice(file.lastIndexOf("."));
+    const uri=dataUrl(mime[ext],await readFile(join(root,file)));
+    imageMap.set(path,{uri,id:"asset-"+i,lazy:fast&&!essential.has(path)});
   }
-  const legacyMascot=dataUrl("image/jpeg",await readFile(join(root,"medStep AI Dostu Tıp Asistanı.png.jpeg")));
   const embedAssets=text=>{
-    text=text.replaceAll("./medStep%20AI%20Dostu%20T%C4%B1p%20Asistan%C4%B1.png.jpeg",legacyMascot);
-    for(const [path,uri] of imageMap){
-      const pattern=new RegExp("(?<![\\w-])/?"+path.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?:\\?[^\\s\\\"'<>)]*)?","g");
-      text=text.replace(pattern,()=>uri);
+    for(const [path,{uri,id,lazy}] of imageMap){
+      const escaped=path.replace(/[.*+?^$\{\}()|[\]\\]/g,"\\$&");
+      const pattern=new RegExp("(?<![\\w-])/?"+escaped+"(?:\\?[^\\s\\\"'<>)]*)?","g");
+      if(lazy){
+        // CSS custom properties allow the original rules to remain in place.
+        // They can also be used by the rig's inline backgroundImage assignment.
+        const css=new RegExp(String.raw`url\(["']?/?${escaped}(?:\?[^\s"'<>)]*)?["']?\)`,"g");
+        text=text.replace(css,()=>{deferredImages[id]=uri;return "var(--school-focus-"+id+", none)";});
+        text=text.replace(pattern,()=>{deferredImages[id]=uri;return placeholderPrefix+id;});
+      }else text=text.replace(pattern,()=>uri);
     }
     return text;
   };
@@ -270,27 +335,46 @@ export async function renderUniversitySchoolDesign({authenticated=false}={}){
     if(!localScripts.includes(path))throw Error("Unexpected script in university page: "+path);
     used.push(path);
     const source=await read(path);
-    const tagFor=(file,script)=>'<script data-university-source="'+file+'" src="'+jsUrl(embedAssets(script))+'"></script>';
-    // Source focus runtime normally lazy-loads these; offline export includes
-    // the exact original scripts before the original rig.
-    if(path==="medstep-focus-study-rig.js")return tagFor("three-studio.js",await read("three-studio.js"))+tagFor("nawa-live.js",await read("nawa-live.js"))+tagFor(path,source);
+    const tagFor=(file,script)=>{
+      const embedded=embedAssets(script);
+      // Inline classic scripts execute in the same order without base64
+      // inflation or nineteen separately parsed data-script resources.
+      if(fast){if(/<\/script/i.test(embedded))throw Error("Unsafe inline script terminator: "+file);return '<script data-university-source="'+file+'">'+embedded+'</script>';}
+      return '<script data-university-source="'+file+'" src="'+jsUrl(embedded)+'"></script>';
+    };
+    if(path==="medstep-focus-study-rig.js"){
+      if(fast){
+        deferredScripts["three-studio"]=jsUrl(await read("three-studio.js"));
+        deferredScripts["nawa-live"]=jsUrl(await read("nawa-live.js"));
+        const patched=source.replace('function script(file){','function script(file){if(window.MedStepSchoolFocusScript)return window.MedStepSchoolFocusScript(file);');
+        if(patched===source)throw Error("Original Focus loader changed");
+        return tagFor(path,patched);
+      }
+      return tagFor("three-studio.js",await read("three-studio.js"))+tagFor("nawa-live.js",await read("nawa-live.js"))+tagFor(path,source);
+    }
     return tagFor(path,source);
   });
   if(JSON.stringify(used)!==JSON.stringify(localScripts))throw Error("University script order changed");
   // Inline HTML asset paths are original artwork / original fonts.
   html=embedAssets(html);
+  let focusPayload=null,focusRevision=null;
+  if(fast){
+    focusPayload=JSON.stringify({images:deferredImages,scripts:deferredScripts});
+    focusRevision=createHash("sha256").update(focusPayload).digest("hex");
+    html=html.replace("</head>",'<meta name="medstep-school-focus-revision" content="'+focusRevision+'"></head>');
+  }
   const seed=qjson(schoolFixture());
   html=html.replace(/<body\b[^>]*>/,tag=>tag+"<script>("+memoryBootstrap.toString()+")("+seed+");</script>");
   const knowledge=qjson(knowledgeSnapshot());
   if(authenticated){
     // Same exact generated UI, same sandbox/CSP. Only a narrow postMessage
     // service is added; the parent substitutes a fresh nonce when authorized.
-    const script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);("+schoolLocalControls.toString()+")(makeKernel(),services,contract);})();";
+    const script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);("+schoolLocalControls.toString()+")(makeKernel(),services,contract);"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
     html=html.replace("</body>",()=>"<script>"+script+"</script></body>");
   }else html=html.replace("</body>",()=>"<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())));</script></body>");
   // Hard isolation boundary: opaque frame, no same-origin access, no forms,
   // no popups, no top navigation, no network. File can be opened offline.
-  if(authenticated)return {html,outer:null,used};
+  if(authenticated)return {html,outer:null,used,focusPayload,focusRevision};
   const b64=Buffer.from(html).toString("base64");
   const outer='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="'+csp+"; frame-src 'self' data: blob:"+'"><title>MedStep — معاينة الواجهة المدرسية الأصلية</title><style>html,body{height:100%;margin:0;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}</style></head><body><iframe id="medstep-school" sandbox="allow-scripts allow-downloads" allow="fullscreen" title="واجهة MedStep المدرسية"></iframe><script>const bytes=Uint8Array.from(atob("'+b64+'"),c=>c.charCodeAt(0));document.getElementById("medstep-school").srcdoc=new TextDecoder().decode(bytes);</script></body></html>';
   return {html,outer,used};

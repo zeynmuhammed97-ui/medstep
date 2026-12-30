@@ -80,11 +80,12 @@ export async function decodeSchoolPackage(bytes){
   if(hash!==revision||source.length>19000000||source.split(frameNonceMarker).length!==2||!/^<!doctype html>/i.test(source.trimStart()))throw Error("pack-integrity");
   return source;
 }
-export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,getToken,{authorizedStatic=false,cacheStorage}={}){
+export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,getToken,{authorizedStatic=false,cacheStorage,staticOnly=false,expectedRevision}={}){
   const failures=[];
   const options={method:"GET",cache:"no-store",credentials:"same-origin",redirect:"error"};
   const note=(stage)=>onProgress(0,1,stage);
-  // The parent opts in only after a fresh verified enrollment/state request.
+  // Only the static bytes can be prefetched while a verified account is checked;
+  // the parent still requires fresh server enrollment before mounting.
   // The cached bytes contain the original static UI only (no token, user data,
   // messages or account records). Re-check the live release revision AND hash
   // before every reuse; inability to read storage is never a blocking error.
@@ -95,7 +96,10 @@ export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,g
       cache=await schoolDeadline(()=>cacheStorage.open(cacheName),1200,signal);
       const saved=await schoolDeadline(()=>cache.match(packagePath),1200,signal);
       if(saved){
-        const m=await schoolDeadline(async active=>{
+        // The no-store entry document is emitted atomically with its frame.
+        // Its pinned release hash eliminates a redundant network request on
+        // warm entry. Unversioned clients still check the live manifest.
+        const m=revisionPattern.test(expectedRevision??"")?{revision:expectedRevision}:await schoolDeadline(async active=>{
           const r=await fetcher(manifestPath,{...options,signal:active});
           if(!r.ok)throw Error("HTTP-"+r.status);
           const raw=await r.text();if(raw.length>2048)throw Error("invalid manifest");
@@ -105,7 +109,7 @@ export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,g
         if(saved.headers.get("X-MedStep-Frame-Revision")===m.revision){
           const bytes=new Uint8Array(await schoolDeadline(()=>saved.arrayBuffer(),3000,signal));
           const source=await decodeSchoolPackage(bytes);
-          if(new TextDecoder().decode(bytes.subarray(0,64))!==m.revision||source.length!==m.characters)throw Error("pack-integrity");
+          if(new TextDecoder().decode(bytes.subarray(0,64))!==m.revision||(m.characters!==undefined&&source.length!==m.characters))throw Error("pack-integrity");
           if(signal?.aborted)throw Error("aborted");
           onProgress(1,1,"cached");return source;
         }
@@ -182,7 +186,27 @@ export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,g
       }
     }
   }
+  if(staticOnly)throw failed();
   note("backup");
   try{return await loadChunkedFrame(fetcher,onProgress,signal);}
   catch(e){failures.push("C-"+reason(e));throw failed();}
+}
+
+// Focus is optional and fetched only when opened. The verified boot document
+// pins its digest; no URL, identity, or credentials can be supplied by the frame.
+export async function loadSchoolFocusResources(revision,fetcher=fetch,signal){
+  if(!revisionPattern.test(revision))throw Error("invalid focus revision");
+  return schoolDeadline(async active=>{
+    const r=await fetcher(root+"focus-resources/"+revision+".json",{credentials:"same-origin",redirect:"error",cache:"force-cache",signal:active});
+    if(!r.ok||Number(r.headers.get("Content-Length")||0)>maxPackageBytes)throw Error("focus unavailable");
+    const bytes=new Uint8Array(await r.arrayBuffer());
+    if(bytes.length>maxPackageBytes)throw Error("focus size");
+    const hash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].map(v=>v.toString(16).padStart(2,"0")).join("");
+    if(hash!==revision)throw Error("focus integrity");
+    const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+    if(!keys(data,["images","scripts"])||!data.images||typeof data.images!=="object"||Array.isArray(data.images)||Object.keys(data.images).length>80||
+      !Object.entries(data.images).every(([id,url])=>/^asset-[0-9]+$/.test(id)&&typeof url==="string"&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(url))||
+      !keys(data.scripts,["three-studio","nawa-live"])||!Object.values(data.scripts).every(url=>typeof url==="string"&&/^data:text\/javascript;charset=utf-8;base64,[A-Za-z0-9+/=]+$/.test(url)))throw Error("focus invalid");
+    return data;
+  },90000,signal);
 }

@@ -10,7 +10,7 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
   const root=path.resolve(__dirname,".."),origin="https://medstep-staging.zeynmuhammed97.workers.dev";
   const {renderUniversitySchoolDesign}=await import("./university-design.mjs");
   const {originalPilotHtml,originalPilotCsp,originalPilotCss}=await import("./original-pilot-page.mjs");
-  const {html}=await renderUniversitySchoolDesign({authenticated:true});
+  const {html,focusPayload,focusRevision}=await renderUniversitySchoolDesign({authenticated:true,fast:true});
   const {bundleSchoolFrame,packSchoolFrame}=await import("../auth-preview/school-frame-assets.mjs");
   const {manifest,parts}=bundleSchoolFrame(html);const packed=packSchoolFrame(html);
   const question="المتتالية الحسابية تبدأ عند الرتبة 1 وقيمتها 2 وأساسها 3، قديش الحد الخامس؟";
@@ -37,7 +37,7 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         // Mirror the real Cloudflare Access edge. Its HttpOnly cookie is
         // present for navigation and same-origin requests, not credentials:omit.
         await page.context().addCookies([{name:"CF_Authorization",value:"synthetic-access",url:origin+"/",secure:true,httpOnly:true,sameSite:"Lax"}]);
-        let denyManifest=width===390,apiPackageCalls=0,staticPackageCalls=0;
+        let denyManifest=width===390,apiPackageCalls=0,staticPackageCalls=0,focusCalls=0;
         const mockHome=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body><nav class="student-account-actions"></nav><script type="module">
           import {isWorkspaceChooser,mayChooseWorkspace,showWorkspaceChooser,addWorkspaceSwitch} from "/school-preview/workspace-selector.mjs";
           const user={emailVerified:true,getIdToken:async()=>"synthetic-token"},auth={currentUser:user};
@@ -53,6 +53,10 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
           if(url.pathname==="/api/student/school/frame-package"){
             apiPackageCalls++;assert.equal((await route.request().allHeaders()).authorization,"Bearer synthetic-token");
             return denyManifest||width===390?route.fulfill({status:503,body:"retry"}):route.fulfill({status:200,contentType:"application/octet-stream",body:packed});
+          }
+          if(url.pathname==="/school-original-preview/focus-resources/"+focusRevision+".json"){
+            focusCalls++;assert.equal((await route.request().allHeaders()).authorization,undefined);
+            return route.fulfill({status:200,contentType:"application/json",body:focusPayload});
           }
           if(url.pathname==="/school-original-preview/frame-package.bin"){
             staticPackageCalls++;assert.equal((await route.request().allHeaders()).authorization,undefined);
@@ -106,6 +110,7 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         await page.locator("#schoolPilotSwitch a").waitFor({state:"visible"});
         const locator=page.frameLocator("#schoolPilotMount iframe");
         await locator.locator("#medstepGuideToggle").waitFor({state:"visible"});
+        assert.equal(focusCalls,0,"Home must not fetch optional Focus assets");
         const child=page.frames().find(frame=>frame.parentFrame()===page.mainFrame());assert.ok(child);
         assert.equal(await child.evaluate(()=>{try{return parent.localStorage.getItem("medstep_cards");}catch{return "isolated";}}),"isolated");
         assert.notEqual(await child.evaluate(()=>localStorage.getItem("medstep_cards")),"parent-sentinel");
@@ -176,13 +181,18 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         await results.locator(".medstep-ai-chat-row.is-assistant").nth(beforeCount).waitFor();
         assert.equal(await results.locator(".medstep-ai-chat-row.is-assistant").count(),beforeCount+1);
         assert.match(await results.locator(".medstep-ai-chat-row.is-assistant").last().innerText(),/مثال محلول/);
+        assert.equal(focusCalls,0,"School chat must not fetch Focus assets");
+        await child.evaluate(()=>showAppView("focus"));
+        await locator.locator('#focusView[data-school-assets="ready"]').waitFor({timeout:45000,state:"visible"});
+        assert.equal(focusCalls,1,"Focus resources fetched on demand");
+        assert.ok(await child.evaluate(()=>document.getElementById("focusCompanion").querySelector("img").getAttribute("src").startsWith("data:image/")&&!document.getElementById("focusCompanion").querySelector("img").getAttribute("src").includes("#school-focus")));
         await page.locator("#schoolPilotSwitch a").click();
         await page.locator("#medstepWorkspaceChooser").waitFor({state:"visible"});
         assert.equal(new URL(page.url()).pathname,"/");
         const beforeStatic=staticPackageCalls,beforeApi=apiPackageCalls;
         await page.getByRole("link",{name:/القسم المدرسي/}).click();
         await page.locator("#schoolPilotGate").waitFor({state:"hidden",timeout:30000});
-        assert.equal(staticPackageCalls,beforeStatic,"warm entry must not redownload the six-megabyte package");
+        assert.equal(staticPackageCalls,beforeStatic,"warm entry must not redownload the boot package");
         assert.equal(apiPackageCalls,beforeApi,"warm entry must not re-fetch the package with a bearer token");
         await page.frameLocator("#schoolPilotMount iframe").locator("#medstepGuideToggle").waitFor({state:"visible"});
       }finally{await page.close();}

@@ -183,3 +183,25 @@ test("authenticated original export runs the same chat, with verified memory and
     broker?.close();port?.close();
   }
 });
+
+test("fast school startup retains every original study script and only defers optional focus resources",async()=>{
+  const {packSchoolFrame}=await import("../auth-preview/school-frame-assets.mjs");
+  const {createHash}=await import("node:crypto");
+  const {html,focusPayload,focusRevision,used}=await renderUniversitySchoolDesign({authenticated:true,fast:true});
+  const legacy=await renderUniversitySchoolDesign({authenticated:true});
+  assert.equal(used.length,17);
+  assert.ok(packSchoolFrame(html).length<1024*1024);
+  assert.ok(packSchoolFrame(html).length<packSchoolFrame(legacy.html).length*.2);
+  assert.equal(createHash("sha256").update(focusPayload).digest("hex"),focusRevision);
+  assert.ok(html.includes('content="'+focusRevision+'"'));
+  const focus=JSON.parse(focusPayload);
+  assert.ok(Object.keys(focus.images).length>10);
+  assert.ok(Object.values(focus.images).every(v=>!html.includes(v)));
+  assert.ok(!html.includes('data-university-source="three-studio.js"'));
+  assert.ok(!html.includes('data-university-source="nawa-live.js"'));
+  const scripts=[...html.matchAll(/<script data-university-source="([^"]+)">([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length,17);
+  for(const [,file,source] of scripts)new vm.Script(source,{filename:file});
+  for(const [file,url] of Object.entries(focus.scripts))new vm.Script(Buffer.from(url.split(",")[1],"base64").toString(),{filename:file});
+  assert.ok(html.includes('id="medstepGuideToggle"'));
+});
