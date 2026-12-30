@@ -28,6 +28,8 @@ jobs:
       - name: Verify account, focus and existing Worker behavior
         run: |
           node --check app.js
+          node --test scripts/school-pilot-release.test.mjs
+          node --test school-preview/*.test.mjs school-preview/server/*.test.mjs auth-preview/school-preview-settings.test.mjs
           npm test --prefix worker
           node --test auth-preview/account-preferences.test.mjs auth-preview/account-record-sync.test.mjs auth-preview/nuwa-account-sync.test.mjs medstep-focus-engine.test.mjs
       - name: Verify focus layout
@@ -49,14 +51,27 @@ jobs:
         env:
           MEDSTEP_DOCUMENT_DEPS: ${{ runner.temp }}/medstep-document-deps
         run: node --test auth-preview/document-assets.test.mjs
-      - name: Deploy the staging Worker
+      - name: Verify the full school and university build
+        env:
+          MEDSTEP_DOCUMENT_DEPS: ${{ runner.temp }}/medstep-document-deps
+        run: node --test auth-preview/school-pilot-build.test.mjs
+      - name: Verify the original school browser interface
+        env:
+          MEDSTEP_REQUIRE_BROWSER: "1"
+        run: |
+          if command -v google-chrome >/dev/null; then export CHROMIUM_PATH="$(command -v google-chrome)"; fi
+          node --test school-preview/original-school-pilot.browser.test.cjs
+      - name: Deploy the Staging-only school pilot
         env:
           MEDSTEP_DOCUMENT_DEPS: ${{ runner.temp }}/medstep-document-deps
           CLOUDFLARE_ACCOUNT_ID: d31e8754972b7ddf0f08f60f398ee9a4
           CLOUDFLARE_API_TOKEN: ${{ secrets.MEDSTEP_STAGING_CLOUDFLARE_TOKEN }}
           MEDSTEP_STAGING_CONFIG: ${{ secrets.MEDSTEP_STAGING_CONFIG }}
           WORKERS_CI_COMMIT_SHA: ${{ github.sha }}
+          MEDSTEP_SCHOOL_TEST_UID: ${{ secrets.MEDSTEP_SCHOOL_TEST_UID }}
+          MEDSTEP_SCHOOL_DEPLOY_CONFIRM: medstep-staging:enable
         run: |
-          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$MEDSTEP_STAGING_CONFIG" ||
-            { echo "::error::Configure the MedStep staging deployment secrets."; exit 1; }
-          node scripts/deploy-staging.mjs
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$MEDSTEP_STAGING_CONFIG" && test -n "$MEDSTEP_SCHOOL_TEST_UID" ||
+            { echo "::error::Configure the existing Staging deployment and separate school tester secret."; exit 1; }
+          node scripts/school-pilot-release.mjs --enable --prepare-only
+          node scripts/school-pilot-release.mjs --enable
