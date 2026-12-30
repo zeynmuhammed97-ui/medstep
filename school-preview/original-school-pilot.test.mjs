@@ -116,7 +116,10 @@ test("integrated gate files and broker transport are narrow, no iframe loads bef
   assert.equal(await loadOriginalFrame(fetcher),src);
   assert.equal(requested[0].path,"/school-original-preview/frame-manifest.json");
   assert.equal(requested[1].path,"/school-original-preview/frame-parts/"+manifest.revision+"/0.json");
-  assert.ok(requested.every(r=>r.opts.credentials==="omit"));
+  assert.ok(requested.every(r=>r.opts.credentials==="same-origin"&&r.opts.redirect==="error"&&!r.opts.headers));
+  // A protected Staging asset must get the existing Access cookie, without
+  // sending a Firebase bearer or accepting a redirect to a login domain.
+  await assert.rejects(loadOriginalFrame(async()=>new Response("",{status:302,headers:{Location:"https://example.com/login"}})));
   await assert.rejects(loadOriginalFrame(async(path)=>Response.json(path.endsWith("frame-manifest.json")?manifest:parts[0].replace("const","xxxxx"))));
   await assert.rejects(loadOriginalFrame(async(path)=>path.endsWith("frame-manifest.json")?Response.json(manifest):new Response("",{status:404})));
   await assert.rejects(loadOriginalFrame(async()=>new Response("bad source")));

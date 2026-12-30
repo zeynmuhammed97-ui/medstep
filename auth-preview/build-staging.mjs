@@ -9,7 +9,7 @@ import { credentialPanels } from "./account-credentials-html.mjs";
 import {copyDocumentAssets} from "./document-assets.mjs";
 import { renderSchoolShell } from "../school-preview/medstep-shell.mjs";
 import { renderUniversitySchoolDesign } from "../school-preview/university-design.mjs";
-import { originalPilotHtml,originalPilotCss,originalPilotCsp } from "../school-preview/original-pilot-page.mjs";
+import { originalPilotHtml,originalPilotCss,originalPilotCsp,schoolAssetHealthHtml } from "../school-preview/original-pilot-page.mjs";
 import {writeSchoolFrameAssets} from "./school-frame-assets.mjs";
 import { schoolPreviewSettings } from "./school-preview-settings.mjs";
 
@@ -105,7 +105,7 @@ async function buildSite(account, library, production, schoolPreview) {
     const site = join(output, "site");
     await mkdir(site);
     await Promise.all(files.map(file => rename(join(output, file), join(site, file))));
-    const paths = ["account/action", "study", ...(libraryEnabled ? ["library", "admin"] : []), ...(schoolVars ? ["school-preview"] : []), ...(originalSchoolPilot ? ["school-original-preview"] : [])];
+    const paths = ["account/action", "study", ...(libraryEnabled ? ["library", "admin"] : []), ...(schoolVars ? ["school-preview"] : []), ...(originalSchoolPilot ? ["school-original-preview","school-original-preview/asset-health"] : [])];
     await Promise.all(paths.map(path => mkdir(join(site, path), { recursive: true })));
     let accountHtml = (await readFile(join(directory, "index.html"), "utf8"))
       .replace("<!-- account-credential-panels -->", credentialPanels);
@@ -153,9 +153,11 @@ async function buildSite(account, library, production, schoolPreview) {
     }
     if(originalSchoolPilot){
       entryPoints["school-original-preview/account-entry"]="school-original-entry.mjs";
+      entryPoints["school-original-preview/asset-health"]="school-asset-health.mjs";
       additional.push(
         writeFile(join(site,"school-original-preview","index.html"),originalPilotHtml),
         writeFile(join(site,"school-original-preview","pilot.css"),originalPilotCss),
+        writeFile(join(site,"school-original-preview","asset-health","index.html"),schoolAssetHealthHtml),
         renderUniversitySchoolDesign({authenticated:true}).then(({html})=>writeSchoolFrameAssets(join(site,"school-original-preview"),html))
       );
     }

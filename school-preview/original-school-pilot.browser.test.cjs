@@ -34,6 +34,9 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
       const page=await browser.newPage({viewport:{width,height:850},colorScheme:"light",reducedMotion:"reduce"});
       const browserErrors=[];page.on("pageerror",e=>browserErrors.push(e.message.slice(0,240)));
       try{
+        // Mirror the real Cloudflare Access edge. Its HttpOnly cookie is
+        // present for navigation and same-origin requests, not credentials:omit.
+        await page.context().addCookies([{name:"CF_Authorization",value:"synthetic-access",url:origin+"/",secure:true,httpOnly:true,sameSite:"Lax"}]);
         let denyManifest=width===390;
         const mockHome=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body><nav class="student-account-actions"></nav><script type="module">
           import {isWorkspaceChooser,mayChooseWorkspace,showWorkspaceChooser,addWorkspaceSwitch} from "/school-preview/workspace-selector.mjs";
@@ -47,6 +50,11 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
           if(url.origin!==origin)return route.abort();
           if(url.pathname==="/")return route.fulfill({status:200,contentType:"text/html",body:mockHome});
           if(url.pathname==="/api/student/school/workspace-access")return route.fulfill({status:200,json:{allowed:true}});
+          if(url.pathname==="/school-original-preview/frame-manifest.json"||url.pathname.startsWith("/school-original-preview/frame-parts/")){
+            const headers=await route.request().allHeaders();
+            assert.equal(headers.authorization,undefined,"no Firebase token on static assets");
+            if(!headers.cookie?.includes("CF_Authorization=synthetic-access"))return route.fulfill({status:302,headers:{location:"https://zeynmuhammed97.cloudflareaccess.com/cdn-cgi/access/login/medstep-staging.zeynmuhammed97.workers.dev"}});
+          }
           if(url.pathname==="/school-original-preview/frame-manifest.json"&&denyManifest)return route.fulfill({status:503,body:"retry"});
           if(url.pathname==="/school-original-preview/")return route.fulfill({status:200,contentType:"text/html",headers:{"Content-Security-Policy":originalPilotCsp},body:originalPilotHtml});
           if(url.pathname==="/school-original-preview/pilot.css")return route.fulfill({status:200,contentType:"text/css",body:originalPilotCss});
@@ -66,6 +74,8 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         });
         await page.goto(origin+"/");
         await page.locator("#medstepWorkspaceChooser").waitFor({state:"visible"});
+        // Reproduce the old production failure before using the corrected loader.
+        assert.equal(await page.evaluate(async()=>{try{await fetch("/school-original-preview/frame-manifest.json",{credentials:"omit",redirect:"error"});return false;}catch{return true;}}),true);
         await page.getByRole("link",{name:/القسم الجامعي/}).click();
         await page.locator("#medstepWorkspaceSwitch").waitFor({state:"visible"});
         assert.equal(new URL(page.url()).search,"?workspace=university");

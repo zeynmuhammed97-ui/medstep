@@ -75,3 +75,7 @@ jobs:
             { echo "::error::Configure the existing Staging deployment and separate school tester secret."; exit 1; }
           node scripts/school-pilot-release.mjs --enable --prepare-only
           node scripts/school-pilot-release.mjs --enable
+
+      - name: Verify Staging Access protection (no account credentials)
+        run: node scripts/school-live-smoke.mjs
+

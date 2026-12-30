@@ -65,6 +65,11 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     assert.equal(createHash("sha256").update(frame).digest("hex"),manifest.revision);
     assert.ok(chunks.length>1&&chunks.every(chunk=>chunk.length<=512*1024));
     await assert.rejects(access(join(pilot,"frame.txt")));
+    const health=await read(join(pilot,"asset-health/index.html"));
+    assert.match(health,/schoolAssetHealthStatus/);
+    assert.match(health,/asset-health\.js/);
+    assert.doesNotMatch(health,/firebase|<iframe/);
+    assert.ok((await stat(join(pilot,"asset-health.js"))).size>0);
     const gate=await read(join(site,"school-original-preview/index.html"));
     assert.match(gate,/schoolPilotGate/);assert.match(gate,/school-original-preview\/account-entry.js/);
     assert.doesNotMatch(gate,/<iframe/);
