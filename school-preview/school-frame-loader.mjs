@@ -27,7 +27,7 @@ export async function schoolDeadline(task,ms,signal){
 // Deliver the same original UI in bounded, revision-scoped pieces rather than
 // one multi-megabyte response. Never fetch a manifest-supplied URL or accept a
 // partial frame. Verify the reconstructed document before sandbox initialization.
-export async function loadChunkedFrame(fetcher=fetch,onProgress=()=>{},signal){
+export async function loadChunkedFrame(fetcher=fetch,onProgress=()=>{},signal,expectedRevision){
   const controller=new AbortController();
   const abort=()=>controller.abort();
   const timer=setTimeout(abort,65000);
@@ -43,7 +43,7 @@ export async function loadChunkedFrame(fetcher=fetch,onProgress=()=>{},signal){
   }
   try{
     const m=await read("frame-manifest.json",2048);
-    if(!validManifest(m))throw Error("invalid manifest");
+    if(!validManifest(m)||(revisionPattern.test(expectedRevision??"")&&m.revision!==expectedRevision))throw Error("invalid manifest");
     const parts=new Array(m.count);let next=0,done=0;
     onProgress(0,m.count);
     async function load(){
@@ -156,6 +156,7 @@ export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,g
       if(controller.signal.aborted||signal?.aborted)throw new DOMException("aborted","AbortError");
       note("verify");
       const source=await decodeSchoolPackage(bytes);
+      if(revisionPattern.test(expectedRevision??"")&&new TextDecoder().decode(bytes.subarray(0,64))!==expectedRevision)throw Error("pack-revision");
       if(controller.signal.aborted||signal?.aborted)throw new DOMException("aborted","AbortError");
       remember(bytes);onProgress(1,1,"verified");return source;
     }finally{clearTimeout(headerTimeout);clearTimeout(totalTimeout);clearTimeout(idleTimeout);controller.abort();signal?.removeEventListener("abort",stop);}
@@ -188,8 +189,50 @@ export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,g
   }
   if(staticOnly)throw failed();
   note("backup");
-  try{return await loadChunkedFrame(fetcher,onProgress,signal);}
+  try{return await loadChunkedFrame(fetcher,onProgress,signal,expectedRevision);}
   catch(e){failures.push("C-"+reason(e));throw failed();}
+}
+
+
+// A single inert JSON document is served with normal HTTP compression, so
+// Firefox/Chromium can decode it in their network stack instead of using the
+// JavaScript gzip stream. Its URL and contents must match the pinned release.
+export async function loadSchoolDocument(revision,fetcher=fetch,signal){
+  if(!revisionPattern.test(revision??""))throw Error("document-revision");
+  const r=await fetcher(root+"frame-document/"+revision+".json",{method:"GET",cache:"no-store",credentials:"same-origin",redirect:"error",signal});
+  if(!r.ok)throw Error("HTTP-"+r.status);
+  if(Number(r.headers.get("Content-Length")||0)>20000000)throw Error("document-size");
+  const bytes=new Uint8Array(await r.arrayBuffer());
+  if(bytes.length>20000000||signal?.aborted)throw Error("document-size");
+  const source=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+  if(typeof source!=="string"||source.length>19000000||source.split(frameNonceMarker).length!==2||!/^<!doctype html>/i.test(source.trimStart()))throw Error("document-integrity");
+  const sha=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(source)))].map(v=>v.toString(16).padStart(2,"0")).join("");
+  if(sha!==revision||signal?.aborted)throw Error("document-integrity");
+  return source;
+}
+
+// Keep the already-running verified static load alive while enrollment is
+// checked. A slowly responding binary/cache path must not block native JSON,
+// and a stalled native path must not block a healthy cached/binary response.
+// Neither request receives a Firebase token; authorization is checked by the
+// parent separately before mounting. Abort the loser and never retry a whole
+// prior transfer just because the speculative phase took longer than 6.5s.
+export async function loadSchoolEntryFrame(fetcher=fetch,onProgress=()=>{},signal,_getToken,{expectedRevision,cacheStorage,hedgeMs=700,timeoutMs=12000,...rest}={}){
+  if(!revisionPattern.test(expectedRevision??""))return loadOriginalFrame(fetcher,onProgress,signal,undefined,{...rest,authorizedStatic:true,staticOnly:true,cacheStorage});
+  const controller=new AbortController();
+  const stop=()=>controller.abort();if(signal?.aborted)stop();else signal?.addEventListener("abort",stop,{once:true});
+  let delay,advance;const codes=[];
+  const safeCode=e=>{const message=e?.message??"";return e?.diagnostic?.replace(/[^A-Za-z0-9 /-]/g,"").slice(0,120)||(/HTTP-[1-5][0-9][0-9]/.exec(message)?.[0])||(message.startsWith("document-")?message:e?.name==="AbortError"?"timeout":"network");};
+  const startNative=new Promise(resolve=>{advance=resolve;delay=setTimeout(resolve,hedgeMs);});
+  const binary=schoolDeadline(active=>loadOriginalFrame(fetcher,onProgress,active,undefined,{authorizedStatic:true,staticOnly:true,expectedRevision,cacheStorage}),timeoutMs,controller.signal)
+    .catch(e=>{codes.push("B-"+safeCode(e));advance();throw e;});
+  const native=startNative.then(()=>schoolDeadline(active=>loadSchoolDocument(expectedRevision,fetcher,active),timeoutMs,controller.signal))
+    .catch(e=>{codes.push("D-"+safeCode(e));throw e;});
+  try{
+    const source=await schoolDeadline(()=>Promise.any([binary,native]),timeoutMs+hedgeMs,controller.signal);
+    onProgress(1,1,"verified");return source;
+  }catch(e){const error=Error("school-entry-unavailable");error.diagnostic=codes.join(" / ")||"D-B-timeout";throw error;}
+  finally{clearTimeout(delay);stop();advance();signal?.removeEventListener("abort",stop);}
 }
 
 // Focus is optional and fetched only when opened. The verified boot document

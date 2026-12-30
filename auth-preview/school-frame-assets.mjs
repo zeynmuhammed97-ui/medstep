@@ -18,6 +18,11 @@ export async function writeSchoolFrameAssets(directory,source,focusPayload=null)
   await mkdir(partDirectory,{recursive:true});
   await Promise.all(parts.map((part,i)=>writeFile(join(partDirectory,i+".json"),JSON.stringify(part))));
   const packed=packSchoolFrame(source);
+  const documentDirectory=join(directory,"frame-document");
+  const json=JSON.stringify(source);
+  if(Buffer.byteLength(json)>20000000||gzipSync(json).length>1024*1024)throw Error("School document exceeds boot budget");
+  await mkdir(documentDirectory,{recursive:true});
+  await writeFile(join(documentDirectory,manifest.revision+".json"),json);
   if(focusPayload!==null){
     if(packed.length>1024*1024)throw Error("School boot exceeds 1 MiB budget");
     const digest=createHash("sha256").update(focusPayload).digest("hex");

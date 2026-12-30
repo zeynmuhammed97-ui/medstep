@@ -2,16 +2,17 @@
 // instance that already passed the selector's server eligibility check.
 // The opaque frame is still mounted only after the separate server state check.
 import {connectOriginalSchoolPilot,originalPilotOrigin} from "./original-school-pilot.mjs";
-import {loadOriginalFrame,schoolDeadline} from "./school-frame-loader.mjs";
+import {loadOriginalFrame,schoolDeadline,loadSchoolEntryFrame} from "./school-frame-loader.mjs";
 import {originalPilotBody,originalPilotCss} from "./original-pilot-page.mjs";
 import {createStudentAccountClient} from "./student-account-client.mjs";
 import {workspaceSchool} from "./workspace-selector.mjs";
 
 export function prepareQuickSchoolEntry({auth,user,subscribe,features,signOutAccount,expectedRevision,doc=document,win=window,
-  loadFrame=loadOriginalFrame,client,connect=connectOriginalSchoolPilot,now=Date.now}){
+  loadFrame=loadOriginalFrame,loadEntryFrame=loadFrame===loadOriginalFrame?loadSchoolEntryFrame:loadFrame,client,connect=connectOriginalSchoolPilot,now=Date.now}){
   if(win.location.origin!==originalPilotOrigin||auth.currentUser!==user||user?.emailVerified!==true)throw Error("pilot eligibility changed");
   const controller=new AbortController();
-  const promise=schoolDeadline(active=>loadFrame(undefined,()=>{},active,undefined,{authorizedStatic:true,staticOnly:true,expectedRevision}),6500,controller.signal).catch(()=>null);
+  const promise=schoolDeadline(active=>loadEntryFrame(undefined,()=>{},active,undefined,{authorizedStatic:true,staticOnly:true,expectedRevision}),14000,controller.signal);
+  void promise.catch(()=>{});
   const preparedFrame={user,promise,controller};
   // Precheck enrollment in the same already-authorized chooser. Keep only
   // the fresh Boolean result in memory; discard all profile/attempt details.
@@ -51,7 +52,7 @@ export function prepareQuickSchoolEntry({auth,user,subscribe,features,signOutAcc
     win.history.pushState({schoolQuickEntry:true},"",workspaceSchool);
     win.addEventListener("popstate",()=>win.location.reload(),{once:true});
     return connect({auth,subscribe,features,signOutAccount,expectedRevision,preparedFrame,preloadPublicFrame:true,
-      entryStartedAt,authMilliseconds:0,doc,win,loadFrame,client:quickClient});
+      entryStartedAt,authMilliseconds:0,doc,win,loadFrame,loadEntryFrame,client:quickClient});
   }
   return {open,abandon};
 }

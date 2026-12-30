@@ -61,6 +61,12 @@ jobs:
         run: |
           if command -v google-chrome >/dev/null; then export CHROMIUM_PATH="$(command -v google-chrome)"; fi
           node --test school-preview/original-school-pilot.browser.test.cjs
+      - name: Verify Firefox recovery from a stalled school download
+        env:
+          MEDSTEP_REQUIRE_FIREFOX: "1"
+        run: |
+          (cd auth-preview && npx playwright install --with-deps firefox)
+          node --test school-preview/school-entry-recovery.browser.test.cjs
       - name: Deploy the Staging-only school pilot
         env:
           MEDSTEP_DOCUMENT_DEPS: ${{ runner.temp }}/medstep-document-deps

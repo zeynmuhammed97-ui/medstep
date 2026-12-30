@@ -304,3 +304,38 @@ test("static prefetch cannot mount before server enrollment or survive account r
     assert.equal(created,0);assert.equal(prefetchSignal.aborted,true);assert.equal(enroll.hidden,false);
   }finally{app.close();}
 });
+
+test("a stalled binary/cache download is rescued by one native revision-pinned document without bearer or another enrollment",async()=>{
+  const {loadSchoolEntryFrame}=await import("./school-frame-loader.mjs");
+  const source="<!doctype html><html>"+frameNonceMarker+"</html>",revision=bundleSchoolFrame(source).manifest.revision;
+  const calls=[];let stopped=false;
+  const fetcher=async(path,request)=>{
+    calls.push(path);assert.equal(request.headers?.Authorization,undefined);
+    if(path.endsWith(".bin"))return new Promise((_,reject)=>request.signal.addEventListener("abort",()=>{stopped=true;reject(new DOMException("aborted","AbortError"));},{once:true}));
+    assert.equal(path,"/school-original-preview/frame-document/"+revision+".json");
+    assert.equal(request.credentials,"same-origin");
+    return Response.json(source);
+  };
+  const start=Date.now();
+  const value=await loadSchoolEntryFrame(fetcher,()=>{},undefined,undefined,{expectedRevision:revision,cacheStorage:null,hedgeMs:20,timeoutMs:1000});
+  assert.equal(value,source);assert.ok(Date.now()-start<700);assert.equal(stopped,true);assert.equal(calls.length,2);
+});
+
+test("native document rejects stale/corrupted content and never accesses an unpinned path",async()=>{
+  const {loadSchoolDocument}=await import("./school-frame-loader.mjs");
+  const source="<!doctype html><html>"+frameNonceMarker+"</html>",revision=bundleSchoolFrame(source).manifest.revision;
+  let calls=0;
+  assert.equal(await loadSchoolDocument(revision,async()=>{calls++;return Response.json(source);}),source);
+  await assert.rejects(loadSchoolDocument(revision,async()=>Response.json(source+"changed")),/document-integrity/);
+  await assert.rejects(loadSchoolDocument("../account",async()=>{calls++;return Response.json(source);}),/document-revision/);
+  assert.equal(calls,1);
+  await assert.rejects(loadOriginalFrame(async()=>new Response(packSchoolFrame(source)),()=>{},undefined,undefined,{authorizedStatic:true,staticOnly:true,expectedRevision:"a".repeat(64),cacheStorage:null}),/school-frame-unavailable/);
+});
+
+test("native document and binary hang together; adaptive loader reports bounded safe transport diagnostics",async()=>{
+  const {loadSchoolEntryFrame}=await import("./school-frame-loader.mjs");
+  const revision="a".repeat(64);
+  let seen=0;
+  await assert.rejects(loadSchoolEntryFrame(async(_path,request)=>{seen++;return new Promise((_,reject)=>request.signal.addEventListener("abort",()=>reject(new DOMException("aborted","AbortError")),{once:true}));},()=>{},undefined,undefined,{expectedRevision:revision,cacheStorage:null,hedgeMs:10,timeoutMs:50}),e=>e.message==="school-entry-unavailable"&&/timeout/.test(e.diagnostic));
+  assert.equal(seen,2);
+});

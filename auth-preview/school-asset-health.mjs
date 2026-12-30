@@ -1,6 +1,6 @@
 // Exercise the real protected asset transport and sandbox handshake in the
 // deployed browser, without accessing Firebase or rendering student content.
-import {loadOriginalFrame,frameNonceMarker} from "../school-preview/school-frame-loader.mjs";
+import {loadSchoolEntryFrame,frameNonceMarker} from "../school-preview/school-frame-loader.mjs";
 const status=document.getElementById("schoolAssetHealthStatus");
 const mount=document.getElementById("schoolAssetHealthMount");
 const staging=__MEDSTEP_STAGING__;
@@ -8,7 +8,8 @@ async function check(){
   if(staging?.production!==false||staging.schoolOriginalInterfaceEnabled!==true||location.origin!==staging.origin)throw Error("wrong environment");
   const start=Date.now();
   let count=0;
-  const source=await loadOriginalFrame(undefined,(done,total)=>{count=total;status.textContent="جارٍ فحص الملفات المنشورة… "+done+" / "+total;});
+  const expectedRevision=document.querySelector('meta[name="medstep-school-frame-revision"]')?.content;
+  const source=await loadSchoolEntryFrame(undefined,(done,total)=>{count=total;status.textContent="جارٍ فحص الملفات المنشورة… "+done+" / "+total;},undefined,undefined,{expectedRevision});
   status.textContent="اكتمل التحقق من الملفات. جارٍ فحص تشغيل الواجهة المعزولة…";
   const nonce=[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("");
   const frame=document.createElement("iframe");

@@ -7,7 +7,7 @@ import {knowledgeSnapshot} from "./knowledge-catalog.mjs";
 import {validOpenMathRequest,validOpenMathResponse} from "./open-math-assistant.mjs";
 const kernel=createSchoolKnowledge(knowledgeSnapshot());
 export const originalPilotOrigin="https://medstep-staging.zeynmuhammed97.workers.dev";
-import {frameNonceMarker,loadOriginalFrame,schoolDeadline,loadSchoolFocusResources} from "./school-frame-loader.mjs";
+import {frameNonceMarker,loadOriginalFrame,schoolDeadline,loadSchoolFocusResources,loadSchoolEntryFrame} from "./school-frame-loader.mjs";
 export {frameNonceMarker,loadOriginalFrame};
 const keys=(v,expected)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===expected.length&&expected.every(k=>Object.hasOwn(v,k));
 const errorCodes=new Set(["school_unavailable","school_busy","session_changed","connection_unavailable","authentication_unavailable","invalid_response","invalid_open_question","invalid_memory_request","open_ai_limited","open_ai_unavailable","memory_unavailable","memory_storage_unavailable","school_test_not_allowed"]);
@@ -53,7 +53,7 @@ export function acceptSchoolReady(event,frame,nonce){
     event.data.type==="medstep-school-ready"&&event.data.nonce===nonce&&event.ports?.length===1;
 }
 
-export function connectOriginalSchoolPilot({auth,subscribe,features,client=createStudentAccountClient(auth),doc=document,win=window,loadFrame=loadOriginalFrame,preloadPublicFrame=false,expectedRevision,preparedFrame=null,entryStartedAt=Date.now(),authMilliseconds=0,signOutAccount,makeNonce=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("")}){
+export function connectOriginalSchoolPilot({auth,subscribe,features,client=createStudentAccountClient(auth),doc=document,win=window,loadFrame=loadOriginalFrame,loadEntryFrame=loadFrame===loadOriginalFrame?loadSchoolEntryFrame:loadFrame,preloadPublicFrame=false,expectedRevision,preparedFrame=null,entryStartedAt=Date.now(),authMilliseconds=0,signOutAccount,makeNonce=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("")}){
   const gate=doc.getElementById("schoolPilotGate"),status=doc.getElementById("schoolPilotStatus"),enroll=doc.getElementById("schoolPilotEnroll"),mount=doc.getElementById("schoolPilotMount");
   const timing=doc.getElementById("schoolPilotTiming"),elapsed=doc.getElementById("schoolPilotElapsed");
   const retry=doc.getElementById("schoolPilotRetry"),switchBar=doc.getElementById("schoolPilotSwitch");
@@ -83,19 +83,20 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
     enrollAction=null;enroll.hidden=true;enroll.disabled=false;gate.hidden=false;if(retry)retry.hidden=true;if(switchBar)switchBar.hidden=true;if(spinner)spinner.hidden=false;if(signIn)signIn.hidden=true;
   }
   function say(text){status.textContent=text;}
-  function fail(text){stopClock();say(text);if(retry)retry.hidden=false;if(spinner)spinner.hidden=true;}
+  function fail(text){stopClock();if(elapsed){elapsed.hidden=false;elapsed.textContent="الوقت المنقضي: "+Math.round((Date.now()-runStarted)/1000)+" ثانية";}say(text);if(retry)retry.hidden=false;if(spinner)spinner.hidden=true;}
   async function mountFrame(ticket,user){
     say("جارٍ تحميل واجهة القسم المدرسي…");
     let source;const requestedAt=Date.now();
     const request=new AbortController();download=request;
     try{
       const speculative=preload,controller=preloadRequest;
-      if(speculative)source=await speculative;
+      let prefetchError;
+      if(speculative)try{source=await speculative;}catch(e){prefetchError=e;}
       if(preloadRequest===controller){preload=null;preloadRequest=null;}
       if(!source&&isCurrent(ticket,user))source=await schoolDeadline(active=>loadFrame(undefined,(_done,_total,phase)=>{
       if(!isCurrent(ticket,user))return;
       say(phase==="verify"||phase==="cached"||phase==="verified"?"جارٍ التحقق من ملفات الواجهة…":phase==="backup"?"جارٍ التحميل من المسار البديل…":"جارٍ تحميل واجهة القسم المدرسي…");
-    },active,async()=>{if(!isCurrent(ticket,user))throw Error("session changed");const token=await user.getIdToken();if(!isCurrent(ticket,user))throw Error("session changed");return token;},{authorizedStatic:true,expectedRevision,preferApi:!!speculative}),18000,request.signal);}
+    },active,async()=>{if(!isCurrent(ticket,user))throw Error("session changed");const token=await user.getIdToken();if(!isCurrent(ticket,user))throw Error("session changed");return token;},{authorizedStatic:true,expectedRevision,preferApi:!!speculative}),8000,request.signal).catch(error=>{const failure=Error("school-download-unavailable");failure.diagnostic=[prefetchError?.diagnostic,error?.diagnostic||"F-"+(error?.name==="AbortError"?"timeout":"network")].filter(Boolean).join(" / ");throw failure;});}
     catch(error){if(isCurrent(ticket,user))fail("تعذّر فتح القسم المدرسي. حاول مجدداً."+ (error?.diagnostic?" ("+error.diagnostic+")":""));return;}
     finally{if(download===request)download=null;}
     if(!isCurrent(ticket,user))return;
@@ -146,7 +147,9 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
       if(warm?.user===user){preloadRequest=warm.controller;preload=warm.promise;warm=null;}
       else {warm?.controller.abort();warm=null;
         const controller=new AbortController();preloadRequest=controller;
-        preload=schoolDeadline(active=>loadFrame(undefined,()=>{},active,undefined,{authorizedStatic:true,staticOnly:true,expectedRevision}),6500,controller.signal).catch(()=>null);
+        preload=schoolDeadline(active=>loadEntryFrame(undefined,()=>{},active,undefined,{authorizedStatic:true,staticOnly:true,expectedRevision}),14000,controller.signal);
+        // Avoid an unhandled rejection while the independent account check is pending.
+        void preload.catch(()=>{});
       }
     }
     const checkingAt=Date.now();

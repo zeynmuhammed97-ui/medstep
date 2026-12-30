@@ -65,6 +65,7 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     const frame=chunks.join("");
     assert.equal(frame.length,manifest.characters);
     const packed=await readFile(join(pilot,"frame-package.bin"));
+    assert.equal(JSON.parse(await read(join(pilot,"frame-document",manifest.revision+".json"))),frame);
     assert.ok(packed.length<=1024*1024,"school opening bundle must stay below 1 MiB");
     const focusRevision=frame.match(/<meta name="medstep-school-focus-revision" content="([a-f0-9]{64})">/)[1];
     const focus=await read(join(pilot,"focus-resources",focusRevision+".json"));
