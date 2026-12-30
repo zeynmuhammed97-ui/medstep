@@ -30,6 +30,7 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
   try{
     for(const width of [1280,390]){
       const page=await browser.newPage({viewport:{width,height:850},colorScheme:"light",reducedMotion:"reduce"});
+      const browserErrors=[];page.on("pageerror",e=>browserErrors.push(e.message.slice(0,240)));
       try{
         await page.route("**/*",async route=>{
           const url=new URL(route.request().url());
@@ -71,7 +72,16 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         assert.ok(hit,`Mascot has no actual pointer target at viewport ${width}`);
         const frameBox=await page.locator("#schoolPilotMount iframe").boundingBox();
         assert.ok(frameBox);
+        const before=await child.evaluate(()=>{
+          window.schoolTestClicks=[];
+          document.addEventListener("click",e=>window.schoolTestClicks.push({id:e.target.id,mascot:!!e.target.closest("#medstepGuideToggle")}),true);
+          return {open:typeof window.openMedStepAI,app:typeof window.medStepAIRenderConversation,studentTools:document.documentElement.hasAttribute("data-student-tools"),scripts:[...document.querySelectorAll("script[data-university-source]")].map(s=>({name:s.dataset.universitySource,type:s.type}))};
+        });
+        assert.equal(before.open,"function",JSON.stringify({width,before,browserErrors}));
         await page.mouse.click(frameBox.x+hit.x,frameBox.y+hit.y);
+        const after=await child.evaluate(()=>({clicks:window.schoolTestClicks,modal:document.getElementById("medstepAIModal")?.className,body:document.body.className}));
+        assert.ok(after.clicks.some(c=>c.mascot),JSON.stringify({width,frameBox,hit,before,after,browserErrors}));
+        assert.ok(after.modal?.split(" ").includes("open"),JSON.stringify({width,before,after,browserErrors}));
         const input=locator.locator("#medstepAIQuestion"),results=locator.locator("#medstepAIResults");
         await input.waitFor({state:"visible"});
         await input.fill("احسب نهاية (x^2-4)/(x-2) عند x=2");await input.press("Enter");
