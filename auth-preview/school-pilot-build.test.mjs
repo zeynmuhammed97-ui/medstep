@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {readFile,readdir,rm,access,stat} from "node:fs/promises";
 import {join,dirname} from "node:path";
 import {buildStaging} from "./build-staging.mjs";
+import {schoolReleaseSettings,schoolReleaseConfig} from "../scripts/school-pilot-release.mjs";
 import {originalPilotCsp} from "../school-preview/original-pilot-page.mjs";
 import {frameNonceMarker} from "../school-preview/original-school-pilot.mjs";
 
@@ -14,7 +15,8 @@ const base={
   library:{publisherUid:"synthetic-publisher"},
 };
 const testerUid="synthetic-school-operator-keep-server-only";
-const settings={...base,schoolPreview:{enabled:true,testerUid,originalInterfaceEnabled:true,knowledgeMemoryEnabled:true,openMathAIEnabled:true}};
+const settings=schoolReleaseSettings(base,{mode:"enable",testerUid,openMath:true});
+const disabledSettings=schoolReleaseSettings(settings,{mode:"disable"});
 const read=path=>readFile(path,"utf8");
 async function allFiles(root){
   const result=[];
@@ -28,7 +30,7 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
   let enabled,disabled;
   try{
     enabled=dirname(await buildStaging(settings));
-    disabled=dirname(await buildStaging(base));
+    disabled=dirname(await buildStaging(disabledSettings));
     const config=JSON.parse(await read(join(enabled,"wrangler.json"))),off=JSON.parse(await read(join(disabled,"wrangler.json")));
     assert.equal(config.name,"medstep-staging");
     assert.equal(config.vars.MEDSTEP_SCHOOL_TEST_UID,testerUid);
@@ -36,6 +38,14 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     assert.equal(config.vars.MEDSTEP_SCHOOL_KNOWLEDGE_MEMORY_ENABLED,"true");
     assert.equal(config.vars.MEDSTEP_SCHOOL_OPEN_MATH_AI_ENABLED,"true");
     assert.equal(off.vars.MEDSTEP_SCHOOL_ORIGINAL_INTERFACE_ENABLED,undefined);
+    const activated=schoolReleaseConfig(config,settings),deactivated=schoolReleaseConfig(off,disabledSettings);
+    assert.equal(activated.vars.MEDSTEP_SCHOOL_STUDENT_ENABLED,"true");
+    assert.equal(activated.vars.MEDSTEP_SCHOOL_TUTOR_AI_ENABLED,"false");
+    for(const feature of ["STUDENT_ENABLED","ORIGINAL_INTERFACE_ENABLED","KNOWLEDGE_MEMORY_ENABLED","OPEN_MATH_AI_ENABLED","TUTOR_AI_ENABLED"]){
+      assert.equal(deactivated.vars["MEDSTEP_SCHOOL_"+feature],"false");
+    }
+    assert.notEqual(deactivated.vars.MEDSTEP_SCHOOL_TEST_UID,testerUid);
+    assert.deepEqual(deactivated.durable_objects,activated.durable_objects);
     for(const name of ["school-original-preview","school-preview"])await assert.rejects(access(join(disabled,"site",name)));
     const site=join(enabled,"site"),framePath=join(site,"school-original-preview/frame.txt");
     const frame=await read(framePath),gate=await read(join(site,"school-original-preview/index.html"));
