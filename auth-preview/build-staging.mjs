@@ -8,6 +8,8 @@ import { renderLibraryPage } from "./library-panels.mjs";
 import { credentialPanels } from "./account-credentials-html.mjs";
 import {copyDocumentAssets} from "./document-assets.mjs";
 import { renderSchoolShell } from "../school-preview/medstep-shell.mjs";
+import { renderUniversitySchoolDesign } from "../school-preview/university-design.mjs";
+import { originalPilotHtml,originalPilotCss,originalPilotCsp } from "../school-preview/original-pilot-page.mjs";
 import { schoolPreviewSettings } from "./school-preview-settings.mjs";
 
 const directory = fileURLToPath(new URL("./", import.meta.url));
@@ -92,6 +94,7 @@ async function buildSite(account, library, production, schoolPreview) {
   }
   const libraryEnabled = library !== undefined;
   const schoolVars=schoolPreviewSettings(schoolPreview,{production,libraryEnabled});
+  const originalSchoolPilot=schoolVars?.MEDSTEP_SCHOOL_ORIGINAL_INTERFACE_ENABLED==="true";
   const libraryLink = libraryEnabled ? '<a class="btn btn-ghost" href="/library/">المكتبة العامة</a>' : "";
   const privateHeaders = production ? ["  X-Robots-Tag: noindex, nofollow"] : [];
   const output = await preparePublicPages();
@@ -101,7 +104,7 @@ async function buildSite(account, library, production, schoolPreview) {
     const site = join(output, "site");
     await mkdir(site);
     await Promise.all(files.map(file => rename(join(output, file), join(site, file))));
-    const paths = ["account/action", "study", ...(libraryEnabled ? ["library", "admin"] : []), ...(schoolVars ? ["school-preview"] : [])];
+    const paths = ["account/action", "study", ...(libraryEnabled ? ["library", "admin"] : []), ...(schoolVars ? ["school-preview"] : []), ...(originalSchoolPilot ? ["school-original-preview"] : [])];
     await Promise.all(paths.map(path => mkdir(join(site, path), { recursive: true })));
     let accountHtml = (await readFile(join(directory, "index.html"), "utf8"))
       .replace("<!-- account-credential-panels -->", credentialPanels);
@@ -145,6 +148,14 @@ async function buildSite(account, library, production, schoolPreview) {
       additional.push(
         writeFile(join(site,"school-preview","index.html"),renderSchoolShell(homeHtml,{account:true})),
         copyFile(join(schoolSource,"student.css"),join(site,"school-preview","student.css"))
+      );
+    }
+    if(originalSchoolPilot){
+      entryPoints["school-original-preview/account-entry"]="school-original-entry.mjs";
+      additional.push(
+        writeFile(join(site,"school-original-preview","index.html"),originalPilotHtml),
+        writeFile(join(site,"school-original-preview","pilot.css"),originalPilotCss),
+        renderUniversitySchoolDesign({authenticated:true}).then(({html})=>writeFile(join(site,"school-original-preview","frame.txt"),html))
       );
     }
     if(documentAssetRoot)additional.push(copyDocumentAssets(site,documentAssetRoot,join(directory,"..")));
@@ -213,7 +224,7 @@ async function buildSite(account, library, production, schoolPreview) {
         minify: true,
         chunkNames: "chunks/[name]-[hash]",
         legalComments: "inline",
-        define: { __MEDSTEP_CLOUD_TEST__: "null", __MEDSTEP_STAGING__: JSON.stringify({ ...account, libraryEnabled, production, ...(schoolVars?.MEDSTEP_SCHOOL_TUTOR_AI_ENABLED==="true"?{schoolTutorAIEnabled:true}:{}), ...(schoolVars?.MEDSTEP_SCHOOL_KNOWLEDGE_MEMORY_ENABLED==="true"?{schoolKnowledgeMemoryEnabled:true}:{}), ...(schoolVars?.MEDSTEP_SCHOOL_OPEN_MATH_AI_ENABLED==="true"?{schoolOpenMathAIEnabled:true}:{}) }) }
+        define: { __MEDSTEP_CLOUD_TEST__: "null", __MEDSTEP_STAGING__: JSON.stringify({ ...account, libraryEnabled, production, ...(schoolVars?.MEDSTEP_SCHOOL_TUTOR_AI_ENABLED==="true"?{schoolTutorAIEnabled:true}:{}), ...(schoolVars?.MEDSTEP_SCHOOL_KNOWLEDGE_MEMORY_ENABLED==="true"?{schoolKnowledgeMemoryEnabled:true}:{}), ...(schoolVars?.MEDSTEP_SCHOOL_OPEN_MATH_AI_ENABLED==="true"?{schoolOpenMathAIEnabled:true}:{}), ...(originalSchoolPilot?{schoolOriginalInterfaceEnabled:true}:{}) }) }
       }),
       writeFile(join(site, "index.html"), restrictStudentTools ? homeWithCheck.replace("<html ", "<html "+documentAttribute+"data-student-tools data-account-study-home data-account-pdfs ") : homeWithCheck),
       writeFile(join(site, "account/index.html"), accountHtml),
@@ -232,6 +243,7 @@ async function buildSite(account, library, production, schoolPreview) {
         "/study/*", "  Content-Security-Policy: " + (restrictStudentTools ? studyPdfCsp : studyCsp), ...privateHeaders,
         "/install/*", "  Content-Security-Policy: " + installCsp,
         ...(schoolVars ? ["/school-preview/*", "  Content-Security-Policy: " + accountWithLibraryCsp] : []),
+        ...(originalSchoolPilot ? ["/school-original-preview/*", "  Content-Security-Policy: " + originalPilotCsp] : []),
         ...(libraryEnabled ? ["/library/*", "  Content-Security-Policy: " + libraryCsp,
           "/admin/*", "  Content-Security-Policy: " + publisherCsp, ...privateHeaders] : []), ""
       ].join("\n")),

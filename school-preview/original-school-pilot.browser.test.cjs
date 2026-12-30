@@ -1,0 +1,73 @@
+// Optional actual-browser isolation/appearance test. Uses route interception on
+// the staging URL with a synthetic account and model, never the live site.
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+let playwright;try{playwright=require("playwright");}catch{playwright=null;}
+test("original school pilot in Chromium desktop/mobile: real sandbox, original chat, private bridge",async t=>{
+  if(!playwright){t.skip("Playwright unavailable");return;}
+  const {chromium}=playwright,executablePath=process.env.CHROMIUM_PATH||chromium.executablePath();
+  if(!fs.existsSync(executablePath)){t.skip("Chromium executable unavailable");return;}
+  const browser=await chromium.launch({headless:true,executablePath,args:["--no-sandbox"]});
+  const root=path.resolve(__dirname,".."),origin="https://medstep-staging.zeynmuhammed97.workers.dev";
+  const {renderUniversitySchoolDesign}=await import("./university-design.mjs");
+  const {originalPilotHtml,originalPilotCsp,originalPilotCss}=await import("./original-pilot-page.mjs");
+  const {html}=await renderUniversitySchoolDesign({authenticated:true});
+  const question="المتتالية الحسابية تبدأ عند الرتبة 1 وقيمتها 2 وأساسها 3، قديش الحد الخامس؟";
+  const mockEntry=`
+    import {connectOriginalSchoolPilot} from "/school-preview/original-school-pilot.mjs";
+    import {createSchoolKnowledge} from "/school-preview/knowledge-engine.mjs";
+    import {knowledgeSnapshot} from "/school-preview/knowledge-catalog.mjs";
+    import {relatedDrafts} from "/school-preview/open-math-assistant.mjs";
+    const kernel=createSchoolKnowledge(knowledgeSnapshot());
+    const user={uid:"fake-test-user",emailVerified:true},auth={currentUser:user};
+    localStorage.setItem("medstep_cards","parent-sentinel");
+    window.pilotCalls={memory:0,open:0};
+    connectOriginalSchoolPilot({auth,subscribe:(_auth,fn)=>{void fn(user);return ()=>{};},features:{memory:true,openMath:true},client:{
+      state:async()=>({enrolled:true}),enroll:async()=>({enrolled:true}),
+      knowledgeMemory:async p=>({...kernel.verifyProblem(p),source:++window.pilotCalls.memory===1?"central-saved":"central-hit"}),
+      openMath:async(q,consent)=>{if(!consent)throw Error("missing consent");window.pilotCalls.open++;return {source:"ai-draft",kind:"draft",text:"مسودة تجريبية للحل.",contextIds:relatedDrafts(q).map(c=>c.id),candidate:null};}
+    }});
+  `;
+  try{
+    for(const width of [1280,390]){
+      const page=await browser.newPage({viewport:{width,height:850},colorScheme:"light"});
+      try{
+        await page.route("**/*",async route=>{
+          const url=new URL(route.request().url());
+          if(url.origin!==origin)return route.abort();
+          if(url.pathname==="/school-original-preview/")return route.fulfill({status:200,contentType:"text/html",headers:{"Content-Security-Policy":originalPilotCsp},body:originalPilotHtml});
+          if(url.pathname==="/school-original-preview/pilot.css")return route.fulfill({status:200,contentType:"text/css",body:originalPilotCss});
+          if(url.pathname==="/school-original-preview/account-entry.js")return route.fulfill({status:200,contentType:"application/javascript",body:mockEntry});
+          if(url.pathname==="/school-original-preview/frame.txt")return route.fulfill({status:200,contentType:"text/plain",body:html});
+          if(/^\/school-preview\/[a-z0-9-]+\.mjs$/.test(url.pathname)){
+            const file=path.join(root,url.pathname.slice(1));if(fs.existsSync(file))return route.fulfill({status:200,contentType:"application/javascript",body:fs.readFileSync(file,"utf8")});
+          }
+          if(/^\/assets\/cairo\/[a-z0-9-]+\.woff2$/.test(url.pathname)){
+            const file=path.join(root,url.pathname.slice(1));if(fs.existsSync(file))return route.fulfill({status:200,contentType:"font/woff2",body:fs.readFileSync(file)});
+          }
+          return route.abort();
+        });
+        await page.goto(origin+"/school-original-preview/");
+        await page.locator("#schoolPilotGate").waitFor({state:"hidden",timeout:30000});
+        const locator=page.frameLocator("#schoolPilotMount iframe");
+        await locator.locator("#medstepGuideToggle").waitFor({state:"visible"});
+        const child=page.frames().find(frame=>frame.parentFrame()===page.mainFrame());assert.ok(child);
+        assert.equal(await child.evaluate(()=>{try{return parent.localStorage.getItem("medstep_cards");}catch{return "isolated";}}),"isolated");
+        assert.notEqual(await child.evaluate(()=>localStorage.getItem("medstep_cards")),"parent-sentinel");
+        assert.equal(await page.evaluate(()=>localStorage.getItem("medstep_cards")),"parent-sentinel");
+        assert.ok(await child.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await locator.locator("#medstepGuideToggle").click();
+        const input=locator.locator("#medstepAIQuestion"),results=locator.locator("#medstepAIResults");
+        await input.waitFor({state:"visible"});
+        await input.fill("احسب نهاية (x^2-4)/(x-2) عند x=2");await input.press("Enter");
+        await results.getByText(/تم حفظ النتيجة الموثوقة في ذاكرة نُوى المركزية/).waitFor();
+        assert.equal(await page.evaluate(()=>pilotCalls.memory),1);
+        await input.fill(question);await input.press("Enter");await locator.locator("#medStepDialogCancel").click();
+        assert.equal(await page.evaluate(()=>pilotCalls.open),0);
+        await input.fill(question);await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
+        await results.getByText(/لم تُحفظ هذه الإجابة في الذاكرة المركزية/).waitFor();
+        assert.equal(await page.evaluate(()=>pilotCalls.open),1);
+        assert.equal(await page.evaluate(()=>pilotCalls.memory),1);
+      }finally{await page.close();}
+    }
+  }finally{await browser.close();}
+});

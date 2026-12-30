@@ -1,0 +1,47 @@
+// Only this function runs in the opaque, credential-free original UI frame.
+// No Firebase SDK, parent DOM access, or HTTP transport in the child.
+export function connectSchoolFrame(nonce,win=window,parentOrigin="https://medstep-staging.zeynmuhammed97.workers.dev",createChannel=()=>new win.MessageChannel()){
+  const keys=(v,expected)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===expected.length&&expected.every(k=>Object.hasOwn(v,k));
+  let port=null,closed=false,connected=false,sequence=0,pending=null;
+  let capabilities={memory:false,openMath:false};
+  const error=code=>Object.assign(new Error(code),{code});
+  function close(){
+    if(closed)return;closed=true;connected=false;
+    capabilities={memory:false,openMath:false};
+    if(pending){clearTimeout(pending.timer);pending.reject(error("session_changed"));pending=null;}
+    port?.close();port=null;
+  }
+  function receive({data}){
+    if(closed)return;
+    if(data?.type==="closed"){close();return;}
+    if(!connected){
+      if(!keys(data,["type","nonce","capabilities"])||data.type!=="connected"||data.nonce!==nonce||
+        !keys(data.capabilities,["memory","openMath"])||typeof data.capabilities.memory!=="boolean"||typeof data.capabilities.openMath!=="boolean")return;
+      connected=true;capabilities={...data.capabilities};return;
+    }
+    if(!pending||!keys(data,["type","id","ok","data"])||data.type!=="response"||data.id!==pending.id||typeof data.ok!=="boolean")return;
+    const p=pending;pending=null;clearTimeout(p.timer);
+    if(data.ok)p.resolve(data.data);else p.reject(error(typeof data.data==="string"?data.data:"school_unavailable"));
+  }
+  function call(action,payload){
+    if(!connected||!port||closed||!(action==="memory"?capabilities.memory:capabilities.openMath))return Promise.reject(error("school_unavailable"));
+    if(pending)return Promise.reject(error("school_busy"));
+    return new Promise((resolve,reject)=>{
+      const id=++sequence,timer=setTimeout(()=>{
+        if(pending?.id===id){pending=null;reject(error("school_timeout"));}
+      },25000);
+      pending={id,resolve,reject,timer};
+      try{port.postMessage({type:"request",id,action,payload});}catch{close();}
+    });
+  }
+  win.addEventListener("pagehide",close,{once:true});
+  // The child creates the channel and transfers one port only to the exact
+  // authorized origin. The parent never transfers a port via a wildcard
+  // WindowProxy; navigation cannot pass the capability to a new document.
+  if(!/^[a-f0-9]{32}$/.test(nonce)||win.parent===win)close();
+  else try{
+    const link=createChannel();port=link.port1;port.onmessage=receive;port.onmessageerror=close;port.start?.();
+    win.parent.postMessage({type:"medstep-school-ready",nonce},parentOrigin,[link.port2]);
+  }catch{close();}
+  return Object.freeze({features:()=>({...capabilities}),memory:p=>call("memory",p),openMath:(question,consent)=>call("open-math",{question,consent}),close});
+}

@@ -2,7 +2,7 @@
 // No persistence, chat history, account identifiers, or model/provider secrets.
 import {knowledgeSnapshot} from "./knowledge-catalog.mjs";
 import {createSchoolKnowledge} from "./knowledge-engine.mjs";
-const snapshot=knowledgeSnapshot();
+export function createOpenMathContract(snapshot,newKernel){
 const keySet=(v,keys)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const normalize=s=>s.normalize("NFC").replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي")
   .replace(/[٠-٩]/g,c=>String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).replace(/[۰-۹]/g,c=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(c))).toLowerCase();
@@ -16,21 +16,20 @@ function cleanQuestion(value){
   if(typeof value!=="string"||value.length>400||value.trim().length<5||unsafeString(value)||privatePattern(value)||injection(value)||!hasMath(value))return null;
   return value.trim();
 }
-function newKernel(){return createSchoolKnowledge(snapshot);}
-export function validOpenMathRequest(p){
+function validOpenMathRequest(p){
   if(!keySet(p,["question","consent"])||p.consent!==true||typeof p.question!=="string"||p.question!==p.question.trim()||!cleanQuestion(p.question))return false;
   // Independently enforce local-first: known exact calculation/teaching never
   // consumes model quota even if called directly rather than from the screen.
   return ["unavailable","reference-only"].includes(newKernel().ask(p.question).kind);
 }
-export function cleanCandidate(value){
+function cleanCandidate(value){
   if(value===null)return null;
   const candidate=cleanQuestion(value);
   if(!candidate)return null;
   const kernel=newKernel(),problem=kernel.prepareProblem(candidate);
   return problem&&kernel.verifyProblem(problem)?candidate:null;
 }
-export function relatedDrafts(question){
+function relatedDrafts(question){
   if(typeof question!=="string")return [];
   const normalized=" "+words(question)+" ";
   return snapshot.concepts.map(c=>{
@@ -44,12 +43,12 @@ export function relatedDrafts(question){
 }
 // Returned text is deliberately draft-only, not a certified answer. Basic
 // privacy/injection checks are not a general safety or accuracy classifier.
-export function validDraftText(value,kind){
+function validDraftText(value,kind){
   return typeof value==="string"&&value.trim()===value&&value.length>=1&&value.length<=(kind==="clarify"?500:1800)&&
     !unsafeString(value)&&!privatePattern(value)&&!injection(value)&&
     !/(?:تم (?:حفظ|اعتماد) (?:الاجاب|الحل)|جواب وزاري معتمد|حل وزاري مضمون|تم التحقق من صحته بالكامل)/.test(normalize(value));
 }
-export function validOpenMathResponse(data,question){
+function validOpenMathResponse(data,question){
   if(typeof question!=="string"||!keySet(data,["source","kind","text","contextIds","candidate"])||data.source!=="ai-draft"||!["draft","clarify","outside"].includes(data.kind)||
     !validDraftText(data.text,data.kind)||!Array.isArray(data.contextIds)||data.contextIds.length>2)return false;
   const expected=relatedDrafts(question).map(c=>c.id);
@@ -57,6 +56,11 @@ export function validOpenMathResponse(data,question){
   if(data.kind!=="draft")return data.candidate===null;
   return data.candidate===null||data.candidate===cleanCandidate(data.candidate);
 }
-export function draftContextLabels(ids){
+function draftContextLabels(ids){
   return ids.map(id=>snapshot.concepts.find(c=>c.id===id)).filter(Boolean).map(c=>c.title);
 }
+
+return {validOpenMathRequest,cleanCandidate,relatedDrafts,validDraftText,validOpenMathResponse,draftContextLabels};
+}
+const snapshot=knowledgeSnapshot();
+export const {validOpenMathRequest,cleanCandidate,relatedDrafts,validDraftText,validOpenMathResponse,draftContextLabels}=createOpenMathContract(snapshot,()=>createSchoolKnowledge(snapshot));

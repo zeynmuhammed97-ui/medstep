@@ -46,3 +46,15 @@ test("open math AI is a separate explicit operator-only staging flag",()=>{
   assert.throws(()=>schoolPreviewSettings({...base,openMathAIEnabled:true},{production:true,libraryEnabled:true}));
   assert.throws(()=>schoolPreviewSettings({...base,openMathAIEnabled:true},{libraryEnabled:false}));
 });
+
+test("original interface has its own staging-only opt-in and never expands account scopes",()=>{
+  const base={enabled:true,testerUid:"primary"};
+  assert.equal(schoolPreviewSettings(base,{libraryEnabled:true}).MEDSTEP_SCHOOL_ORIGINAL_INTERFACE_ENABLED,undefined);
+  const vars=schoolPreviewSettings({...base,originalInterfaceEnabled:true,knowledgeMemoryEnabled:true,openMathAIEnabled:true},{libraryEnabled:true});
+  assert.equal(vars.MEDSTEP_SCHOOL_ORIGINAL_INTERFACE_ENABLED,"true");
+  assert.equal(vars.MEDSTEP_SCHOOL_TEST_UID,"primary");
+  assert.equal(vars.MEDSTEP_SCHOOL_MEMORY_TEST_UIDS,"[]");
+  assert.throws(()=>schoolPreviewSettings({...base,originalInterfaceEnabled:"true"},{libraryEnabled:true}));
+  assert.throws(()=>schoolPreviewSettings({...base,originalInterfaceEnabled:true},{production:true,libraryEnabled:true}));
+  assert.throws(()=>schoolPreviewSettings({...base,originalInterfaceEnabled:true},{libraryEnabled:false}));
+});

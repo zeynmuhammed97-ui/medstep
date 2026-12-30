@@ -108,3 +108,78 @@ test("embedded local knowledge drives the original conversation and preserves it
   input.value="صحح حلي: النهاية=4";await env.medStepAISearchLecture();
   assert.match(env.medStepAIConversation.at(-1).text,/ابعتلي المسألة أول شي/);
 });
+
+test("authenticated original export runs the same chat, with verified memory and consented AI through only a private port",async()=>{
+  const {MessageChannel}=await import("node:worker_threads");
+  const {createSchoolBroker,originalPilotOrigin,frameNonceMarker}=await import("./original-school-pilot.mjs");
+  const {createSchoolKnowledge}=await import("./knowledge-engine.mjs");
+  const {knowledgeSnapshot}=await import("./knowledge-catalog.mjs");
+  const {relatedDrafts}=await import("./open-math-assistant.mjs");
+  const {html}=await renderUniversitySchoolDesign({authenticated:true});
+  assert.equal(html.split(frameNonceMarker).length,2);
+  assert.doesNotMatch(html,/<script\b[^>]*src="(?!data:)/);
+  assert.match(html,/connect-src data: blob:/);
+  const original=await readFile(new URL("../index.html",import.meta.url),"utf8");
+  assert.ok(html.includes(original.slice(original.indexOf('<div id="homeView"'),original.indexOf('<div id="statsView"')).replaceAll("<span>المحاضرات</span>","<span>المقررات</span>")));
+  const nonce="ffffffffffffffffffffffffffffffff",script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1].replace(frameNonceMarker,nonce);
+  const handlers={},listeners=new Map(),ready=[];
+  const input={value:"",setAttribute(){},addEventListener:(name,fn)=>handlers[name]=fn};
+  const button={addEventListener:(name,fn)=>handlers[name]=fn};
+  let consent=false,confirmCalls=0,memoryCalls=0,openCalls=0,heldMemory,heldOpen,holdMemory=false,holdOpen=false;
+  const question="المتتالية الحسابية تبدأ عند الرتبة 1 وقيمتها 2 وأساسها 3، قديش الحد الخامس؟";
+  const candidate="متتالية حسابية: u1=2، r=3، احسب u5";
+  const modelDraft={source:"ai-draft",kind:"draft",text:"مسودة الحل المبني على صيغة الحد العام.",contextIds:relatedDrafts(question).map(c=>c.id),candidate};
+  const env={
+    window:null,parent:{postMessage:(m,target,ports)=>ready.push({m,target,ports})},MessageChannel,setTimeout,clearTimeout,
+    addEventListener:(n,fn)=>{if(!listeners.has(n))listeners.set(n,new Set());listeners.get(n).add(fn);},
+    removeEventListener:(n,fn)=>listeners.get(n)?.delete(fn),
+    document:{readyState:"complete",getElementById:id=>id==="medstepAIQuestion"?input:id==="medstepAISearchButton"?button:null,querySelectorAll:()=>[],addEventListener:()=>{}},
+    medStepAIConversation:[],medStepAIConversationsByLecture:{},medStepAICurrentLectureId:"first",medStepAIConversationLoadToken:0,
+    medStepAIRenderConversation(){},medStepAISyncSendButton(){},medStepAISetThinkingState(){},
+    medStepConfirm:async()=>{confirmCalls++;return consent;},medStepAISearchLecture:()=>{throw Error("original network call must not run")}
+  };
+  env.window=env;
+  const kernel=createSchoolKnowledge(knowledgeSnapshot());
+  let broker,port;
+  const client={
+    knowledgeMemory:async problem=>{memoryCalls++;const result={...kernel.verifyProblem(problem),source:memoryCalls===1?"central-saved":"central-hit"};return holdMemory?new Promise(resolve=>{heldMemory=()=>resolve(result);}):result;},
+    openMath:async(q,yes)=>{openCalls++;assert.equal(q,question);assert.equal(yes,true);return holdOpen?new Promise(resolve=>{heldOpen=()=>resolve(modelDraft);}):modelDraft;}
+  };
+  const ask=async q=>{input.value=q;await env.medStepAISearchLecture();};
+  const spin=async condition=>{for(let i=0;i<50&&!condition();i++)await new Promise(resolve=>setImmediate(resolve));assert.ok(condition());};
+  try{
+    vm.runInNewContext(script,env);
+    assert.deepEqual(JSON.parse(JSON.stringify(ready.map(({m,target})=>({m,target})))),[{m:{type:"medstep-school-ready",nonce},target:originalPilotOrigin}]);
+    assert.equal(ready[0].ports.length,1);port=ready[0].ports[0];
+    broker=createSchoolBroker({port,features:{memory:true,openMath:true},isCurrent:()=>true,client});
+    port.postMessage({type:"connected",nonce,capabilities:{memory:true,openMath:true}});
+    // Wait until the child consumes the private-channel acknowledgement.
+    await new Promise(resolve=>setTimeout(resolve,15));
+    await ask("شو يعني المتتالية الحسابية");assert.equal(memoryCalls,0);assert.equal(openCalls,0);
+    await ask(candidate);assert.equal(memoryCalls,1);assert.match(env.medStepAIConversation.at(-1).text,/تم حفظ النتيجة الموثوقة في ذاكرة نُوى المركزية/);
+    await ask(candidate);assert.equal(memoryCalls,2);assert.match(env.medStepAIConversation.at(-1).text,/استُرجعت النتيجة الموثوقة/);
+    await ask("صحح حلي: الناتج=14");assert.equal(memoryCalls,2);assert.match(env.medStepAIConversation.at(-1).text,/صحيحة حسابياً/);
+    await ask("حل معادلة اسمي طالب");assert.equal(confirmCalls,0);
+    await ask(question);assert.equal(confirmCalls,1);assert.equal(openCalls,0);
+    consent=true;await ask(question);assert.equal(openCalls,1);assert.equal(memoryCalls,2);
+    assert.match(env.medStepAIConversation.at(-1).text,/لم تُتحقق صحتها آلياً أو من مدرس/);
+    assert.match(env.medStepAIConversation.at(-1).text,/لم تُحفظ هذه الإجابة في الذاكرة المركزية/);
+    assert.match(env.medStepAIConversation.at(-1).text,/صياغة مقترحة/);
+    await ask(candidate);assert.equal(memoryCalls,3);assert.equal(openCalls,1);
+    // Clear while a central response is in flight. The original clear control
+    // uses session-only clearing, without invoking university IndexedDB/sync.
+    holdMemory=true;input.value=candidate;
+    const inflight=env.medStepAISearchLecture();await spin(()=>!!heldMemory);
+    await env.medStepAIClearConversation();assert.equal(env.medStepAIConversation.length,0);
+    heldMemory();await inflight;assert.equal(env.medStepAIConversation.length,0);
+    holdMemory=false;
+    // Changing to a different original conversation also discards open drafts.
+    holdOpen=true;input.value=question;const pendingDraft=env.medStepAISearchLecture();await spin(()=>!!heldOpen);
+    env.medStepAICurrentLectureId="second";env.medStepAIConversation=[];env.medStepAIConversationLoadToken++;
+    heldOpen();await pendingDraft;assert.equal(env.medStepAIConversation.length,0);
+    await ask("عطيني مثال");assert.match(env.medStepAIConversation.at(-1).text,/أي درس/);
+  }finally{
+    for(const fn of listeners.get("pagehide")??[])fn({});
+    broker?.close();port?.close();
+  }
+});

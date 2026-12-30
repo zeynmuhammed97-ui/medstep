@@ -1,6 +1,6 @@
 // Visual baseline: run the original MedStep university application, not a
-// reproduction of its components. This export is intentionally offline and
-// isolated from university accounts and from the authenticated school pilot.
+// reproduction of its components. Standalone export remains offline; the
+// opt-in authenticated variant adds only a credential-free private math port.
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,8 @@ import { draftUnits, knowledgeSnapshot } from "./knowledge-catalog.mjs";
 import { createStructuredMath } from "./structured-math.mjs";
 import { createVerifiedLimits } from "./verified-limits.mjs";
 import { createSchoolKnowledge } from "./knowledge-engine.mjs";
+import { createOpenMathContract } from "./open-math-assistant.mjs";
+import { connectSchoolFrame } from "./school-frame-services.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const read = (path) => readFile(join(root,path),"utf8");
@@ -67,7 +69,7 @@ export function memoryBootstrap(seed){
 }
 const csp="default-src 'none'; script-src 'unsafe-inline' data: blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data: blob:; connect-src data: blob:; worker-src 'none'; form-action 'none'; base-uri 'none'";
 
-function schoolLocalControls(knowledge){
+export function schoolLocalControls(knowledge,schoolServices=null,openContract=null){
   // Same dialog, same original chat renderer and original send button.
   // Response generation is versioned, bounded local retrieval and exact arithmetic.
   const wire=()=>{
@@ -76,7 +78,7 @@ function schoolLocalControls(knowledge){
       account.setAttribute("aria-label","ملفي الشخصي");
       document.getElementById("studentAccountName").textContent="طالب مدرسي";
       document.getElementById("studentAccountEmail").textContent="—";
-      document.getElementById("studentAccountVerification").textContent="معاينة محلية دون حساب";
+      document.getElementById("studentAccountVerification").textContent=schoolServices?"مساحة مدرسية تجريبية — التقدم محلي في هذه المعاينة":"معاينة محلية دون حساب";
       dialog.querySelectorAll("[data-account-action],#studentAccountPhotoInput,#studentAccountPhotoRemove").forEach(x=>{x.disabled=true;});
       account.addEventListener("click",()=>dialog.showModal());
       document.getElementById("studentAccountClose")?.addEventListener("click",()=>dialog.close());
@@ -87,22 +89,90 @@ function schoolLocalControls(knowledge){
     });
     document.getElementById("closePublicLibrary")?.addEventListener("click",()=>library?.close());
     // Keep the original Nuwa modal, original conversation rows, composer,
-    // menus, full-screen, close and character trigger. No cloud calls.
+    // menus, full-screen, close and character trigger. No direct cloud calls.
     if(typeof medStepAIRenderConversation==="function"&&typeof medStepAISearchLecture==="function"){
-      let knowledgeChat=null;
-      window.medStepAISearchLecture=async function(){
-        const input=document.getElementById("medstepAIQuestion"),question=input?.value.trim();
-        if(!question)return;
-        // Reset dialect follow-up context on a changed or cleared chat.
-        const chat=medStepAICurrentLectureId;
-        if(knowledgeChat!==chat||medStepAIConversation.length===0)knowledge.resetContext();
-        knowledgeChat=chat;
-        const answer=knowledge.ask(question).text;
-        input.value="";
-        medStepAIConversation.push({role:"user",text:question,savedAt:new Date().toISOString()},{role:"assistant",text:answer,verbatim:true,savedAt:new Date().toISOString()});
+      let knowledgeChat=null,pending=null;
+      const live=t=>t.chat===medStepAICurrentLectureId&&t.conversation===medStepAIConversation&&t.tail===medStepAIConversation.at(-1)&&
+        (typeof medStepAIConversationLoadToken==="undefined"||t.loadToken===medStepAIConversationLoadToken);
+      const thinking=label=>{if(typeof medStepAISetThinkingState==="function")medStepAISetThinkingState(label);};
+      const render=()=>{
+        if(medStepAIConversation.length>30)medStepAIConversation.splice(0,medStepAIConversation.length-30);
         medStepAIConversationsByLecture[medStepAICurrentLectureId]=medStepAIConversation.slice(-30);
         medStepAIRenderConversation();medStepAISyncSendButton();
       };
+      const answerRow=text=>({role:"assistant",text,verbatim:true,savedAt:new Date().toISOString()});
+      const confirmInOriginal=async(message,title)=>{
+        // Native confirmation dialogs are forbidden in this opaque frame. If
+        // the learner is in native fullscreen, first leave it so the original
+        // application's own modal is visible and interactive.
+        if(document.fullscreenElement){
+          try{await document.exitFullscreen?.();}catch{return false;}
+          if(document.fullscreenElement)return false;
+        }
+        return window.medStepConfirm(message,title);
+      };
+      const inputField=document.getElementById("medstepAIQuestion");
+      inputField?.setAttribute?.("maxlength","500");
+      window.medStepAISearchLecture=async function(){
+        const input=document.getElementById("medstepAIQuestion"),question=input?.value.trim();
+        if(!question)return;
+        if(pending&&live(pending))return;
+        if(pending){pending=null;thinking("");}
+        const chat=medStepAICurrentLectureId;
+        if(knowledgeChat!==chat||medStepAIConversation.length===0)knowledge.resetContext();
+        knowledgeChat=chat;
+        const userRow={role:"user",text:question,savedAt:new Date().toISOString()};
+        const features=schoolServices?.features()??{};
+        const useMemory=features.memory===true&&!!knowledge.prepareProblem(question);
+        // Offline/local responses stay synchronous up to rendering as before.
+        // The remote path captures the exact chat and row; late responses
+        // cannot be appended to a different or cleared conversation.
+        input.value="";
+        medStepAIConversation.push(userRow);
+        const token={chat,conversation:medStepAIConversation,tail:userRow,loadToken:typeof medStepAIConversationLoadToken==="undefined"?null:medStepAIConversationLoadToken};
+        let result;
+        if(useMemory){
+          pending=token;render();thinking("يتحقق من ذاكرة نُوى");
+          try{result=await knowledge.askWithCentralMemory(question,p=>schoolServices.memory(p));}
+          finally{if(pending===token){pending=null;thinking("");}}
+          if(!live(token))return;
+        }else result=knowledge.ask(question);
+        const local=answerRow(result.text);
+        medStepAIConversation.push(local);token.tail=local;render();
+        if(features.openMath!==true||!openContract||!["unavailable","reference-only"].includes(result.kind)||
+          !openContract.validOpenMathRequest({question,consent:true})||typeof window.medStepConfirm!=="function")return;
+        pending=token;
+        try{
+          // Use the original MedStep confirmation dialog, not a new nav item
+          // or a silently transmitted question.
+          const consent=await confirmInOriginal("هل تريد إرسال نص هالسؤال فقط إلى محرك Cloudflare لتوليد مسودة غير محققة؟ لا تدخل بيانات شخصية. لن تُحفظ المسودة في الذاكرة المشتركة.","مسودة ذكية من نُوى");
+          if(consent!==true||!live(token))return;
+          thinking("يجهّز مسودة الحل");
+          const data=await schoolServices.openMath(question,true);
+          if(!live(token))return;
+          if(!openContract.validOpenMathResponse(data,question))throw Error("invalid draft");
+          const titles=openContract.draftContextLabels(data.contextIds);
+          const draft=(data.kind==="draft"?"مسودة من الذكاء الاصطناعي — لم تُتحقق صحتها آلياً أو من مدرس":data.kind==="clarify"?"نُوى بحاجة لتوضيح":"السؤال خارج نطاق التجربة")+"\n\n"+data.text+
+            (titles.length?"\n\nمسودات الدروس المستخدمة كسياق: "+titles.join("، "):"\n\nلم يكن هناك شرح مجهز مطابق في قاعدة المحتوى.")+"\n\nلم تُحفظ هذه الإجابة في الذاكرة المركزية."+
+            (data.candidate?"\n\nصياغة مقترحة للتحقق الحسابي: "+data.candidate+"\nقارنها بسؤالك الأصلي؛ إذا تطابقت المعطيات انسخها وأرسلها كسؤال جديد. الاقتراح لا يضمن المطابقة.":"");
+          medStepAIConversation.push(answerRow(draft));render();
+        }catch(e){if(live(token)){medStepAIConversation.push(answerRow(e?.code==="open_ai_limited"?"وصلنا للحد التجريبي أو لازم ننتظر شوي. ما انحفظت إجابة.":"تعذّر الحصول على مسودة صالحة حالياً. ما انحفظت إجابة."));render();}}
+        finally{if(pending===token){pending=null;thinking("");}}
+      };
+      if(schoolServices&&typeof window.medStepConfirm==="function"){
+        // School chats exist only in this isolated session. Keep the same
+        // confirmation and clear controls, and do not call university sync.
+        window.medStepAIClearConversation=async()=>{
+          const chat=medStepAICurrentLectureId,conversation=medStepAIConversation;
+          if(!await confirmInOriginal("هل تريد مسح المحادثة الحالية مع نَوَى؟ لن تُحذف المقررات أو البطاقات.","مسح المحادثة")||
+             chat!==medStepAICurrentLectureId||conversation!==medStepAIConversation)return;
+          pending=null;thinking("");knowledge.resetContext();knowledgeChat=null;
+          if(typeof medStepAIConversationLoadToken!=="undefined")++medStepAIConversationLoadToken;
+          medStepAIConversation=[];medStepAIConversationsByLecture[chat]=[];
+          if(inputField)inputField.value="";
+          render();
+        };
+      }
       // The opaque sandbox intentionally prohibits form submission. Invoke
       // the local handler from the existing button/Enter, never navigate or
       // relax the form-action policy. Preserve the original appearance.
@@ -119,14 +189,14 @@ function schoolLocalControls(knowledge){
       const anchor=event.target.closest?.("a[href]");
       if(anchor&&!anchor.hasAttribute("data-open-public-library")&&!anchor.getAttribute("href").startsWith("#")&&!anchor.hasAttribute("download")){
         event.preventDefault();
-        window.medStepAlert?.("هذه معاينة محلية، لا يوجد حساب أو اتصال بالخدمات الخارجية.");
+        window.medStepAlert?.(schoolServices?"هذه المعاينة تسمح فقط بخدمات نُوى المدرسية المعتمدة.":"هذه معاينة محلية، لا يوجد حساب أو اتصال بالخدمات الخارجية.");
       }
     },true);
   };
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",wire,{once:true});else wire();
 }
 
-export async function renderUniversitySchoolDesign(){
+export async function renderUniversitySchoolDesign({authenticated=false}={}){
   const source=await read("index.html");
   // Use the same embedded-account page builder as production, including its
   // original head styles and all original page markup. Only offline services
@@ -184,9 +254,15 @@ export async function renderUniversitySchoolDesign(){
   const seed=qjson(schoolFixture());
   html=html.replace(/<body\b[^>]*>/,tag=>tag+"<script>("+memoryBootstrap.toString()+")("+seed+");</script>");
   const knowledge=qjson(knowledgeSnapshot());
-  html=html.replace("</body>","<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())));</script></body>");
+  if(authenticated){
+    // Same exact generated UI, same sandbox/CSP. Only a narrow postMessage
+    // service is added; the parent substitutes a fresh nonce when authorized.
+    const script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);("+schoolLocalControls.toString()+")(makeKernel(),services,contract);})();";
+    html=html.replace("</body>",()=>"<script>"+script+"</script></body>");
+  }else html=html.replace("</body>",()=>"<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())));</script></body>");
   // Hard isolation boundary: opaque frame, no same-origin access, no forms,
   // no popups, no top navigation, no network. File can be opened offline.
+  if(authenticated)return {html,outer:null,used};
   const b64=Buffer.from(html).toString("base64");
   const outer='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="'+csp+"; frame-src 'self' data: blob:"+'"><title>MedStep — معاينة الواجهة المدرسية الأصلية</title><style>html,body{height:100%;margin:0;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}</style></head><body><iframe id="medstep-school" sandbox="allow-scripts allow-downloads" allow="fullscreen" title="واجهة MedStep المدرسية"></iframe><script>const bytes=Uint8Array.from(atob("'+b64+'"),c=>c.charCodeAt(0));document.getElementById("medstep-school").srcdoc=new TextDecoder().decode(bytes);</script></body></html>';
   return {html,outer,used};
