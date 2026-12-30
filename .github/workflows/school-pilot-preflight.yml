@@ -28,8 +28,6 @@ jobs:
           npm test --prefix worker
           node --test auth-preview/account-preferences.test.mjs auth-preview/account-record-sync.test.mjs auth-preview/nuwa-account-sync.test.mjs medstep-focus-engine.test.mjs
           node --test school-preview/*.test.mjs school-preview/server/*.test.mjs auth-preview/school-preview-settings.test.mjs
-      - name: Build full Staging assets with synthetic settings
-        run: node --test auth-preview/school-pilot-build.test.mjs
       - name: Prepare existing Chromium test environment
         run: |
           if command -v google-chrome >/dev/null; then
@@ -37,6 +35,22 @@ jobs:
           else
             (cd auth-preview && npx playwright install --with-deps chromium)
           fi
+      - name: Prepare the same pinned university PDF and OCR assets as Staging
+        run: |
+          set -eu
+          root="$RUNNER_TEMP/medstep-document-deps"
+          mkdir -p "$root/models"
+          npm install --prefix "$root" --no-save --no-package-lock --no-audit --no-fund --ignore-scripts pdf-lib@1.17.1 pdfjs-dist@5.6.205 tesseract.js@7.0.0 tesseract.js-core@7.0.0
+          base=https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd
+          curl -fsSL --retry 3 "$base/ara.traineddata" -o "$root/models/ara.traineddata"
+          curl -fsSL --retry 3 "$base/eng.traineddata" -o "$root/models/eng.traineddata"
+          curl -fsSL --retry 3 "$base/LICENSE" -o "$root/models/LICENSE"
+          (cd "$root/models" && printf '%s\n' 'e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729  ara.traineddata' '7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2  eng.traineddata' | sha256sum -c -)
+          echo "MEDSTEP_DOCUMENT_DEPS=$root" >> "$GITHUB_ENV"
+      - name: Verify actual university PDF and Arabic-English OCR
+        run: node --test auth-preview/document-assets.test.mjs
+      - name: Build full Staging assets with synthetic settings and document tools
+        run: node --test auth-preview/school-pilot-build.test.mjs
       - name: Test original school interface on desktop and mobile
         env:
           MEDSTEP_REQUIRE_BROWSER: "1"
