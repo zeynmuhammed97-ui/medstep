@@ -81,6 +81,7 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     assert.doesNotMatch(health,/firebase|<iframe/);
     assert.ok((await stat(join(pilot,"asset-health.js"))).size>0);
     const gate=await read(join(site,"school-original-preview/index.html"));
+    assert.ok((await stat(join(pilot,"quick-entry.js"))).size>0);
     assert.match(gate,/schoolPilotGate/);assert.match(gate,/school-original-preview\/account-entry.js/);
     assert.doesNotMatch(gate,/<iframe/);
     assert.equal(frame.split(frameNonceMarker).length,2);
@@ -101,7 +102,8 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     // and all its existing study scripts/styles are exactly preserved.
     const enabledHome=await read(join(site,"index.html"));
     assert.ok(enabledHome.includes(universityLoadingMarkup));
-    assert.equal(enabledHome.replace(universityLoadingMarkup,"").replace('<style id="medstepLoadingStyle">'+workspaceLoadingCss+'</style>',""),await read(join(disabled,"site","index.html")));
+    assert.ok(enabledHome.includes('<meta name="medstep-school-frame-revision" content="'+manifest.revision+'">'));
+    assert.equal(enabledHome.replace(universityLoadingMarkup,"").replace('<meta name="medstep-school-frame-revision" content="'+manifest.revision+'">',"").replace('<style id="medstepLoadingStyle">'+workspaceLoadingCss+'</style>',""),await read(join(disabled,"site","index.html")));
     for(const file of ["study/index.html","style.css","app.js","medstep-ai-engine.js"]){
       assert.equal(await read(join(site,file)),await read(join(disabled,"site",file)),"university asset changed: "+file);
     }

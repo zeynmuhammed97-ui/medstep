@@ -152,13 +152,17 @@ async function buildSite(account, library, production, schoolPreview) {
         copyFile(join(schoolSource,"student.css"),join(site,"school-preview","student.css"))
       );
     }
+    let schoolRevision=null;
     if(originalSchoolPilot){
+      const generated=await renderUniversitySchoolDesign({authenticated:true,fast:true});
+      schoolRevision=bundleSchoolFrame(generated.html).manifest.revision;
       entryPoints["school-original-preview/account-entry"]="school-original-entry.mjs";
+      entryPoints["school-original-preview/quick-entry"]="../school-preview/quick-school-entry.mjs";
       entryPoints["school-original-preview/asset-health"]="school-asset-health.mjs";
       additional.push(
         writeFile(join(site,"school-original-preview","pilot.css"),originalPilotCss),
-        renderUniversitySchoolDesign({authenticated:true,fast:true}).then(async ({html,focusPayload})=>{
-          const revision=bundleSchoolFrame(html).manifest.revision;
+        Promise.resolve(generated).then(async ({html,focusPayload})=>{
+          const revision=schoolRevision;
           const versioned=value=>value.replace(/(\/school-original-preview\/(?:account-entry\.js|asset-health\.js|pilot\.css))(?=["'])/g,"$1?v="+revision.slice(0,16)).replace("</head>",'<meta name="medstep-school-frame-revision" content="'+revision+'"></head>');
           await Promise.all([
             writeFile(join(site,"school-original-preview","index.html"),versioned(originalPilotHtml)),
@@ -172,7 +176,7 @@ async function buildSite(account, library, production, schoolPreview) {
     const nuwaCheck = !production && restrictStudentTools;
     if (nuwaCheck) additional.push(copyFile(join(directory, "nuwa-check.mjs"), join(site, "nuwa-check.mjs")));
     let homeWithCheck = nuwaCheck ? studyHtml.replace("</body>", '<script type="module" src="/nuwa-check.mjs"></script></body>') : studyHtml;
-    if(originalSchoolPilot)homeWithCheck=homeWithCheck.replace("</head>","<style id=\"medstepLoadingStyle\">"+workspaceLoadingCss+"</style></head>").replace(/<body\b[^>]*>/,tag=>tag+universityLoadingMarkup);
+    if(originalSchoolPilot)homeWithCheck=homeWithCheck.replace("</head>","<style id=\"medstepLoadingStyle\">"+workspaceLoadingCss+"</style><meta name=\"medstep-school-frame-revision\" content=\""+schoolRevision+"\"></head>").replace(/<body\b[^>]*>/,tag=>tag+universityLoadingMarkup);
     if (libraryEnabled) {
       entryPoints["admin/admin"] = "publisher/admin.mjs";
       config.assets.binding = "ASSETS";

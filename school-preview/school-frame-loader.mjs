@@ -80,7 +80,7 @@ export async function decodeSchoolPackage(bytes){
   if(hash!==revision||source.length>19000000||source.split(frameNonceMarker).length!==2||!/^<!doctype html>/i.test(source.trimStart()))throw Error("pack-integrity");
   return source;
 }
-export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,getToken,{authorizedStatic=false,cacheStorage,staticOnly=false,expectedRevision}={}){
+export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,getToken,{authorizedStatic=false,cacheStorage,staticOnly=false,expectedRevision,preferApi=false}={}){
   const failures=[];
   const options={method:"GET",cache:"no-store",credentials:"same-origin",redirect:"error"};
   const note=(stage)=>onProgress(0,1,stage);
@@ -165,7 +165,7 @@ export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,g
     return http?"HTTP-"+http[1]:msg.startsWith("pack-")?msg:/invalid frame|invalid manifest|JSON/.test(msg)?"integrity":error?.name==="AbortError"?"timeout":"network";
   }
   function failed(){const error=Error("school-frame-unavailable");error.diagnostic=failures.join(" / ");return error;}
-  const modes=authorizedStatic?["B","A"]:["A","B"];
+  const modes=authorizedStatic&&!preferApi?["B","A"]:["A","B"];
   if(typeof DecompressionStream==="function"){
     for(const mode of modes){
       if(mode==="A"&&!getToken)continue;

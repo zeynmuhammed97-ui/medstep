@@ -13,6 +13,7 @@ import { createStructuredMath } from "./structured-math.mjs";
 import { createVerifiedLimits } from "./verified-limits.mjs";
 import { createSchoolKnowledge } from "./knowledge-engine.mjs";
 import { createOpenMathContract } from "./open-math-assistant.mjs";
+import { createSchoolMathFormatter } from "./school-chat-math.mjs";
 import { connectSchoolFrame } from "./school-frame-services.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -73,7 +74,7 @@ export function memoryBootstrap(seed){
 }
 const csp="default-src 'none'; script-src 'unsafe-inline' data: blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data: blob:; connect-src data: blob:; worker-src 'none'; form-action 'none'; base-uri 'none'";
 
-export function schoolLocalControls(knowledge,schoolServices=null,openContract=null){
+export function schoolLocalControls(knowledge,schoolServices=null,openContract=null,mathFormatter=null){
   // Same dialog, same original chat renderer and original send button.
   // Response generation is versioned, bounded local retrieval and exact arithmetic.
   const wire=()=>{
@@ -105,16 +106,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         if(medStepAIConversation.length>30)medStepAIConversation.splice(0,medStepAIConversation.length-30);
         medStepAIConversationsByLecture[medStepAICurrentLectureId]=medStepAIConversation.slice(-30);
         medStepAIRenderConversation();medStepAISyncSendButton();
-        const box=document.getElementById("medstepAIResults");
-        box?.querySelectorAll?.(".medstep-ai-chat-row").forEach((row,i)=>{
-          const label=medStepAIConversation[i]?.schoolLabel;
-          if(!label)return;
-          const target=row.querySelector(".medstep-ai-chat-content");
-          if(!target)return;
-          const badge=document.createElement("span");
-          badge.className="school-nuwa-source-label";badge.textContent=label;
-          target.prepend(badge);
-        });
+
       };
       const answerRow=(text,structured=false,sourceNote="",schoolLabel="")=>({role:"assistant",text,verbatim:!structured,sourceNote,schoolLabel,savedAt:new Date().toISOString()});
       const confirmInOriginal=async(message,title)=>{
@@ -129,6 +121,51 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
       };
       const inputField=document.getElementById("medstepAIQuestion");
       inputField?.setAttribute?.("maxlength","500");
+      const results=document.getElementById("medstepAIResults");
+      if(results&&mathFormatter){
+        if(typeof medStepAIFormatInlineText==="function")window.medStepAIFormatInlineText=mathFormatter.format;
+        const originalRender=medStepAIRenderConversation;
+        const avatar=()=>document.querySelector("#medstepAIDialog .medstep-ai-brand-avatar img")?.cloneNode(true);
+        const updatePresentation=()=>{
+          if(!medStepAIConversation.length){
+            const welcome=document.createElement("section");welcome.className="school-nuwa-welcome";
+            const image=avatar();if(image){image.alt="";welcome.append(image);}
+            const title=document.createElement("h3");title.textContent="أهلاً! كيف فيني ساعدك تدرس؟";
+            const note=document.createElement("p");note.textContent="اسأل عن فكرة أو مسألة من مقرر الرياضيات.";
+            const prompts=document.createElement("div");prompts.className="school-nuwa-prompts";
+            for(const [label,question] of [
+              ["شرح الدروس المحددة","اشرحلي الدروس المحددة"],
+              ["مثال على المتتاليات","اشرح المتتالية الحسابية مع مثال"],
+              ["مراجعة النهايات","شو يعني نهاية تابع؟"],
+              ["طريقة الحل بالامتحان","كيف بكتب حل مسائل المتتاليات؟"]
+            ]){
+              const button=document.createElement("button");button.type="button";button.textContent=label;
+              button.addEventListener("click",()=>{if(inputField){inputField.value=question;medStepAISyncSendButton();inputField.focus();}});
+              prompts.append(button);
+            }
+            welcome.append(title,note,prompts);results.append(welcome);return;
+          }
+          results.querySelectorAll(".medstep-ai-chat-row").forEach((row,i)=>{
+            const message=medStepAIConversation[i];if(!message)return;
+            const target=row.querySelector(".medstep-ai-chat-content"),label=row.querySelector(".medstep-ai-chat-label");
+            if(!target)return;
+            if(message.role==="assistant"){
+              const image=avatar();if(image&&label){image.className="school-nuwa-message-avatar";image.alt="";label.prepend(image);}
+              if(message.schoolLabel){
+                const badge=document.createElement("span");badge.className="school-nuwa-source-label";badge.textContent=message.schoolLabel;
+                if(message.schoolLabel==="حساب محقّق")badge.dataset.kind="verified";
+                if(label)label.after(badge);else target.prepend(badge);
+              }
+            }
+            if(message.role==="user"||message.verbatim){
+              const bubble=row.querySelector(".medstep-ai-chat-bubble");
+              if(bubble)bubble.innerHTML=String(message.text??"").split(/\r?\n/).map(mathFormatter.format).join("<br>");
+            }
+          });
+        };
+        window.medStepAIRenderConversation=function(){originalRender();updatePresentation();};
+        window.medStepAIRenderConversation();
+      }
       window.medStepAISearchLecture=async function(){
         const input=document.getElementById("medstepAIQuestion"),question=input?.value.trim();
         if(!question)return;
@@ -279,6 +316,7 @@ export function wireSchoolFocusResources(services,placeholderPrefix){
 export async function renderUniversitySchoolDesign({authenticated=false,fast=false}={}){
   if(fast&&!authenticated)throw Error("Fast school frame requires the isolated parent service");
   const source=await read("index.html");
+  const schoolChatCss=await read("school-preview/school-chat.css");
   // Use the same embedded-account page builder as production, including its
   // original head styles and all original page markup. Only offline services
   // are disconnected and two school labels / medical translator nav adjusted.
@@ -288,7 +326,7 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   if(!translator.test(html))throw Error("University translator navigation changed");
   html=html.replace(translator,"").replace(/<span>المحاضرات<\/span>/g,"<span>المقررات</span>").replace("<h2>مكتبة المحاضرات</h2>","<h2>مكتبة المقررات</h2>");
   html=html.replace("<head>","<head><meta http-equiv=\"Content-Security-Policy\" content=\""+csp+"\">");
-  html=html.replace("</head>",'<style data-school-nuwa> #medstepAIResults .school-nuwa-source-label{display:inline-flex;align-self:flex-start;font:600 .77rem Cairo,sans-serif;color:#a34b16;background:#fff5e9;border:1px solid #f0d5bb;border-radius:999px;padding:3px 11px;margin-block:0 8px;line-height:1.8} #medstepAIResults .nuwa-reading-sheet{font-family:Cairo,sans-serif;line-height:1.95} #medstepAIResults .nuwa-reading-sheet h3,#medstepAIResults .nuwa-reading-sheet h4{font-weight:800} #medstepAIResults .nuwa-reading-sheet .nuwa-callout.is-review{border-inline-start:3px solid #db742f} </style></head>');
+  html=html.replace("</head>",()=>'<style data-school-nuwa>'+schoolChatCss+'</style></head>');
   // Declared project originals only, no downloaded assets. Photos only used
   // by Focus (and a superseded mascot background) are outside the boot frame.
   const imageMap=new Map(),deferredImages={},deferredScripts={};
@@ -369,9 +407,9 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   if(authenticated){
     // Same exact generated UI, same sandbox/CSP. Only a narrow postMessage
     // service is added; the parent substitutes a fresh nonce when authorized.
-    const script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);("+schoolLocalControls.toString()+")(makeKernel(),services,contract);"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
+    const script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")());"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
     html=html.replace("</body>",()=>"<script>"+script+"</script></body>");
-  }else html=html.replace("</body>",()=>"<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())));</script></body>");
+  }else html=html.replace("</body>",()=>"<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())),null,null,("+createSchoolMathFormatter.toString()+")());</script></body>");
   // Hard isolation boundary: opaque frame, no same-origin access, no forms,
   // no popups, no top navigation, no network. File can be opened offline.
   if(authenticated)return {html,outer:null,used,focusPayload,focusRevision};

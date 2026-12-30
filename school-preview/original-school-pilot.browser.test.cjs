@@ -14,8 +14,7 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
   const {bundleSchoolFrame,packSchoolFrame}=await import("../auth-preview/school-frame-assets.mjs");
   const {manifest,parts}=bundleSchoolFrame(html);const packed=packSchoolFrame(html);
   const question="المتتالية الحسابية تبدأ عند الرتبة 1 وقيمتها 2 وأساسها 3، قديش الحد الخامس؟";
-  const mockEntry=`
-    import {connectOriginalSchoolPilot} from "/school-preview/original-school-pilot.mjs";
+  const mockServices=`
     import {createSchoolKnowledge} from "/school-preview/knowledge-engine.mjs";
     import {knowledgeSnapshot} from "/school-preview/knowledge-catalog.mjs";
     import {relatedDrafts} from "/school-preview/open-math-assistant.mjs";
@@ -23,12 +22,14 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
     const user={uid:"fake-test-user",emailVerified:true,getIdToken:async()=>"synthetic-token"},auth={currentUser:user};
     localStorage.setItem("medstep_cards","parent-sentinel");
     window.pilotCalls={memory:0,open:0};
-    connectOriginalSchoolPilot({auth,subscribe:(_auth,fn)=>{void fn(user);return ()=>{};},features:{memory:true,openMath:true},client:{
+    const options={auth,subscribe:(_auth,fn)=>{void fn(user);return ()=>{};},features:{memory:true,openMath:true},client:{
       state:async()=>({enrolled:true}),enroll:async()=>({enrolled:true}),
       knowledgeMemory:async p=>({...kernel.verifyProblem(p),source:++window.pilotCalls.memory===1?"central-saved":"central-hit"}),
-      openMath:async(q,consent)=>{if(!consent)throw Error("missing consent");window.pilotCalls.open++;return {source:"ai-draft",kind:"draft",text:"## الفكرة الأساسية\\n\\nللحفظ: القانون المناسب.\\n\\n### مثال محلول\\n1. نحدد المعطيات.\\n2. نعوض في القانون.",contextIds:relatedDrafts(q).map(c=>c.id),candidate:null};}
-    }});
+      openMath:async(q,consent)=>{if(!consent)throw Error("missing consent");window.pilotCalls.open++;return {source:"ai-draft",kind:"draft",text:"## الفكرة الأساسية\\n\\nللحفظ: القانون المناسب. u_{n+1} = g(u_n)\\n\\n### مثال محلول\\n1. نحدد المعطيات.\\n2. نعوض في القانون.",contextIds:relatedDrafts(q).map(c=>c.id),candidate:null};}
+    }};
   `;
+  const mockEntry=`import {connectOriginalSchoolPilot} from "/school-preview/original-school-pilot.mjs";
+  ${mockServices} connectOriginalSchoolPilot(options);`;
   try{
     for(const width of [1280,390]){
       const page=await browser.newPage({viewport:{width,height:850},colorScheme:"light",reducedMotion:"reduce"});
@@ -37,13 +38,22 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         // Mirror the real Cloudflare Access edge. Its HttpOnly cookie is
         // present for navigation and same-origin requests, not credentials:omit.
         await page.context().addCookies([{name:"CF_Authorization",value:"synthetic-access",url:origin+"/",secure:true,httpOnly:true,sameSite:"Lax"}]);
-        let denyManifest=width===390,apiPackageCalls=0,staticPackageCalls=0,focusCalls=0;
+        let denyManifest=width===390,apiPackageCalls=0,staticPackageCalls=0,focusCalls=0,directSchoolVisits=0;
         const mockHome=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body><nav class="student-account-actions"></nav><script type="module">
           import {isWorkspaceChooser,mayChooseWorkspace,showWorkspaceChooser,addWorkspaceSwitch} from "/school-preview/workspace-selector.mjs";
-          const user={emailVerified:true,getIdToken:async()=>"synthetic-token"},auth={currentUser:user};
+          ${mockServices}
+          import {prepareQuickSchoolEntry} from "/school-preview/quick-school-entry.mjs";
           if(new URLSearchParams(location.search).has("guest"))showWorkspaceChooser(document,{signedIn:false});
           else if(await mayChooseWorkspace({auth,user,staging:{production:false,schoolOriginalInterfaceEnabled:true}})){
-            if(isWorkspaceChooser(location))showWorkspaceChooser();else addWorkspaceSwitch();
+            if(isWorkspaceChooser(location)){
+              const chooser=showWorkspaceChooser();
+              if(${width===1280}){
+                const prepared=prepareQuickSchoolEntry({...options,user,expectedRevision:"${manifest.revision}"});
+                chooser.querySelector(".workspace-school").addEventListener("click",event=>{
+                  event.preventDefault();prepared.open(Date.now());
+                });
+              }
+            }else addWorkspaceSwitch();
           }
         </script></body></html>`;
         await page.route("**/*",async route=>{
@@ -69,7 +79,7 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
             if(!headers.cookie?.includes("CF_Authorization=synthetic-access"))return route.fulfill({status:302,headers:{location:"https://zeynmuhammed97.cloudflareaccess.com/cdn-cgi/access/login/medstep-staging.zeynmuhammed97.workers.dev"}});
           }
           if(url.pathname==="/school-original-preview/frame-manifest.json"&&denyManifest)return route.fulfill({status:503,body:"retry"});
-          if(url.pathname==="/school-original-preview/")return route.fulfill({status:200,contentType:"text/html",headers:{"Content-Security-Policy":originalPilotCsp},body:originalPilotHtml});
+          if(url.pathname==="/school-original-preview/"){directSchoolVisits++;return route.fulfill({status:200,contentType:"text/html",headers:{"Content-Security-Policy":originalPilotCsp},body:originalPilotHtml});}
           if(url.pathname==="/school-original-preview/pilot.css")return route.fulfill({status:200,contentType:"text/css",body:originalPilotCss});
           if(url.pathname==="/school-original-preview/account-entry.js")return route.fulfill({status:200,contentType:"application/javascript",body:mockEntry});
           if(url.pathname==="/school-original-preview/frame-manifest.json")return route.fulfill({status:200,json:manifest});
@@ -105,7 +115,9 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
           await page.locator("#schoolPilotRetry").click();
         }
         await page.locator("#schoolPilotGate").waitFor({state:"hidden",timeout:30000});
-        if(width===390){assert.ok(apiPackageCalls>=1);assert.ok(staticPackageCalls>=2);}else{assert.equal(apiPackageCalls,0);assert.equal(staticPackageCalls,1);}
+        if(width===390){assert.ok(apiPackageCalls>=1);assert.ok(staticPackageCalls>=2);}else{assert.equal(apiPackageCalls,0);assert.ok(staticPackageCalls>=1&&staticPackageCalls<=2);assert.equal(directSchoolVisits,0,"chooser must reuse the original loaded document and account");}
+        assert.ok(Number(await page.locator("#schoolPilotTiming").getAttribute("data-total-ms"))>=0);
+        assert.equal(await page.locator("#schoolPilotTiming").isVisible(),true);
         assert.equal(await page.locator("#schoolPilotSwitch a").getAttribute("href"),"/");
         await page.locator("#schoolPilotSwitch a").waitFor({state:"visible"});
         const locator=page.frameLocator("#schoolPilotMount iframe");
@@ -151,6 +163,9 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         assert.ok(after.modal?.split(" ").includes("open"),JSON.stringify({width,before,after,browserErrors}));
         const input=locator.locator("#medstepAIQuestion"),results=locator.locator("#medstepAIResults");
         await input.waitFor({state:"visible"});
+        await results.getByText("أهلاً! كيف فيني ساعدك تدرس؟").waitFor({state:"visible"});
+        await results.getByRole("button",{name:"مراجعة النهايات"}).click();
+        assert.equal(await input.inputValue(),"شو يعني نهاية تابع؟");
         assert.equal(await child.evaluate(()=>JSON.parse(localStorage.getItem("medstep_lectures")).length),65);
         assert.equal(await child.evaluate(()=>JSON.parse(localStorage.getItem("medstep_cards")).length),70);
         await input.fill("شو يعني المعادلات التفاضلية؟");await input.press("Enter");
@@ -168,6 +183,9 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         assert.equal(await page.evaluate(()=>pilotCalls.open),0);
         await input.fill(question);await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
         await results.getByText("شرح ذكي · يحتاج مراجعة").waitFor();
+        await results.locator("math msub").first().waitFor({state:"attached"});
+        assert.equal(await results.locator(".medstep-ai-chat-label").last().isVisible(),true);
+        assert.equal(await child.evaluate(()=>document.getElementById("medstepAIResults").scrollWidth<=document.getElementById("medstepAIResults").clientWidth+2),true);
         assert.ok(await results.locator(".nuwa-reading-sheet h4").count()>0);
         assert.ok(await results.locator(".nuwa-callout.is-review").count()>0);
         assert.equal(await page.evaluate(()=>pilotCalls.open),1);

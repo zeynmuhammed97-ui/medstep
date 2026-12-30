@@ -1,14 +1,24 @@
 import { initializeApp } from "firebase/app";
 import { initializeAuth, browserLocalPersistence, onAuthStateChanged, signOut } from "firebase/auth";
 import { matchesAccountOrigin } from "./preview-config.mjs";
+import { schoolDeadline } from "../school-preview/school-frame-loader.mjs";
 import { connectOriginalSchoolPilot,originalPilotOrigin } from "../school-preview/original-school-pilot.mjs";
 
 const staging=__MEDSTEP_STAGING__;
 if(staging?.production===false&&staging.schoolOriginalInterfaceEnabled===true&&matchesAccountOrigin(location,staging)&&
    location.origin===originalPilotOrigin){
+  const entryStart=Number.isFinite(performance.timeOrigin)?Math.floor(performance.timeOrigin):Date.now();
+  const status=document.getElementById("schoolPilotStatus");
+  status.textContent="جارٍ استعادة جلسة تسجيل الدخول…";
   const app=initializeApp(staging.firebase);
   const auth=initializeAuth(app,{persistence:browserLocalPersistence});
-  await auth.authStateReady();
-  if(!auth.currentUser?.emailVerified)location.replace("/account/?workspace=school");
-  else connectOriginalSchoolPilot({auth,preloadPublicFrame:true,expectedRevision:document.querySelector('meta[name="medstep-school-frame-revision"]')?.content,subscribe:onAuthStateChanged,signOutAccount:()=>signOut(auth),features:{memory:staging.schoolKnowledgeMemoryEnabled===true,openMath:staging.schoolOpenMathAIEnabled===true}});
+  let ready=false;
+  try{await schoolDeadline(()=>auth.authStateReady(),12000);ready=true;}
+  catch{
+    status.textContent="استعادة جلسة تسجيل الدخول أخذت وقتاً أطول من المعتاد. حاول مجدداً. (A-timeout)";
+    document.getElementById("schoolPilotSpinner").hidden=true;
+    const retry=document.getElementById("schoolPilotRetry");retry.hidden=false;retry.addEventListener("click",()=>location.reload());
+  }
+  if(ready&&!auth.currentUser?.emailVerified)location.replace("/account/?workspace=school");
+  else if(ready)connectOriginalSchoolPilot({auth,entryStartedAt:entryStart,authMilliseconds:Date.now()-entryStart,preloadPublicFrame:true,expectedRevision:document.querySelector('meta[name="medstep-school-frame-revision"]')?.content,subscribe:onAuthStateChanged,signOutAccount:()=>signOut(auth),features:{memory:staging.schoolKnowledgeMemoryEnabled===true,openMath:staging.schoolOpenMathAIEnabled===true}});
 }else document.getElementById("schoolPilotStatus").textContent="هذه الواجهة غير مفعّلة في هذه البيئة.";

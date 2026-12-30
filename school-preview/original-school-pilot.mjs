@@ -53,14 +53,27 @@ export function acceptSchoolReady(event,frame,nonce){
     event.data.type==="medstep-school-ready"&&event.data.nonce===nonce&&event.ports?.length===1;
 }
 
-export function connectOriginalSchoolPilot({auth,subscribe,features,client=createStudentAccountClient(auth),doc=document,win=window,loadFrame=loadOriginalFrame,preloadPublicFrame=false,expectedRevision,signOutAccount,makeNonce=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("")}){
+export function connectOriginalSchoolPilot({auth,subscribe,features,client=createStudentAccountClient(auth),doc=document,win=window,loadFrame=loadOriginalFrame,preloadPublicFrame=false,expectedRevision,preparedFrame=null,entryStartedAt=Date.now(),authMilliseconds=0,signOutAccount,makeNonce=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("")}){
   const gate=doc.getElementById("schoolPilotGate"),status=doc.getElementById("schoolPilotStatus"),enroll=doc.getElementById("schoolPilotEnroll"),mount=doc.getElementById("schoolPilotMount");
+  const timing=doc.getElementById("schoolPilotTiming"),elapsed=doc.getElementById("schoolPilotElapsed");
   const retry=doc.getElementById("schoolPilotRetry"),switchBar=doc.getElementById("schoolPilotSwitch");
   const spinner=doc.getElementById("schoolPilotSpinner"),signIn=doc.getElementById("schoolPilotSignIn"),logout=doc.getElementById("schoolPilotLogout"),headerLogout=doc.getElementById("schoolPilotHeaderLogout");
   if(!gate||!status||!enroll||!mount)throw Error("school pilot shell missing");
   let epoch=0,frame=null,broker=null,ready=null,loader=null,enrollAction=null,disposed=false,download=null,checking=null,preload=null,preloadRequest=null;
+  let warm=preparedFrame,runStarted=entryStartedAt,accountMs=0,filesMs=0,frameMs=0,interval=null;
+  const stopClock=()=>{if(interval!==null)clearInterval(interval);interval=null;};
+  function startClock(){stopClock();if(!elapsed)return;elapsed.hidden=true;
+    interval=setInterval(()=>{const seconds=Math.round((Date.now()-runStarted)/1000);elapsed.hidden=seconds<5;elapsed.textContent="الوقت المنقضي: "+seconds+" ثانية";},1000);}
+  function reportTiming(){
+    stopClock();if(!timing)return;
+    const total=Math.max(0,Date.now()-runStarted),seconds=ms=>(Math.max(0,ms)/1000).toFixed(1);
+    timing.hidden=false;timing.textContent="الفتح: "+seconds(total)+" ث";
+    timing.title="تسجيل الدخول: "+seconds(authMilliseconds)+" ث · تحقق الحساب: "+seconds(accountMs)+" ث · انتظار الملفات: "+seconds(filesMs)+" ث · تشغيل الواجهة: "+seconds(frameMs)+" ث";
+    for(const [key,ms] of Object.entries({totalMs:total,authMs:authMilliseconds,accountMs,filesMs,frameMs}))timing.dataset[key]=String(Math.round(ms));
+  }
   const isCurrent=(ticket,user)=>!disposed&&epoch===ticket&&auth.currentUser===user&&user?.emailVerified===true;
   function revoke(){
+    stopClock();if(timing)timing.hidden=true;if(elapsed)elapsed.hidden=true;
     preloadRequest?.abort();preloadRequest=null;preload=null;download?.abort();download=null;checking?.abort();checking=null;
     broker?.close();broker=null;
     if(ready)win.removeEventListener("message",ready);ready=null;
@@ -70,25 +83,26 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
     enrollAction=null;enroll.hidden=true;enroll.disabled=false;gate.hidden=false;if(retry)retry.hidden=true;if(switchBar)switchBar.hidden=true;if(spinner)spinner.hidden=false;if(signIn)signIn.hidden=true;
   }
   function say(text){status.textContent=text;}
-  function fail(text){say(text);if(retry)retry.hidden=false;if(spinner)spinner.hidden=true;}
+  function fail(text){stopClock();say(text);if(retry)retry.hidden=false;if(spinner)spinner.hidden=true;}
   async function mountFrame(ticket,user){
     say("جارٍ تحميل واجهة القسم المدرسي…");
-    let source;
+    let source;const requestedAt=Date.now();
     const request=new AbortController();download=request;
     try{
       const speculative=preload,controller=preloadRequest;
       if(speculative)source=await speculative;
       if(preloadRequest===controller){preload=null;preloadRequest=null;}
-      if(!source&&isCurrent(ticket,user))source=await loadFrame(undefined,(_done,_total,phase)=>{
+      if(!source&&isCurrent(ticket,user))source=await schoolDeadline(active=>loadFrame(undefined,(_done,_total,phase)=>{
       if(!isCurrent(ticket,user))return;
       say(phase==="verify"||phase==="cached"||phase==="verified"?"جارٍ التحقق من ملفات الواجهة…":phase==="backup"?"جارٍ التحميل من المسار البديل…":"جارٍ تحميل واجهة القسم المدرسي…");
-    },request.signal,async()=>{if(!isCurrent(ticket,user))throw Error("session changed");const token=await user.getIdToken();if(!isCurrent(ticket,user))throw Error("session changed");return token;},{authorizedStatic:true,expectedRevision});}
+    },active,async()=>{if(!isCurrent(ticket,user))throw Error("session changed");const token=await user.getIdToken();if(!isCurrent(ticket,user))throw Error("session changed");return token;},{authorizedStatic:true,expectedRevision,preferApi:!!speculative}),18000,request.signal);}
     catch(error){if(isCurrent(ticket,user))fail("تعذّر فتح القسم المدرسي. حاول مجدداً."+ (error?.diagnostic?" ("+error.diagnostic+")":""));return;}
     finally{if(download===request)download=null;}
     if(!isCurrent(ticket,user))return;
     if(typeof source!=="string"||source.split(frameNonceMarker).length!==2){fail("تعذّر تهيئة الواجهة المعزولة.");return;}
     const nonce=makeNonce();
     if(!/^[a-f0-9]{32}$/.test(nonce)){fail("تعذّر تهيئة الاتصال المعزول.");return;}
+    filesMs=Date.now()-requestedAt;const renderingAt=Date.now();
     say("جارٍ تجهيز مساحة الدراسة…");
     frame=doc.createElement("iframe");
     frame.setAttribute("sandbox","allow-scripts allow-downloads"); // never allow-same-origin or top-navigation
@@ -111,46 +125,53 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
         broker=createSchoolBroker({port,client,features:caps,isCurrent:alive,focusRevision});
         port.postMessage({type:"connected",nonce,capabilities:caps});
       }catch{try{port.close();}catch{}revoke();fail("تعذّر الاتصال بالواجهة المعزولة.");return;}
-      mount.hidden=false;gate.hidden=true;if(switchBar)switchBar.hidden=false;
+      frameMs=Date.now()-renderingAt;mount.hidden=false;gate.hidden=true;if(switchBar)switchBar.hidden=false;reportTiming();
     };
     win.addEventListener("message",ready);
     mounted.srcdoc=source.replace(frameNonceMarker,nonce);
     mount.replaceChildren(mounted);
-    loader=setTimeout(()=>{if(alive()&&!broker){revoke();fail("تعذّر تشغيل الواجهة المعزولة. حاول مجدداً. (H-timeout)");}},45000);
+    loader=setTimeout(()=>{if(alive()&&!broker){revoke();fail("تعذّر تشغيل الواجهة المعزولة. حاول مجدداً. (H-timeout)");}},15000);
   }
   async function sync(user){
     const ticket=++epoch;revoke();
+    if(ticket>1){runStarted=Date.now();authMilliseconds=0;}
+    accountMs=filesMs=frameMs=0;startClock();
     if(logout)logout.hidden=!user;
-    if(!user?.emailVerified||auth.currentUser!==user){say("سجّل الدخول إلى حساب MedStep لمتابعة الدراسة.");if(spinner)spinner.hidden=true;if(signIn)signIn.hidden=false;return;}
+    if(!user?.emailVerified||auth.currentUser!==user){warm?.controller.abort();warm=null;stopClock();say("سجّل الدخول إلى حساب MedStep لمتابعة الدراسة.");if(spinner)spinner.hidden=true;if(signIn)signIn.hidden=false;return;}
     say("جارٍ التحقق من حسابك…");
     const stateCheck=new AbortController();checking=stateCheck;
     // Prefetch only the Access-protected static curriculum bundle while the
     // server independently verifies enrollment. Never mount it before approval.
     if(preloadPublicFrame){
-      const controller=new AbortController();preloadRequest=controller;
-      preload=loadFrame(undefined,()=>{},controller.signal,undefined,{authorizedStatic:true,staticOnly:true,expectedRevision}).catch(()=>null);
+      if(warm?.user===user){preloadRequest=warm.controller;preload=warm.promise;warm=null;}
+      else {warm?.controller.abort();warm=null;
+        const controller=new AbortController();preloadRequest=controller;
+        preload=schoolDeadline(active=>loadFrame(undefined,()=>{},active,undefined,{authorizedStatic:true,staticOnly:true,expectedRevision}),6500,controller.signal).catch(()=>null);
+      }
     }
+    const checkingAt=Date.now();
     try{
       let data;
-      try{data=await schoolDeadline(active=>client.state(active),18000,stateCheck.signal);}
+      try{data=await schoolDeadline(active=>client.state(active),10500,stateCheck.signal);}
       catch(error){
         // One automatic retry for a transient read/timeout only, never for
         // an explicit account denial or a switched/signed-out session.
-        if(!isCurrent(ticket,user)||stateCheck.signal.aborted||[401,403,404].includes(error?.status)||error?.code==="session_changed")throw error;
+        if(!isCurrent(ticket,user)||stateCheck.signal.aborted||Date.now()-checkingAt>3500||[401,403,404].includes(error?.status)||error?.code==="session_changed")throw error;
         say("جارٍ إعادة التحقق من الاتصال…");
-        data=await schoolDeadline(active=>client.state(active),18000,stateCheck.signal);
+        data=await schoolDeadline(active=>client.state(active),10500,stateCheck.signal);
       }
       if(!isCurrent(ticket,user))return;
+      accountMs=Date.now()-checkingAt;
       if(data.enrolled===true){await mountFrame(ticket,user);return;}
       preloadRequest?.abort();preloadRequest=null;preload=null;
       say("هيّئ مساحة الطالب التجريبية أولاً. لن تظهر البيانات الجامعية داخلها.");
-      enroll.hidden=false;if(spinner)spinner.hidden=true;
+      stopClock();enroll.hidden=false;if(spinner)spinner.hidden=true;
       enrollAction=async()=>{
         if(!isCurrent(ticket,user)||enroll.disabled)return;
-        enroll.disabled=true;
+        enroll.disabled=true;runStarted=Date.now();startClock();
         try{const result=await client.enroll();if(!isCurrent(ticket,user))return;
           if(result.enrolled!==true)throw Error("enrollment failed");enroll.hidden=true;if(spinner)spinner.hidden=false;await mountFrame(ticket,user);
-        }catch{if(isCurrent(ticket,user)){say("تعذّرت تهيئة المساحة المدرسية.");enroll.disabled=false;}}
+        }catch{if(isCurrent(ticket,user)){stopClock();say("تعذّرت تهيئة المساحة المدرسية.");enroll.disabled=false;}}
       };
     }catch(error){
       if(isCurrent(ticket,user)){
@@ -170,7 +191,7 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
   }
   logout?.addEventListener("click",logoutNow);headerLogout?.addEventListener("click",logoutNow);
   const unsubscribe=subscribe(auth,sync);
-  const close=()=>{if(disposed)return;disposed=true;++epoch;revoke();unsubscribe?.();};
+  const close=()=>{if(disposed)return;disposed=true;++epoch;warm?.controller.abort();warm=null;revoke();unsubscribe?.();};
   win.addEventListener("pagehide",close,{once:true});
   win.addEventListener("pageshow",event=>{if(event.persisted&&disposed)win.location?.reload?.();});
   return {close};
