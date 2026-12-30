@@ -4,11 +4,14 @@
 import {mathCatalog,getUnitReference} from "./math-catalog.mjs";
 import {sequenceUnit} from "./sequence-unit.mjs";
 import {limitsUnit} from "./limits-unit.mjs";
+import {extensionUnits} from "./curriculum-extension.mjs";
+import {solutionMethods} from "./solution-methods.mjs";
+import {examTopicIndex} from "./exam-topic-index.mjs";
 import {tutorCards} from "./tutor-cards.mjs";
 
 export const knowledgeVersion="sy12-science-math-2025-2026-knowledge-v1";
-export const draftUnits=[sequenceUnit,limitsUnit];
-export const contentRevision="sy12-science-math-2025-2026-draft-v2";
+export const draftUnits=[sequenceUnit,limitsUnit,...extensionUnits];
+export const contentRevision="sy12-science-math-2025-2026-draft-v3";
 const source=(id,role,pages,sha256,details)=>({id,role,pages,sha256,...details});
 export const sourceRegistry=[
   source("textbook-1","student-textbook",232,"dafef6bdaa4023d0d8c66c50c61675567df5fcd5d7e61c55f05c2d5fb5a572bd",{part:"part-1",inspection:"contents-first-unit-and-second-unit-samples",title:"كتاب الرياضيات — الجزء الأول"}),
@@ -45,12 +48,12 @@ export const conceptRecords=draftUnits.flatMap(unit=>{
   return unit.lessons.flatMap(l=>l.concepts.map(c=>({
     id:c.id,lessonId:l.id,unitId:unit.id,title:c.title,aliases:c.aliases??aliases[c.id],
     status:"review-draft",origin:"original-medstep-draft",
-    reference:{sourceId:ref.textbook.sourceId,title:sourceRegistry.find(s=>s.id===ref.textbook.sourceId).title,lessonStart:ref.lessons.find(x=>x.id===l.id).start,unitRange:[ref.textbook.from,ref.textbook.to],guideRange:[ref.guide.from,ref.guide.to]},
+    reference:{sourceId:ref.textbook.sourceId,title:sourceRegistry.find(s=>s.id===ref.textbook.sourceId).title,guideSourceId:ref.guide.sourceId,guideTitle:sourceRegistry.find(s=>s.id===ref.guide.sourceId).title,lessonStart:ref.lessons.find(x=>x.id===l.id).start,unitRange:[ref.textbook.from,ref.textbook.to],guideRange:[ref.guide.from,ref.guide.to]},
     goal:c.goal,blocks:c.blocks,cards:c.cards??tutorCards[c.id].cards
   })));
 });
 export function knowledgeSnapshot(){
-  return {version:knowledgeVersion,contentRevision,units:unitCrosswalk,concepts:conceptRecords,
+  return {version:knowledgeVersion,contentRevision,units:unitCrosswalk,concepts:conceptRecords,examTopicIndex,solutionMethods,
     // Only structured metadata -- no full original PDFs or original question text.
     examReferences:sourceRegistry.filter(s=>s.role==="exam").map(({id,title,questions,answers,answerKind,minutes,marks})=>({id,title,questions,answers,answerKind,minutes,marks}))};
 }

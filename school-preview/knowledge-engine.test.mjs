@@ -20,9 +20,9 @@ test("all seven provided PDF identities and all 14 units have bounded textbook a
   assert.equal(sourceRegistry.find(s=>s.id==="exam-2026").answerKind,"ministry-attributed-unverified");
   assert.equal(sourceRegistry.find(s=>s.id==="exam-2025").answerKind,"teacher-worked");
 });
-test("ten lessons and fifteen concepts have explicitly unreviewed teaching content",()=>{
-  assert.equal(unitCrosswalk.flatMap(u=>u.lessons).filter(l=>l.status==="review-draft").length,10);
-  assert.equal(conceptRecords.length,15);
+test("all 63 lessons and 70 concepts have explicitly unreviewed teaching content",()=>{
+  assert.equal(unitCrosswalk.flatMap(u=>u.lessons).filter(l=>l.status==="review-draft").length,63);
+  assert.equal(conceptRecords.length,70);
   assert.ok(conceptRecords.every(c=>c.status==="review-draft"&&c.origin==="original-medstep-draft"&&c.blocks.length>0));
   const e=createSchoolKnowledge(knowledgeSnapshot());
   for(const c of conceptRecords){
@@ -31,7 +31,7 @@ test("ten lessons and fifteen concepts have explicitly unreviewed teaching conte
     assert.equal(result.conceptId,c.id);
     assert.match(result.text,/قيد مراجعة/);
   }
-  assert.equal(e.ask("اشرح التكامل المحدد وخواصه").kind,"reference-only");
+  assert.equal(e.ask("اشرح التكامل المحدد وخواصه").kind,"draft-knowledge");
   assert.equal(e.ask("فهرس الرياضيات").kind,"catalog");
 });
 test("exact supported arithmetic parameters survive normalization and share a cache without student data",()=>{
@@ -107,7 +107,9 @@ test("topic follow-ups use a session-local last concept and distinct teaching ca
   e.ask("يعطيك العافية");assert.equal(e.ask("عطيني مثال").conceptId,original.conceptId);
   e.resetContext();assert.equal(e.ask("عطيني مثال").kind,"clarify");
   e.ask("شو يعني المتتالية الهندسية");
-  assert.equal(e.ask("مو فاهم التكامل المحدد وخواصه").kind,"reference-only");
+  assert.equal(e.ask("مو فاهم التكامل المحدد وخواصه").kind,"draft-knowledge");
+  assert.equal(e.ask("عطيني مثال").conceptId,"school-definite-integrals");
+  assert.equal(e.ask("اشرح موضوع غير موجود").kind,"unavailable");
   assert.equal(e.ask("عطيني مثال").kind,"clarify");
 });
 test("colloquial structured calculation preserves all signs, indices, types and cache equivalence",()=>{

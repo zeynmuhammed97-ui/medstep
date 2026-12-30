@@ -91,6 +91,16 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         assert.ok(after.modal?.split(" ").includes("open"),JSON.stringify({width,before,after,browserErrors}));
         const input=locator.locator("#medstepAIQuestion"),results=locator.locator("#medstepAIResults");
         await input.waitFor({state:"visible"});
+        assert.equal(await child.evaluate(()=>JSON.parse(localStorage.getItem("medstep_lectures")).length),65);
+        assert.equal(await child.evaluate(()=>JSON.parse(localStorage.getItem("medstep_cards")).length),70);
+        await input.fill("شو يعني المعادلات التفاضلية؟");await input.press("Enter");
+        await results.getByText(/الحل العام/).first().waitFor();
+        await input.fill("شو يعني المتحول العشوائي الحداني؟");await input.press("Enter");
+        await results.getByText(/تجارب برنولي مستقلة/).waitFor();
+        await input.fill("دورة 2025");await input.press("Enter");
+        await results.getByText(/اختيار 30/).first().waitFor();
+        assert.equal(await page.evaluate(()=>pilotCalls.open),0);
+        assert.equal(await page.evaluate(()=>pilotCalls.memory),0);
         await input.fill("احسب نهاية (x^2-4)/(x-2) عند x=2");await input.press("Enter");
         await results.getByText(/تم حفظ النتيجة الموثوقة في ذاكرة نُوى المركزية/).waitFor();
         assert.equal(await page.evaluate(()=>pilotCalls.memory),1);

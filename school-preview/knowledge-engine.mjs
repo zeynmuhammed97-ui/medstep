@@ -10,15 +10,15 @@ export function createSchoolKnowledge(snapshot,cache=new Map(),limits=createVeri
     .replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/\s+/g," ").trim();
   // Match whole learning intents, not arbitrary keyword fragments. Orthographic
   // leniency is limited to topic labels, never the numerical problem parser.
-  const topicKey=s=>arabic(s).replace(/ة(?=\s|$)/g,"ه");
+  const topicKey=s=>arabic(s).replace(/ة(?=\s|$)/g,"ه").replace(/[A-Z]/g,c=>c.toLowerCase());
   const clean=s=>arabic(s).replace(/[؟?!.،:]+$/g,"").trim();
   const stripPolite=s=>s.replace(/^(?:(?:مرحبا|اهلا|هلق|هلا|طيب|تمام|نوي|نوا|يا نوي|ممكن|لو سمحت|اذا بتريد|اذا سمحت)[،:\s]+)+/,"").trim();
   function topicRequest(input){
     let target=stripPolite(clean(input));
-    const mode=/^(?:عطيني مثال|اعطيني مثال|فرجيني مثال|مثال عن|مثال على|بدي مثال)/.test(target)?"example":
+    const mode=/^(?:كيف بدي اكتب حل|كيف اكتب حل|طريقه حل|طريقة حل|خطوات حل|كيف بحل بالامتحان)/.test(target)?"method":/^(?:عطيني مثال|اعطيني مثال|فرجيني مثال|مثال عن|مثال على|بدي مثال)/.test(target)?"example":
       /^(?:شو (?:هو |هي )?قانون|شو القاعده|شو القاعدة|كيف منحسب|شلون منحسب|كيف بدي احسب|شلون بدي احسب|كيف فيني احسب|شلون فيني احسب|ما قانون|بدي قانون)/.test(target)?"rule":
       /^(?:بسطلي|بسط لي|اشرحلي ببساطة|شرحلي ببساطة|ما فهمت|مو فاهم|ماني فاهم|ما عم افهم)/.test(target)?"simple":"full";
-    const prefix=/^(?:عطيني مثال (?:عن|على)|اعطيني مثال (?:عن|على)|فرجيني مثال (?:عن|على)|بدي مثال (?:عن|على)|مثال (?:عن|على)|شو (?:هو |هي )?قانون|شو (?:هي )?القاعدة|شو (?:هي )?القاعده|كيف منحسب|شلون منحسب|بدي قانون|بسطلي|بسط لي|اشرحلي ببساطة|شرحلي ببساطة|مو فاهم|ماني فاهم|ما فهمت|ما عم افهم|بدي (?:افهم|شرح)|بدي تشرحلي|تشرحلي|تشرح لي|فهمني عن|فهمني|شرحلي|شرح لي|اشرحلي|اشرح لي|اشرح|شو (?:يعني|معنى|هو|هي)|ايش يعني|شو|شلون (?:بدي افهم|بدي احسب|بدي حل|فيني افهم|فيني احسب|فيني حل|بفهم|بنعرف|منعرف|بعرف|بحل|بدرس)|كيف (?:بدي افهم|بدي احسب|بدي حل|فيني افهم|فيني احسب|فيني حل|بفهم|بنعرف|منعرف|بعرف|بحل|بدرس)|ما بعرف|ما هو|ما هي|ما معنى|ما قانون|عرف|شرح)\s+/;
+    const prefix=/^(?:كيف بدي اكتب حل|كيف اكتب حل|طريقه حل|طريقة حل|خطوات حل|كيف بحل بالامتحان|عطيني مثال (?:عن|على)|اعطيني مثال (?:عن|على)|فرجيني مثال (?:عن|على)|بدي مثال (?:عن|على)|مثال (?:عن|على)|شو (?:هو |هي )?قانون|شو (?:هي )?القاعدة|شو (?:هي )?القاعده|كيف منحسب|شلون منحسب|بدي قانون|بسطلي|بسط لي|اشرحلي ببساطة|شرحلي ببساطة|مو فاهم|ماني فاهم|ما فهمت|ما عم افهم|بدي (?:افهم|شرح)|بدي تشرحلي|تشرحلي|تشرح لي|فهمني عن|فهمني|شرحلي|شرح لي|اشرحلي|اشرح لي|اشرح|شو (?:يعني|معنى|هو|هي)|شو قصة|شو هيي|شو هوي|ايش يعني|شو|شلون (?:بدي افهم|بدي احسب|بدي حل|فيني افهم|فيني احسب|فيني حل|بفهم|بنعرف|منعرف|بعرف|بحل|بدرس)|كيف (?:بدي افهم|بدي احسب|بدي حل|فيني افهم|فيني احسب|فيني حل|بفهم|بنعرف|منعرف|بعرف|بحل|بدرس)|ما بعرف|ما هو|ما هي|ما معنى|ما قانون|عرف|شرح)\s+/;
     for(let i=0;i<3;i++){const next=target.replace(prefix,"").trim();if(next===target)break;target=next;}
     return {target:topicKey(target),mode};
   }
@@ -27,6 +27,7 @@ export function createSchoolKnowledge(snapshot,cache=new Map(),limits=createVeri
   let lastConcept=null,lastComparison=false,lastProblem=null;
   const resetContext=()=>{lastConcept=null;lastComparison=false;lastProblem=null;};
   const followup=new Map([
+    ...["كيف بدي اكتب الحل بالامتحان","كيف بكتب الحل بالامتحان","كيف بدي حلها بالامتحان","طريقة الحل الوزاري","كيف بكتب الحل","خطوات الحل","كيف اكتب الحل","كيف بحلها بالامتحان"].map(x=>[topicKey(x),"method"]),
     ...["ما فهمت","مو فاهم","ماني فاهم","ما عم افهم","ما استوعبت","عيدلي الشرح","عيد الشرح","رجع اشرحلي","اشرحلي ابسط","بسطلي","بسطلي اكتر","بسطها","بسطها شوي","فهمني اكتر","وضحلي اكتر","اشرحلي بطريقة ابسط","اشرحلي شوي شوي"].map(x=>[topicKey(x),"simple"]),
     ...["عطيني مثال","اعطيني مثال","فرجيني مثال","بدي مثال","في مثال","مثال تاني","عطيني مثال تاني","اعطيني مثال تاني","بدي مثال تاني","عطيني مثال عليها","عطيني مثال عليه"].map(x=>[topicKey(x),"example"]),
     ...["شو القانون","شو قانونها","شو قانونه","شو القاعده","شو القاعدة","شو قانونها طيب","بدي القانون","عطيني القانون"].map(x=>[topicKey(x),"rule"])
@@ -118,12 +119,16 @@ export function createSchoolKnowledge(snapshot,cache=new Map(),limits=createVeri
   }
   function explain(c,mode="full"){
     const source="\n\nمرجع نطاق الدرس: "+c.reference.title+"، بداية الدرس ص "+c.reference.lessonStart+
-      ". الشرح تعليمي أصلي قيد مراجعة مدرس، وليس نصاً وزارياً منقولاً.";
+      ". مرجع الوحدة في "+(c.reference.guideTitle??"دليل المعلم")+"، صفحات PDF "+c.reference.guideRange.join("–")+". الشرح تعليمي أصلي قيد مراجعة مدرس، وليس نصاً وزارياً منقولاً.";
     const blocks=c.blocks.map(b=>b.type==="example"?b.title+"\n"+b.steps.join("\n"):b.text);
     const card=id=>c.cards.find(x=>x.id===id)?.text;
     let body=c.title+"\n\n"+blocks.join("\n\n");
     if(mode==="simple")body="ولا يهمك، خلينا نبسطها خطوة خطوة.\n\n"+card("rule")+"\n\nمثال صغير: "+card("example")+"\n\nانتبه: "+card("trap");
     if(mode==="example")body="أكيد، خلينا ناخد مثال مختلف على "+c.title+":\n\n"+card("example")+"\n\nالفكرة: "+card("rule");
+    if(mode==="method"){
+      const methods=snapshot.solutionMethods?.[c.unitId]??[];
+      body="هي طريقة تنظيم الحل بالامتحان لهالموضوع: "+c.title+"\n\n"+methods.map((line,i)=>(i+1)+". "+line).join("\n")+"\n\nالقاعدة: "+card("rule")+"\n\nهاي خطوات تدريبية عامة، مو سلم تصحيح وزاري معتمد ولا طريقة إلزامية وحيدة.";
+    }
     if(mode==="rule")body="تمام، هاي القاعدة الأساسية لـ"+c.title+":\n\n"+card("rule")+"\n\n"+c.blocks.filter(b=>b.type==="formula").map(b=>b.text).join("\n");
     return {kind:"draft-knowledge",conceptId:c.id,mode,text:body+source};
   }
@@ -199,21 +204,43 @@ export function createSchoolKnowledge(snapshot,cache=new Map(),limits=createVeri
     // that happen to mention a keyword. Never imply unseen official material.
     if(["فهرس الرياضيات","فهرس المنهاج","فهرس المقرر"].includes(target)){
       const lines=snapshot.units.map(u=>u.title+" — "+(u.part==="part-1"?"الجزء الأول":"الجزء الثاني")+"، ص "+u.textbook.from+" ("+u.lessons.length+" دروس)");
-      return {kind:"catalog",text:"فهرس الرياضيات (2025–2026)\n\n"+lines.join("\n")+"\n\nالوحدتان الأولى والثانية تحتويان على شرح تجريبي أصلي قيد المراجعة."};
+      return {kind:"catalog",text:"فهرس الرياضيات (2025–2026)\n\n"+lines.join("\n")+"\n\nكل الدروس الـ63 تحتوي على مسودات شرح أصلية قيد المراجعة."};
     }
-    const exactUnit=snapshot.units.filter(u=>topicKey(u.title)===target||(u.id==="limits-continuity"&&["النهايات","النهايات والاستمرار"].includes(target)));
+    const lessonTitle=id=>snapshot.units.flatMap(u=>u.lessons).find(l=>l.id===id)?.title;
+    const examIndex=snapshot.examTopicIndex??[];
+    const exams=snapshot.examReferences??[];
+    const examKey=s=>topicKey(digits(s));
+    const exam=examIndex.find(x=>x.aliases.some(a=>examKey(a)===examKey(target))||examKey(exams.find(e=>e.id===x.sourceId)?.title??"")===examKey(target));
+    if(exam){
+      const meta=exams.find(e=>e.id===exam.sourceId);
+      const lines=exam.items.map(i=>i.label+" · ص "+i.page+" — "+i.lessons.map(lessonTitle).join("، "));
+      return {kind:"catalog",text:meta.title+" — "+meta.marks+" درجة / "+meta.minutes+" دقيقة\n\n"+lines.join("\n")+"\n\nفهرس موضوعات الدورة السابقة فقط؛ لا يتضمن نص الأسئلة أو سلم تصحيح معتمداً ولا يتنبأ بالدورة القادمة."};
+    }
+    if(/^(?:دورات|اسئله وزاريه عن|اسئله الدورات عن) /.test(target)){
+      const subject=target.replace(/^(?:دورات|اسئله وزاريه عن|اسئله الدورات عن) /,"");
+      const matched=concepts.filter(c=>[c.title,...c.aliases].some(a=>topicKey(a)===subject));
+      const lessons=new Set(matched.map(c=>c.lessonId));
+      for(const u of snapshot.units)if(topicKey(u.title)===subject)for(const l of u.lessons)lessons.add(l.id);
+      if(lessons.size){
+        const hits=examIndex.flatMap(e=>e.items.filter(i=>i.lessons.some(id=>lessons.has(id))).map(i=>exams.find(m=>m.id===e.sourceId).title+" — "+i.label+"، ص "+i.page));
+        return {kind:"catalog",text:"مواضع الدرس في الدورات المرفقة:\n"+(hits.length?hits.join("\n"):"لم نجد موضعاً مصنفاً لهذا الدرس في النماذج الثلاثة.")+"\nهذا ربط موضوعي مرجعي، وليس نص الأسئلة أو حلولها."};
+      }
+    }
+    const explicitCatalog=target.replace(/^فهرس(?: وحده)? /,"");
+    const known=concepts.filter(c=>[c.title,...c.aliases].some(a=>topicKey(a)===target));
+    if(known.length===1&&!target.startsWith("فهرس ")){lastConcept=known[0];return explain(lastConcept,mode);}
+    const exactUnit=snapshot.units.filter(u=>topicKey(u.title)===explicitCatalog||(u.id==="limits-continuity"&&["النهايات","النهايات والاستمرار"].includes(target)));
     if(exactUnit.length===1){
       const u=exactUnit[0];
       return {kind:"catalog",text:u.title+"\n"+u.lessons.map(l=>l.title+" — ص "+l.start).join("\n")+"\n\n"+(u.lessons.every(l=>l.status==="review-draft")?"توجد مسودة شرح لهذه الوحدة.":"هذا فهرس مرجعي؛ الشرح قيد التجهيز.")};
     }
-    const known=concepts.filter(c=>[c.title,...c.aliases].some(a=>topicKey(a)===target));
-    if(known.length===1){lastConcept=known[0];return explain(lastConcept,mode);}
+    if(known.length>1){return {kind:"clarify",text:"في أكثر من فكرة بهذا الاسم. قصدك أي وحدة؟\n"+known.map(c=>c.title+" — "+lessonTitle(c.lessonId)).join("\n")};}
     const refs=snapshot.units.flatMap(u=>u.lessons.map(l=>({u,l}))).filter(({l})=>topicKey(l.title)===target);
     if(refs.length===1){
       const {u,l}=refs[0];
       return {kind:"reference-only",text:l.title+" — "+(u.part==="part-1"?"الجزء الأول":"الجزء الثاني")+"، بداية الدرس ص "+l.start+". هذا الدرس مفهرس فقط؛ الشرح لم يُعتمد بعد."};
     }
-    return {kind:"unavailable",text:"لسه ما عندي جواب موثوق لهالطلب بالمعاينة، وما حفظت السؤال. فيني اشرحلك مفاهيم المتتاليات والإثبات بالتدريج والنهايات والاستمرار، أو احسب حد أو مجموع لهالمتتالية بصيغة واضحة مثل: متتالية حسابية: u1=2، r=3، احسب u5. وكمان بحسب بعض النهايات مثل: احسب نهاية (x^2-4)/(x-2) عند x=2. حل المسائل المفتوحة والربط بالذكاء الاصطناعي قيد التجهيز. (لا يوجد جواب موثوق لهذا الطلب حالياً.)"};
+    return {kind:"unavailable",text:"لسه ما عندي جواب موثوق لهالطلب بالمعاينة، وما حفظت السؤال. فيني اشرحلك دروس الرياضيات بالجزأين، أو اعرض مواضع الدرس بالدورات السابقة (مثلاً: دورات التكامل المحدد)، أو احسب حد أو مجموع لهالمتتالية بصيغة واضحة مثل: متتالية حسابية: u1=2، r=3، احسب u5. وكمان بحسب بعض النهايات مثل: احسب نهاية (x^2-4)/(x-2) عند x=2. حل المسائل المفتوحة والربط بالذكاء الاصطناعي قيد التجهيز. (لا يوجد جواب موثوق لهذا الطلب حالياً.)"};
   }
   // Only exact parsed mathematics is sent to an injected authenticated
   // transport. Local teaching stays offline; failed central calls are explicit.

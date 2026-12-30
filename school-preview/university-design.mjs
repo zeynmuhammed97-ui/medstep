@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { studyPages } from "../auth-preview/study-html.mjs";
 import { mathCatalog } from "./math-catalog.mjs";
 import { curriculum } from "./preview-content.mjs";
-import { draftUnits, knowledgeSnapshot } from "./knowledge-catalog.mjs";
+import { draftUnits, unitCrosswalk, knowledgeSnapshot } from "./knowledge-catalog.mjs";
 import { createStructuredMath } from "./structured-math.mjs";
 import { createVerifiedLimits } from "./verified-limits.mjs";
 import { createSchoolKnowledge } from "./knowledge-engine.mjs";
@@ -32,9 +32,12 @@ const assetPaths=[
 ];
 export function schoolFixture(){
   const drafted=draftUnits.flatMap(u=>u.lessons).map(l=>{
-    const title=mathCatalog.books.flatMap(b=>b.units).flatMap(u=>u.lessons).find(x=>x.id===l.id)?.title??l.id;
+    const ref=unitCrosswalk.find(u=>u.lessons.some(x=>x.id===l.id));
+    const lessonRef=ref.lessons.find(x=>x.id===l.id);
+    const title=lessonRef.title;
+    const locator="كتاب الرياضيات — "+(ref.part==="part-1"?"الجزء الأول":"الجزء الثاني")+"، بداية الدرس ص "+lessonRef.start+"؛ دليل المعلم، نطاق الوحدة ص "+ref.guide.from+"–"+ref.guide.to+" (صفحات PDF).";
     const body=l.concepts.map(c=>[c.title,c.goal,...c.blocks.map(b=>b.type==="example"?b.title+"\n"+b.steps.join("\n"):b.text)].join("\n")).join("\n\n");
-    return {id:"school-"+l.id,name:title,subject:"الرياضيات",type:"text/plain",sizeKB:Math.max(1,Math.ceil(Buffer.byteLength(body)/1024)),dataUrl:textUrl("مسودة تعليمية أصلية — للمراجعة\n\n"+body),createdAt:"2026-01-01T00:00:00.000Z"};
+    return {id:"school-"+l.id,name:title,subject:"الرياضيات",type:"text/plain",sizeKB:Math.max(1,Math.ceil(Buffer.byteLength(body)/1024)),dataUrl:textUrl("مسودة تعليمية أصلية — للمراجعة\n"+locator+"\n\n"+body),createdAt:"2026-01-01T00:00:00.000Z"};
   });
   const references=mathCatalog.books.map(b=>{
     const text= b.title+" · فهرس مرجعي فقط\n"+b.units.map(u=>u.title+" — ص "+u.start+"\n"+u.lessons.map(l=>"• "+l.title+" — ص "+l.start).join("\n")).join("\n\n");
