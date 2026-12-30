@@ -1,11 +1,11 @@
 // Optional actual-browser isolation/appearance test. Uses route interception on
 // the staging URL with a synthetic account and model, never the live site.
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
-let playwright;try{playwright=require("playwright");}catch{playwright=null;}
+let playwright;try{playwright=require("playwright");}catch{try{playwright=require("../auth-preview/node_modules/playwright");}catch{playwright=null;}}
 test("original school pilot in Chromium desktop/mobile: real sandbox, original chat, private bridge",async t=>{
-  if(!playwright){t.skip("Playwright unavailable");return;}
+  if(!playwright){if(process.env.MEDSTEP_REQUIRE_BROWSER==="1")throw Error("Playwright unavailable");t.skip("Playwright unavailable");return;}
   const {chromium}=playwright,executablePath=process.env.CHROMIUM_PATH||chromium.executablePath();
-  if(!fs.existsSync(executablePath)){t.skip("Chromium executable unavailable");return;}
+  if(!fs.existsSync(executablePath)){if(process.env.MEDSTEP_REQUIRE_BROWSER==="1")throw Error("Chromium executable unavailable");t.skip("Chromium executable unavailable");return;}
   const browser=await chromium.launch({headless:true,executablePath,args:["--no-sandbox"]});
   const root=path.resolve(__dirname,".."),origin="https://medstep-staging.zeynmuhammed97.workers.dev";
   const {renderUniversitySchoolDesign}=await import("./university-design.mjs");

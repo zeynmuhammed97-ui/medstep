@@ -1,0 +1,42 @@
+name: School pilot preflight (no deployment)
+on:
+  push:
+    branches:
+      - school/phase-zero
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: school-pilot-preflight
+  cancel-in-progress: true
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/school/phase-zero'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install existing locked dependencies
+        run: npm ci --prefix auth-preview --include=dev
+      - name: Verify existing university and school regressions
+        run: |
+          node --check app.js
+          npm test --prefix worker
+          node --test auth-preview/account-preferences.test.mjs auth-preview/account-record-sync.test.mjs auth-preview/nuwa-account-sync.test.mjs medstep-focus-engine.test.mjs
+          node --test school-preview/*.test.mjs school-preview/server/*.test.mjs auth-preview/school-preview-settings.test.mjs
+      - name: Build full Staging assets with synthetic settings
+        run: node --test auth-preview/school-pilot-build.test.mjs
+      - name: Prepare existing Chromium test environment
+        run: |
+          if command -v google-chrome >/dev/null; then
+            echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            (cd auth-preview && npx playwright install --with-deps chromium)
+          fi
+      - name: Test original school interface on desktop and mobile
+        env:
+          MEDSTEP_REQUIRE_BROWSER: "1"
+        run: node --test school-preview/original-school-pilot.browser.test.cjs

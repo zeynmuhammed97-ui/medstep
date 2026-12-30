@@ -1,0 +1,63 @@
+// Full synthetic Staging build. No credentials, deployment, real accounts,
+// provider requests or external network calls are used by this test.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile,readdir,rm,access,stat} from "node:fs/promises";
+import {join,dirname} from "node:path";
+import {buildStaging} from "./build-staging.mjs";
+import {originalPilotCsp} from "../school-preview/original-pilot-page.mjs";
+import {frameNonceMarker} from "../school-preview/original-school-pilot.mjs";
+
+const base={
+  origin:"https://medstep-staging.zeynmuhammed97.workers.dev",
+  firebase:{projectId:"school-synthetic-check",apiKey:"A".repeat(39),authDomain:"school-synthetic-check.firebaseapp.com"},
+  library:{publisherUid:"synthetic-publisher"},
+};
+const testerUid="synthetic-school-operator-keep-server-only";
+const settings={...base,schoolPreview:{enabled:true,testerUid,originalInterfaceEnabled:true,knowledgeMemoryEnabled:true,openMathAIEnabled:true}};
+const read=path=>readFile(path,"utf8");
+async function allFiles(root){
+  const result=[];
+  for(const entry of await readdir(root,{withFileTypes:true})){
+    const path=join(root,entry.name);
+    if(entry.isDirectory())result.push(...await allFiles(path));else result.push(path);
+  }
+  return result;
+}
+test("actual build opts in the isolated original pilot only on Staging and keeps operator IDs server-only",async()=>{
+  let enabled,disabled;
+  try{
+    enabled=dirname(await buildStaging(settings));
+    disabled=dirname(await buildStaging(base));
+    const config=JSON.parse(await read(join(enabled,"wrangler.json"))),off=JSON.parse(await read(join(disabled,"wrangler.json")));
+    assert.equal(config.name,"medstep-staging");
+    assert.equal(config.vars.MEDSTEP_SCHOOL_TEST_UID,testerUid);
+    assert.equal(config.vars.MEDSTEP_SCHOOL_ORIGINAL_INTERFACE_ENABLED,"true");
+    assert.equal(config.vars.MEDSTEP_SCHOOL_KNOWLEDGE_MEMORY_ENABLED,"true");
+    assert.equal(config.vars.MEDSTEP_SCHOOL_OPEN_MATH_AI_ENABLED,"true");
+    assert.equal(off.vars.MEDSTEP_SCHOOL_ORIGINAL_INTERFACE_ENABLED,undefined);
+    for(const name of ["school-original-preview","school-preview"])await assert.rejects(access(join(disabled,"site",name)));
+    const site=join(enabled,"site"),framePath=join(site,"school-original-preview/frame.txt");
+    const frame=await read(framePath),gate=await read(join(site,"school-original-preview/index.html"));
+    assert.match(gate,/schoolPilotGate/);assert.match(gate,/school-original-preview\/account-entry.js/);
+    assert.doesNotMatch(gate,/<iframe/);
+    assert.equal(frame.split(frameNonceMarker).length,2);
+    assert.match(frame,/id="medstepGuideToggle"/);assert.match(frame,/connect-src data: blob:/);
+    assert.match(frame,/id="medstepAIQuestion"/);
+    assert.doesNotMatch(frame,/<script\b[^>]*src="(?!data:)/);
+    assert.ok((await stat(framePath)).size<20*1024*1024,"pilot frame exceeds expected asset budget");
+    const headers=await read(join(site,"_headers"));
+    assert.ok(headers.includes("/school-original-preview/*\n  Content-Security-Policy: "+originalPilotCsp));
+    assert.doesNotMatch(await read(join(disabled,"site","_headers")),/school-original-preview/);
+    const worker=await read(join(enabled,"library-worker.mjs"));
+    assert.match(worker,/\/api\/student\/school\/knowledge-memory/);assert.match(worker,/\/api\/student\/school\/open-math/);
+    // No tester UID in any served text/code, including shared JS chunks.
+    for(const file of await allFiles(site)){
+      if(/\.(?:html|js|mjs|txt|json|css)$/i.test(file)||file.endsWith("_headers"))assert.ok(!(await read(file)).includes(testerUid),"tester leaked into served asset: "+file);
+    }
+    // School opt-in does not change the actual university home, study, or core app assets.
+    for(const file of ["index.html","study/index.html","style.css","app.js","medstep-ai-engine.js"]){
+      assert.equal(await read(join(site,file)),await read(join(disabled,"site",file)),"university asset changed: "+file);
+    }
+  }finally{for(const dir of [enabled,disabled])if(dir)await rm(dir,{recursive:true,force:true});}
+});
