@@ -24,6 +24,7 @@ jobs:
       - name: Verify existing university and school regressions
         run: |
           node --check app.js
+          node --test scripts/school-pilot-release.test.mjs
           npm test --prefix worker
           node --test auth-preview/account-preferences.test.mjs auth-preview/account-record-sync.test.mjs auth-preview/nuwa-account-sync.test.mjs medstep-focus-engine.test.mjs
           node --test school-preview/*.test.mjs school-preview/server/*.test.mjs auth-preview/school-preview-settings.test.mjs
