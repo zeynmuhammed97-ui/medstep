@@ -6,7 +6,19 @@ const root="https://medstep-staging.zeynmuhammed97.workers.dev/school-original-p
 const start=Date.now();
 async function fetchPublic(path){
   const t=Date.now();
-  const r=await fetch(root+path,{redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(45000)});
+  const expected=new URL(path,root);
+  let url=expected,r;
+  for(let hop=0;hop<4;hop++){
+    r=await fetch(url,{redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(45000)});
+    if(![301,302,303,307,308].includes(r.status))break;
+    const loc=r.headers.get("location");
+    assert.ok(loc,"redirect without location");
+    const target=new URL(loc,url);
+    console.log(JSON.stringify({asset:path.split("/").at(-1),redirect:r.status,targetOrigin:target.origin,targetPath:target.pathname,queryPresent:!!target.search}));
+    assert.equal(target.origin,expected.origin,"cross-origin redirect");
+    assert.ok(target.pathname===expected.pathname||target.pathname===expected.pathname+"/","unexpected redirect path");
+    url=target;
+  }
   const body=await r.text();
   const name=path.split("/").at(-1);
   console.log(JSON.stringify({asset:name,status:r.status,chars:body.length,millis:Date.now()-t,contentType:r.headers.get("content-type"),contentEncoding:r.headers.get("content-encoding")}));
