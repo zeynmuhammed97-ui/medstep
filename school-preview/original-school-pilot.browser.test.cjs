@@ -56,6 +56,13 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         assert.notEqual(await child.evaluate(()=>localStorage.getItem("medstep_cards")),"parent-sentinel");
         assert.equal(await page.evaluate(()=>localStorage.getItem("medstep_cards")),"parent-sentinel");
         assert.ok(await child.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        // The original welcome tip appears after a short delay and can briefly
+        // cover the mascot. Dismiss the real tip (if shown), as a learner can.
+        const tip=locator.locator("#medstepNuwaHint");
+        if(await tip.waitFor({state:"visible",timeout:3500}).then(()=>true,()=>false)){
+          await locator.locator("#medstepNuwaHintClose").click();
+          await tip.waitFor({state:"hidden"});
+        }
         // The animated silhouette is intentionally clipped along the screen's edge.
         // Playwright's default center of the visible rectangle can land outside
         // the actual polygon. Find a real hit-testable point on the head/body.
