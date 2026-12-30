@@ -48,6 +48,15 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     assert.deepEqual(deactivated.durable_objects,activated.durable_objects);
     for(const name of ["school-original-preview","school-preview"])await assert.rejects(access(join(disabled,"site",name)));
     const site=join(enabled,"site"),framePath=join(site,"school-original-preview/frame.txt");
+    if(process.env.MEDSTEP_DOCUMENT_DEPS){
+      for(const dir of [enabled,disabled]){
+        const home=await read(join(dir,"site","index.html"));
+        assert.match(home,/<html [^>]*data-document-ocr/);
+        for(const path of ["load.mjs","pdf.mjs","pdf.worker.mjs","ocr/models/ara.traineddata","ocr/models/eng.traineddata"]){
+          assert.ok((await stat(join(dir,"site","study","document",path))).size>0);
+        }
+      }
+    }
     const frame=await read(framePath),gate=await read(join(site,"school-original-preview/index.html"));
     assert.match(gate,/schoolPilotGate/);assert.match(gate,/school-original-preview\/account-entry.js/);
     assert.doesNotMatch(gate,/<iframe/);
