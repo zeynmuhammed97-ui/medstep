@@ -55,7 +55,23 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         assert.notEqual(await child.evaluate(()=>localStorage.getItem("medstep_cards")),"parent-sentinel");
         assert.equal(await page.evaluate(()=>localStorage.getItem("medstep_cards")),"parent-sentinel");
         assert.ok(await child.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-        await locator.locator("#medstepGuideToggle").click();
+        // The animated silhouette is intentionally clipped along the screen's edge.
+        // Playwright's default center of the visible rectangle can land outside
+        // the actual polygon. Find a real hit-testable point on the head/body.
+        const hit=await child.evaluate(()=>{
+          const button=document.getElementById("medstepGuideToggle"),r=button.getBoundingClientRect();
+          for(const fy of [.2,.25,.3,.55,.65,.8,.9]){
+            for(const fx of [.55,.5,.6,.45,.4,.35]){
+              const x=r.left+r.width*fx,y=r.top+r.height*fy;
+              if(x>=0&&x<innerWidth&&y>=0&&y<innerHeight&&button.contains(document.elementFromPoint(x,y)))return {x,y};
+            }
+          }
+          return null;
+        });
+        assert.ok(hit,`Mascot has no actual pointer target at viewport ${width}`);
+        const frameBox=await page.locator("#schoolPilotMount iframe").boundingBox();
+        assert.ok(frameBox);
+        await page.mouse.click(frameBox.x+hit.x,frameBox.y+hit.y);
         const input=locator.locator("#medstepAIQuestion"),results=locator.locator("#medstepAIResults");
         await input.waitFor({state:"visible"});
         await input.fill("احسب نهاية (x^2-4)/(x-2) عند x=2");await input.press("Enter");
