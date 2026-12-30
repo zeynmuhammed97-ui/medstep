@@ -26,7 +26,7 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
     connectOriginalSchoolPilot({auth,subscribe:(_auth,fn)=>{void fn(user);return ()=>{};},features:{memory:true,openMath:true},client:{
       state:async()=>({enrolled:true}),enroll:async()=>({enrolled:true}),
       knowledgeMemory:async p=>({...kernel.verifyProblem(p),source:++window.pilotCalls.memory===1?"central-saved":"central-hit"}),
-      openMath:async(q,consent)=>{if(!consent)throw Error("missing consent");window.pilotCalls.open++;return {source:"ai-draft",kind:"draft",text:"مسودة تجريبية للحل.",contextIds:relatedDrafts(q).map(c=>c.id),candidate:null};}
+      openMath:async(q,consent)=>{if(!consent)throw Error("missing consent");window.pilotCalls.open++;return {source:"ai-draft",kind:"draft",text:"## الفكرة الأساسية\\n\\nللحفظ: القانون المناسب.\\n\\n### مثال محلول\\n1. نحدد المعطيات.\\n2. نعوض في القانون.",contextIds:relatedDrafts(q).map(c=>c.id),candidate:null};}
     }});
   `;
   try{
@@ -163,9 +163,20 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         await input.fill(question);await input.press("Enter");await locator.locator("#medStepDialogCancel").click();
         assert.equal(await page.evaluate(()=>pilotCalls.open),0);
         await input.fill(question);await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
-        await results.getByText(/لم تُحفظ هذه الإجابة في الذاكرة المركزية/).waitFor();
+        await results.getByText("شرح ذكي · يحتاج مراجعة").waitFor();
+        assert.ok(await results.locator(".nuwa-reading-sheet h4").count()>0);
+        assert.ok(await results.locator(".nuwa-callout.is-review").count()>0);
         assert.equal(await page.evaluate(()=>pilotCalls.open),1);
         assert.equal(await page.evaluate(()=>pilotCalls.memory),1);
+        // Reproduce the tester screenshot: two selected lessons and a generic Arabic question.
+        await child.evaluate(()=>medStepAISelectLecture("",["school-sequence-basics","school-induction"]));
+        const beforeCount=await results.locator(".medstep-ai-chat-row.is-assistant").count();
+        await input.fill("اشرحلي الدروس المحددة");await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
+        await results.getByText("شرح ذكي · يحتاج مراجعة").last().waitFor();
+        await page.waitForFunction(()=>window.pilotCalls.open===2);
+        await results.locator(".medstep-ai-chat-row.is-assistant").nth(beforeCount).waitFor();
+        assert.equal(await results.locator(".medstep-ai-chat-row.is-assistant").count(),beforeCount+1);
+        assert.match(await results.locator(".medstep-ai-chat-row.is-assistant").last().innerText(),/مثال محلول/);
         await page.locator("#schoolPilotSwitch a").click();
         await page.locator("#medstepWorkspaceChooser").waitFor({state:"visible"});
         assert.equal(new URL(page.url()).pathname,"/");

@@ -162,8 +162,8 @@ test("authenticated original export runs the same chat, with verified memory and
     await ask("حل معادلة اسمي طالب");assert.equal(confirmCalls,0);
     await ask(question);assert.equal(confirmCalls,1);assert.equal(openCalls,0);
     consent=true;await ask(question);assert.equal(openCalls,1);assert.equal(memoryCalls,2);
-    assert.match(env.medStepAIConversation.at(-1).text,/لم تُتحقق صحتها آلياً أو من مدرس/);
-    assert.match(env.medStepAIConversation.at(-1).text,/لم تُحفظ هذه الإجابة في الذاكرة المركزية/);
+    assert.match(env.medStepAIConversation.at(-1).sourceNote,/لم تُتحقق صحتها آلياً أو من مدرس/);
+    assert.match(env.medStepAIConversation.at(-1).sourceNote,/لم تُحفظ هذه الإجابة في الذاكرة المركزية/);
     assert.match(env.medStepAIConversation.at(-1).text,/صياغة مقترحة/);
     await ask(candidate);assert.equal(memoryCalls,3);assert.equal(openCalls,1);
     // Clear while a central response is in flight. The original clear control

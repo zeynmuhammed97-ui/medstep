@@ -28,8 +28,8 @@ export function createSchoolKnowledge(snapshot,cache=new Map(),limits=createVeri
   const resetContext=()=>{lastConcept=null;lastComparison=false;lastProblem=null;};
   const followup=new Map([
     ...["كيف بدي اكتب الحل بالامتحان","كيف بكتب الحل بالامتحان","كيف بدي حلها بالامتحان","طريقة الحل الوزاري","كيف بكتب الحل","خطوات الحل","كيف اكتب الحل","كيف بحلها بالامتحان"].map(x=>[topicKey(x),"method"]),
-    ...["ما فهمت","مو فاهم","ماني فاهم","ما عم افهم","ما استوعبت","عيدلي الشرح","عيد الشرح","رجع اشرحلي","اشرحلي ابسط","بسطلي","بسطلي اكتر","بسطها","بسطها شوي","فهمني اكتر","وضحلي اكتر","اشرحلي بطريقة ابسط","اشرحلي شوي شوي"].map(x=>[topicKey(x),"simple"]),
-    ...["عطيني مثال","اعطيني مثال","فرجيني مثال","بدي مثال","في مثال","مثال تاني","عطيني مثال تاني","اعطيني مثال تاني","بدي مثال تاني","عطيني مثال عليها","عطيني مثال عليه"].map(x=>[topicKey(x),"example"]),
+    ...["ما فهمت","مو فاهم","ماني فاهم","ما عم افهم","ما استوعبت","عيدلي الشرح","عيد الشرح","رجع اشرحلي","اشرحلي ابسط","بسطلي","بسطلي اكتر","بسطها","بسطها شوي","فهمني اكتر","وضحلي اكتر","اشرحلي بطريقة ابسط","اشرحلي بطريقة تانية","اشرح بطريقة ثانية","اشرحلي شوي شوي"].map(x=>[topicKey(x),"simple"]),
+    ...["عطيني مثال","اعطيني مثال","فرجيني مثال","بدي مثال","في مثال","مثال تاني","مثال غيره","عطيني مثال آخر","عطيني مثال تاني","اعطيني مثال تاني","بدي مثال تاني","عطيني مثال عليها","عطيني مثال عليه"].map(x=>[topicKey(x),"example"]),
     ...["شو القانون","شو قانونها","شو قانونه","شو القاعده","شو القاعدة","شو قانونها طيب","بدي القانون","عطيني القانون"].map(x=>[topicKey(x),"rule"])
   ]);
   const comparisonRequests=new Set(["شو الفرق بين المتتالية الحسابية والهندسية","شو الفرق بين الحسابية والهندسية","شو الفرق بين الهندسية والحسابية","شو الفرق بين المتتالية الهندسية والحسابية","ما الفرق بين المتتالية الحسابية والهندسية","ما الفرق بين الحسابية والهندسية","قارن بين المتتالية الحسابية والهندسية","الفرق بين الحسابية والهندسية"].map(topicKey));
@@ -120,9 +120,9 @@ export function createSchoolKnowledge(snapshot,cache=new Map(),limits=createVeri
   function explain(c,mode="full"){
     const source="\n\nمرجع نطاق الدرس: "+c.reference.title+"، بداية الدرس ص "+c.reference.lessonStart+
       ". مرجع الوحدة في "+(c.reference.guideTitle??"دليل المعلم")+"، صفحات PDF "+c.reference.guideRange.join("–")+". الشرح تعليمي أصلي قيد مراجعة مدرس، وليس نصاً وزارياً منقولاً.";
-    const blocks=c.blocks.map(b=>b.type==="example"?b.title+"\n"+b.steps.join("\n"):b.text);
+    const blocks=c.blocks.map(b=>b.type==="example"?"### "+b.title+"\n"+b.steps.map((x,i)=>(i+1)+". "+x).join("\n"):b.type==="formula"?"للحفظ: "+b.text:b.type==="definition"?"تعريف: "+b.text:b.text);
     const card=id=>c.cards.find(x=>x.id===id)?.text;
-    let body=c.title+"\n\n"+blocks.join("\n\n");
+    let body="## "+c.title+"\n\n"+blocks.join("\n\n");
     if(mode==="simple")body="ولا يهمك، خلينا نبسطها خطوة خطوة.\n\n"+card("rule")+"\n\nمثال صغير: "+card("example")+"\n\nانتبه: "+card("trap");
     if(mode==="example")body="أكيد، خلينا ناخد مثال مختلف على "+c.title+":\n\n"+card("example")+"\n\nالفكرة: "+card("rule");
     if(mode==="method"){
@@ -240,7 +240,7 @@ export function createSchoolKnowledge(snapshot,cache=new Map(),limits=createVeri
       const {u,l}=refs[0];
       return {kind:"reference-only",text:l.title+" — "+(u.part==="part-1"?"الجزء الأول":"الجزء الثاني")+"، بداية الدرس ص "+l.start+". هذا الدرس مفهرس فقط؛ الشرح لم يُعتمد بعد."};
     }
-    return {kind:"unavailable",text:"لسه ما عندي جواب موثوق لهالطلب بالمعاينة، وما حفظت السؤال. فيني اشرحلك دروس الرياضيات بالجزأين، أو اعرض مواضع الدرس بالدورات السابقة (مثلاً: دورات التكامل المحدد)، أو احسب حد أو مجموع لهالمتتالية بصيغة واضحة مثل: متتالية حسابية: u1=2، r=3، احسب u5. وكمان بحسب بعض النهايات مثل: احسب نهاية (x^2-4)/(x-2) عند x=2. حل المسائل المفتوحة والربط بالذكاء الاصطناعي قيد التجهيز. (لا يوجد جواب موثوق لهذا الطلب حالياً.)"};
+    return {kind:"unavailable",text:"ما لقيت جواباً جاهزاً مطابقاً لهالسؤال. (لا يوجد جواب موثوق لهذا الطلب حالياً.)"};
   }
   // Only exact parsed mathematics is sent to an injected authenticated
   // transport. Local teaching stays offline; failed central calls are explicit.

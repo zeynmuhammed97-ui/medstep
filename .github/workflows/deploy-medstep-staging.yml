@@ -73,8 +73,8 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" && test -n "$MEDSTEP_STAGING_CONFIG" && test -n "$MEDSTEP_SCHOOL_TEST_UID" ||
             { echo "::error::Configure the existing Staging deployment and separate school tester secret."; exit 1; }
-          node scripts/school-pilot-release.mjs --enable --prepare-only
-          node scripts/school-pilot-release.mjs --enable
+          node scripts/school-pilot-release.mjs --enable --open-math-ai --prepare-only
+          node scripts/school-pilot-release.mjs --enable --open-math-ai
 
       - name: Verify Staging Access protection (no account credentials)
         run: node scripts/school-live-smoke.mjs
