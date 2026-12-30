@@ -213,7 +213,7 @@ async function buildSite(account, library, production, schoolPreview) {
         minify: true,
         chunkNames: "chunks/[name]-[hash]",
         legalComments: "inline",
-        define: { __MEDSTEP_CLOUD_TEST__: "null", __MEDSTEP_STAGING__: JSON.stringify({ ...account, libraryEnabled, production, ...(schoolVars?.MEDSTEP_SCHOOL_TUTOR_AI_ENABLED==="true"?{schoolTutorAIEnabled:true}:{}), ...(schoolVars?.MEDSTEP_SCHOOL_KNOWLEDGE_MEMORY_ENABLED==="true"?{schoolKnowledgeMemoryEnabled:true}:{}) }) }
+        define: { __MEDSTEP_CLOUD_TEST__: "null", __MEDSTEP_STAGING__: JSON.stringify({ ...account, libraryEnabled, production, ...(schoolVars?.MEDSTEP_SCHOOL_TUTOR_AI_ENABLED==="true"?{schoolTutorAIEnabled:true}:{}), ...(schoolVars?.MEDSTEP_SCHOOL_KNOWLEDGE_MEMORY_ENABLED==="true"?{schoolKnowledgeMemoryEnabled:true}:{}), ...(schoolVars?.MEDSTEP_SCHOOL_OPEN_MATH_AI_ENABLED==="true"?{schoolOpenMathAIEnabled:true}:{}) }) }
       }),
       writeFile(join(site, "index.html"), restrictStudentTools ? homeWithCheck.replace("<html ", "<html "+documentAttribute+"data-student-tools data-account-study-home data-account-pdfs ") : homeWithCheck),
       writeFile(join(site, "account/index.html"), accountHtml),

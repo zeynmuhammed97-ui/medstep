@@ -8,6 +8,7 @@ import { routeStudentFile, studentFileOperation } from "./student-files-worker.m
 import { cachedNuwaBenchmark } from "./nuwa-benchmark.mjs";
 import { routeStudentTool, verifyStudent } from "./student-tools-worker.mjs";
 import { routeKnowledgeMemory, knowledgeMemoryOperation } from "../school-preview/server/knowledge-memory-worker.mjs";
+import { routeOpenMath, openMathOperation } from "../school-preview/server/open-math-worker.mjs";
 import { routeTutorCoach, tutorCoachOperation } from "../school-preview/server/tutor-coach-worker.mjs";
 import { routeSchoolStudent, schoolStudentOperation } from "../school-preview/server/student-account-worker.mjs";
 import { routeStudentPreparation, studentPreparationOperation, runStudentPreparationAlarm } from "./student-preparation-worker.mjs";
@@ -61,6 +62,7 @@ export class StagingLibrary extends DurableObject {
 
   async fetch(request) {
     const path = new URL(request.url).pathname;
+    if (path === "/school-open-math") return openMathOperation(request,this.storage,this.preparationEnv,readBody);
     if (path === "/school-knowledge-memory") return knowledgeMemoryOperation(request,this.storage,this.preparationEnv,readBody);
     if (path === "/school-tutor-coach") return tutorCoachOperation(request,this.storage,this.preparationEnv,readBody);
     if (path.startsWith("/school-student/")) return schoolStudentOperation(request, this.storage, readBody);
@@ -87,6 +89,7 @@ export class StagingLibrary extends DurableObject {
 export default {
   fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (path === "/api/student/school/open-math") return routeOpenMath(request,env,verifyStudent,readBody);
     if (path === "/api/student/school/knowledge-memory") return routeKnowledgeMemory(request,env,verifyStudent,readBody);
     if (path === "/api/student/school/tutor-coach") return routeTutorCoach(request,env,verifyStudent,readBody);
     if (path.startsWith("/api/student/school/")) return routeSchoolStudent(request, env, verifyStudent, readBody);

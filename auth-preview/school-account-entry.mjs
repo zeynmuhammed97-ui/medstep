@@ -8,5 +8,5 @@ if(staging && staging.production===false && matchesAccountOrigin(location,stagin
    location.hostname==="medstep-staging.zeynmuhammed97.workers.dev") {
   const app=initializeApp(staging.firebase);
   const auth=initializeAuth(app,{persistence:browserLocalPersistence});
-  connectStudentAccount({auth,subscribe:onAuthStateChanged,tutorAIEnabled:staging.schoolTutorAIEnabled===true,knowledgeMemoryEnabled:staging.schoolKnowledgeMemoryEnabled===true});
+  connectStudentAccount({auth,subscribe:onAuthStateChanged,tutorAIEnabled:staging.schoolTutorAIEnabled===true,knowledgeMemoryEnabled:staging.schoolKnowledgeMemoryEnabled===true,openMathAIEnabled:staging.schoolOpenMathAIEnabled===true});
 }

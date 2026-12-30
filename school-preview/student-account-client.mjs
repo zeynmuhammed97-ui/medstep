@@ -1,3 +1,4 @@
+import {validOpenMathRequest,validOpenMathResponse} from "./open-math-assistant.mjs";
 // Uses the existing Firebase Auth instance supplied by the integration. Never stores tokens.
 import { validCoachRequest, getTutorCard } from "./tutor-cards.mjs";
 import { previewScope } from "./student-core.mjs";
@@ -39,6 +40,8 @@ export function createStudentAccountClient(auth, fetcher = fetch) {
     knowledgeMemory:problem=>{if(!memoryKernel.verifyProblem(problem))throw new SchoolAccountError("invalid_memory_request",400);
       const payload=memoryKernel.canonicalProblem(problem);
       return call("knowledge-memory",payload,data=>memoryKernel.validMemoryResult(payload,data));},
+    openMath:(question,consent)=>{const payload={question,consent};if(!validOpenMathRequest(payload))throw new SchoolAccountError("invalid_open_question",400);
+      return call("open-math",payload,data=>validOpenMathResponse(data,question));},
     coach:(conceptId,reason)=>{const payload={conceptId,reason};if(!validCoachRequest(payload))throw new SchoolAccountError("invalid_coach_request",400);
       return call("tutor-coach",payload,data=>["ai","local"].includes(data?.source)&&!!getTutorCard(conceptId,data?.cardId));}
   });

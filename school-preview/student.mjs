@@ -1,3 +1,4 @@
+import {validOpenMathRequest,draftContextLabels} from "./open-math-assistant.mjs";
 import { curriculum } from "./preview-content.mjs";
 import { mathCatalog, getUnitReference } from "./math-catalog.mjs";
 import { getTutorCard,localTutorCard } from "./tutor-cards.mjs";
@@ -31,10 +32,10 @@ function accountScreen(message, action) {
 }
 // The host must explicitly supply the existing Firebase Auth instance and its auth-state
 // listener. Static local preview never calls this function or opens a network connection.
-export function connectStudentAccount({auth,subscribe,fetcher=fetch,tutorAIEnabled=false,knowledgeMemoryEnabled=false}) {
+export function connectStudentAccount({auth,subscribe,fetcher=fetch,tutorAIEnabled=false,knowledgeMemoryEnabled=false,openMathAIEnabled=false}) {
   if(account)throw new Error("Student account already connected");
   const client=createStudentAccountClient(auth,fetcher);
-  account={client,auth,epoch:0,ready:false,user:null,tutorAIEnabled:tutorAIEnabled===true,knowledgeMemoryEnabled:knowledgeMemoryEnabled===true};
+  account={client,auth,epoch:0,ready:false,user:null,tutorAIEnabled:tutorAIEnabled===true,knowledgeMemoryEnabled:knowledgeMemoryEnabled===true,openMathAIEnabled:openMathAIEnabled===true};
   const valid=(epoch,user)=>account.epoch===epoch && account.user===user && auth.currentUser===user;
   const sync=async(user)=>{
     const epoch=++account.epoch;
@@ -463,7 +464,7 @@ function showTutorList(lessonId=null){
   layout("tutor","tutor-list");
   const section=namedPanel("quiz-landing school-tutor-list",heading("تدرّب مع نُوى","جلسات موجّهة"),
     el("p","حوار تدريبي محدد مسبقاً يتكيف مع إجاباتك. "+(account?.tutorAIEnabled?"يمكن طلب بطاقة تعليمية يختارها نموذج نُوى من شرح محدد مسبقاً. ":"بطاقات الشرح تعمل محلياً. ")+"لا توجد محادثة مفتوحة، ولا تُحفظ النتائج بعد انتهاء الجلسة.","small"));
-  if(account?.knowledgeMemoryEnabled) section.append(button("اسأل نُوى — تجربة الذاكرة المركزية",showMemoryTrial));
+  if(account?.knowledgeMemoryEnabled||account?.openMathAIEnabled) section.append(button(account.knowledgeMemoryEnabled?"اسأل نُوى — تجربة الذاكرة المركزية":"اسأل نُوى — تجربة الحل الذكي",showMemoryTrial));
   if(suggested){
     const c=getSequenceConcept(suggested.id),why={resume:"تابع من حيث وصلت.",review:"ظهرت أخطاء في تدريب هذا المفهوم.",next:"ابدأ بمفهوم لم تختبره هنا بعد."}[suggested.reason];
     section.append(append(el("div",undefined,"tutor-suggestion"),el("h3","خطوتك المقترحة: "+c.title),el("p",why),button("ابدأ الجلسة المقترحة",()=>openTutor(c.id),"primary")));
@@ -498,11 +499,11 @@ function tutorMessage(message){
 // Only in the opt-in authenticated school pilot, never in the university
 // workspace or the offline design preview. No grades or learning records.
 function showMemoryTrial(){
-  if(!account?.knowledgeMemoryEnabled||!account.ready||account.auth.currentUser!==account.user)return;
+  if(!(account?.knowledgeMemoryEnabled||account?.openMathAIEnabled)||!account.ready||account.auth.currentUser!==account.user)return;
   const epoch=account.epoch,user=account.user;
   const knowledge=createSchoolKnowledge(knowledgeSnapshot());
   layout("tutor","memory-trial");
-  const section=namedPanel("school-tutor-session",heading("اسأل نُوى","تجربة الذاكرة المركزية"),
+  const section=namedPanel("school-tutor-session",heading("اسأل نُوى",account.knowledgeMemoryEnabled?"تجربة الذاكرة المركزية":"تجربة الحل الذكي"),
     el("p","جرّب سؤالاً مثل: احسب نهاية (x^2-4)/(x-2) عند x=2، أو اسأل عن متتالية. بعد الحل اكتب صحح حلي لمراجعة الخطوات المحددة. لا تُحفظ محادثتك أو خطواتك في الذاكرة المركزية.","small"));
   const field=el("input",undefined,"written-input tutor-input");
   field.setAttribute("id","school-memory-question");field.setAttribute("autocomplete","off");field.setAttribute("maxlength","500");
@@ -515,11 +516,36 @@ function showMemoryTrial(){
     if(!valid()||busy||!field.value?.trim())return;
     const q=field.value.trim();field.value="";
     busy=true;send.disabled=true;
-    output.replaceChildren(el("p","جارٍ التحقق من الذاكرة…","small"));
-    const result=await knowledge.askWithCentralMemory(q,problem=>account.client.knowledgeMemory(problem));
+    output.replaceChildren(el("p","جارٍ التحقق…","small"));
+    const result=account.knowledgeMemoryEnabled?await knowledge.askWithCentralMemory(q,problem=>account.client.knowledgeMemory(problem)):knowledge.ask(q);
     if(!valid())return;
     output.replaceChildren(tutorMessage(result.text));
     busy=false;send.disabled=false;
+    // Only explicit operator consent on an unsolved math question starts a
+    // provider request; local answers, step reviews and known topics never do.
+    if(!account.openMathAIEnabled||!["unavailable","reference-only"].includes(result.kind)||!validOpenMathRequest({question:q,consent:true}))return;
+    const notice=el("p","ما قدر المحرك المحلي يحل هالسؤال. إذا طلبت مسودة ذكية، رح يُرسل نص هالسؤال فقط إلى محرك Cloudflare الموجود. لا تكتب معلومات شخصية؛ الإجابة تجريبية غير محققة، وما رح تنحفظ في الذاكرة المشتركة.","small");
+    const smart=button("إرسال السؤال للمحرك الذكي",async()=>{
+      if(!valid()||busy||smart.disabled)return;
+      busy=true;smart.disabled=true;send.disabled=true;
+      output.replaceChildren(el("p","نُوى عم تجهّز مسودة للحل…","small"));
+      try{
+        const data=await account.client.openMath(q,true);
+        if(!valid())return;
+        const titles=draftContextLabels(data.contextIds);
+        const message=(data.kind==="draft"?"مسودة من الذكاء الاصطناعي — لم تُتحقق صحتها آلياً أو من مدرس":data.kind==="clarify"?"نُوى بحاجة لتوضيح":"السؤال خارج نطاق التجربة")+"\n\n"+data.text+
+          (titles.length?"\n\nمسودات الدروس المستخدمة كسياق: "+titles.join("، "):"\n\nلم يكن هناك شرح مجهز مطابق في قاعدة المحتوى.")+"\n\nلم تُحفظ هذه الإجابة في الذاكرة المركزية.";
+        output.replaceChildren(tutorMessage(message));
+        if(data.candidate){
+          output.append(el("p","صياغة مقترحة للتحقق الحسابي: "+data.candidate+"\nقارن الأعداد والمطلوب بسؤالك الأصلي؛ الاقتراح ليس مضمون المطابقة.","small"),
+            button("راجع الصياغة في حقل السؤال",()=>{if(valid()&&!busy){field.value=data.candidate;field.focus();}}));
+        }
+      }catch(e){
+        if(!valid())return;
+        output.replaceChildren(tutorMessage(e?.code==="open_ai_limited"?"وصلنا للحد التجريبي أو لازم ننتظر شوي قبل محاولة جديدة. ما انحفظت أي إجابة.":"تعذّر الحصول على مسودة صالحة حالياً. ما انحفظت أي إجابة."));
+      }finally{if(valid()){busy=false;send.disabled=false;}}
+    },"primary");
+    output.append(notice,smart);
   },"primary");
   field.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();send.click();}});
   section.append(label,field,send,output,button("عودة لجلسات نُوى",()=>showTutorList()));

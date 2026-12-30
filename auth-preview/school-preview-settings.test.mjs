@@ -34,3 +34,15 @@ test("central memory has an independent Staging-only opt-in; limited extra teste
   }
   assert.throws(()=>schoolPreviewSettings({...base,knowledgeMemoryEnabled:true},{production:true,libraryEnabled:true}));
 });
+
+test("open math AI is a separate explicit operator-only staging flag",()=>{
+  const base={enabled:true,testerUid:"primary"};
+  assert.equal(schoolPreviewSettings(base,{libraryEnabled:true}).MEDSTEP_SCHOOL_OPEN_MATH_AI_ENABLED,undefined);
+  assert.equal(schoolPreviewSettings({...base,openMathAIEnabled:false},{libraryEnabled:true}).MEDSTEP_SCHOOL_OPEN_MATH_AI_ENABLED,undefined);
+  const enabled=schoolPreviewSettings({...base,openMathAIEnabled:true},{libraryEnabled:true});
+  assert.equal(enabled.MEDSTEP_SCHOOL_OPEN_MATH_AI_ENABLED,"true");
+  assert.equal(enabled.MEDSTEP_SCHOOL_KNOWLEDGE_MEMORY_ENABLED,undefined);
+  assert.throws(()=>schoolPreviewSettings({...base,openMathAIEnabled:"true"},{libraryEnabled:true}));
+  assert.throws(()=>schoolPreviewSettings({...base,openMathAIEnabled:true},{production:true,libraryEnabled:true}));
+  assert.throws(()=>schoolPreviewSettings({...base,openMathAIEnabled:true},{libraryEnabled:false}));
+});

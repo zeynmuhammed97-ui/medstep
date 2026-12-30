@@ -132,10 +132,13 @@ test("each school page uses the matching existing university UI components, not 
 test("authenticated student loads, enrolls, saves only confirmed answers and clears on account switch",async()=>{
   const {connectStudentAccount}=await import("./student.mjs");
   const auth={currentUser:{emailVerified:true,getIdToken:async()=>"token-a"}};
-  let listener, fail=true, enrolled=false, saved={}, held,coachCalls=0,coachHeld,memoryCalls=0;
+  let listener, fail=true, enrolled=false, saved={}, held,coachCalls=0,coachHeld,memoryCalls=0,openCalls=0,openHeld;
   const {createSchoolKnowledge}=await import("./knowledge-engine.mjs");
   const {knowledgeSnapshot}=await import("./knowledge-catalog.mjs");
   const memoryKernel=createSchoolKnowledge(knowledgeSnapshot());
+  const {relatedDrafts}=await import("./open-math-assistant.mjs");
+  const openQuestion="المتتالية الحسابية تبدأ من الرتبة 1 وقيمتها 2 وأساسها 3، قديش قيمة الحد الخامس؟";
+  const draftReply={source:"ai-draft",kind:"draft",text:"هذه مسودة شرح جديدة غير مؤكدة.",contextIds:relatedDrafts(openQuestion).map(c=>c.id),candidate:"متتالية حسابية: u1=2، r=3، احسب u5"};
   const wait=()=>new Promise(resolve=>setImmediate(resolve));
   const fetcher=async(path,options)=>{
     if(path.endsWith("/state"))return Response.json({enrolled,attempts:{...saved}});
@@ -147,6 +150,11 @@ test("authenticated student loads, enrolls, saves only confirmed answers and cle
       if(memoryCalls===3)return Response.json({error:"memory_storage_unavailable"},{status:503});
       return Response.json({...checked,source:memoryCalls===1?"central-saved":"central-hit"});
     }
+    if(path.endsWith("/open-math")){
+      openCalls++;assert.deepEqual(p,{question:openQuestion,consent:true});
+      if(openCalls===2)return new Promise(resolve=>{openHeld=resolve;});
+      return Response.json(draftReply);
+    }
     if(path.endsWith("/tutor-coach")){
       coachCalls++;assert.deepEqual(Object.keys(p).sort(),["conceptId","reason"]);
       if(coachCalls===1)return Response.json({source:"ai",cardId:"example",grade:10,text:"untrusted"});
@@ -157,7 +165,7 @@ test("authenticated student loads, enrolls, saves only confirmed answers and cle
     saved[p.questionId]=p.choice;
     return Response.json({enrolled,attempts:{...saved}});
   };
-  connectStudentAccount({auth,subscribe:(_,cb)=>{listener=cb;return ()=>{};},fetcher,tutorAIEnabled:true,knowledgeMemoryEnabled:true});
+  connectStudentAccount({auth,subscribe:(_,cb)=>{listener=cb;return ()=>{};},fetcher,tutorAIEnabled:true,knowledgeMemoryEnabled:true,openMathAIEnabled:true});
   await listener(auth.currentUser);
   assert.match(text(),/فعّل المساحة/);
   button("تهيئة مساحة الطالب").click();await wait();
@@ -178,6 +186,25 @@ test("authenticated student loads, enrolls, saves only confirmed answers and cle
   assert.equal(memoryCalls,4);assert.match(text(),/النهاية = 4/);assert.match(text(),/ذاكرة نُوى المركزية/);
   memoryField.value="صحح حلي: البسط=x^2-4؛ المقام=x+2؛ النهاية=4";button("إرسال").click();await wait();
   assert.equal(memoryCalls,4);assert.match(text(),/المقام: فيها خطأ/);
+  assert.equal(openCalls,0);
+  memoryField.value="حل معادلة اسمي طالب";button("إرسال").click();await wait();
+  assert.equal(button("إرسال السؤال للمحرك الذكي"),undefined);assert.equal(openCalls,0);
+  memoryField.value=openQuestion;button("إرسال").click();await wait();
+  assert.equal(openCalls,0);assert.equal(memoryCalls,4);
+  assert.match(text(),/رح يُرسل نص هالسؤال فقط/);
+  button("إرسال السؤال للمحرك الذكي").click();await wait();
+  assert.equal(openCalls,1);assert.equal(memoryCalls,4);
+  assert.match(text(),/لم تُتحقق صحتها آلياً أو من مدرس/);
+  assert.match(text(),/لم تُحفظ هذه الإجابة في الذاكرة المركزية/);
+  button("راجع الصياغة في حقل السؤال").click();
+  assert.equal(memoryField.value,draftReply.candidate);assert.equal(memoryCalls,4);
+  button("إرسال").click();await wait();
+  assert.equal(memoryCalls,5);assert.equal(openCalls,1);assert.match(text(),/= 14/);
+  memoryField.value=openQuestion;button("إرسال").click();await wait();
+  button("إرسال السؤال للمحرك الذكي").click();await wait();assert.equal(openCalls,2);
+  nav[0].click();openHeld(Response.json(draftReply));await wait();
+  assert.match(text(),/أهلاً بك/);assert.doesNotMatch(text(),/مسودة شرح جديدة غير مؤكدة/);
+  button("تدرّب مع نُوى").click();button("اسأل نُوى — تجربة الذاكرة المركزية").click();
   button("عودة لجلسات نُوى").click();button("ابدأ الجلسة المقترحة").click();
   button("شرح إضافي من نُوى").click();await wait();assert.equal(coachCalls,1);
   assert.match(text(),/اختار النموذج هذه البطاقة/);assert.doesNotMatch(text(),/untrusted/);
