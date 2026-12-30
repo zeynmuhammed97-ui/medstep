@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { browserLocalPersistence, connectAuthEmulator, initializeAuth, onAuthStateChanged, onIdTokenChanged, getIdTokenResult, reload, signOut } from "firebase/auth";
+import { browserLocalPersistence, connectAuthEmulator, initializeAuth, onIdTokenChanged, getIdTokenResult, reload, signOut } from "firebase/auth";
 import { EMULATOR_ORIGIN, PROJECT_ID, matchesAccountOrigin } from "./preview-config.mjs";
 import { connectAccountMenu } from "./account-menu.mjs";
 
@@ -109,29 +109,11 @@ async function startHome() {
       if(chooser){
         dismiss();
         const dialog=selector.showWorkspaceChooser(document,{onSignOut:async()=>{await signOut(auth);location.replace("/");}});
-        // Prewarm only the static school shell after server eligibility. The
-        // actual click reuses this existing Firebase instance and performs an
-        // independent enrollment/state check before the school frame mounts.
-        const revision=document.querySelector('meta[name="medstep-school-frame-revision"]')?.content;
-        const quickUrl="/school-original-preview/quick-entry.js"+(revision?"?v="+revision.slice(0,16):"");
-        const prepared=import(quickUrl).then(module=>module.prepareQuickSchoolEntry({
-          auth,user,subscribe:onAuthStateChanged,signOutAccount:()=>signOut(auth),
-          expectedRevision:revision,
-          features:{memory:staging.schoolKnowledgeMemoryEnabled===true,openMath:staging.schoolOpenMathAIEnabled===true}
-        })).catch(()=>null);
+        // The school entry HTML now carries its verified static frame itself.
+        // Use a normal browser navigation, not the old two-stage JS download.
+        // University startup and storage remain untouched.
         const schoolLink=dialog.querySelector(".workspace-school");
-        let opening=false;
-        schoolLink?.addEventListener("click",event=>{
-          if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-          event.preventDefault();if(opening)return;opening=true;
-          const start=Date.now();schoolLink.setAttribute("aria-busy","true");
-          schoolLink.querySelector("small").textContent="جارٍ فتح المساحة المدرسية…";
-          void prepared.then(quick=>{
-            if(auth.currentUser!==user){quick?.abandon();location.replace("/");return;}
-            if(!quick){location.assign(selector.workspaceSchool);return;}
-            try{quick.open(start);}catch{quick.abandon();location.assign(selector.workspaceSchool);}
-          });
-        });
+        if(schoolLink)schoolLink.href=selector.workspaceSchool+"?entry=embedded1";
         return;
       }
       selector.addWorkspaceSwitch();

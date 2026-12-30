@@ -339,3 +339,23 @@ test("native document and binary hang together; adaptive loader reports bounded 
   await assert.rejects(loadSchoolEntryFrame(async(_path,request)=>{seen++;return new Promise((_,reject)=>request.signal.addEventListener("abort",()=>reject(new DOMException("aborted","AbortError")),{once:true}));},()=>{},undefined,undefined,{expectedRevision:revision,cacheStorage:null,hedgeMs:10,timeoutMs:50}),e=>e.message==="school-entry-unavailable"&&/timeout/.test(e.diagnostic));
   assert.equal(seen,2);
 });
+
+test("the initial school document is inert and verified without a separate network request",async()=>{
+  const {readEmbeddedSchoolFrame}=await import("./school-frame-loader.mjs");
+  const {embedSchoolBoot}=await import("../auth-preview/school-frame-assets.mjs");
+  const source='<!doctype html><script>const marker="'+frameNonceMarker+'";</script><div>hello</div>';
+  const revision=bundleSchoolFrame(source).manifest.revision;
+  const html=embedSchoolBoot(originalPilotHtml,source);
+  const payload=html.match(/<script id="medstepSchoolBoot" type="application\/json">([\s\S]*?)<\/script>/)[1];
+  assert.equal(payload.includes("<"),false);
+  assert.equal(JSON.parse(payload),source);
+  const node={tagName:"SCRIPT",getAttribute:()=> "application/json",textContent:payload};
+  const doc={getElementById:id=>id==="medstepSchoolBoot"?node:null};
+  assert.equal(await readEmbeddedSchoolFrame(doc,revision),source);
+  await assert.rejects(readEmbeddedSchoolFrame(doc,"a".repeat(64)),{diagnostic:"E-integrity"});
+  const controller=new AbortController();controller.abort();
+  await assert.rejects(readEmbeddedSchoolFrame(doc,revision,controller.signal),{diagnostic:"E-cancelled"});
+  await assert.rejects(readEmbeddedSchoolFrame({getElementById:()=>null},revision),{diagnostic:"E-missing"});
+  node.textContent="corrupted";
+  await assert.rejects(readEmbeddedSchoolFrame(doc,revision),{diagnostic:"E-invalid"});
+});

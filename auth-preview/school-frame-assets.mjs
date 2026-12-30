@@ -13,6 +13,18 @@ export function packSchoolFrame(source){
   const hash=createHash("sha256").update(source,"utf8").digest("hex");
   return Buffer.concat([Buffer.from(hash+"\n","ascii"),gzipSync(Buffer.from(source),{level:6})]);
 }
+// Embed the exact built source as INERT JSON in the school navigation response.
+// Escaping every "<" prevents any embedded markup or script closing tag from
+// being interpreted in the parent document. The parent validates its digest
+// after enrollment, then mounts only in the existing opaque sandbox.
+export function embedSchoolBoot(page,source) {
+  const payload=JSON.stringify(source).replace(/</g,"\\u003c");
+  const embedded='<script id="medstepSchoolBoot" type="application/json">'+payload+'</script>';
+  if(!page.endsWith("</body></html>")||page.includes('id="medstepSchoolBoot"'))throw Error("Invalid school entry shell");
+  const document=page.replace(/<\/body><\/html>$/,()=>embedded+"</body></html>");
+  if(Buffer.byteLength(document)>20000000||gzipSync(document).length>1024*1024)throw Error("Embedded school navigation exceeds boot budget");
+  return document;
+}
 export async function writeSchoolFrameAssets(directory,source,focusPayload=null){
   const {manifest,parts}=bundleSchoolFrame(source),partDirectory=join(directory,"frame-parts",manifest.revision);
   await mkdir(partDirectory,{recursive:true});

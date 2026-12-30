@@ -8,7 +8,7 @@ import {buildStaging} from "./build-staging.mjs";
 import {schoolReleaseSettings,schoolReleaseConfig} from "../scripts/school-pilot-release.mjs";
 import {originalPilotCsp} from "../school-preview/original-pilot-page.mjs";
 import {universityLoadingMarkup,workspaceLoadingCss} from "../school-preview/workspace-loading.mjs";
-import {gunzipSync} from "node:zlib";
+import {gunzipSync,gzipSync} from "node:zlib";
 import {createHash} from "node:crypto";
 import {frameNonceMarker} from "../school-preview/original-school-pilot.mjs";
 
@@ -79,12 +79,21 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     const health=await read(join(pilot,"asset-health/index.html"));
     assert.match(health,/schoolAssetHealthStatus/);
     assert.match(health,/asset-health\.js/);
-    assert.doesNotMatch(health,/firebase|<iframe/);
+    const extractEmbedded=page=>{
+      const match=page.match(/<script id="medstepSchoolBoot" type="application\/json">([\s\S]*?)<\/script>/);
+      assert.ok(match,"initial HTML must contain the school frame");
+      assert.ok(!match[1].includes("<"),"payload must not contain executable markup in the parent");
+      assert.equal(JSON.parse(match[1]),frame);
+      assert.ok(gzipSync(page).length<=1024*1024,"complete school navigation must remain under 1 MiB compressed");
+      return page.replace(match[0],"");
+    };
+    assert.doesNotMatch(extractEmbedded(health),/firebase|<iframe/);
     assert.ok((await stat(join(pilot,"asset-health.js"))).size>0);
     const gate=await read(join(site,"school-original-preview/index.html"));
-    assert.ok((await stat(join(pilot,"quick-entry.js"))).size>0);
+    await assert.rejects(access(join(pilot,"quick-entry.js")),"new chooser needs no quick-entry download");
+    const gateShell=extractEmbedded(gate);
     assert.match(gate,/schoolPilotGate/);assert.match(gate,/school-original-preview\/account-entry.js/);
-    assert.doesNotMatch(gate,/<iframe/);
+    assert.doesNotMatch(gateShell,/<iframe/);
     assert.equal(frame.split(frameNonceMarker).length,2);
     assert.match(frame,/id="medstepGuideToggle"/);assert.match(frame,/connect-src data: blob:/);
     assert.match(frame,/id="medstepAIQuestion"/);

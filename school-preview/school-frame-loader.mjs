@@ -194,6 +194,24 @@ export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,g
 }
 
 
+// Read the static boot document already delivered in the initial page. No
+// fetch, CacheStorage, token retrieval, gzip stream, or auxiliary HTTP
+// request is needed. Do not parse or mount it until authorization succeeds.
+export async function readEmbeddedSchoolFrame(doc,revision,signal){
+  const fail=code=>Object.assign(Error("school-embedded-unavailable"),{diagnostic:code});
+  const node=doc.getElementById("medstepSchoolBoot");
+  if(!node||node.tagName!=="SCRIPT"||node.getAttribute("type")!=="application/json")throw fail("E-missing");
+  if(!revisionPattern.test(revision??"")||typeof node.textContent!=="string"||node.textContent.length>20000000)throw fail("E-invalid");
+  if(signal?.aborted)throw fail("E-cancelled");
+  let source;
+  try{source=JSON.parse(node.textContent);}catch{throw fail("E-invalid");}
+  if(typeof source!=="string"||source.length>19000000||source.split(frameNonceMarker).length!==2||!/^<!doctype html>/i.test(source.trimStart()))throw fail("E-invalid");
+  const hash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(source)))].map(v=>v.toString(16).padStart(2,"0")).join("");
+  if(signal?.aborted)throw fail("E-cancelled");
+  if(hash!==revision)throw fail("E-integrity");
+  return source;
+}
+
 // A single inert JSON document is served with normal HTTP compression, so
 // Firefox/Chromium can decode it in their network stack instead of using the
 // JavaScript gzip stream. Its URL and contents must match the pinned release.

@@ -1,15 +1,14 @@
 // Exercise the real protected asset transport and sandbox handshake in the
 // deployed browser, without accessing Firebase or rendering student content.
-import {loadSchoolEntryFrame,frameNonceMarker} from "../school-preview/school-frame-loader.mjs";
+import {readEmbeddedSchoolFrame,frameNonceMarker} from "../school-preview/school-frame-loader.mjs";
 const status=document.getElementById("schoolAssetHealthStatus");
 const mount=document.getElementById("schoolAssetHealthMount");
 const staging=__MEDSTEP_STAGING__;
 async function check(){
   if(staging?.production!==false||staging.schoolOriginalInterfaceEnabled!==true||location.origin!==staging.origin)throw Error("wrong environment");
-  const start=Date.now();
-  let count=0;
+  const start=Number.isFinite(performance.timeOrigin)?Math.floor(performance.timeOrigin):Date.now();
   const expectedRevision=document.querySelector('meta[name="medstep-school-frame-revision"]')?.content;
-  const source=await loadSchoolEntryFrame(undefined,(done,total)=>{count=total;status.textContent="جارٍ فحص الملفات المنشورة… "+done+" / "+total;},undefined,undefined,{expectedRevision});
+  const source=await readEmbeddedSchoolFrame(document,expectedRevision);
   status.textContent="اكتمل التحقق من الملفات. جارٍ فحص تشغيل الواجهة المعزولة…";
   const nonce=[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("");
   const frame=document.createElement("iframe");
@@ -28,7 +27,7 @@ async function check(){
     frame.srcdoc=source.replace(frameNonceMarker,nonce);mount.append(frame);
   });
   status.dataset.result="ok";
-  status.textContent="نجح فحص القسم المدرسي: "+(count===1?"الحزمة المضغوطة":"الملفات "+count)+"، وتحقّق سلامة الملفات وتشغيل الواجهة بنجاح ("+Math.round((Date.now()-start)/1000)+" ثانية).";
+  status.textContent="نجح فحص القسم المدرسي: الواجهة مضمّنة في الصفحة دون تنزيل ملفات إضافية، وتحقّق سلامتها وتشغيلها بنجاح ("+Math.round((Date.now()-start)/1000)+" ثانية).";
 }
 check().catch(error=>{
   status.dataset.result="failed";

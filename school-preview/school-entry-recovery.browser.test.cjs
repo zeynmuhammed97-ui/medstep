@@ -49,3 +49,55 @@ test("Firefox: an unavailable binary transport cannot block the native school do
     assert.equal(await page.locator("#schoolPilotMount iframe").getAttribute("sandbox"),"allow-scripts allow-downloads");
   }finally{releaseBinary?.();await browser.close();}
 });
+
+// The new real startup route includes the entire frame in the document. In
+// both engines, abort ALL previous boot transports; the enrolled UI must
+// still open, and no frame may exist before the approval is returned.
+test("embedded school document opens on mobile Chrome and Firefox with every auxiliary boot transport denied",async t=>{
+  if(!playwright){if(process.env.MEDSTEP_REQUIRE_FIREFOX==="1")throw Error("Playwright unavailable");t.skip("Playwright unavailable");return;}
+  const origin="https://medstep-staging.zeynmuhammed97.workers.dev",root=path.resolve(__dirname,"..");
+  const {renderUniversitySchoolDesign}=await import("./university-design.mjs");
+  const {originalPilotHtml,originalPilotCsp,originalPilotCss}=await import("./original-pilot-page.mjs");
+  const {embedSchoolBoot,bundleSchoolFrame}=await import("../auth-preview/school-frame-assets.mjs");
+  const {html}=await renderUniversitySchoolDesign({authenticated:true,fast:true});
+  const {manifest}=bundleSchoolFrame(html);
+  const gate=embedSchoolBoot(originalPilotHtml,html);
+  const entry=`import {connectOriginalSchoolPilot} from "/school-preview/original-school-pilot.mjs";
+    import {readEmbeddedSchoolFrame} from "/school-preview/school-frame-loader.mjs";
+    const user={emailVerified:true,uid:"synthetic"},auth={currentUser:user};
+    connectOriginalSchoolPilot({auth,subscribe:(_auth,fn)=>{void fn(user);return ()=>{};},features:{},preloadPublicFrame:false,expectedRevision:"${manifest.revision}",loadFrame:(_f,_p,signal)=>readEmbeddedSchoolFrame(document,"${manifest.revision}",signal),client:{state:()=>new Promise(resolve=>{window.allowEnrollment=()=>resolve({enrolled:true});})}});`;
+  const chromePath=process.env.CHROMIUM_PATH||(fs.existsSync("/usr/bin/google-chrome")?"/usr/bin/google-chrome":playwright.chromium.executablePath());
+  const engines=[["Firefox",playwright.firefox,playwright.firefox.executablePath()],["Chrome",playwright.chromium,chromePath]];
+  for(const [name,engine,executablePath] of engines){
+    if(!fs.existsSync(executablePath)){if(process.env.MEDSTEP_REQUIRE_FIREFOX==="1")throw Error(name+" unavailable");continue;}
+    const browser=await engine.launch({executablePath,headless:true,...(name==="Chrome"?{args:["--no-sandbox"]}:{})});
+    try{
+      const page=await browser.newPage({viewport:{width:390,height:844}});
+      const unexpected=[];
+      await page.route("**/*",async route=>{
+        const u=new URL(route.request().url());if(u.origin!==origin)return route.abort();
+        if(u.pathname==="/school-original-preview/")return route.fulfill({status:200,contentType:"text/html",headers:{"Content-Security-Policy":originalPilotCsp},body:gate});
+        if(u.pathname==="/school-original-preview/pilot.css")return route.fulfill({status:200,contentType:"text/css",body:originalPilotCss});
+        if(u.pathname==="/school-original-preview/account-entry.js")return route.fulfill({status:200,contentType:"application/javascript",body:entry});
+        if(u.pathname.startsWith("/api/")||u.pathname.includes("/frame-")){unexpected.push(u.pathname);return route.abort();}
+        if(/^\/school-preview\/[a-z0-9-]+\.mjs$/.test(u.pathname)){
+          const file=path.join(root,u.pathname.slice(1));if(fs.existsSync(file))return route.fulfill({status:200,contentType:"application/javascript",body:fs.readFileSync(file,"utf8")});
+        }
+        if(/^\/assets\/cairo\/[a-z0-9-]+\.woff2$/.test(u.pathname)){
+          const file=path.join(root,u.pathname.slice(1));if(fs.existsSync(file))return route.fulfill({status:200,contentType:"font/woff2",body:fs.readFileSync(file)});
+        }
+        return route.abort();
+      });
+      await page.goto(origin+"/school-original-preview/?entry=embedded1",{waitUntil:"domcontentloaded"});
+      await page.waitForFunction(()=>typeof window.allowEnrollment==="function");
+      assert.equal(await page.locator("#schoolPilotMount iframe").count(),0);
+      assert.equal(await page.evaluate(()=>typeof window.showAppView),"undefined","no school script may run in parent");
+      await page.evaluate(()=>window.allowEnrollment());
+      await page.locator("#schoolPilotGate").waitFor({state:"hidden",timeout:10000});
+      await page.frameLocator("#schoolPilotMount iframe").locator("#medstepGuideToggle").waitFor({state:"visible"});
+      assert.deepEqual(unexpected,[],name+" must not request a frame package or token");
+      assert.equal(await page.locator("#schoolPilotMount iframe").getAttribute("sandbox"),"allow-scripts allow-downloads");
+      console.log(name+" embedded school open "+(await page.locator("#schoolPilotTiming").getAttribute("data-total-ms"))+"ms");
+    }finally{await browser.close();}
+  }
+});

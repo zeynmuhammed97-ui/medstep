@@ -11,7 +11,7 @@ import { renderSchoolShell } from "../school-preview/medstep-shell.mjs";
 import { renderUniversitySchoolDesign } from "../school-preview/university-design.mjs";
 import { originalPilotHtml,originalPilotCss,originalPilotCsp,schoolAssetHealthHtml } from "../school-preview/original-pilot-page.mjs";
 import {workspaceLoadingCss,universityLoadingMarkup} from "../school-preview/workspace-loading.mjs";
-import {writeSchoolFrameAssets,bundleSchoolFrame} from "./school-frame-assets.mjs";
+import {writeSchoolFrameAssets,bundleSchoolFrame,embedSchoolBoot} from "./school-frame-assets.mjs";
 import { schoolPreviewSettings } from "./school-preview-settings.mjs";
 
 const directory = fileURLToPath(new URL("./", import.meta.url));
@@ -157,16 +157,15 @@ async function buildSite(account, library, production, schoolPreview) {
       const generated=await renderUniversitySchoolDesign({authenticated:true,fast:true});
       schoolRevision=bundleSchoolFrame(generated.html).manifest.revision;
       entryPoints["school-original-preview/account-entry"]="school-original-entry.mjs";
-      entryPoints["school-original-preview/quick-entry"]="../school-preview/quick-school-entry.mjs";
       entryPoints["school-original-preview/asset-health"]="school-asset-health.mjs";
       additional.push(
         writeFile(join(site,"school-original-preview","pilot.css"),originalPilotCss),
         Promise.resolve(generated).then(async ({html,focusPayload})=>{
           const revision=schoolRevision;
-          const versioned=value=>value.replace(/(\/school-original-preview\/(?:account-entry\.js|asset-health\.js|pilot\.css))(?=["'])/g,"$1?v="+revision.slice(0,16)).replace("</head>",'<meta name="medstep-school-frame-revision" content="'+revision+'"></head>');
+          const versioned=value=>value.replace(/(\/school-original-preview\/(?:account-entry\.js|asset-health\.js|pilot\.css))(?=["'])/g,"$1?v="+revision.slice(0,16)+"-embedded1").replace("</head>",'<meta name="medstep-school-frame-revision" content="'+revision+'"></head>');
           await Promise.all([
-            writeFile(join(site,"school-original-preview","index.html"),versioned(originalPilotHtml)),
-            writeFile(join(site,"school-original-preview","asset-health","index.html"),versioned(schoolAssetHealthHtml)),
+            writeFile(join(site,"school-original-preview","index.html"),embedSchoolBoot(versioned(originalPilotHtml),html)),
+            writeFile(join(site,"school-original-preview","asset-health","index.html"),embedSchoolBoot(versioned(schoolAssetHealthHtml),html)),
             writeSchoolFrameAssets(join(site,"school-original-preview"),html,focusPayload)
           ]);
         })
