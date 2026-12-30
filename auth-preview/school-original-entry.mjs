@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { initializeAuth, browserLocalPersistence, onAuthStateChanged } from "firebase/auth";
+import { initializeAuth, browserLocalPersistence, onAuthStateChanged, signOut } from "firebase/auth";
 import { matchesAccountOrigin } from "./preview-config.mjs";
 import { connectOriginalSchoolPilot,originalPilotOrigin } from "../school-preview/original-school-pilot.mjs";
 
@@ -8,5 +8,7 @@ if(staging?.production===false&&staging.schoolOriginalInterfaceEnabled===true&&m
    location.origin===originalPilotOrigin){
   const app=initializeApp(staging.firebase);
   const auth=initializeAuth(app,{persistence:browserLocalPersistence});
-  connectOriginalSchoolPilot({auth,subscribe:onAuthStateChanged,features:{memory:staging.schoolKnowledgeMemoryEnabled===true,openMath:staging.schoolOpenMathAIEnabled===true}});
+  await auth.authStateReady();
+  if(!auth.currentUser?.emailVerified)location.replace("/account/?workspace=school");
+  else connectOriginalSchoolPilot({auth,subscribe:onAuthStateChanged,signOutAccount:()=>signOut(auth),features:{memory:staging.schoolKnowledgeMemoryEnabled===true,openMath:staging.schoolOpenMathAIEnabled===true}});
 }else document.getElementById("schoolPilotStatus").textContent="هذه الواجهة غير مفعّلة في هذه البيئة.";

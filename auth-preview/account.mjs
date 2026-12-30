@@ -99,6 +99,13 @@ async function showSession({ refresh = false, focus = false } = {}) {
   element(verified ? "verifiedEmail" : "pendingEmail").textContent = user.email;
   showScreen(verified ? "verified" : "verify", focus);
   if (verified) {
+    // A fixed, Staging-only invitation from the chooser. No arbitrary URL,
+    // no new identity system, no client-selected authorization role.
+    const workspace=new URLSearchParams(location.search).get("workspace");
+    if(staging?.production===false&&staging.schoolOriginalInterfaceEnabled===true&&location.pathname==="/account/"&&["school","university"].includes(workspace)){
+      location.replace(workspace==="school"?"/school-original-preview/":"/?workspace=university");
+      return true;
+    }
     renderProfile(user);
     if (!cloudTest) {
       element("openStudentStudy").hidden = false;

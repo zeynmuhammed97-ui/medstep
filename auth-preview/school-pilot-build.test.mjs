@@ -7,6 +7,8 @@ import {join,dirname} from "node:path";
 import {buildStaging} from "./build-staging.mjs";
 import {schoolReleaseSettings,schoolReleaseConfig} from "../scripts/school-pilot-release.mjs";
 import {originalPilotCsp} from "../school-preview/original-pilot-page.mjs";
+import {universityLoadingMarkup,workspaceLoadingCss} from "../school-preview/workspace-loading.mjs";
+import {gunzipSync} from "node:zlib";
 import {createHash} from "node:crypto";
 import {frameNonceMarker} from "../school-preview/original-school-pilot.mjs";
 
@@ -62,6 +64,9 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     const chunks=await Promise.all(Array.from({length:manifest.count},(_,i)=>read(join(pilot,"frame-parts",manifest.revision,i+".json")).then(JSON.parse)));
     const frame=chunks.join("");
     assert.equal(frame.length,manifest.characters);
+    const packed=await readFile(join(pilot,"frame-package.bin"));
+    assert.equal(packed.subarray(0,64).toString(),manifest.revision);
+    assert.equal(gunzipSync(packed.subarray(65)).toString(),frame);
     assert.equal(createHash("sha256").update(frame).digest("hex"),manifest.revision);
     assert.ok(chunks.length>1&&chunks.every(chunk=>chunk.length<=512*1024));
     await assert.rejects(access(join(pilot,"frame.txt")));
@@ -87,8 +92,12 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     for(const file of await allFiles(site)){
       if(/\.(?:html|js|mjs|txt|json|css)$/i.test(file)||file.endsWith("_headers"))assert.ok(!(await read(file)).includes(testerUid),"tester leaked into served asset: "+file);
     }
-    // School opt-in does not change the actual university home, study, or core app assets.
-    for(const file of ["index.html","study/index.html","style.css","app.js","medstep-ai-engine.js"]){
+    // Only the opt-in loading shell changes the university home; the core UI
+    // and all its existing study scripts/styles are exactly preserved.
+    const enabledHome=await read(join(site,"index.html"));
+    assert.ok(enabledHome.includes(universityLoadingMarkup));
+    assert.equal(enabledHome.replace(universityLoadingMarkup,"").replace('<style id="medstepLoadingStyle">'+workspaceLoadingCss+'</style>',""),await read(join(disabled,"site","index.html")));
+    for(const file of ["study/index.html","style.css","app.js","medstep-ai-engine.js"]){
       assert.equal(await read(join(site,file)),await read(join(disabled,"site",file)),"university asset changed: "+file);
     }
   }finally{for(const dir of [enabled,disabled])if(dir)await rm(dir,{recursive:true,force:true});}

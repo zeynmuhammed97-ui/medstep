@@ -43,9 +43,10 @@ export function acceptSchoolReady(event,frame,nonce){
     event.data.type==="medstep-school-ready"&&event.data.nonce===nonce&&event.ports?.length===1;
 }
 
-export function connectOriginalSchoolPilot({auth,subscribe,features,client=createStudentAccountClient(auth),doc=document,win=window,loadFrame=loadOriginalFrame,makeNonce=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("")}){
+export function connectOriginalSchoolPilot({auth,subscribe,features,client=createStudentAccountClient(auth),doc=document,win=window,loadFrame=loadOriginalFrame,signOutAccount,makeNonce=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("")}){
   const gate=doc.getElementById("schoolPilotGate"),status=doc.getElementById("schoolPilotStatus"),enroll=doc.getElementById("schoolPilotEnroll"),mount=doc.getElementById("schoolPilotMount");
   const retry=doc.getElementById("schoolPilotRetry"),switchBar=doc.getElementById("schoolPilotSwitch");
+  const spinner=doc.getElementById("schoolPilotSpinner"),signIn=doc.getElementById("schoolPilotSignIn"),logout=doc.getElementById("schoolPilotLogout"),headerLogout=doc.getElementById("schoolPilotHeaderLogout");
   if(!gate||!status||!enroll||!mount)throw Error("school pilot shell missing");
   let epoch=0,frame=null,broker=null,ready=null,loader=null,enrollAction=null,disposed=false,download=null;
   const isCurrent=(ticket,user)=>!disposed&&epoch===ticket&&auth.currentUser===user&&user?.emailVerified===true;
@@ -56,16 +57,16 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
     if(loader){clearTimeout(loader);loader=null;}
     if(frame){frame.remove();frame=null;}
     mount.replaceChildren();mount.hidden=true;
-    enrollAction=null;enroll.hidden=true;enroll.disabled=false;gate.hidden=false;if(retry)retry.hidden=true;if(switchBar)switchBar.hidden=true;
+    enrollAction=null;enroll.hidden=true;enroll.disabled=false;gate.hidden=false;if(retry)retry.hidden=true;if(switchBar)switchBar.hidden=true;if(spinner)spinner.hidden=false;if(signIn)signIn.hidden=true;
   }
   function say(text){status.textContent=text;}
-  function fail(text){say(text);if(retry)retry.hidden=false;}
+  function fail(text){say(text);if(retry)retry.hidden=false;if(spinner)spinner.hidden=true;}
   async function mountFrame(ticket,user){
-    say("جارٍ تحميل واجهة MedStep المدرسية الأصلية…");
+    say("جارٍ التحميل…");
     let source;
     const request=new AbortController();download=request;
-    try{source=await loadFrame(undefined,(done,total)=>{if(isCurrent(ticket,user))say("جارٍ تحميل الواجهة المدرسية… "+done+" / "+total);},request.signal);}
-    catch{if(isCurrent(ticket,user))fail("تعذّر تحميل الواجهة المدرسية. حاول مجدداً أو عد إلى اختيار القسم.");return;}
+    try{source=await loadFrame(undefined,()=>{},request.signal,async()=>{if(!isCurrent(ticket,user))throw Error("session changed");const token=await user.getIdToken();if(!isCurrent(ticket,user))throw Error("session changed");return token;});}
+    catch(error){if(isCurrent(ticket,user))fail("تعذّر فتح القسم المدرسي. حاول مجدداً."+ (error?.diagnostic?" ("+error.diagnostic+")":""));return;}
     finally{if(download===request)download=null;}
     if(!isCurrent(ticket,user))return;
     if(typeof source!=="string"||source.split(frameNonceMarker).length!==2){fail("تعذّر تهيئة الواجهة المعزولة.");return;}
@@ -100,25 +101,32 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
   }
   async function sync(user){
     const ticket=++epoch;revoke();
-    if(!user?.emailVerified||auth.currentUser!==user){say("سجّل الدخول إلى حساب MedStep التجريبي المؤكد، ثم أعد فتح هذه الصفحة.");return;}
-    say("جارٍ التحقق من صلاحية المساحة المدرسية…");
+    if(logout)logout.hidden=!user;
+    if(!user?.emailVerified||auth.currentUser!==user){say("سجّل الدخول إلى حساب MedStep لمتابعة الدراسة.");if(spinner)spinner.hidden=true;if(signIn)signIn.hidden=false;return;}
+    say("جارٍ التحميل…");
     try{
       const data=await client.state();
       if(!isCurrent(ticket,user))return;
       if(data.enrolled===true){await mountFrame(ticket,user);return;}
       say("هيّئ مساحة الطالب التجريبية أولاً. لن تظهر البيانات الجامعية داخلها.");
-      enroll.hidden=false;
+      enroll.hidden=false;if(spinner)spinner.hidden=true;
       enrollAction=async()=>{
         if(!isCurrent(ticket,user)||enroll.disabled)return;
         enroll.disabled=true;
         try{const result=await client.enroll();if(!isCurrent(ticket,user))return;
-          if(result.enrolled!==true)throw Error("enrollment failed");enroll.hidden=true;await mountFrame(ticket,user);
+          if(result.enrolled!==true)throw Error("enrollment failed");enroll.hidden=true;if(spinner)spinner.hidden=false;await mountFrame(ticket,user);
         }catch{if(isCurrent(ticket,user)){say("تعذّرت تهيئة المساحة المدرسية.");enroll.disabled=false;}}
       };
     }catch{if(isCurrent(ticket,user))fail("هذا الحساب غير مفعّل للتجربة المدرسية أو تعذّر التحقق منه.");}
   }
   enroll.addEventListener("click",()=>void enrollAction?.());
   retry?.addEventListener("click",()=>void sync(auth.currentUser));
+  async function logoutNow(){
+    if(!signOutAccount)return;
+    ++epoch;revoke();say("جارٍ تسجيل الخروج…");
+    try{await signOutAccount();win.location?.replace?.("/");}catch{void sync(auth.currentUser);}
+  }
+  logout?.addEventListener("click",logoutNow);headerLogout?.addEventListener("click",logoutNow);
   const unsubscribe=subscribe(auth,sync);
   const close=()=>{if(disposed)return;disposed=true;++epoch;revoke();unsubscribe?.();};
   win.addEventListener("pagehide",close,{once:true});

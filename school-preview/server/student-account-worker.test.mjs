@@ -119,3 +119,15 @@ test("workspace selector only grants the designated verified Staging tester and 
     assert.deepEqual(s.calls,[]);
   }finally{s.close();}
 });
+
+test("compressed package is accessible only by designated Staging tester and calls fixed asset without user credentials",async()=>{
+  const s=setup();let calls=0;try{
+    s.env.ASSETS={fetch:r=>{calls++;assert.equal(new URL(r.url).pathname,"/school-original-preview/frame-package.bin");assert.equal(r.headers.has("Authorization"),false);assert.equal(r.headers.has("Cookie"),false);return new Response("packed");}};
+    assert.equal((await s.call("frame-package")).status,404);
+    s.env.MEDSTEP_SCHOOL_ORIGINAL_INTERFACE_ENABLED="true";
+    assert.equal((await s.call("frame-package",undefined,"bob")).status,403);
+    assert.equal((await s.call("frame-package",undefined,null)).status,401);
+    assert.equal((await s.call("frame-package",undefined,"alice","https://medstep.zeynmuhammed97.workers.dev")).status,404);
+    const r=await s.call("frame-package");assert.equal(r.status,200);assert.equal(r.headers.get("Content-Type"),"application/octet-stream");assert.equal(await r.text(),"packed");assert.equal(calls,1);assert.deepEqual(s.calls,[]);
+  }finally{s.close();}
+});

@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { browserLocalPersistence, connectAuthEmulator, initializeAuth, onIdTokenChanged, getIdTokenResult, reload } from "firebase/auth";
+import { browserLocalPersistence, connectAuthEmulator, initializeAuth, onIdTokenChanged, getIdTokenResult, reload, signOut } from "firebase/auth";
 import { EMULATOR_ORIGIN, PROJECT_ID, matchesAccountOrigin } from "./preview-config.mjs";
 import { connectAccountMenu } from "./account-menu.mjs";
 
@@ -88,16 +88,25 @@ async function startHome() {
     try { if (!(await getIdTokenResult(user)).claims.email_verified) await user.getIdToken(true); } catch {}
   }
   const uid = user?.emailVerified ? user.uid : undefined;
+  const loading=document.getElementById("medstepUniversityLoading");
+  const dismiss=()=>{if(loading)loading.hidden=true;};
+  const exit=document.getElementById("medstepUniversityLogout");
+  if(exit&&user){exit.hidden=false;exit.addEventListener("click",async()=>{try{await signOut(auth);location.replace("/");}catch{exit.disabled=false;}});}
+
   onIdTokenChanged(auth, current => {
     if ((current?.emailVerified ? current.uid : undefined) !== uid) location.replace("/");
   });
 
   // Only the authorized Staging pilot account can see the selector. Never
   // initialize university storage/scripts behind the chooser or school screen.
-  if (uid && staging?.production === false && staging.schoolOriginalInterfaceEnabled === true) {
+  if (staging?.production === false && staging.schoolOriginalInterfaceEnabled === true) {
     const selector = await import("../school-preview/workspace-selector.mjs");
-    if (await selector.mayChooseWorkspace({auth,user,staging})) {
-      if (selector.isWorkspaceChooser(location)) { selector.showWorkspaceChooser(); return; }
+    const chooser=selector.isWorkspaceChooser(location);
+    if(!uid){
+      if(chooser){dismiss();selector.showWorkspaceChooser(document,{signedIn:false});return;}
+      if(new URLSearchParams(location.search).get("workspace")==="university"){location.replace("/account/?workspace=university");return;}
+    }else if(await selector.mayChooseWorkspace({auth,user,staging})){
+      if(chooser){dismiss();selector.showWorkspaceChooser(document,{onSignOut:async()=>{await signOut(auth);location.replace("/");}});return;}
       selector.addWorkspaceSwitch();
     }
   }
@@ -105,6 +114,7 @@ async function startHome() {
   const markStudyReady = uid ? (await import("./study-view.mjs")).attachAccountStudy(auth, user, staging, true) : null;
   await loadWorkspaceScripts();
   markStudyReady?.();
+  dismiss();
   if (user && !uid) {
     const status = document.getElementById("studentStudyStatus");
     if (status) { status.hidden = false; status.textContent = "أكّد بريدك الإلكتروني لتفعيل مزامنة حسابك على جميع الأجهزة." ; }
@@ -116,6 +126,10 @@ async function startHome() {
 }
 
 startHome().catch(() => {
+  const spinner=document.getElementById("medstepUniversitySpinner"),loadStatus=document.getElementById("medstepUniversityLoadStatus"),retry=document.getElementById("medstepUniversityRetry");
+  if(spinner)spinner.hidden=true;
+  if(loadStatus)loadStatus.textContent="تعذّر فتح القسم الجامعي.";
+  if(retry){retry.hidden=false;retry.addEventListener("click",()=>location.reload());}
   const status = document.getElementById("studentStudyStatus");
   if (status) {
     status.hidden = false;

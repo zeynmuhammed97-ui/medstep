@@ -11,8 +11,8 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
   const {renderUniversitySchoolDesign}=await import("./university-design.mjs");
   const {originalPilotHtml,originalPilotCsp,originalPilotCss}=await import("./original-pilot-page.mjs");
   const {html}=await renderUniversitySchoolDesign({authenticated:true});
-  const {bundleSchoolFrame}=await import("../auth-preview/school-frame-assets.mjs");
-  const {manifest,parts}=bundleSchoolFrame(html);
+  const {bundleSchoolFrame,packSchoolFrame}=await import("../auth-preview/school-frame-assets.mjs");
+  const {manifest,parts}=bundleSchoolFrame(html);const packed=packSchoolFrame(html);
   const question="المتتالية الحسابية تبدأ عند الرتبة 1 وقيمتها 2 وأساسها 3، قديش الحد الخامس؟";
   const mockEntry=`
     import {connectOriginalSchoolPilot} from "/school-preview/original-school-pilot.mjs";
@@ -20,7 +20,7 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
     import {knowledgeSnapshot} from "/school-preview/knowledge-catalog.mjs";
     import {relatedDrafts} from "/school-preview/open-math-assistant.mjs";
     const kernel=createSchoolKnowledge(knowledgeSnapshot());
-    const user={uid:"fake-test-user",emailVerified:true},auth={currentUser:user};
+    const user={uid:"fake-test-user",emailVerified:true,getIdToken:async()=>"synthetic-token"},auth={currentUser:user};
     localStorage.setItem("medstep_cards","parent-sentinel");
     window.pilotCalls={memory:0,open:0};
     connectOriginalSchoolPilot({auth,subscribe:(_auth,fn)=>{void fn(user);return ()=>{};},features:{memory:true,openMath:true},client:{
@@ -37,11 +37,12 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         // Mirror the real Cloudflare Access edge. Its HttpOnly cookie is
         // present for navigation and same-origin requests, not credentials:omit.
         await page.context().addCookies([{name:"CF_Authorization",value:"synthetic-access",url:origin+"/",secure:true,httpOnly:true,sameSite:"Lax"}]);
-        let denyManifest=width===390;
+        let denyManifest=width===390,apiPackageCalls=0,staticPackageCalls=0;
         const mockHome=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body><nav class="student-account-actions"></nav><script type="module">
           import {isWorkspaceChooser,mayChooseWorkspace,showWorkspaceChooser,addWorkspaceSwitch} from "/school-preview/workspace-selector.mjs";
           const user={emailVerified:true,getIdToken:async()=>"synthetic-token"},auth={currentUser:user};
-          if(await mayChooseWorkspace({auth,user,staging:{production:false,schoolOriginalInterfaceEnabled:true}})){
+          if(new URLSearchParams(location.search).has("guest"))showWorkspaceChooser(document,{signedIn:false});
+          else if(await mayChooseWorkspace({auth,user,staging:{production:false,schoolOriginalInterfaceEnabled:true}})){
             if(isWorkspaceChooser(location))showWorkspaceChooser();else addWorkspaceSwitch();
           }
         </script></body></html>`;
@@ -49,6 +50,14 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
           const url=new URL(route.request().url());
           if(url.origin!==origin)return route.abort();
           if(url.pathname==="/")return route.fulfill({status:200,contentType:"text/html",body:mockHome});
+          if(url.pathname==="/api/student/school/frame-package"){
+            apiPackageCalls++;assert.equal((await route.request().allHeaders()).authorization,"Bearer synthetic-token");
+            return denyManifest||width===390?route.fulfill({status:503,body:"retry"}):route.fulfill({status:200,contentType:"application/octet-stream",body:packed});
+          }
+          if(url.pathname==="/school-original-preview/frame-package.bin"){
+            staticPackageCalls++;assert.equal((await route.request().allHeaders()).authorization,undefined);
+            return denyManifest?route.fulfill({status:503,body:"retry"}):route.fulfill({status:200,contentType:"application/octet-stream",body:packed});
+          }
           if(url.pathname==="/api/student/school/workspace-access")return route.fulfill({status:200,json:{allowed:true}});
           if(url.pathname==="/school-original-preview/frame-manifest.json"||url.pathname.startsWith("/school-original-preview/frame-parts/")){
             const headers=await route.request().allHeaders();
@@ -72,6 +81,10 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
           }
           return route.abort();
         });
+        await page.goto(origin+"/?guest=1");
+        await page.locator("#medstepWorkspaceChooser").waitFor({state:"visible"});
+        assert.equal(await page.getByRole("link",{name:/القسم الجامعي/}).getAttribute("href"),"/account/?workspace=university");
+        assert.equal(await page.getByRole("link",{name:/القسم المدرسي/}).getAttribute("href"),"/account/?workspace=school");
         await page.goto(origin+"/");
         await page.locator("#medstepWorkspaceChooser").waitFor({state:"visible"});
         // Reproduce the old production failure before using the corrected loader.
@@ -88,6 +101,8 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
           await page.locator("#schoolPilotRetry").click();
         }
         await page.locator("#schoolPilotGate").waitFor({state:"hidden",timeout:30000});
+        assert.ok(apiPackageCalls>=1);
+        if(width===390)assert.ok(staticPackageCalls>=1);else assert.equal(staticPackageCalls,0);
         assert.equal(await page.locator("#schoolPilotSwitch a").getAttribute("href"),"/");
         await page.locator("#schoolPilotSwitch a").waitFor({state:"visible"});
         const locator=page.frameLocator("#schoolPilotMount iframe");

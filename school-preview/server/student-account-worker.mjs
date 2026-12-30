@@ -7,7 +7,7 @@ const stagingHost = "medstep-staging.zeynmuhammed97.workers.dev";
 const internalHost = "medstep-internal";
 const publicPrefix = "/api/student/school/";
 const internalPrefix = "/school-student/";
-const methods = new Map([["workspace-access","GET"],["state","GET"],["enroll","POST"],["answer","POST"]]);
+const methods = new Map([["workspace-access","GET"],["frame-package","GET"],["state","GET"],["enroll","POST"],["answer","POST"]]);
 const privateHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const response = (status, body) => Response.json(body,{status,headers:privateHeaders});
 const error = (status, code) => response(status,{error:code});
@@ -29,6 +29,16 @@ export async function routeSchoolStudent(request, env, verifyStudent, readBody) 
   catch(e){return error([401,403].includes(e?.status)?e.status:503,"account_verification_failed");}
   if(typeof uid!=="string" || !uid || uid!==env.MEDSTEP_SCHOOL_TEST_UID) return error(403,"school_test_not_allowed");
   if(action==="workspace-access")return env.MEDSTEP_SCHOOL_ORIGINAL_INTERFACE_ENABLED==="true"?response(200,{allowed:true}):error(404,"school_unavailable");
+  if(action==="frame-package"){
+    if(env.MEDSTEP_SCHOOL_ORIGINAL_INTERFACE_ENABLED!=="true"||!env.ASSETS)return error(404,"school_unavailable");
+    try{
+      // A fixed build artifact, never a requester-supplied URL. Do not forward
+      // the access token, cookie or account identity to static asset storage.
+      const asset=await env.ASSETS.fetch(new Request("https://"+stagingHost+"/school-original-preview/frame-package.bin"));
+      if(!asset.ok||!asset.body)return error(503,"school_frame_unavailable");
+      return new Response(asset.body,{status:200,headers:{...privateHeaders,"Content-Type":"application/octet-stream"}});
+    }catch{return error(503,"school_frame_unavailable");}
+  }
   let body;
   if(request.method==="POST"){
     try{ body=await readBody(request,"application/json",2048); }
@@ -70,7 +80,7 @@ function saveState(sql,state){
 export async function schoolStudentOperation(request, storage, readBody) {
   const url=new URL(request.url);
   const action=url.pathname.startsWith(internalPrefix)?url.pathname.slice(internalPrefix.length):"";
-  if(url.hostname!==internalHost || action==="workspace-access" || !methods.has(action))return error(404,"not_found");
+  if(url.hostname!==internalHost || ["workspace-access","frame-package"].includes(action) || !methods.has(action))return error(404,"not_found");
   if(request.method!==methods.get(action))return error(405,"method_not_allowed");
   let payload;
   if(request.method==="POST"){

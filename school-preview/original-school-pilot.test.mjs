@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {MessageChannel} from "node:worker_threads";
-import {bundleSchoolFrame} from "../auth-preview/school-frame-assets.mjs";
+import {loadChunkedFrame,decodeSchoolPackage} from "./school-frame-loader.mjs";
+import {bundleSchoolFrame,packSchoolFrame} from "../auth-preview/school-frame-assets.mjs";
 import {createSchoolBroker,acceptSchoolReady,connectOriginalSchoolPilot,loadOriginalFrame,frameNonceMarker,originalPilotOrigin} from "./original-school-pilot.mjs";
 import {connectSchoolFrame} from "./school-frame-services.mjs";
 import {createSchoolKnowledge} from "./knowledge-engine.mjs";
@@ -113,16 +114,16 @@ test("integrated gate files and broker transport are narrow, no iframe loads bef
   const src="\n<!DOCTYPE html><script>const marker='"+frameNonceMarker+"';</script>";
   const {manifest,parts}=bundleSchoolFrame(src);
   const fetcher=async(path,opts)=>{requested.push({path,opts});return Response.json(path.endsWith("frame-manifest.json")?manifest:parts[0]);};
-  assert.equal(await loadOriginalFrame(fetcher),src);
+  assert.equal(await loadChunkedFrame(fetcher),src);
   assert.equal(requested[0].path,"/school-original-preview/frame-manifest.json");
   assert.equal(requested[1].path,"/school-original-preview/frame-parts/"+manifest.revision+"/0.json");
   assert.ok(requested.every(r=>r.opts.credentials==="same-origin"&&r.opts.redirect==="error"&&!r.opts.headers));
   // A protected Staging asset must get the existing Access cookie, without
   // sending a Firebase bearer or accepting a redirect to a login domain.
-  await assert.rejects(loadOriginalFrame(async()=>new Response("",{status:302,headers:{Location:"https://example.com/login"}})));
-  await assert.rejects(loadOriginalFrame(async(path)=>Response.json(path.endsWith("frame-manifest.json")?manifest:parts[0].replace("const","xxxxx"))));
-  await assert.rejects(loadOriginalFrame(async(path)=>path.endsWith("frame-manifest.json")?Response.json(manifest):new Response("",{status:404})));
-  await assert.rejects(loadOriginalFrame(async()=>new Response("bad source")));
+  await assert.rejects(loadChunkedFrame(async()=>new Response("",{status:302,headers:{Location:"https://example.com/login"}})));
+  await assert.rejects(loadChunkedFrame(async(path)=>Response.json(path.endsWith("frame-manifest.json")?manifest:parts[0].replace("const","xxxxx"))));
+  await assert.rejects(loadChunkedFrame(async(path)=>path.endsWith("frame-manifest.json")?Response.json(manifest):new Response("",{status:404})));
+  await assert.rejects(loadChunkedFrame(async()=>new Response("bad source")));
   // The only authenticated HTTP methods come from the existing narrow client.
   const auth={currentUser:{emailVerified:true,getIdToken:async()=>"private-token"}};
   const calls=[];
@@ -156,4 +157,20 @@ test("account revocation during original-frame download never mounts a stale use
     auth.currentUser=null;await listener(null);finish("<!DOCTYPE html>"+frameNonceMarker);await pending;
     assert.equal(created,0);assert.equal(mount.children.length,0);assert.equal(gate.hidden,false);
   }finally{app.close();}
+});
+
+test("compressed package uses authorized endpoint first, validates bytes, and falls back to a static package with no token",async()=>{
+  const source="<!doctype html><html>"+frameNonceMarker+"</html>";
+  const bytes=packSchoolFrame(source);assert.equal(await decodeSchoolPackage(bytes),source);
+  const bad=Buffer.from(bytes);bad[0]=bad[0]===97?98:97;await assert.rejects(decodeSchoolPackage(bad));
+  const calls=[];
+  const receive=async(path,opts)=>{calls.push({path,opts});return new Response(bytes);};
+  assert.equal(await loadOriginalFrame(receive,()=>{},undefined,async()=>"synthetic-token"),source);
+  assert.equal(calls[0].path,"/api/student/school/frame-package");assert.equal(calls[0].opts.headers.Authorization,"Bearer synthetic-token");
+  calls.length=0;
+  assert.equal(await loadOriginalFrame(async(path,opts)=>{calls.push({path,opts});return path.startsWith("/api/")?new Response("",{status:503}):new Response(bytes);},()=>{},undefined,async()=>"synthetic-token"),source);
+  assert.equal(calls[1].path,"/school-original-preview/frame-package.bin");assert.equal(calls[1].opts.headers,undefined);
+  calls.length=0;
+  await assert.rejects(loadOriginalFrame(async(path)=>{calls.push(path);return new Response("",{status:403});},()=>{},undefined,async()=>"synthetic-token"),/school-frame-unavailable/);
+  assert.equal(calls.length,1);
 });

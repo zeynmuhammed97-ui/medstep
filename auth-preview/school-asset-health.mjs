@@ -27,11 +27,11 @@ async function check(){
     frame.srcdoc=source.replace(frameNonceMarker,nonce);mount.append(frame);
   });
   status.dataset.result="ok";
-  status.textContent="نجح فحص القسم المدرسي: "+count+" جزءاً، وتحقّق سلامة الملفات وتشغيل الواجهة بنجاح ("+Math.round((Date.now()-start)/1000)+" ثانية).";
+  status.textContent="نجح فحص القسم المدرسي: "+(count===1?"الحزمة المضغوطة":"الملفات "+count)+"، وتحقّق سلامة الملفات وتشغيل الواجهة بنجاح ("+Math.round((Date.now()-start)/1000)+" ثانية).";
 }
 check().catch(error=>{
   status.dataset.result="failed";
   status.textContent="تعذّر فحص الواجهة المدرسية. ";
   // Fixed safe error categories, never URLs, credentials, or account details.
-  status.textContent+=error?.message==="isolated frame handshake timeout"?"لم يكتمل تشغيل الواجهة المعزولة.":"تعذّر تحميل الملفات أو التحقق من سلامتها.";
+  status.textContent+=error?.message==="isolated frame handshake timeout"?"لم يكتمل تشغيل الواجهة المعزولة.":"تعذّر تحميل الملفات أو التحقق من سلامتها."+(error?.diagnostic?" ("+error.diagnostic+")":"");
 });

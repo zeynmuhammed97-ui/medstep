@@ -10,6 +10,7 @@ import {copyDocumentAssets} from "./document-assets.mjs";
 import { renderSchoolShell } from "../school-preview/medstep-shell.mjs";
 import { renderUniversitySchoolDesign } from "../school-preview/university-design.mjs";
 import { originalPilotHtml,originalPilotCss,originalPilotCsp,schoolAssetHealthHtml } from "../school-preview/original-pilot-page.mjs";
+import {workspaceLoadingCss,universityLoadingMarkup} from "../school-preview/workspace-loading.mjs";
 import {writeSchoolFrameAssets} from "./school-frame-assets.mjs";
 import { schoolPreviewSettings } from "./school-preview-settings.mjs";
 
@@ -164,7 +165,8 @@ async function buildSite(account, library, production, schoolPreview) {
     if(documentAssetRoot)additional.push(copyDocumentAssets(site,documentAssetRoot,join(directory,"..")));
     const nuwaCheck = !production && restrictStudentTools;
     if (nuwaCheck) additional.push(copyFile(join(directory, "nuwa-check.mjs"), join(site, "nuwa-check.mjs")));
-    const homeWithCheck = nuwaCheck ? studyHtml.replace("</body>", '<script type="module" src="/nuwa-check.mjs"></script></body>') : studyHtml;
+    let homeWithCheck = nuwaCheck ? studyHtml.replace("</body>", '<script type="module" src="/nuwa-check.mjs"></script></body>') : studyHtml;
+    if(originalSchoolPilot)homeWithCheck=homeWithCheck.replace("</head>","<style id=\"medstepLoadingStyle\">"+workspaceLoadingCss+"</style></head>").replace(/<body\b[^>]*>/,tag=>tag+universityLoadingMarkup);
     if (libraryEnabled) {
       entryPoints["admin/admin"] = "publisher/admin.mjs";
       config.assets.binding = "ASSETS";

@@ -39,13 +39,22 @@ const chooserCss=`
 #medstepWorkspaceChooser .workspace-school{border-color:#bc713f}
 #medstepWorkspaceChooser .workspace-arrow{color:#ff9448;font-size:24px}
 #medstepWorkspaceChooser .workspace-note{font-size:14px;margin:20px 0 0;color:#c9d2e2}
+#medstepWorkspaceChooser .workspace-logout{font:700 14px Cairo,Arial,sans-serif;margin:20px auto 0;padding:9px 15px;border:1px solid #40506a;border-radius:10px;background:#192942;color:#f7f9ff;cursor:pointer}
 @media(max-width:520px){#medstepWorkspaceChooser .workspace-options{grid-template-columns:1fr}#medstepWorkspaceChooser .workspace-option{min-height:128px;padding:20px}}
 `;
-export function showWorkspaceChooser(doc=document) {
+export function showWorkspaceChooser(doc=document,{signedIn=true,onSignOut}={}) {
   const style=doc.createElement("style");style.textContent=chooserCss;doc.head.append(style);
   const dialog=doc.createElement("dialog");
   dialog.id="medstepWorkspaceChooser";dialog.setAttribute("aria-labelledby","medstepWorkspaceTitle");
   dialog.innerHTML='<div class="workspace-content"><div class="workspace-brand">Med<span>Step</span></div><h1 id="medstepWorkspaceTitle">اختر مساحتك الدراسية</h1><div class="workspace-options"><a class="workspace-option" href="'+workspaceUniversity+'"><strong>القسم الجامعي</strong><small>مساحة الجامعة ومقرراتها وأدوات الدراسة</small><span class="workspace-arrow" aria-hidden="true">←</span></a><a class="workspace-option workspace-school" href="'+workspaceSchool+'"><strong>القسم المدرسي</strong><small>مساحة المدرسة ونُوى المساعد الدراسي</small><span class="workspace-arrow" aria-hidden="true">←</span></a></div><p class="workspace-note">نسخة تجريبية خاصة — يمكنك التبديل بين القسمين متى أردت.</p></div>';
+  if(!signedIn){
+    const links=dialog.querySelectorAll(".workspace-option");
+    links[0].href="/account/?workspace=university";links[1].href="/account/?workspace=school";
+    dialog.querySelector(".workspace-note").textContent="اختر القسم ثم سجّل الدخول أو أنشئ حسابك.";
+  }
+  if(signedIn&&onSignOut){
+    const button=doc.createElement("button");button.type="button";button.className="workspace-logout";button.textContent="تسجيل الخروج";button.addEventListener("click",onSignOut);dialog.querySelector(".workspace-content").append(button);
+  }
   dialog.addEventListener("cancel",event=>event.preventDefault());
   doc.body.append(dialog);dialog.showModal();
   return dialog;
