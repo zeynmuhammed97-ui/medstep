@@ -113,7 +113,25 @@ async function startHome() {
         // Use a normal browser navigation, not the old two-stage JS download.
         // University startup and storage remain untouched.
         const schoolLink=dialog.querySelector(".workspace-school");
-        if(schoolLink)schoolLink.href=selector.workspaceSchool+"?entry=embedded2";
+        if(schoolLink){
+          schoolLink.href=selector.workspaceSchool+"?entry=school-refresh3";
+          // Returning testers reuse only the exact digest-pinned static UI,
+          // with the already initialized Auth instance. Cold/missing/corrupt
+          // caches keep the dependable embedded navigation as the fallback.
+          const revision=document.querySelector('meta[name="medstep-school-frame-revision"]')?.content;
+          void import("../school-preview/school-frame-loader.mjs").then(async loader=>{
+            const source=await loader.readCachedEmbeddedSchoolFrame(revision);
+            if(!source||auth.currentUser!==user||!schoolLink.isConnected)return;
+            schoolLink.href=selector.workspaceSchool+"fast/";
+            const {prepareQuickSchoolEntry}=await import("../school-preview/quick-school-entry.mjs");
+            const load=async()=>source;
+            const quick=prepareQuickSchoolEntry({auth,user,subscribe:(_auth,fn)=>{let first=true;return onIdTokenChanged(auth,current=>{if(first||current!==user){first=false;fn(current);}});},features:{memory:staging.schoolKnowledgeMemoryEnabled===true,openMath:staging.schoolOpenMathAIEnabled===true},signOutAccount:()=>signOut(auth),expectedRevision:revision,loadFrame:load,loadEntryFrame:load});
+            schoolLink.addEventListener("click",event=>{
+              if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||auth.currentUser!==user)return;
+              try{quick.open();event.preventDefault();}catch{/* Normal embedded navigation. */}
+            },{once:true});
+          }).catch(()=>{});
+        }
         return;
       }
       selector.addWorkspaceSwitch();

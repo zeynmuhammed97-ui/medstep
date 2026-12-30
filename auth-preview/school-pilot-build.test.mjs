@@ -95,6 +95,11 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     const gate=await read(join(site,"school-original-preview/index.html"));
     await assert.rejects(access(join(pilot,"quick-entry.js")),"new chooser needs no quick-entry download");
     const gateShell=extractEmbedded(gate);
+    const fast=await read(join(pilot,"fast/index.html"));
+    assert.doesNotMatch(fast,/<script id="medstepSchoolBoot"/);
+    assert.match(fast,/schoolPilotGate/);
+    assert.ok(gzipSync(fast).length<gzipSync(gate).length*.5,"returning user navigation must be significantly smaller");
+    assert.match(fast,/static-verified-frame/);
     assert.match(gateShell,/schoolPilotGate/);
     assert.match(gateShell,/data-school-boot="[a-f0-9]{16}"/);
     assert.match(gateShell,/E-missing/);

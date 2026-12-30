@@ -62,6 +62,16 @@ export function memoryBootstrap(seed){
   // In-memory Storage inside a sandbox with an opaque origin. Even a script
   // that accesses native IndexedDB/cookies cannot see university origin data.
   const memory=(entries)=>{const map=new Map(Object.entries(entries));return {get length(){return map.size;},key(i){return [...map.keys()][i]??null;},getItem(k){return map.has(String(k))?map.get(String(k)):null;},setItem(k,v){map.set(String(k),String(v));},removeItem(k){map.delete(String(k));},clear(){map.clear();}}};
+  if(seed.medstep_lectures){
+    const lessons=JSON.parse(seed.medstep_lectures);
+    let changed=false;
+    for(const lesson of lessons)if(typeof lesson.schoolText==="string"){
+      const bytes=new TextEncoder().encode(lesson.schoolText);
+      let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+      lesson.dataUrl="data:text/plain;charset=utf-8;base64,"+btoa(binary);delete lesson.schoolText;changed=true;
+    }
+    if(changed)seed.medstep_lectures=JSON.stringify(lessons);
+  }
   for(const [name,storage] of [["localStorage",memory(seed)],["sessionStorage",memory({})]]){
     Object.defineProperty(window,name,{value:storage,configurable:false,writable:false});
   }
@@ -125,6 +135,13 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
       if(results&&mathFormatter){
         if(typeof medStepAIFormatInlineText==="function")window.medStepAIFormatInlineText=mathFormatter.format;
         const originalRender=medStepAIRenderConversation;
+        const originalPicker=typeof medStepAIUpdateLectureSourcePicker==="function"?medStepAIUpdateLectureSourcePicker:null;
+        if(originalPicker)window.medStepAIUpdateLectureSourcePicker=function(){
+          originalPicker();
+          const button=document.getElementById("medstepAILectureSourceButton"),count=document.getElementById("medstepAILectureSourceCount");
+          if(count){count.textContent=count.textContent.replace("محاضرات محددة","دروس محددة").replace("اختر محاضراتك","اختر دروسك");}
+          if(button){button.title=button.title.replace("محاضرات محددة","دروس محددة").replace("اختر محاضراتك","اختر دروسك");button.setAttribute("aria-label","مصادر الدروس: "+(count?.textContent||""));}
+        };
         const avatar=()=>document.querySelector("#medstepAIDialog .medstep-ai-brand-avatar img")?.cloneNode(true);
         const updatePresentation=()=>{
           if(!medStepAIConversation.length){
@@ -151,11 +168,26 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
             if(!target)return;
             if(message.role==="assistant"){
               const image=avatar();if(image&&label){image.className="school-nuwa-message-avatar";image.alt="";label.prepend(image);}
+              // Retain a single honest, compact status; full provenance is
+              // still available on request, not repeated above every paragraph.
+              const source=target.querySelector(".medstep-ai-chat-source");
+              const details=source?.querySelector("details");
+              const summary=details?.querySelector("summary");
+              if(summary){summary.textContent=message.schoolLabel||"تفاصيل الإجابة";details.open=false;}
               if(message.schoolLabel){
                 const badge=document.createElement("span");badge.className="school-nuwa-source-label";badge.textContent=message.schoolLabel;
                 if(message.schoolLabel==="حساب محقّق")badge.dataset.kind="verified";
-                if(label)label.after(badge);else target.prepend(badge);
+                if(details){summary.textContent=message.schoolLabel;summary.classList.add("school-nuwa-source-summary");}
+                else if(label)label.after(badge);else target.prepend(badge);
               }
+              if(message.schoolGraph){
+                const graph=mathFormatter.graphForQuestion(message.schoolGraph);
+                if(graph){const figure=document.createElement("div");figure.innerHTML=graph.html;target.append(figure);}
+              }
+              // A reading-sheet table of contents is useful only for long replies.
+              target.querySelectorAll(".nuwa-reading-sheet details").forEach(d=>{
+                if(d.querySelector("summary")?.textContent.trim()==="محاور الرد"&&d.querySelectorAll("[data-reading-target]").length<4)d.hidden=true;
+              });
             }
             if(message.role==="user"||message.verbatim){
               const bubble=row.querySelector(".medstep-ai-chat-bubble");
@@ -184,6 +216,8 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         input.value="";
         medStepAIConversation.push(userRow);
         const token={chat,selection:selectionKey(),conversation:medStepAIConversation,tail:userRow,loadToken:typeof medStepAIConversationLoadToken==="undefined"?null:medStepAIConversationLoadToken};
+        const graph=mathFormatter?.graphForQuestion?.(question);
+        if(graph){medStepAIConversation.push({...answerRow(graph.text,false,"","حساب محقّق"),schoolGraph:question});render();return;}
         let result;
         if(useMemory){
           pending=token;render();thinking("يتحقق من ذاكرة نُوى");
@@ -219,7 +253,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
           append(answerRow(draft,true,note,data.kind==="draft"?"شرح ذكي · يحتاج مراجعة":""));
         }catch(e){if(live(token)){
           const notice=e?.code==="open_ai_limited"?"وصلنا للحد التجريبي للذكاء الاصطناعي أو يلزم الانتظار قليلاً.":"تعذّر الاتصال بمحرك الذكاء الاصطناعي حالياً.";
-          if(localStructured||selectedDraft)append({...local,sourceNote:[notice,local.sourceNote].filter(Boolean).join(" · ")});
+          if(localStructured||selectedDraft)append({...local,schoolLabel:e?.code==="open_ai_limited"?"شرح من المقرر · حصة الذكاء محدودة":"شرح من المقرر · الذكاء غير متاح",sourceNote:[notice,local.sourceNote].filter(Boolean).join(" · ")});
           else append(answerRow(notice+" جرّب مرة أخرى أو حدد الدرس. لم تُحفظ إجابة."));
         }}
         finally{if(pending===token){pending=null;thinking("");}}
@@ -331,7 +365,7 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   // by Focus (and a superseded mascot background) are outside the boot frame.
   const imageMap=new Map(),deferredImages={},deferredScripts={};
   const placeholderPrefix="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==#school-focus-";
-  const essential=new Set(["assets/cairo/cairo-arabic-wght-normal.woff2","assets/cairo/cairo-latin-wght-normal.woff2","assets/cairo/cairo-latin-ext-wght-normal.woff2","assets/medstep-wordmark-med.png","assets/medstep-wordmark-step.png","assets/nuwa-home-512.webp","assets/medstep-nuwa-thinking.webp","assets/medstep-app-192.png"]);
+  const essential=new Set(["assets/cairo/cairo-arabic-wght-normal.woff2","assets/cairo/cairo-latin-wght-normal.woff2","assets/cairo/cairo-latin-ext-wght-normal.woff2","assets/medstep-wordmark-med.png","assets/medstep-wordmark-step.png","assets/nuwa-home-512.webp","assets/medstep-nuwa-thinking.webp"]);
   const allPaths=[...assetPaths,"./medStep%20AI%20Dostu%20T%C4%B1p%20Asistan%C4%B1.png.jpeg"];
   for(const [i,path] of allPaths.entries()){
     const file=path.startsWith("./medStep%")?"medStep AI Dostu Tıp Asistanı.png.jpeg":path;
@@ -365,6 +399,7 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
     return "<style data-university-source=\""+cssPaths[name]+"\">"+embedAssets(source)+"</style>";
   });
   // Remove preloads, manifest, PWA, live auth and remote PDF/OCR providers.
+  if(fast)html=html.replace(/<link\b[^>]*rel="(?:icon|apple-touch-icon)"[^>]*>/g,"");
   html=html.replace(/<link\b[^>]*rel="(?:preload|manifest)"[^>]*>/g,"")
     .replace(/<script\b[^>]*src="(?:https?:[^"]+|pwa\.js[^"]*|\/account\/home\.js[^"]*|\/library\/view\.mjs[^"]*)"[^>]*>\s*<\/script>/g,"");
   const used=[];
@@ -372,7 +407,8 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
     const path=url.replace(/^\//,"").split("?")[0];
     if(!localScripts.includes(path))throw Error("Unexpected script in university page: "+path);
     used.push(path);
-    const source=await read(path);
+    let source=await read(path);
+    if(path==="app.js")source=source.replaceAll("محاضرات محددة","دروس محددة").replaceAll("اختر محاضراتك","اختر دروسك").replaceAll("مصادر المحاضرات:","مصادر الدروس:");
     const tagFor=(file,script)=>{
       const embedded=embedAssets(script);
       // Inline classic scripts execute in the same order without base64
@@ -401,15 +437,23 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
     focusRevision=createHash("sha256").update(focusPayload).digest("hex");
     html=html.replace("</head>",'<meta name="medstep-school-focus-revision" content="'+focusRevision+'"></head>');
   }
-  const seed=qjson(schoolFixture());
+  const fixture=schoolFixture();
+  if(fast){
+    const lessons=JSON.parse(fixture.medstep_lectures);
+    for(const lesson of lessons){
+      lesson.schoolText=Buffer.from(lesson.dataUrl.split(",")[1],"base64").toString("utf8");delete lesson.dataUrl;
+    }
+    fixture.medstep_lectures=JSON.stringify(lessons);
+  }
+  const seed=qjson(fixture);
   html=html.replace(/<body\b[^>]*>/,tag=>tag+"<script>("+memoryBootstrap.toString()+")("+seed+");</script>");
   const knowledge=qjson(knowledgeSnapshot());
   if(authenticated){
     // Same exact generated UI, same sandbox/CSP. Only a narrow postMessage
     // service is added; the parent substitutes a fresh nonce when authorized.
-    const script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")());"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
+    const script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial));"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
     html=html.replace("</body>",()=>"<script>"+script+"</script></body>");
-  }else html=html.replace("</body>",()=>"<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())),null,null,("+createSchoolMathFormatter.toString()+")());</script></body>");
+  }else html=html.replace("</body>",()=>"<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())),null,null,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial));</script></body>");
   // Hard isolation boundary: opaque frame, no same-origin access, no forms,
   // no popups, no top navigation, no network. File can be opened offline.
   if(authenticated)return {html,outer:null,used,focusPayload,focusRevision};

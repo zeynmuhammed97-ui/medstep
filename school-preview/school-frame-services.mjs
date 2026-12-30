@@ -35,7 +35,7 @@ export function connectSchoolFrame(nonce,win=window,parentOrigin="https://medste
     return new Promise((resolve,reject)=>{
       const id=++sequence,timer=setTimeout(()=>{
         if(pending?.id===id){pending=null;reject(error("school_timeout"));}
-      },25000);
+      },33000);
       pending={id,resolve,reject,timer};
       try{port.postMessage({type:"request",id,action,payload});}catch{close();}
     });

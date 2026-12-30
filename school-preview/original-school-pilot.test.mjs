@@ -359,3 +359,16 @@ test("the initial school document is inert and verified without a separate netwo
   node.textContent="corrupted";
   await assert.rejects(readEmbeddedSchoolFrame(doc,revision),{diagnostic:"E-invalid"});
 });
+test("embedded navigation caches one static source and rejects an older or tampered release",async()=>{
+  const {rememberEmbeddedSchoolFrame,readCachedEmbeddedSchoolFrame}=await import("./school-frame-loader.mjs");
+  const source="<!doctype html><html>"+frameNonceMarker+"</html>",revision=bundleSchoolFrame(source).manifest.revision;
+  let saved=null;
+  const store={open:async()=>({put:async(_path,response)=>{saved=response;},match:async()=>saved?.clone()})};
+  assert.equal(await readCachedEmbeddedSchoolFrame(revision,store),null);
+  assert.equal(await rememberEmbeddedSchoolFrame(source,revision,store),true);
+  assert.equal(await readCachedEmbeddedSchoolFrame(revision,store),source);
+  assert.equal(await readCachedEmbeddedSchoolFrame("0".repeat(64),store),null);
+  saved=new Response(source+"tampered",{headers:{"X-MedStep-Frame-Revision":revision}});
+  assert.equal(await readCachedEmbeddedSchoolFrame(revision,store),null);
+  assert.equal(await rememberEmbeddedSchoolFrame(source+"corrupt",revision,store),false);
+});

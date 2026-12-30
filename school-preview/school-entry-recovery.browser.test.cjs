@@ -63,9 +63,9 @@ test("embedded school document opens on mobile Chrome and Firefox with every aux
   const {manifest}=bundleSchoolFrame(html);
   const gate=embedSchoolBoot(originalPilotHtml,html);
   const entry=`import {connectOriginalSchoolPilot} from "/school-preview/original-school-pilot.mjs";
-    import {readEmbeddedSchoolFrame} from "/school-preview/school-frame-loader.mjs";
+    import {readEmbeddedSchoolFrame,rememberEmbeddedSchoolFrame,readCachedEmbeddedSchoolFrame} from "/school-preview/school-frame-loader.mjs";
     const user={emailVerified:true,uid:"synthetic"},auth={currentUser:user};
-    connectOriginalSchoolPilot({auth,subscribe:(_auth,fn)=>{void fn(user);return ()=>{};},features:{},preloadPublicFrame:false,expectedRevision:"${manifest.revision}",loadFrame:(_f,_p,signal)=>readEmbeddedSchoolFrame(document,"${manifest.revision}",signal),client:{state:()=>new Promise(resolve=>{window.allowEnrollment=()=>resolve({enrolled:true});})}});`;
+    connectOriginalSchoolPilot({auth,subscribe:(_auth,fn)=>{void fn(user);return ()=>{};},features:{},preloadPublicFrame:false,expectedRevision:"${manifest.revision}",loadFrame:async(_f,_p,signal)=>{if(location.pathname.endsWith("/fast/")){const source=await readCachedEmbeddedSchoolFrame("${manifest.revision}");if(!source)throw Error("expected cache");return source;}const source=await readEmbeddedSchoolFrame(document,"${manifest.revision}",signal);await rememberEmbeddedSchoolFrame(source,"${manifest.revision}");return source;},client:{state:()=>new Promise(resolve=>{window.allowEnrollment=()=>resolve({enrolled:true});})}});`;
   const chromePath=process.env.CHROMIUM_PATH||(fs.existsSync("/usr/bin/google-chrome")?"/usr/bin/google-chrome":playwright.chromium.executablePath());
   const engines=[["Firefox",playwright.firefox,playwright.firefox.executablePath()],["Chrome",playwright.chromium,chromePath]];
   for(const [name,engine,executablePath] of engines){
@@ -76,7 +76,7 @@ test("embedded school document opens on mobile Chrome and Firefox with every aux
       const unexpected=[];
       await page.route("**/*",async route=>{
         const u=new URL(route.request().url());if(u.origin!==origin)return route.abort();
-        if(u.pathname==="/school-original-preview/")return route.fulfill({status:200,contentType:"text/html",headers:{"Content-Security-Policy":originalPilotCsp},body:gate});
+        if(u.pathname==="/school-original-preview/"||u.pathname==="/school-original-preview/fast/")return route.fulfill({status:200,contentType:"text/html",headers:{"Content-Security-Policy":originalPilotCsp},body:u.pathname.endsWith("/fast/")?originalPilotHtml:gate});
         if(u.pathname==="/school-original-preview/pilot.css")return route.fulfill({status:200,contentType:"text/css",body:originalPilotCss});
         if(u.pathname==="/school-original-preview/account-entry.js")return route.fulfill({status:200,contentType:"application/javascript",body:entry});
         if(u.pathname.startsWith("/api/")||u.pathname.includes("/frame-")){unexpected.push(u.pathname);return route.abort();}
@@ -98,6 +98,14 @@ test("embedded school document opens on mobile Chrome and Firefox with every aux
       assert.deepEqual(unexpected,[],name+" must not request a frame package or token");
       assert.equal(await page.locator("#schoolPilotMount iframe").getAttribute("sandbox"),"allow-scripts allow-downloads");
       console.log(name+" embedded school open "+(await page.locator("#schoolPilotTiming").getAttribute("data-total-ms"))+"ms");
+      await page.goto(origin+"/school-original-preview/fast/",{waitUntil:"domcontentloaded"});
+      await page.waitForFunction(()=>typeof window.allowEnrollment==="function");
+      assert.equal(await page.locator("#schoolPilotMount iframe").count(),0,"cached assets must not bypass authorization");
+      await page.evaluate(()=>window.allowEnrollment());
+      await page.locator("#schoolPilotGate").waitFor({state:"hidden",timeout:10000});
+      await page.frameLocator("#schoolPilotMount iframe").locator("#medstepGuideToggle").waitFor({state:"visible"});
+      assert.deepEqual(unexpected,[],name+" returning entry must not download the frame");
+      console.log(name+" cached school open "+(await page.locator("#schoolPilotTiming").getAttribute("data-total-ms"))+"ms");
     }finally{await browser.close();}
   }
 });

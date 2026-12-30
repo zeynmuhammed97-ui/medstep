@@ -1,19 +1,33 @@
 // Small offline renderer for common school mathematics. Deliberately not a
 // full TeX engine: unsupported syntax stays visible in an isolated LTR span.
 // Every tag is constructed here; all supplied text is escaped.
-export function createSchoolMathFormatter(){
+export function createSchoolMathFormatter(polynomial=null){
   const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   const digits=v=>String(v??"").replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/(?<=\d)٫(?=\d)/g,".");
-  const sub="₀₁₂₃₄₅₆₇₈₉",sup="⁰¹²³⁴⁵⁶⁷⁸⁹";
+  const sub=/[₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ]+/gu,sup=/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ]+/gu;
   const greek={alpha:"α",beta:"β",gamma:"γ",delta:"δ",theta:"θ",lambda:"λ",mu:"μ",pi:"π",sigma:"σ",omega:"ω",phi:"φ",Delta:"Δ",Sigma:"Σ"};
-  const symbols={times:"×",cdot:"⋅",div:"÷",pm:"±",neq:"≠",le:"≤",leq:"≤",ge:"≥",geq:"≥",to:"→",rightarrow:"→",infty:"∞",in:"∈",notin:"∉",cup:"∪",cap:"∩",subset:"⊂",approx:"≈",equiv:"≡",int:"∫",sum:"∑",prod:"∏",partial:"∂"};
+  const symbols={times:"×",cdot:"⋅",div:"÷",pm:"±",neq:"≠",le:"≤",leq:"≤",ge:"≥",geq:"≥",to:"→",rightarrow:"→",infty:"∞",in:"∈",notin:"∉",cup:"∪",cap:"∩",subset:"⊂",approx:"≈",equiv:"≡",int:"∫",sum:"∑",prod:"∏",partial:"∂",Rightarrow:"⇒",Leftrightarrow:"⇔",land:"∧",lor:"∨",forall:"∀",exists:"∃",perp:"⊥",parallel:"∥",angle:"∠"};
   const functions=new Set(["sin","cos","tan","cot","ln","log","exp","lim","max","min","det"]);
   const row=html=>"<mrow>"+html+"</mrow>";
   const tag=(name,value)=>"<"+name+">"+esc(value)+"</"+name+">";
-  function renderFormula(input,display=false){
+  function renderFormula(input,display=false,allowMatrix=true){
     const raw=digits(input).trim();
     if(!raw||raw.length>350||/<\/?(?:script|img|iframe|html|body|svg|object)\b/i.test(raw))return '<bdi class="school-math-fallback" dir="ltr">'+esc(raw)+'</bdi>';
-    const normalized=raw.replace(/[₀-₉]+/g,s=>"_{"+[...s].map(c=>sub.indexOf(c)).join("")+"}").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,s=>"^{"+[...s].map(c=>sup.indexOf(c)).join("")+"}");
+    const fallback=()=>'<bdi class="school-math-fallback" dir="ltr">'+esc(raw)+'</bdi>';
+    const mathWrap=result=>'<span class="school-math'+(display?' school-math-block':'')+'" dir="ltr"><math xmlns="http://www.w3.org/1998/Math/MathML" display="'+(display?"block":"inline")+'" dir="ltr" aria-label="'+esc(raw)+'"><semantics>'+row(result)+'<annotation encoding="application/x-tex">'+esc(raw)+'</annotation></semantics></math></span>';
+    const matrix=allowMatrix&&raw.match(/^\\begin\{(matrix|[pbBvV]matrix)\}([\s\S]+)\\end\{\1\}$/);
+    if(matrix){
+      const rows=matrix[2].split(/\\\\/).map(line=>line.split("&"));
+      if(rows.length>6||rows.some(r=>r.length>6||r.length!==rows[0].length))return fallback();
+      const cells=rows.map(r=>r.map(cell=>renderFormula(cell.trim(),false,false).match(/<semantics>([\s\S]+)<annotation /)?.[1]));
+      if(cells.some(r=>r.some(x=>!x)))return fallback();
+      const delimiters={pmatrix:["(",")"],bmatrix:["[","]"],Bmatrix:["{","}"],vmatrix:["|","|"],Vmatrix:["∥","∥"]}[matrix[1]]||["",""];
+      return mathWrap(tag("mo",delimiters[0])+"<mtable>"+cells.map(r=>"<mtr>"+r.map(c=>"<mtd>"+c+"</mtd>").join("")+"</mtr>").join("")+"</mtable>"+tag("mo",delimiters[1]));
+    }
+    const normScript=part=>part.normalize("NFKC").replace(/−/g,"-");
+    const normalized=raw.replace(sub,s=>"_{"+normScript(s)+"}").replace(sup,s=>"^{"+normScript(s)+"}")
+      // Only unambiguous parenthesized or simple atom ratios are converted.
+      .replace(/(\([^()]+\)|[A-Za-z](?:_\{[^{}]+\})?|\d+(?:\.\d+)?)\s*\/\s*(\([^()]+\)|[A-Za-z](?:_\{[^{}]+\})?|\d+(?:\.\d+)?)(?![\w^])/g,(_m,a,b)=>"\\frac{"+a.replace(/^\((.*)\)$/,"$1")+"}{"+b.replace(/^\((.*)\)$/,"$1")+"}");
     let i=0,depth=0,failed=false;
     const spaces=()=>{while(/\s/.test(normalized[i]||"")&&i<normalized.length)i++;};
     function group(){
@@ -23,6 +37,7 @@ export function createSchoolMathFormatter(){
     }
     function unit(){
       spaces();const c=normalized[i];if(!c){failed=true;return "";}
+      if(c==="√"){i++;spaces();if(normalized[i]==="("){i++;const inside=sequence(")");if(normalized[i]!==")")failed=true;else i++;return "<msqrt>"+row(inside)+"</msqrt>";}return "<msqrt>"+unit()+"</msqrt>";}
       if(c==="{"){i++;const result=sequence("}");if(normalized[i]!=="}")failed=true;else i++;return row(result);}
       if(c==="\\"){
         i++;const name=/^[A-Za-z]+/.exec(normalized.slice(i))?.[0];
@@ -41,7 +56,7 @@ export function createSchoolMathFormatter(){
       const word=/^[A-Za-z]+/.exec(normalized.slice(i))?.[0];
       if(word){if(functions.has(word)){i+=word.length;return tag("mi",word);}i++;return tag("mi",c);}
       if(/[α-ωΑ-Ω]/u.test(c)){i++;return tag("mi",c);}
-      if(/[+\-−=≠<>≤≥×⋅·*/÷±()\[\]|,.:;!%→←↔∞∫∑∏∂∈∉∪∩⊂≈≡°√]/u.test(c)){
+      if(/[+\-−=≠<>≤≥×⋅·*/÷±()\[\]|,.:;!%→←↔⇒⇔∞∫∑∏∂∈∉∪∩⊂≈≡°√∧∨∀∃⊥∥∠]/u.test(c)){
         i++;return tag("mo",c==="-"?"−":c==="*"?"×":c);
       }
       failed=true;i++;return "";
@@ -69,12 +84,12 @@ export function createSchoolMathFormatter(){
     }
     const result=sequence(undefined);spaces();
     if(failed||i!==normalized.length||!result)return '<bdi class="school-math-fallback" dir="ltr">'+esc(raw)+'</bdi>';
-    return '<span class="school-math'+(display?' school-math-block':'')+'" dir="ltr"><math xmlns="http://www.w3.org/1998/Math/MathML" display="'+(display?"block":"inline")+'" dir="ltr" aria-label="'+esc(raw)+'"><semantics>'+row(result)+'<annotation encoding="application/x-tex">'+esc(raw)+'</annotation></semantics></math></span>';
+    return mathWrap(result);
   }
   // Recognize only math-looking Latin/Greek runs. Do not convert ordinary
   // numbers, English labels, dates or punctuation; preserve adjacent prose.
   function plain(text){
-    const run=/[A-Za-z0-9α-ωΑ-Ω₀-₉⁰¹²³⁴⁵⁶⁷⁸⁹\\{}()[\]_^+\-=−×⋅·*/÷±<>≤≥≠→∞∫∑∏∂∈∉∪∩⊂≈≡√|.,:;!%° \t]+/gu;
+    const run=/[A-Za-z0-9α-ωΑ-Ω₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ\\{}()[\]_^+\-=−×⋅·*/÷±<>≤≥≠→←↔⇒⇔∞∫∑∏∂∈∉∪∩⊂≈≡√∧∨∀∃⊥∥∠|.,:;!%° \t]+/gu;
     let result="",last=0;
     for(const m of text.matchAll(run)){
       result+=esc(text.slice(last,m.index));
@@ -82,10 +97,10 @@ export function createSchoolMathFormatter(){
       const prefix=trim.match(/^[,:;.]\s*/)?.[0]||"";
       const rest=trim.slice(prefix.length),value=rest.replace(/[.,:;]+$/,"");
       const suffix=rest.slice(value.length);
-      const looks=/[_^₀-₉⁰¹²³⁴⁵⁶⁷⁸⁹=≤≥≠∞∫∑√∂]|\\[a-z]+/u.test(value)||/(?:[0-9xyunrst)]\s*[+−\-*/÷×]\s*[0-9xyunrst(]|\b(?:f|g|sin|cos|tan|ln|log)\s*\()/i.test(value);
+      const looks=/[_^₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ=≤≥≠∞∫∑√∂⇒⇔∧∨]|\\[a-z]+/u.test(value)||/(?:[0-9xyunrst)]\s*[+−\-*/÷×]\s*[0-9xyunrst(]|\b(?:f|g|sin|cos|tan|ln|log)\s*\()/i.test(value);
       // Exclude mixed English prose (long words except approved functions).
       const words=value.replace(/\\[A-Za-z]+/g,"").match(/[A-Za-z]{3,}/g)||[];
-      if(value&&looks&&words.every(w=>functions.has(w)))result+=esc(lead+prefix)+renderFormula(value)+esc(suffix)+esc(tail);
+      if(value&&looks&&words.every(w=>functions.has(w)))result+=esc(lead+prefix)+renderFormula(value,value.length>44)+esc(suffix)+esc(tail);
       else result+=esc(source);
       last=m.index+source.length;
     }
@@ -103,5 +118,38 @@ export function createSchoolMathFormatter(){
       return plain(p);
     }).join("");
   }
-  return {format,renderFormula};
+  // Exact polynomial parser supplied by the existing math kernel; no eval,
+  // model-supplied HTML, or invented data. Only graph when explicitly requested.
+  function graphForQuestion(question){
+    if(typeof question!=="string"||!/(?:ارسم|رسم|منحنى|مخطط بياني|تمثيل بياني|مثل بيانيا)/u.test(question))return null;
+    const input=digits(question).replace(/[−–]/g,"-");
+    const equation=input.match(/(?:f\s*\(x\)|y)\s*=\s*([0-9x+\-*/^().⁰¹²³⁴⁵⁶⁷⁸⁹ \t]+)/i);
+    if(equation&&/^[A-Za-z√\^*/+\-]/.test(input.slice(equation.index+equation[0].length).trim()))return null;
+    const expr=equation?.[1]?.trim();
+    let points=[],label,geometry=false;
+    if(expr&&polynomial){
+      const c=polynomial(expr);if(!c||c.length>5)return null;
+      label="y = "+expr;
+      points=Array.from({length:161},(_,i)=>{const x=-5+i/16;return [x,c.reduceRight((v,k)=>v*x+k,0)];});
+    }else{
+      const vertices=[...input.matchAll(/\b([A-D])\s*\(\s*(-?\d+(?:\.\d+)?)\s*[,،]\s*(-?\d+(?:\.\d+)?)\s*\)/g)].map(m=>[Number(m[2]),Number(m[3]),m[1]]);
+      if(vertices.length!==3||new Set(vertices.map(v=>v[2])).size!==3||vertices.some(v=>Math.abs(v[0])>100||Math.abs(v[1])>100))return null;
+      const [a,b,c]=vertices;if((b[0]-a[0])*(c[1]-a[1])===(c[0]-a[0])*(b[1]-a[1]))return null;
+      points=vertices;geometry=true;label="المثلث "+vertices.map(x=>x[2]).join("");
+    }
+    if(points.some(p=>!Number.isFinite(p[1])))return null;
+    const extent=Math.max(5,...points.flatMap(p=>[Math.abs(p[0]),Math.abs(p[1])]));
+    const bound=geometry?Math.ceil(extent*1.15):Math.max(5,Math.min(100,Math.ceil(extent)));
+    const xBound=geometry?bound:5, yBound=bound;
+    const encode=(x,y)=>[160+(105*x/xBound),14+105-(105*y/yBound)].map(v=>v.toFixed(2)).join(",");
+    const grid=Array.from({length:11},(_,i)=>{const k=i-5;return '<line x1="'+(55+i*21)+'" y1="14" x2="'+(55+i*21)+'" y2="224"/><line x1="55" y1="'+(14+i*21)+'" x2="265" y2="'+(14+i*21)+'"/>';}).join("");
+    const path=geometry?[...points,points[0]]:points;
+    // Clip by breaking paths outside the visible range, not connecting
+    // across clipped samples or silently altering values.
+    let d="",drawing=false;for(const [x,y] of path){if(Math.abs(y)>yBound){drawing=false;continue;}d+=(drawing?"L":"M")+encode(x,y)+" ";drawing=true;}
+    const dots=geometry?points.map(([x,y,name])=>{const [cx,cy]=encode(x,y).split(",");return '<circle cx="'+cx+'" cy="'+cy+'" r="3" fill="#df782e"/><text x="'+(Number(cx)+6)+'" y="'+(Number(cy)-6)+'" fill="#17324a" font-size="13">'+esc(name)+'</text>';}).join(""):"";
+    const html='<figure class="school-math-graph"><figcaption>'+esc(label)+'</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 254" role="img" aria-label="'+esc(label)+'"><g stroke="#dce5ee" stroke-width="1">'+grid+'</g><g stroke="#698099" stroke-width="1.5"><path d="M55 119H265M160 14V224"/></g><g fill="#405568" font-size="10" text-anchor="middle"><text x="160" y="134">0</text><text x="55" y="240">-'+xBound+'</text><text x="265" y="240">'+xBound+'</text><text x="276" y="117">x</text><text x="177" y="14">'+yBound+'</text><text x="177" y="224">-'+yBound+'</text><text x="151" y="12">y</text></g><path d="'+d+'" fill="none" stroke="#146d62" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'+dots+'</svg><small>رسم محسوب من المعطيات · المحوران مدرّجان بحسب القيم الظاهرة.</small></figure>';
+    return {text:geometry?"رسمت المثلث باستخدام إحداثيات الرؤوس التي كتبتها.":"هيك بيطلع منحنى التابع على المجال من -5 إلى 5. المحور الأفقي هو x والعمودي هو y.",html};
+  }
+  return {format,renderFormula,graphForQuestion};
 }

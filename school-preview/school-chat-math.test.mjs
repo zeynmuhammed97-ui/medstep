@@ -27,3 +27,27 @@ test("unsupported math and malicious HTML are safely visible without active mark
   assert.match(output,/school-math-fallback/);
   assert.match(renderFormula("{".repeat(20)+"x"+"}".repeat(20)),/school-math-fallback/);
 });
+test("the screenshot expressions stay complete and left-to-right, including signed subscripts and powers",()=>{
+  for(const formula of ["uₙ₊₁ − uₙ = −2","5ᵏ⁺¹ − 1 = 5(5ᵏ − 1) + 4 = 4(5m + 1)","E(n₀) ∧ (E(k) ⇒ E(k+1)), k ≥ n₀","uₙ₊₁/uₙ = (n + 2)/(n + 3) < 1","f(x) = √(x + 4)"]){
+    const html=format("الانتقال: "+formula+"، إذن تتحقق الخاصية.");
+    assert.doesNotMatch(html,/school-math-fallback/);
+    assert.equal((html.match(/<math /g)||[]).length,1);
+    assert.match(html,/dir="ltr"/);
+  }
+  assert.match(format("uₙ₊₁/uₙ = (n + 2)/(n + 3) < 1"),/<mfrac>/);
+  assert.match(format("f(x) = √(x + 4)"),/<msqrt>/);
+  const matrix=renderFormula(String.raw`\begin{pmatrix}1&2\\3&4\end{pmatrix}`);
+  assert.match(matrix,/<mtable>/);assert.equal((matrix.match(/<mtd>/g)||[]).length,4);
+});
+test("draws a polynomial or coordinate triangle from supplied values, never invented geometry or executable text",async()=>{
+  const {createStructuredMath}=await import("./structured-math.mjs");
+  const formatter=createSchoolMathFormatter(createStructuredMath().integerPolynomial);
+  const plot=formatter.graphForQuestion("ارسم التابع f(x)=x^2-4");
+  assert.match(plot.html,/<svg.*aria-label="y = x\^2-4"/);
+  assert.match(plot.html,/M.*L/);
+  const triangle=formatter.graphForQuestion("ارسم المثلث A(0,0) B(3,0) C(0,4)");
+  assert.match(triangle.html,/المثلث ABC/);assert.equal((triangle.html.match(/<circle/g)||[]).length,3);
+  assert.equal(formatter.graphForQuestion("ارسم مثلث بدون إحداثيات"),null);
+  assert.equal(formatter.graphForQuestion("ارسم المثلث A(0,0) B(1,1) C(2,2)"),null);
+  assert.equal(formatter.graphForQuestion("ارسم y=alert(1)"),null);
+});

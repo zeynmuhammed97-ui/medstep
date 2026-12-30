@@ -271,3 +271,33 @@ export async function loadSchoolFocusResources(revision,fetcher=fetch,signal){
     return data;
   },90000,signal);
 }
+
+// The direct embedded navigation already has a verified frame. Remember only
+// those static bytes, never the response HTML, Firebase config, identity,
+// conversation or enrollment. A fresh build digest and fresh server account
+// check are required for every use, including a school switch.
+const embeddedCacheName="medstep-school-embedded-v2",embeddedCacheKey=root+"static-verified-frame";
+async function validCachedSource(source,revision){
+  if(!revisionPattern.test(revision??"")||typeof source!=="string"||source.length>19000000||source.split(frameNonceMarker).length!==2||!/^<!doctype html>/i.test(source.trimStart()))return false;
+  const hash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(source)))].map(v=>v.toString(16).padStart(2,"0")).join("");
+  return hash===revision;
+}
+export async function rememberEmbeddedSchoolFrame(source,revision,storage=globalThis.caches){
+  if(!storage||!await validCachedSource(source,revision))return false;
+  try{
+    const cache=await schoolDeadline(()=>storage.open(embeddedCacheName),1200);
+    await schoolDeadline(()=>cache.put(embeddedCacheKey,new Response(source,{headers:{"Content-Type":"text/plain;charset=utf-8","X-MedStep-Frame-Revision":revision}})),2500);
+    return true;
+  }catch{return false;}
+}
+export async function readCachedEmbeddedSchoolFrame(revision,storage=globalThis.caches){
+  if(!storage||!revisionPattern.test(revision??""))return null;
+  try{
+    return await schoolDeadline(async signal=>{
+      const cache=await storage.open(embeddedCacheName),response=await cache.match(embeddedCacheKey);
+      if(!response||response.headers.get("X-MedStep-Frame-Revision")!==revision)return null;
+      const source=await response.text();
+      return !signal.aborted&&await validCachedSource(source,revision)?source:null;
+    },1800);
+  }catch{return null;}
+}

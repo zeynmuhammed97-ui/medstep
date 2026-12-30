@@ -25,7 +25,7 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
     const options={auth,subscribe:(_auth,fn)=>{void fn(user);return ()=>{};},features:{memory:true,openMath:true},client:{
       state:async()=>({enrolled:true}),enroll:async()=>({enrolled:true}),
       knowledgeMemory:async p=>({...kernel.verifyProblem(p),source:++window.pilotCalls.memory===1?"central-saved":"central-hit"}),
-      openMath:async(q,consent)=>{if(!consent)throw Error("missing consent");window.pilotCalls.open++;return {source:"ai-draft",kind:"draft",text:"## الفكرة الأساسية\\n\\nللحفظ: القانون المناسب. u_{n+1} = g(u_n)\\n\\n### مثال محلول\\n1. نحدد المعطيات.\\n2. نعوض في القانون.",contextIds:relatedDrafts(q).map(c=>c.id),candidate:null};}
+      openMath:async(q,consent)=>{if(!consent)throw Error("missing consent");window.pilotCalls.open++;if(window.pilotFailOpen)throw Object.assign(Error("provider unavailable"),{code:"open_ai_unavailable"});return {source:"ai-draft",kind:"draft",text:"## الفكرة الأساسية\\n\\nللحفظ: القانون المناسب. u_{n+1} = g(u_n)\\n\\n### مثال محلول\\n1. نحدد المعطيات.\\n2. نعوض في القانون.",contextIds:relatedDrafts(q).map(c=>c.id),candidate:null};}
     }};
   `;
   const mockEntry=`import {connectOriginalSchoolPilot} from "/school-preview/original-school-pilot.mjs";
@@ -199,6 +199,19 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         await results.locator(".medstep-ai-chat-row.is-assistant").nth(beforeCount).waitFor();
         assert.equal(await results.locator(".medstep-ai-chat-row.is-assistant").count(),beforeCount+1);
         assert.match(await results.locator(".medstep-ai-chat-row.is-assistant").last().innerText(),/مثال محلول/);
+        // Actual screenshot regression: provider outage still renders
+        // prepared lessons honestly, with complete Unicode induction formulae.
+        await page.evaluate(()=>{window.pilotFailOpen=true;});
+        await input.fill("اشرحلي الدروس المحددة");await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
+        const last=results.locator(".medstep-ai-chat-row.is-assistant").last();
+        await last.getByText("شرح من المقرر · الذكاء غير متاح").waitFor();
+        assert.ok(await last.locator("math msup").count()>0);
+        assert.ok(await last.locator("math msub").count()>0);
+        assert.equal(await last.locator("math[dir=ltr]").count(),await last.locator("math").count());
+        assert.equal(await child.evaluate(()=>document.getElementById("medstepAIResults").scrollWidth<=document.getElementById("medstepAIResults").clientWidth+2),true);
+        assert.match(await locator.locator("#medstepAILectureSourceCount").innerText(),/دروس محددة/);
+        await input.fill("ارسم التابع f(x)=x^2-4");await input.press("Enter");
+        await results.locator(".school-math-graph svg").waitFor();
         assert.equal(focusCalls,0,"School chat must not fetch Focus assets");
         await child.evaluate(()=>showAppView("focus"));
         await locator.locator('#focusView[data-school-assets="ready"]').waitFor({timeout:45000,state:"visible"});

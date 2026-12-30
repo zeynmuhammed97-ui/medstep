@@ -103,3 +103,34 @@
   #medstepAIDialog #medstepAIResults .school-nuwa-prompts {grid-template-columns:1fr;}
   #medstepAIDialog #medstepAIResults .school-math {max-width:100%;overflow-x:auto;}
 }
+
+/* Arabic prose follows RTL, but a whole mathematical expression is one LTR
+   layout object. Long calculations scroll independently instead of reordering
+   symbols or breaking an equality over unrelated Arabic lines. */
+#medstepAIDialog #medstepAIResults :is(.school-math,.school-math-fallback) {
+  white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;
+  overflow-x:auto;overflow-y:hidden;max-width:100%;vertical-align:middle;
+}
+#medstepAIDialog #medstepAIResults .school-math math {display:inline-block;min-width:max-content;font-size:1.04em;white-space:nowrap;}
+#medstepAIDialog #medstepAIResults .school-math-block {display:block;text-align:center;max-width:100%;padding:.45em .6em;margin:.35em 0}
+#medstepAIDialog #medstepAIResults .school-nuwa-source-summary {
+  font:650 .73rem/1.5 Cairo,Arial,sans-serif;color:#875329!important;padding:3px 0!important;
+}
+#medstepAIDialog #medstepAIResults .medstep-ai-chat-source {margin:0!important;padding:0!important;}
+#medstepAIDialog #medstepAIResults .school-math-graph {
+  background:#f5f8fb;border:1px solid #d8e2eb;border-radius:12px;padding:12px;margin:4px 0;text-align:center;
+}
+#medstepAIDialog #medstepAIResults .school-math-graph svg {width:100%;height:auto;max-height:340px;display:block;direction:ltr;}
+#medstepAIDialog #medstepAIResults .school-math-graph figcaption {font:700 .9rem/1.4 Cairo,Arial,sans-serif;direction:ltr;}
+#medstepAIDialog #medstepAIResults .school-math-graph small {font:500 .75rem/1.5 Cairo,Arial,sans-serif;color:#52647b;}
+@media(max-width:600px) {
+  #medstepAIDialog #medstepAIConversationSurface #medstepAIResults {padding:10px 7px 12px!important;gap:12px!important;}
+  #medstepAIDialog #medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-content {padding:11px 10px!important;gap:5px!important;}
+  #medstepAIDialog #medstepAIResults .nuwa-reading-sheet,#medstepAIDialog #medstepAIResults .medstep-ai-chat-row.is-assistant .medstep-ai-chat-bubble {font-size:.92rem!important;line-height:1.72!important;}
+  #medstepAIDialog #medstepAIResults .nuwa-reading-sheet h4 {font-size:1.05em!important;margin:.65em 0 .35em!important;}
+  #medstepAIDialog #medstepAIResults .nuwa-reading-sheet p {margin:.3em 0 .55em!important;}
+  #medstepAIDialog #medstepAIResults .nuwa-reading-sheet li {margin:.2em 0!important;}
+  #medstepAIDialog #medstepAIResults .nuwa-reading-sheet .nuwa-callout {margin:7px 0!important;padding:7px 9px!important;}
+  #medstepAIDialog #medstepAIConversationSurface .medstep-ai-search-form {padding:6px 8px!important;}
+  #medstepAIDialog #medstepAIConversationSurface .medstep-ai-search-controls {padding:3px!important;}
+}

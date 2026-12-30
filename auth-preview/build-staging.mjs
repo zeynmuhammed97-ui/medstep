@@ -107,7 +107,7 @@ async function buildSite(account, library, production, schoolPreview) {
     const site = join(output, "site");
     await mkdir(site);
     await Promise.all(files.map(file => rename(join(output, file), join(site, file))));
-    const paths = ["account/action", "study", ...(libraryEnabled ? ["library", "admin"] : []), ...(schoolVars ? ["school-preview"] : []), ...(originalSchoolPilot ? ["school-original-preview","school-original-preview/asset-health"] : [])];
+    const paths = ["account/action", "study", ...(libraryEnabled ? ["library", "admin"] : []), ...(schoolVars ? ["school-preview"] : []), ...(originalSchoolPilot ? ["school-original-preview","school-original-preview/asset-health","school-original-preview/fast"] : [])];
     await Promise.all(paths.map(path => mkdir(join(site, path), { recursive: true })));
     let accountHtml = (await readFile(join(directory, "index.html"), "utf8"))
       .replace("<!-- account-credential-panels -->", credentialPanels);
@@ -164,7 +164,7 @@ async function buildSite(account, library, production, schoolPreview) {
       const releaseSha=process.env.WORKERS_CI_COMMIT_SHA??"";
       schoolBuildKey=/^[a-f0-9]{40,64}$/.test(releaseSha)?releaseSha.slice(0,16):createHash("sha256").update("embedded2"+schoolRevision).update(await readFile(join(directory,"home-account.mjs"))).digest("hex").slice(0,16);
       entryPoints["account/home-school-"+schoolBuildKey]="home-account.mjs";
-      async function schoolDocument(page,entry){
+      async function schoolDocument(page,entry,embedded=true){
         const built=await build({absWorkingDir:directory,entryPoints:[entry],bundle:true,write:false,format:"esm",charset:"utf8",minify:true,legalComments:"inline",define:clientDefine});
         if(built.outputFiles?.length!==1||/<\/script/i.test(built.outputFiles[0].text))throw Error("Unsafe school inline bootstrap");
         const bootstrap=built.outputFiles[0].text;
@@ -172,10 +172,11 @@ async function buildSite(account, library, production, schoolPreview) {
           .replace(/<script type="module" src="[^"]+"><\/script>/,()=>'<script type="module" data-school-boot="'+schoolBuildKey+'">'+bootstrap+"</script>")
           .replace("</head>",'<meta name="medstep-school-frame-revision" content="'+schoolRevision+'"><meta name="medstep-school-build" content="'+schoolBuildKey+'"></head>');
         if(!shell.includes('data-school-boot="'+schoolBuildKey+'"')||/<script[^>]+src=/i.test(shell))throw Error("Incomplete school inline bootstrap");
-        return embedSchoolBoot(shell,generated.html);
+        return embedded?embedSchoolBoot(shell,generated.html):shell;
       }
       additional.push(
         schoolDocument(originalPilotHtml,"school-original-entry.mjs").then(html=>writeFile(join(site,"school-original-preview","index.html"),html)),
+        schoolDocument(originalPilotHtml,"school-original-entry.mjs",false).then(html=>writeFile(join(site,"school-original-preview","fast","index.html"),html)),
         schoolDocument(schoolAssetHealthHtml,"school-asset-health.mjs").then(html=>writeFile(join(site,"school-original-preview","asset-health","index.html"),html)),
         writeSchoolFrameAssets(join(site,"school-original-preview"),generated.html,generated.focusPayload)
       );
