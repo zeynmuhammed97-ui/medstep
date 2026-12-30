@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {MessageChannel} from "node:worker_threads";
+import {bundleSchoolFrame} from "../auth-preview/school-frame-assets.mjs";
 import {createSchoolBroker,acceptSchoolReady,connectOriginalSchoolPilot,loadOriginalFrame,frameNonceMarker,originalPilotOrigin} from "./original-school-pilot.mjs";
 import {connectSchoolFrame} from "./school-frame-services.mjs";
 import {createSchoolKnowledge} from "./knowledge-engine.mjs";
@@ -108,10 +109,16 @@ test("integrated gate files and broker transport are narrow, no iframe loads bef
   assert.match(originalPilotHtml,/schoolPilotGate/);assert.doesNotMatch(originalPilotHtml,/<iframe|<script(?! type="module")/);
   assert.match(originalPilotCsp,/frame-ancestors 'none'/);
   assert.doesNotMatch(originalPilotCsp,/firestore|groq|medstep-quiz/);
-  let requested;
+  const requested=[];
   const src="\n<!DOCTYPE html><script>const marker='"+frameNonceMarker+"';</script>";
-  assert.equal(await loadOriginalFrame(async(path,opts)=>{requested={path,opts};return new Response(src);}),src);
-  assert.equal(requested.path,"/school-original-preview/frame.txt");assert.equal(requested.opts.credentials,"omit");
+  const {manifest,parts}=bundleSchoolFrame(src);
+  const fetcher=async(path,opts)=>{requested.push({path,opts});return Response.json(path.endsWith("frame-manifest.json")?manifest:parts[0]);};
+  assert.equal(await loadOriginalFrame(fetcher),src);
+  assert.equal(requested[0].path,"/school-original-preview/frame-manifest.json");
+  assert.equal(requested[1].path,"/school-original-preview/frame-parts/"+manifest.revision+"/0.json");
+  assert.ok(requested.every(r=>r.opts.credentials==="omit"));
+  await assert.rejects(loadOriginalFrame(async(path)=>Response.json(path.endsWith("frame-manifest.json")?manifest:parts[0].replace("const","xxxxx"))));
+  await assert.rejects(loadOriginalFrame(async(path)=>path.endsWith("frame-manifest.json")?Response.json(manifest):new Response("",{status:404})));
   await assert.rejects(loadOriginalFrame(async()=>new Response("bad source")));
   // The only authenticated HTTP methods come from the existing narrow client.
   const auth={currentUser:{emailVerified:true,getIdToken:async()=>"private-token"}};

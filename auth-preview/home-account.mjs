@@ -88,11 +88,21 @@ async function startHome() {
     try { if (!(await getIdTokenResult(user)).claims.email_verified) await user.getIdToken(true); } catch {}
   }
   const uid = user?.emailVerified ? user.uid : undefined;
-  const markStudyReady = uid ? (await import("./study-view.mjs")).attachAccountStudy(auth, user, staging, true) : null;
   onIdTokenChanged(auth, current => {
     if ((current?.emailVerified ? current.uid : undefined) !== uid) location.replace("/");
   });
 
+  // Only the authorized Staging pilot account can see the selector. Never
+  // initialize university storage/scripts behind the chooser or school screen.
+  if (uid && staging?.production === false && staging.schoolOriginalInterfaceEnabled === true) {
+    const selector = await import("../school-preview/workspace-selector.mjs");
+    if (await selector.mayChooseWorkspace({auth,user,staging})) {
+      if (selector.isWorkspaceChooser(location)) { selector.showWorkspaceChooser(); return; }
+      selector.addWorkspaceSwitch();
+    }
+  }
+  if (auth.currentUser !== user) { location.replace("/"); return; }
+  const markStudyReady = uid ? (await import("./study-view.mjs")).attachAccountStudy(auth, user, staging, true) : null;
   await loadWorkspaceScripts();
   markStudyReady?.();
   if (user && !uid) {

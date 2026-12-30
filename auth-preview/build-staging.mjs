@@ -10,6 +10,7 @@ import {copyDocumentAssets} from "./document-assets.mjs";
 import { renderSchoolShell } from "../school-preview/medstep-shell.mjs";
 import { renderUniversitySchoolDesign } from "../school-preview/university-design.mjs";
 import { originalPilotHtml,originalPilotCss,originalPilotCsp } from "../school-preview/original-pilot-page.mjs";
+import {writeSchoolFrameAssets} from "./school-frame-assets.mjs";
 import { schoolPreviewSettings } from "./school-preview-settings.mjs";
 
 const directory = fileURLToPath(new URL("./", import.meta.url));
@@ -155,7 +156,7 @@ async function buildSite(account, library, production, schoolPreview) {
       additional.push(
         writeFile(join(site,"school-original-preview","index.html"),originalPilotHtml),
         writeFile(join(site,"school-original-preview","pilot.css"),originalPilotCss),
-        renderUniversitySchoolDesign({authenticated:true}).then(({html})=>writeFile(join(site,"school-original-preview","frame.txt"),html))
+        renderUniversitySchoolDesign({authenticated:true}).then(({html})=>writeSchoolFrameAssets(join(site,"school-original-preview"),html))
       );
     }
     if(documentAssetRoot)additional.push(copyDocumentAssets(site,documentAssetRoot,join(directory,"..")));

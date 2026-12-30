@@ -11,6 +11,8 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
   const {renderUniversitySchoolDesign}=await import("./university-design.mjs");
   const {originalPilotHtml,originalPilotCsp,originalPilotCss}=await import("./original-pilot-page.mjs");
   const {html}=await renderUniversitySchoolDesign({authenticated:true});
+  const {bundleSchoolFrame}=await import("../auth-preview/school-frame-assets.mjs");
+  const {manifest,parts}=bundleSchoolFrame(html);
   const question="المتتالية الحسابية تبدأ عند الرتبة 1 وقيمتها 2 وأساسها 3، قديش الحد الخامس؟";
   const mockEntry=`
     import {connectOriginalSchoolPilot} from "/school-preview/original-school-pilot.mjs";
@@ -32,13 +34,28 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
       const page=await browser.newPage({viewport:{width,height:850},colorScheme:"light",reducedMotion:"reduce"});
       const browserErrors=[];page.on("pageerror",e=>browserErrors.push(e.message.slice(0,240)));
       try{
+        let denyManifest=width===390;
+        const mockHome=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body><nav class="student-account-actions"></nav><script type="module">
+          import {isWorkspaceChooser,mayChooseWorkspace,showWorkspaceChooser,addWorkspaceSwitch} from "/school-preview/workspace-selector.mjs";
+          const user={emailVerified:true,getIdToken:async()=>"synthetic-token"},auth={currentUser:user};
+          if(await mayChooseWorkspace({auth,user,staging:{production:false,schoolOriginalInterfaceEnabled:true}})){
+            if(isWorkspaceChooser(location))showWorkspaceChooser();else addWorkspaceSwitch();
+          }
+        </script></body></html>`;
         await page.route("**/*",async route=>{
           const url=new URL(route.request().url());
           if(url.origin!==origin)return route.abort();
+          if(url.pathname==="/")return route.fulfill({status:200,contentType:"text/html",body:mockHome});
+          if(url.pathname==="/api/student/school/workspace-access")return route.fulfill({status:200,json:{allowed:true}});
+          if(url.pathname==="/school-original-preview/frame-manifest.json"&&denyManifest)return route.fulfill({status:503,body:"retry"});
           if(url.pathname==="/school-original-preview/")return route.fulfill({status:200,contentType:"text/html",headers:{"Content-Security-Policy":originalPilotCsp},body:originalPilotHtml});
           if(url.pathname==="/school-original-preview/pilot.css")return route.fulfill({status:200,contentType:"text/css",body:originalPilotCss});
           if(url.pathname==="/school-original-preview/account-entry.js")return route.fulfill({status:200,contentType:"application/javascript",body:mockEntry});
-          if(url.pathname==="/school-original-preview/frame.txt")return route.fulfill({status:200,contentType:"text/plain",body:html});
+          if(url.pathname==="/school-original-preview/frame-manifest.json")return route.fulfill({status:200,json:manifest});
+          if(url.pathname.startsWith("/school-original-preview/frame-parts/"+manifest.revision+"/")){
+            const i=Number(url.pathname.split("/").pop().replace(".json",""));
+            return route.fulfill({status:200,json:parts[i]});
+          }
           if(/^\/school-preview\/[a-z0-9-]+\.mjs$/.test(url.pathname)){
             const file=path.join(root,url.pathname.slice(1));if(fs.existsSync(file))return route.fulfill({status:200,contentType:"application/javascript",body:fs.readFileSync(file,"utf8")});
           }
@@ -47,8 +64,22 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
           }
           return route.abort();
         });
-        await page.goto(origin+"/school-original-preview/");
+        await page.goto(origin+"/");
+        await page.locator("#medstepWorkspaceChooser").waitFor({state:"visible"});
+        await page.getByRole("link",{name:/القسم الجامعي/}).click();
+        await page.locator("#medstepWorkspaceSwitch").waitFor({state:"visible"});
+        assert.equal(new URL(page.url()).search,"?workspace=university");
+        await page.locator("#medstepWorkspaceSwitch").click();
+        await page.locator("#medstepWorkspaceChooser").waitFor({state:"visible"});
+        await page.getByRole("link",{name:/القسم المدرسي/}).click();
+        if(denyManifest){
+          await page.locator("#schoolPilotRetry").waitFor({state:"visible"});
+          denyManifest=false;
+          await page.locator("#schoolPilotRetry").click();
+        }
         await page.locator("#schoolPilotGate").waitFor({state:"hidden",timeout:30000});
+        assert.equal(await page.locator("#schoolPilotSwitch a").getAttribute("href"),"/");
+        await page.locator("#schoolPilotSwitch a").waitFor({state:"visible"});
         const locator=page.frameLocator("#schoolPilotMount iframe");
         await locator.locator("#medstepGuideToggle").waitFor({state:"visible"});
         const child=page.frames().find(frame=>frame.parentFrame()===page.mainFrame());assert.ok(child);
@@ -110,6 +141,9 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         await results.getByText(/لم تُحفظ هذه الإجابة في الذاكرة المركزية/).waitFor();
         assert.equal(await page.evaluate(()=>pilotCalls.open),1);
         assert.equal(await page.evaluate(()=>pilotCalls.memory),1);
+        await page.locator("#schoolPilotSwitch a").click();
+        await page.locator("#medstepWorkspaceChooser").waitFor({state:"visible"});
+        assert.equal(new URL(page.url()).pathname,"/");
       }finally{await page.close();}
     }
   }finally{await browser.close();}

@@ -106,3 +106,16 @@ test("unknown paths, methods, oversize body and internal host checks",async()=>{
     const st=storage();try{assert.equal((await schoolStudentOperation(new Request(base+"/school-student/state"),st,readBody)).status,404);}finally{st.close();}
   }finally{s.close();}
 });
+
+test("workspace selector only grants the designated verified Staging tester and does not read study data",async()=>{
+  const s=setup();try{
+    assert.equal((await s.call("workspace-access")).status,404);
+    s.env.MEDSTEP_SCHOOL_ORIGINAL_INTERFACE_ENABLED="true";
+    assert.equal((await s.call("workspace-access",undefined,"bob")).status,403);
+    assert.equal((await s.call("workspace-access",undefined,"unverified")).status,403);
+    assert.equal((await s.call("workspace-access",undefined,null)).status,401);
+    const response=await s.call("workspace-access");assert.equal(response.status,200);assert.deepEqual(await response.json(),{allowed:true});
+    assert.equal((await s.call("workspace-access",undefined,"alice","https://medstep.zeynmuhammed97.workers.dev")).status,404);
+    assert.deepEqual(s.calls,[]);
+  }finally{s.close();}
+});

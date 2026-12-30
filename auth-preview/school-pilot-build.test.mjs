@@ -7,6 +7,7 @@ import {join,dirname} from "node:path";
 import {buildStaging} from "./build-staging.mjs";
 import {schoolReleaseSettings,schoolReleaseConfig} from "../scripts/school-pilot-release.mjs";
 import {originalPilotCsp} from "../school-preview/original-pilot-page.mjs";
+import {createHash} from "node:crypto";
 import {frameNonceMarker} from "../school-preview/original-school-pilot.mjs";
 
 const base={
@@ -47,7 +48,7 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     assert.notEqual(deactivated.vars.MEDSTEP_SCHOOL_TEST_UID,testerUid);
     assert.deepEqual(deactivated.durable_objects,activated.durable_objects);
     for(const name of ["school-original-preview","school-preview"])await assert.rejects(access(join(disabled,"site",name)));
-    const site=join(enabled,"site"),framePath=join(site,"school-original-preview/frame.txt");
+    const site=join(enabled,"site"),pilot=join(site,"school-original-preview");
     if(process.env.MEDSTEP_DOCUMENT_DEPS){
       for(const dir of [enabled,disabled]){
         const home=await read(join(dir,"site","index.html"));
@@ -57,14 +58,21 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
         }
       }
     }
-    const frame=await read(framePath),gate=await read(join(site,"school-original-preview/index.html"));
+    const manifest=JSON.parse(await read(join(pilot,"frame-manifest.json")));
+    const chunks=await Promise.all(Array.from({length:manifest.count},(_,i)=>read(join(pilot,"frame-parts",manifest.revision,i+".json")).then(JSON.parse)));
+    const frame=chunks.join("");
+    assert.equal(frame.length,manifest.characters);
+    assert.equal(createHash("sha256").update(frame).digest("hex"),manifest.revision);
+    assert.ok(chunks.length>1&&chunks.every(chunk=>chunk.length<=512*1024));
+    await assert.rejects(access(join(pilot,"frame.txt")));
+    const gate=await read(join(site,"school-original-preview/index.html"));
     assert.match(gate,/schoolPilotGate/);assert.match(gate,/school-original-preview\/account-entry.js/);
     assert.doesNotMatch(gate,/<iframe/);
     assert.equal(frame.split(frameNonceMarker).length,2);
     assert.match(frame,/id="medstepGuideToggle"/);assert.match(frame,/connect-src data: blob:/);
     assert.match(frame,/id="medstepAIQuestion"/);
     assert.doesNotMatch(frame,/<script\b[^>]*src="(?!data:)/);
-    assert.ok((await stat(framePath)).size<20*1024*1024,"pilot frame exceeds expected asset budget");
+    assert.ok(Buffer.byteLength(frame)<20*1024*1024,"pilot frame exceeds expected asset budget");
     const headers=await read(join(site,"_headers"));
     assert.ok(headers.includes("/school-original-preview/*\n  Content-Security-Policy: "+originalPilotCsp));
     assert.doesNotMatch(await read(join(disabled,"site","_headers")),/school-original-preview/);

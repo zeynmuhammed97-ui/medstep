@@ -42,35 +42,73 @@ export function acceptSchoolReady(event,frame,nonce){
     event.data.type==="medstep-school-ready"&&event.data.nonce===nonce&&event.ports?.length===1;
 }
 
-export async function loadOriginalFrame(fetcher=fetch){
-  const r=await fetcher("/school-original-preview/frame.txt",{method:"GET",cache:"no-store",credentials:"omit",redirect:"error"});
-  if(!r.ok)throw Error("frame unavailable");
-  const source=await r.text();
-  if(source.length>19000000||source.split(frameNonceMarker).length!==2||!/^<!doctype html>/i.test(source.trimStart()))throw Error("invalid frame");
-  return source;
+// Deliver the same original UI in bounded, revision-scoped pieces rather than
+// one multi-megabyte response. Never fetch a manifest-supplied URL or accept a
+// partial frame. Verify the reconstructed document before sandbox initialization.
+export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal){
+  const controller=new AbortController();
+  const abort=()=>controller.abort();
+  const timer=setTimeout(abort,65000);
+  if(signal?.aborted)abort();else signal?.addEventListener("abort",abort,{once:true});
+  const root="/school-original-preview/";
+  async function read(path,limit){
+    const r=await fetcher(root+path,{method:"GET",cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
+    if(!r.ok)throw Error("frame unavailable");
+    const raw=await r.text();if(raw.length>limit)throw Error("frame part too large");
+    return JSON.parse(raw);
+  }
+  try{
+    const m=await read("frame-manifest.json",2048);
+    if(!keys(m,["version","revision","characters","count"])||m.version!==1||!/^[a-f0-9]{64}$/.test(m.revision)||
+      !Number.isInteger(m.characters)||m.characters<1||m.characters>19000000||
+      !Number.isInteger(m.count)||m.count!==Math.ceil(m.characters/(512*1024))||m.count>40)throw Error("invalid manifest");
+    const parts=new Array(m.count);let next=0,done=0;
+    onProgress(0,m.count);
+    async function load(){
+      while(next<m.count){
+        const i=next++;
+        const path="frame-parts/"+m.revision+"/"+i+".json";
+        let part;
+        try{part=await read(path,3200000);}catch(e){if(controller.signal.aborted)throw e;part=await read(path,3200000);}
+        if(typeof part!=="string"||part.length!==Math.min(512*1024,m.characters-i*512*1024))throw Error("invalid frame part");
+        parts[i]=part;onProgress(++done,m.count);
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(6,m.count)},load));
+    const source=parts.join("");
+    const actual=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(source)))].map(v=>v.toString(16).padStart(2,"0")).join("");
+    if(controller.signal.aborted||actual!==m.revision||source.length!==m.characters||source.split(frameNonceMarker).length!==2||!/^<!doctype html>/i.test(source.trimStart()))throw Error("invalid frame");
+    return source;
+  }finally{clearTimeout(timer);controller.abort();signal?.removeEventListener("abort",abort);}
 }
 export function connectOriginalSchoolPilot({auth,subscribe,features,client=createStudentAccountClient(auth),doc=document,win=window,loadFrame=loadOriginalFrame,makeNonce=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,"0")).join("")}){
   const gate=doc.getElementById("schoolPilotGate"),status=doc.getElementById("schoolPilotStatus"),enroll=doc.getElementById("schoolPilotEnroll"),mount=doc.getElementById("schoolPilotMount");
+  const retry=doc.getElementById("schoolPilotRetry"),switchBar=doc.getElementById("schoolPilotSwitch");
   if(!gate||!status||!enroll||!mount)throw Error("school pilot shell missing");
-  let epoch=0,frame=null,broker=null,ready=null,loader=null,enrollAction=null,disposed=false;
+  let epoch=0,frame=null,broker=null,ready=null,loader=null,enrollAction=null,disposed=false,download=null;
   const isCurrent=(ticket,user)=>!disposed&&epoch===ticket&&auth.currentUser===user&&user?.emailVerified===true;
   function revoke(){
+    download?.abort();download=null;
     broker?.close();broker=null;
     if(ready)win.removeEventListener("message",ready);ready=null;
     if(loader){clearTimeout(loader);loader=null;}
     if(frame){frame.remove();frame=null;}
     mount.replaceChildren();mount.hidden=true;
-    enrollAction=null;enroll.hidden=true;enroll.disabled=false;gate.hidden=false;
+    enrollAction=null;enroll.hidden=true;enroll.disabled=false;gate.hidden=false;if(retry)retry.hidden=true;if(switchBar)switchBar.hidden=true;
   }
   function say(text){status.textContent=text;}
+  function fail(text){say(text);if(retry)retry.hidden=false;}
   async function mountFrame(ticket,user){
     say("جارٍ تحميل واجهة MedStep المدرسية الأصلية…");
     let source;
-    try{source=await loadFrame();}catch{if(isCurrent(ticket,user))say("تعذّر تحميل الواجهة التجريبية. أعد فتح الصفحة.");return;}
+    const request=new AbortController();download=request;
+    try{source=await loadFrame(undefined,(done,total)=>{if(isCurrent(ticket,user))say("جارٍ تحميل الواجهة المدرسية… "+done+" / "+total);},request.signal);}
+    catch{if(isCurrent(ticket,user))fail("تعذّر تحميل الواجهة المدرسية. حاول مجدداً أو عد إلى اختيار القسم.");return;}
+    finally{if(download===request)download=null;}
     if(!isCurrent(ticket,user))return;
-    if(typeof source!=="string"||source.split(frameNonceMarker).length!==2){say("تعذّر تهيئة الواجهة المعزولة.");return;}
+    if(typeof source!=="string"||source.split(frameNonceMarker).length!==2){fail("تعذّر تهيئة الواجهة المعزولة.");return;}
     const nonce=makeNonce();
-    if(!/^[a-f0-9]{32}$/.test(nonce)){say("تعذّر تهيئة الاتصال المعزول.");return;}
+    if(!/^[a-f0-9]{32}$/.test(nonce)){fail("تعذّر تهيئة الاتصال المعزول.");return;}
     frame=doc.createElement("iframe");
     frame.setAttribute("sandbox","allow-scripts allow-downloads"); // never allow-same-origin or top-navigation
     frame.setAttribute("allow","fullscreen");
@@ -79,7 +117,7 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
     const mounted=frame;
     let loads=0;
     const alive=()=>isCurrent(ticket,user)&&frame===mounted;
-    mounted.addEventListener("load",()=>{if(alive()&&++loads>1){revoke();say("انتهت جلسة المعاينة. أعد فتح الصفحة.");}});
+    mounted.addEventListener("load",()=>{if(alive()&&++loads>1){revoke();fail("انتهت جلسة المعاينة. حاول مجدداً.");}});
     ready=event=>{
       if(!alive()||!acceptSchoolReady(event,mounted,nonce))return;
       win.removeEventListener("message",ready);ready=null;
@@ -90,13 +128,13 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
       try{
         broker=createSchoolBroker({port,client,features:caps,isCurrent:alive});
         port.postMessage({type:"connected",nonce,capabilities:caps});
-      }catch{try{port.close();}catch{}revoke();say("تعذّر الاتصال بالواجهة المعزولة.");return;}
-      mount.hidden=false;gate.hidden=true;
+      }catch{try{port.close();}catch{}revoke();fail("تعذّر الاتصال بالواجهة المعزولة.");return;}
+      mount.hidden=false;gate.hidden=true;if(switchBar)switchBar.hidden=false;
     };
     win.addEventListener("message",ready);
     mounted.srcdoc=source.replace(frameNonceMarker,nonce);
     mount.replaceChildren(mounted);
-    loader=setTimeout(()=>{if(alive()&&!broker){revoke();say("تعذّر الاتصال بالواجهة المعزولة. أعد فتح الصفحة.");}},20000);
+    loader=setTimeout(()=>{if(alive()&&!broker){revoke();fail("تعذّر الاتصال بالواجهة المعزولة. حاول مجدداً.");}},45000);
   }
   async function sync(user){
     const ticket=++epoch;revoke();
@@ -115,9 +153,10 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
           if(result.enrolled!==true)throw Error("enrollment failed");enroll.hidden=true;await mountFrame(ticket,user);
         }catch{if(isCurrent(ticket,user)){say("تعذّرت تهيئة المساحة المدرسية.");enroll.disabled=false;}}
       };
-    }catch{if(isCurrent(ticket,user))say("هذا الحساب غير مفعّل للتجربة المدرسية أو تعذّر التحقق منه.");}
+    }catch{if(isCurrent(ticket,user))fail("هذا الحساب غير مفعّل للتجربة المدرسية أو تعذّر التحقق منه.");}
   }
   enroll.addEventListener("click",()=>void enrollAction?.());
+  retry?.addEventListener("click",()=>void sync(auth.currentUser));
   const unsubscribe=subscribe(auth,sync);
   const close=()=>{if(disposed)return;disposed=true;++epoch;revoke();unsubscribe?.();};
   win.addEventListener("pagehide",close,{once:true});
