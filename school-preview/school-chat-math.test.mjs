@@ -51,3 +51,23 @@ test("draws a polynomial or coordinate triangle from supplied values, never inve
   assert.equal(formatter.graphForQuestion("ارسم المثلث A(0,0) B(1,1) C(2,2)"),null);
   assert.equal(formatter.graphForQuestion("ارسم y=alert(1)"),null);
 });
+
+test("pinned complete KaTeX engine renders the continuity screenshot and advanced TeX safely",async t=>{
+  const {createRequire}=await import("node:module");
+  const {resolve}=await import("node:path");
+  const require=createRequire(import.meta.url);
+  let katex;
+  try{katex=require(resolve(process.env.MEDSTEP_SCHOOL_MATH_DEPS||"auth-preview","node_modules/katex/dist/katex.js"));}
+  catch(error){if(process.env.MEDSTEP_REQUIRE_SCHOOL_MATH==="1")throw error;return t.skip("offline dependency not installed locally");}
+  assert.equal(katex.version,"0.16.22");
+  const {format}=createSchoolMathFormatter(null,katex);
+  const cases=String.raw`f(x)=\begin{cases}\frac{x^2-1}{x-1}&\text{if }x\neq 1\\ k&\text{if }x=1\end{cases}`;
+  const html=format("$$"+cases+"$$ ثم "+String.raw`$$f(1)=k\implies k=2$$`+" ومجموعة "+String.raw`\mathbb{R}`);
+  assert.match(html,/<mtable/);assert.match(html,/<mfrac>/);
+  assert.match(html,/<math dir="ltr"/);assert.match(html,/⟹|⇒/);
+  assert.match(html,/mathvariant="double-struck"|ℝ/);
+  assert.doesNotMatch(html,/school-math-fallback/);
+  assert.match(format(String.raw`\begin{cases}1&x=0\\2&x>0\end{cases}`),/<mtable/);
+  assert.match(format(String.raw`$$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}(x+1)=2$$`),/<mfrac>/);
+  assert.doesNotMatch(format(String.raw`$\href{javascript:alert(1)}{x}$`),/<a\s|href="/i);
+});

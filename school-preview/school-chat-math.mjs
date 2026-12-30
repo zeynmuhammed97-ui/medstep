@@ -1,7 +1,6 @@
-// Small offline renderer for common school mathematics. Deliberately not a
-// full TeX engine: unsupported syntax stays visible in an isolated LTR span.
-// Every tag is constructed here; all supplied text is escaped.
-export function createSchoolMathFormatter(polynomial=null){
+// Full offline KaTeX MathML for explicit TeX; the lightweight renderer
+// remains for legacy plain/Unicode equations and standalone exports.
+export function createSchoolMathFormatter(polynomial=null,katexEngine=null){
   const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   const digits=v=>String(v??"").replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/(?<=\d)٫(?=\d)/g,".");
   const sub=/[₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ]+/gu,sup=/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ]+/gu;
@@ -10,11 +9,21 @@ export function createSchoolMathFormatter(polynomial=null){
   const functions=new Set(["sin","cos","tan","cot","ln","log","exp","lim","max","min","det"]);
   const row=html=>"<mrow>"+html+"</mrow>";
   const tag=(name,value)=>"<"+name+">"+esc(value)+"</"+name+">";
-  function renderFormula(input,display=false,allowMatrix=true){
+  function renderFormula(input,display=false,allowMatrix=true,explicit=false){
     const raw=digits(input).trim();
-    if(!raw||raw.length>350||/<\/?(?:script|img|iframe|html|body|svg|object)\b/i.test(raw))return '<bdi class="school-math-fallback" dir="ltr">'+esc(raw)+'</bdi>';
+    if(!raw||raw.length>2000||/<\/?(?:script|img|iframe|html|body|svg|object)\b/i.test(raw))return '<bdi class="school-math-fallback" dir="ltr">'+esc(raw)+'</bdi>';
     const fallback=()=>'<bdi class="school-math-fallback" dir="ltr">'+esc(raw)+'</bdi>';
-    const mathWrap=result=>'<span class="school-math'+(display?' school-math-block':'')+'" dir="ltr"><math xmlns="http://www.w3.org/1998/Math/MathML" display="'+(display?"block":"inline")+'" dir="ltr" aria-label="'+esc(raw)+'"><semantics>'+row(result)+'<annotation encoding="application/x-tex">'+esc(raw)+'</annotation></semantics></math></span>';
+    const outer=(result)=>'<span class="school-math'+(display?' school-math-block':'')+'" dir="ltr"><span class="school-math-content">'+result+'</span></span>';
+    // KaTeX is packaged with the isolated frame, not loaded from a CDN.
+    // Native MathML needs neither KaTeX fonts nor its HTML/CSS layout.
+    if(katexEngine&&(explicit||/\\[A-Za-z]+/.test(raw))){
+      try{
+        const rendered=katexEngine.renderToString(raw,{output:"mathml",displayMode:display,throwOnError:true,trust:false,strict:"ignore",maxExpand:100,maxSize:10});
+        return outer(rendered.replace(/<math(?=[\s>])/,'<math dir="ltr"'));
+      }catch{/* Legacy syntax may still be supported by the safe parser below. */}
+    }
+    if(raw.length>350)return fallback();
+    const mathWrap=result=>outer('<math xmlns="http://www.w3.org/1998/Math/MathML" display="'+(display?"block":"inline")+'" dir="ltr" aria-label="'+esc(raw)+'"><semantics>'+row(result)+'<annotation encoding="application/x-tex">'+esc(raw)+'</annotation></semantics></math>');
     const matrix=allowMatrix&&raw.match(/^\\begin\{(matrix|[pbBvV]matrix)\}([\s\S]+)\\end\{\1\}$/);
     if(matrix){
       const rows=matrix[2].split(/\\\\/).map(line=>line.split("&"));
@@ -100,7 +109,7 @@ export function createSchoolMathFormatter(polynomial=null){
       const looks=/[_^₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ=≤≥≠∞∫∑√∂⇒⇔∧∨]|\\[a-z]+/u.test(value)||/(?:[0-9xyunrst)]\s*[+−\-*/÷×]\s*[0-9xyunrst(]|\b(?:f|g|sin|cos|tan|ln|log)\s*\()/i.test(value);
       // Exclude mixed English prose (long words except approved functions).
       const words=value.replace(/\\[A-Za-z]+/g,"").match(/[A-Za-z]{3,}/g)||[];
-      if(value&&looks&&words.every(w=>functions.has(w)))result+=esc(lead+prefix)+renderFormula(value,value.length>44)+esc(suffix)+esc(tail);
+      if(value&&looks&&(words.every(w=>functions.has(w))||/^\\(?:mathbb|mathcal|mathrm|mathbf|operatorname)\{[A-Za-z]+\}$/.test(value)))result+=esc(lead+prefix)+renderFormula(value,value.length>44)+esc(suffix)+esc(tail);
       else result+=esc(source);
       last=m.index+source.length;
     }
@@ -108,13 +117,14 @@ export function createSchoolMathFormatter(polynomial=null){
   }
   function format(value){
     const text=digits(value);
-    const pieces=text.split(/(\$\$[\s\S]+?\$\$|\$(?!\$)[^\n$]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\*\*[^*]+\*\*)/g);
+    const pieces=text.split(/(\$\$[\s\S]+?\$\$|\$(?!\$)[^\n$]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\\begin\{(?:cases|aligned|matrix|[pbBvV]matrix)\}[\s\S]+?\\end\{(?:cases|aligned|matrix|[pbBvV]matrix)\}|\*\*[^*]+\*\*)/g);
     return pieces.map(p=>{
       if(p.startsWith("**")&&p.endsWith("**")&&p.length>4)return "<strong>"+format(p.slice(2,-2))+"</strong>";
-      if(p.startsWith("$$")&&p.endsWith("$$"))return renderFormula(p.slice(2,-2),true);
-      if(p.startsWith("\\[")&&p.endsWith("\\]"))return renderFormula(p.slice(2,-2),true);
-      if(p.startsWith("\\(")&&p.endsWith("\\)"))return renderFormula(p.slice(2,-2));
-      if(p.startsWith("$")&&p.endsWith("$")&&p.length>2)return renderFormula(p.slice(1,-1));
+      if(p.startsWith("$$")&&p.endsWith("$$"))return renderFormula(p.slice(2,-2),true,true,true);
+      if(p.startsWith("\\[")&&p.endsWith("\\]"))return renderFormula(p.slice(2,-2),true,true,true);
+      if(p.startsWith("\\(")&&p.endsWith("\\)"))return renderFormula(p.slice(2,-2),false,true,true);
+      if(p.startsWith("$")&&p.endsWith("$")&&p.length>2)return renderFormula(p.slice(1,-1),false,true,true);
+      if(/^\\begin\{/.test(p)&&/\\end\{[^{}]+\}$/.test(p))return renderFormula(p,true);
       return plain(p);
     }).join("");
   }

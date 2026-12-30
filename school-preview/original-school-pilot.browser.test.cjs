@@ -14,6 +14,13 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
   const {bundleSchoolFrame,packSchoolFrame}=await import("../auth-preview/school-frame-assets.mjs");
   const {manifest,parts}=bundleSchoolFrame(html);const packed=packSchoolFrame(html);
   const question="المتتالية الحسابية تبدأ عند الرتبة 1 وقيمتها 2 وأساسها 3، قديش الحد الخامس؟";
+  const advancedMath=String.raw`$$f(x)=\begin{cases}\frac{x^2-1}{x-1}&\text{if }x\neq 1\\k&\text{if }x=1\end{cases}$$
+
+$$f(1)=k\implies k=2$$
+
+مجموعة الأعداد الحقيقية: \mathbb{R}
+
+$$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 1}(x+1)=2$$`;
   const mockServices=`
     import {createSchoolKnowledge} from "/school-preview/knowledge-engine.mjs";
     import {knowledgeSnapshot} from "/school-preview/knowledge-catalog.mjs";
@@ -25,7 +32,7 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
     const options={auth,subscribe:(_auth,fn)=>{void fn(user);return ()=>{};},features:{memory:true,openMath:true},client:{
       state:async()=>({enrolled:true}),enroll:async()=>({enrolled:true}),
       knowledgeMemory:async p=>({...kernel.verifyProblem(p),source:++window.pilotCalls.memory===1?"central-saved":"central-hit"}),
-      openMath:async(q,consent)=>{if(!consent)throw Error("missing consent");window.pilotCalls.open++;if(window.pilotFailOpen)throw Object.assign(Error("provider unavailable"),{code:"open_ai_unavailable"});return {source:"ai-draft",kind:"draft",text:"## الفكرة الأساسية\\n\\nللحفظ: القانون المناسب. u_{n+1} = g(u_n)\\n\\n### مثال محلول\\n1. نحدد المعطيات.\\n2. نعوض في القانون.",contextIds:relatedDrafts(q).map(c=>c.id),candidate:null};}
+      openMath:async(q,consent)=>{if(!consent)throw Error("missing consent");window.pilotCalls.open++;if(window.pilotFailOpen)throw Object.assign(Error("provider unavailable"),{code:"open_ai_unavailable"});return {source:"ai-draft",kind:"draft",text:"## الفكرة الأساسية\\n\\nللحفظ: القانون المناسب. u_{n+1} = g(u_n)\\n\\n### مثال محلول\\n1. نحدد المعطيات.\\n2. نعوض في القانون."+(q.includes("استمرار")?"\\n\\n"+${JSON.stringify(advancedMath)}:""),contextIds:relatedDrafts(q).map(c=>c.id),candidate:null};}
     }};
   `;
   const mockEntry=`import {connectOriginalSchoolPilot} from "/school-preview/original-school-pilot.mjs";
@@ -199,6 +206,22 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         await results.locator(".medstep-ai-chat-row.is-assistant").nth(beforeCount).waitFor();
         assert.equal(await results.locator(".medstep-ai-chat-row.is-assistant").count(),beforeCount+1);
         assert.match(await results.locator(".medstep-ai-chat-row.is-assistant").last().innerText(),/مثال محلول/);
+        if(process.env.MEDSTEP_REQUIRE_SCHOOL_MATH==="1"){
+          assert.equal(await child.evaluate(()=>window.katex?.version),"0.16.22");
+          const prior=await results.locator(".medstep-ai-chat-row.is-assistant").count();
+          await input.fill("اشرحلي الاستمرار مع مثال جديد");await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
+          const advanced=results.locator(".medstep-ai-chat-row.is-assistant").nth(prior);
+          await advanced.getByText("شرح ذكي · يحتاج مراجعة").waitFor();
+          await advanced.locator("math mtable").first().waitFor({state:"attached"});
+          assert.equal(await advanced.locator(".school-math-fallback").count(),0);
+          assert.ok(await advanced.locator("math mfrac").count()>0);
+          assert.equal(await advanced.locator("math[dir=ltr]").count(),await advanced.locator("math").count());
+          assert.equal(await advanced.locator(".school-math-block").evaluateAll(elements=>elements.every(e=>e.scrollLeft===0&&e.getBoundingClientRect().width<=e.parentElement.getBoundingClientRect().width+1)),true);
+          assert.equal(await child.evaluate(()=>document.getElementById("medstepAIResults").scrollWidth<=document.getElementById("medstepAIResults").clientWidth+2),true);
+          if(width===390){
+            assert.ok(await advanced.locator(".school-math-block").evaluateAll(elements=>elements.some(e=>e.scrollWidth>e.clientWidth+2)),"long equation scrolls within its card");
+          }
+        }
         // Actual screenshot regression: provider outage still renders
         // prepared lessons honestly, with complete Unicode induction formulae.
         await page.evaluate(()=>{window.pilotFailOpen=true;});

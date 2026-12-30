@@ -351,6 +351,15 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   if(fast&&!authenticated)throw Error("Fast school frame requires the isolated parent service");
   const source=await read("index.html");
   const schoolChatCss=await read("school-preview/school-chat.css");
+  const mathRoot=process.env.MEDSTEP_SCHOOL_MATH_DEPS||join(root,"auth-preview");
+  let mathEngine="";
+  try{
+    const dist=join(mathRoot,"node_modules","katex");
+    const [source,license]=await Promise.all([readFile(join(dist,"dist","katex.min.js"),"utf8"),readFile(join(dist,"LICENSE"),"utf8")]);
+    mathEngine="/*! KaTeX license: "+license.replace(/\*\//g,"* /")+" */\n"+source;
+  }catch(error){
+    if(process.env.MEDSTEP_REQUIRE_SCHOOL_MATH==="1")throw new Error("Pinned offline school math engine unavailable",{cause:error});
+  }
   // Use the same embedded-account page builder as production, including its
   // original head styles and all original page markup. Only offline services
   // are disconnected and two school labels / medical translator nav adjusted.
@@ -448,12 +457,18 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   const seed=qjson(fixture);
   html=html.replace(/<body\b[^>]*>/,tag=>tag+"<script>("+memoryBootstrap.toString()+")("+seed+");</script>");
   const knowledge=qjson(knowledgeSnapshot());
+  if(mathEngine){
+    const engineTag=/<\/script/i.test(mathEngine)
+      ? '<script data-school-math-engine="katex" src="'+jsUrl(mathEngine)+'"></script>'
+      : '<script data-school-math-engine="katex">'+mathEngine+'</script>';
+    html=html.replace("</body>",()=>engineTag+"</body>");
+  }
   if(authenticated){
     // Same exact generated UI, same sandbox/CSP. Only a narrow postMessage
     // service is added; the parent substitutes a fresh nonce when authorized.
-    const script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial));"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
+    const script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex));"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
     html=html.replace("</body>",()=>"<script>"+script+"</script></body>");
-  }else html=html.replace("</body>",()=>"<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())),null,null,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial));</script></body>");
+  }else html=html.replace("</body>",()=>"<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())),null,null,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex));</script></body>");
   // Hard isolation boundary: opaque frame, no same-origin access, no forms,
   // no popups, no top navigation, no network. File can be opened offline.
   if(authenticated)return {html,outer:null,used,focusPayload,focusRevision};

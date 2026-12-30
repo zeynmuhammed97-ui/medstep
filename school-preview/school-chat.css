@@ -134,3 +134,25 @@
   #medstepAIDialog #medstepAIConversationSurface .medstep-ai-search-form {padding:6px 8px!important;}
   #medstepAIDialog #medstepAIConversationSurface .medstep-ai-search-controls {padding:3px!important;}
 }
+
+/* Native MathML is isolated from Arabic and the outer reading-card centering.
+   Center equations only when they fit; start long equations at their first
+   character and allow their own horizontal scrolling on mobile. */
+#medstepAIDialog #medstepAIResults .nuwa-reading-sheet .nuwa-equation {
+  direction:ltr!important;text-align:left!important;min-width:0;max-width:100%;box-sizing:border-box;overflow-x:auto;
+}
+#medstepAIDialog #medstepAIResults .school-math {
+  direction:ltr!important;text-align:left!important;max-width:100%;min-width:0;box-sizing:border-box;
+}
+#medstepAIDialog #medstepAIResults .school-math-content {
+  display:inline-block;width:max-content;min-width:100%;direction:ltr;unicode-bidi:isolate;text-align:center;white-space:nowrap;
+}
+#medstepAIDialog #medstepAIResults .school-math-content .katex {
+  display:inline-block;direction:ltr;font-size:inherit;white-space:nowrap;
+}
+#medstepAIDialog #medstepAIResults .school-math-content math {
+  max-width:none;min-width:0;white-space:nowrap;text-align:left;
+}
+#medstepAIDialog #medstepAIResults .school-math-block {
+  display:block;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;
+}

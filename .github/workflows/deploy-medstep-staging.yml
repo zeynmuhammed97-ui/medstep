@@ -25,6 +25,13 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --prefix auth-preview --include=dev
+      - name: Prepare pinned offline school mathematics engine
+        run: |
+          set -eu
+          root="$RUNNER_TEMP/medstep-school-math"
+          npm install --prefix "$root" --no-save --no-package-lock --no-audit --no-fund --ignore-scripts katex@0.16.22
+          echo "MEDSTEP_SCHOOL_MATH_DEPS=$root" >> "$GITHUB_ENV"
+          echo "MEDSTEP_REQUIRE_SCHOOL_MATH=1" >> "$GITHUB_ENV"
       - name: Verify account, focus and existing Worker behavior
         run: |
           node --check app.js
