@@ -70,3 +70,11 @@ test("central math client sends only canonical params, verifies server result an
   reply={...canonical,source:"central-hit"};switchUser=true;await assert.rejects(client.knowledgeMemory(p),{code:"session_changed"});
   assert.equal(calls,3);
 });
+
+test("aborted account lookup cannot send a delayed token or accept a late state response",async()=>{
+  const c=new AbortController(),auth={currentUser:user()};let resolve,calls=0;
+  auth.currentUser.getIdToken=()=>new Promise(r=>{resolve=r;});
+  const client=createStudentAccountClient(auth,async()=>{calls++;return ok();});
+  const pending=client.state(c.signal);c.abort();resolve("late-token");
+  await assert.rejects(pending,{name:"AbortError"});assert.equal(calls,0);
+});

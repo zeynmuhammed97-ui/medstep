@@ -7,7 +7,7 @@ import {knowledgeSnapshot} from "./knowledge-catalog.mjs";
 import {validOpenMathRequest,validOpenMathResponse} from "./open-math-assistant.mjs";
 const kernel=createSchoolKnowledge(knowledgeSnapshot());
 export const originalPilotOrigin="https://medstep-staging.zeynmuhammed97.workers.dev";
-import {frameNonceMarker,loadOriginalFrame} from "./school-frame-loader.mjs";
+import {frameNonceMarker,loadOriginalFrame,schoolDeadline} from "./school-frame-loader.mjs";
 export {frameNonceMarker,loadOriginalFrame};
 const keys=(v,expected)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===expected.length&&expected.every(k=>Object.hasOwn(v,k));
 const errorCodes=new Set(["school_unavailable","school_busy","session_changed","connection_unavailable","authentication_unavailable","invalid_response","invalid_open_question","invalid_memory_request","open_ai_limited","open_ai_unavailable","memory_unavailable","memory_storage_unavailable","school_test_not_allowed"]);
@@ -48,10 +48,10 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
   const retry=doc.getElementById("schoolPilotRetry"),switchBar=doc.getElementById("schoolPilotSwitch");
   const spinner=doc.getElementById("schoolPilotSpinner"),signIn=doc.getElementById("schoolPilotSignIn"),logout=doc.getElementById("schoolPilotLogout"),headerLogout=doc.getElementById("schoolPilotHeaderLogout");
   if(!gate||!status||!enroll||!mount)throw Error("school pilot shell missing");
-  let epoch=0,frame=null,broker=null,ready=null,loader=null,enrollAction=null,disposed=false,download=null;
+  let epoch=0,frame=null,broker=null,ready=null,loader=null,enrollAction=null,disposed=false,download=null,checking=null;
   const isCurrent=(ticket,user)=>!disposed&&epoch===ticket&&auth.currentUser===user&&user?.emailVerified===true;
   function revoke(){
-    download?.abort();download=null;
+    download?.abort();download=null;checking?.abort();checking=null;
     broker?.close();broker=null;
     if(ready)win.removeEventListener("message",ready);ready=null;
     if(loader){clearTimeout(loader);loader=null;}
@@ -62,16 +62,20 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
   function say(text){status.textContent=text;}
   function fail(text){say(text);if(retry)retry.hidden=false;if(spinner)spinner.hidden=true;}
   async function mountFrame(ticket,user){
-    say("جارٍ التحميل…");
+    say("جارٍ تحميل واجهة القسم المدرسي…");
     let source;
     const request=new AbortController();download=request;
-    try{source=await loadFrame(undefined,()=>{},request.signal,async()=>{if(!isCurrent(ticket,user))throw Error("session changed");const token=await user.getIdToken();if(!isCurrent(ticket,user))throw Error("session changed");return token;});}
+    try{source=await loadFrame(undefined,(_done,_total,phase)=>{
+      if(!isCurrent(ticket,user))return;
+      say(phase==="verify"||phase==="cached"||phase==="verified"?"جارٍ التحقق من ملفات الواجهة…":phase==="backup"?"جارٍ التحميل من المسار البديل…":"جارٍ تحميل واجهة القسم المدرسي…");
+    },request.signal,async()=>{if(!isCurrent(ticket,user))throw Error("session changed");const token=await user.getIdToken();if(!isCurrent(ticket,user))throw Error("session changed");return token;},{authorizedStatic:true});}
     catch(error){if(isCurrent(ticket,user))fail("تعذّر فتح القسم المدرسي. حاول مجدداً."+ (error?.diagnostic?" ("+error.diagnostic+")":""));return;}
     finally{if(download===request)download=null;}
     if(!isCurrent(ticket,user))return;
     if(typeof source!=="string"||source.split(frameNonceMarker).length!==2){fail("تعذّر تهيئة الواجهة المعزولة.");return;}
     const nonce=makeNonce();
     if(!/^[a-f0-9]{32}$/.test(nonce)){fail("تعذّر تهيئة الاتصال المعزول.");return;}
+    say("جارٍ تجهيز مساحة الدراسة…");
     frame=doc.createElement("iframe");
     frame.setAttribute("sandbox","allow-scripts allow-downloads"); // never allow-same-origin or top-navigation
     frame.setAttribute("allow","fullscreen");
@@ -97,15 +101,24 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
     win.addEventListener("message",ready);
     mounted.srcdoc=source.replace(frameNonceMarker,nonce);
     mount.replaceChildren(mounted);
-    loader=setTimeout(()=>{if(alive()&&!broker){revoke();fail("تعذّر الاتصال بالواجهة المعزولة. حاول مجدداً.");}},45000);
+    loader=setTimeout(()=>{if(alive()&&!broker){revoke();fail("تعذّر تشغيل الواجهة المعزولة. حاول مجدداً. (H-timeout)");}},45000);
   }
   async function sync(user){
     const ticket=++epoch;revoke();
     if(logout)logout.hidden=!user;
     if(!user?.emailVerified||auth.currentUser!==user){say("سجّل الدخول إلى حساب MedStep لمتابعة الدراسة.");if(spinner)spinner.hidden=true;if(signIn)signIn.hidden=false;return;}
-    say("جارٍ التحميل…");
+    say("جارٍ التحقق من حسابك…");
+    const stateCheck=new AbortController();checking=stateCheck;
     try{
-      const data=await client.state();
+      let data;
+      try{data=await schoolDeadline(active=>client.state(active),18000,stateCheck.signal);}
+      catch(error){
+        // One automatic retry for a transient read/timeout only, never for
+        // an explicit account denial or a switched/signed-out session.
+        if(!isCurrent(ticket,user)||stateCheck.signal.aborted||[401,403,404].includes(error?.status)||error?.code==="session_changed")throw error;
+        say("جارٍ إعادة التحقق من الاتصال…");
+        data=await schoolDeadline(active=>client.state(active),18000,stateCheck.signal);
+      }
       if(!isCurrent(ticket,user))return;
       if(data.enrolled===true){await mountFrame(ticket,user);return;}
       say("هيّئ مساحة الطالب التجريبية أولاً. لن تظهر البيانات الجامعية داخلها.");
@@ -117,7 +130,13 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
           if(result.enrolled!==true)throw Error("enrollment failed");enroll.hidden=true;if(spinner)spinner.hidden=false;await mountFrame(ticket,user);
         }catch{if(isCurrent(ticket,user)){say("تعذّرت تهيئة المساحة المدرسية.");enroll.disabled=false;}}
       };
-    }catch{if(isCurrent(ticket,user))fail("هذا الحساب غير مفعّل للتجربة المدرسية أو تعذّر التحقق منه.");}
+    }catch(error){
+      if(isCurrent(ticket,user)){
+        const status=error?.status;
+        const code=error?.name==="AbortError"?"S-timeout":Number.isInteger(status)&&status>=400&&status<=599?"S-HTTP-"+status:"S-network";
+        fail([401,403,404].includes(status)?"هذا الحساب غير مفعّل للتجربة المدرسية. ("+code+")":"تعذّر التحقق من اتصال الحساب. حاول مجدداً. ("+code+")");
+      }
+    }finally{if(checking===stateCheck)checking=null;}
   }
   enroll.addEventListener("click",()=>void enrollAction?.());
   retry?.addEventListener("click",()=>void sync(auth.currentUser));

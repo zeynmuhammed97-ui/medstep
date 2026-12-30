@@ -1,5 +1,29 @@
 export const frameNonceMarker="__MEDSTEP_SCHOOL_BRIDGE_NONCE__";
 const keys=(v,expected)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===expected.length&&expected.every(k=>Object.hasOwn(v,k));
+const root="/school-original-preview/";
+const packagePath=root+"frame-package.bin";
+const manifestPath=root+"frame-manifest.json";
+const cacheName="medstep-school-verified-frame-v1";
+const maxPackageBytes=15000000;
+const revisionPattern=/^[a-f0-9]{64}$/;
+function validManifest(m){
+  return keys(m,["version","revision","characters","count"])&&m.version===1&&revisionPattern.test(m.revision)&&
+    Number.isInteger(m.characters)&&m.characters>=1&&m.characters<=19000000&&
+    Number.isInteger(m.count)&&m.count===Math.ceil(m.characters/(512*1024))&&m.count<=40;
+}
+// Bound operations that may never resolve (including token retrieval/cache I/O).
+// The native fetch receives the abort signal; no request continues after sign-out.
+export async function schoolDeadline(task,ms,signal){
+  const controller=new AbortController();
+  const cancel=()=>controller.abort();
+  if(signal?.aborted)cancel();else signal?.addEventListener("abort",cancel,{once:true});
+  let rejectAbort;
+  const stopped=new Promise((_,reject)=>{rejectAbort=()=>reject(new DOMException("School request interrupted","AbortError"));
+    if(controller.signal.aborted)rejectAbort();else controller.signal.addEventListener("abort",rejectAbort,{once:true});});
+  const timer=setTimeout(cancel,ms);
+  try{return await Promise.race([stopped,Promise.resolve().then(()=>{if(controller.signal.aborted)throw new DOMException("aborted","AbortError");return task(controller.signal);})]);}
+  finally{clearTimeout(timer);controller.signal.removeEventListener("abort",rejectAbort);signal?.removeEventListener("abort",cancel);cancel();}
+}
 // Deliver the same original UI in bounded, revision-scoped pieces rather than
 // one multi-megabyte response. Never fetch a manifest-supplied URL or accept a
 // partial frame. Verify the reconstructed document before sandbox initialization.
@@ -8,7 +32,6 @@ export async function loadChunkedFrame(fetcher=fetch,onProgress=()=>{},signal){
   const abort=()=>controller.abort();
   const timer=setTimeout(abort,65000);
   if(signal?.aborted)abort();else signal?.addEventListener("abort",abort,{once:true});
-  const root="/school-original-preview/";
   async function read(path,limit){
     // Staging is protected by Cloudflare Access. Keep its existing same-origin
     // HttpOnly session cookie on static asset requests; no Firebase bearer
@@ -20,9 +43,7 @@ export async function loadChunkedFrame(fetcher=fetch,onProgress=()=>{},signal){
   }
   try{
     const m=await read("frame-manifest.json",2048);
-    if(!keys(m,["version","revision","characters","count"])||m.version!==1||!/^[a-f0-9]{64}$/.test(m.revision)||
-      !Number.isInteger(m.characters)||m.characters<1||m.characters>19000000||
-      !Number.isInteger(m.count)||m.count!==Math.ceil(m.characters/(512*1024))||m.count>40)throw Error("invalid manifest");
+    if(!validManifest(m))throw Error("invalid manifest");
     const parts=new Array(m.count);let next=0,done=0;
     onProgress(0,m.count);
     async function load(){
@@ -59,39 +80,109 @@ export async function decodeSchoolPackage(bytes){
   if(hash!==revision||source.length>19000000||source.split(frameNonceMarker).length!==2||!/^<!doctype html>/i.test(source.trimStart()))throw Error("pack-integrity");
   return source;
 }
-export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,getToken){
+export async function loadOriginalFrame(fetcher=fetch,onProgress=()=>{},signal,getToken,{authorizedStatic=false,cacheStorage}={}){
   const failures=[];
   const options={method:"GET",cache:"no-store",credentials:"same-origin",redirect:"error"};
+  const note=(stage)=>onProgress(0,1,stage);
+  // The parent opts in only after a fresh verified enrollment/state request.
+  // The cached bytes contain the original static UI only (no token, user data,
+  // messages or account records). Re-check the live release revision AND hash
+  // before every reuse; inability to read storage is never a blocking error.
+  let cache=null;
+  if(authorizedStatic&&cacheStorage===undefined){try{cacheStorage=globalThis.caches;}catch{}}
+  if(authorizedStatic&&cacheStorage&&typeof DecompressionStream==="function"){
+    try{
+      cache=await schoolDeadline(()=>cacheStorage.open(cacheName),1200,signal);
+      const saved=await schoolDeadline(()=>cache.match(packagePath),1200,signal);
+      if(saved){
+        const m=await schoolDeadline(async active=>{
+          const r=await fetcher(manifestPath,{...options,signal:active});
+          if(!r.ok)throw Error("HTTP-"+r.status);
+          const raw=await r.text();if(raw.length>2048)throw Error("invalid manifest");
+          const value=JSON.parse(raw);if(!validManifest(value))throw Error("invalid manifest");
+          return value;
+        },4000,signal);
+        if(saved.headers.get("X-MedStep-Frame-Revision")===m.revision){
+          const bytes=new Uint8Array(await schoolDeadline(()=>saved.arrayBuffer(),3000,signal));
+          const source=await decodeSchoolPackage(bytes);
+          if(new TextDecoder().decode(bytes.subarray(0,64))!==m.revision||source.length!==m.characters)throw Error("pack-integrity");
+          if(signal?.aborted)throw Error("aborted");
+          onProgress(1,1,"cached");return source;
+        }
+      }
+    }catch{if(signal?.aborted)throw Error("aborted");}
+  }
+  function remember(bytes){
+    if(!cache||signal?.aborted)return;
+    const revision=new TextDecoder().decode(bytes.subarray(0,64));
+    // One fixed asset entry, replacing the old release. No unbounded cache.
+    try{void cache.put(packagePath,new Response(bytes,{headers:{"Content-Type":"application/octet-stream","X-MedStep-Frame-Revision":revision}})).catch(()=>{});}catch{}
+  }
   async function pack(path,token){
     if(signal?.aborted)throw Error("aborted");
     const controller=new AbortController();
     const stop=()=>controller.abort();
-    const timer=setTimeout(stop,30000);
+    const headerTimeout=setTimeout(stop,10000);
+    const totalTimeout=setTimeout(stop,120000);
+    let idleTimeout;
     signal?.addEventListener("abort",stop,{once:true});
     try{
       const r=await fetcher(path,{...options,...(token?{headers:{Authorization:"Bearer "+token}}:{}),signal:controller.signal});
+      clearTimeout(headerTimeout);
       if(!r.ok)throw Error("HTTP-"+r.status);
       const count=Number(r.headers.get("Content-Length")||0);
-      if(count>15000000)throw Error("pack-size");
-      const bytes=new Uint8Array(await r.arrayBuffer());
+      if(count>maxPackageBytes)throw Error("pack-size");
+      const reader=r.body?.getReader();
+      let bytes;
+      if(reader){
+        const chunks=[];let size=0;
+        try{
+          for(;;){
+            // Slow but progressing downloads are allowed; stalled ones get
+            // switched to the next transport rather than a long blank spinner.
+            idleTimeout=setTimeout(stop,12000);
+            const {value,done}=await reader.read();clearTimeout(idleTimeout);
+            if(done)break;
+            size+=value.byteLength;if(size>maxPackageBytes){void reader.cancel().catch(()=>{});throw Error("pack-size");}
+            chunks.push(value);
+          }
+        }finally{reader.releaseLock();}
+        bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+      }else bytes=new Uint8Array(await r.arrayBuffer());
+      if(controller.signal.aborted||signal?.aborted)throw new DOMException("aborted","AbortError");
+      note("verify");
       const source=await decodeSchoolPackage(bytes);
-      if(controller.signal.aborted||signal?.aborted)throw Error("aborted");
-      onProgress(1,1);return source;
-    }finally{clearTimeout(timer);controller.abort();signal?.removeEventListener("abort",stop);}
+      if(controller.signal.aborted||signal?.aborted)throw new DOMException("aborted","AbortError");
+      remember(bytes);onProgress(1,1,"verified");return source;
+    }finally{clearTimeout(headerTimeout);clearTimeout(totalTimeout);clearTimeout(idleTimeout);controller.abort();signal?.removeEventListener("abort",stop);}
   }
   function reason(error){
     const msg=error?.message||"",http=/HTTP[- ]([1-5][0-9][0-9])/.exec(msg);
     return http?"HTTP-"+http[1]:msg.startsWith("pack-")?msg:/invalid frame|invalid manifest|JSON/.test(msg)?"integrity":error?.name==="AbortError"?"timeout":"network";
   }
   function failed(){const error=Error("school-frame-unavailable");error.diagnostic=failures.join(" / ");return error;}
+  const modes=authorizedStatic?["B","A"]:["A","B"];
   if(typeof DecompressionStream==="function"){
-    if(getToken){
-      try{const token=await getToken();if(!token)throw Error("missing-token");return await pack("/api/student/school/frame-package",token);}
-      catch(e){failures.push("A-"+reason(e));if(signal?.aborted)throw e;if(["HTTP-401","HTTP-403"].includes(reason(e)))throw failed();}
+    for(const mode of modes){
+      if(mode==="A"&&!getToken)continue;
+      if(signal?.aborted)throw Error("aborted");
+      note(mode==="A"?"backup":"download");
+      try{
+        if(mode==="A"){
+          const token=await schoolDeadline(()=>getToken(),10000,signal);
+          if(!token)throw Error("missing-token");
+          return await pack("/api/student/school/frame-package",token);
+        }
+        return await pack(packagePath);
+      }catch(e){
+        failures.push(mode+"-"+reason(e));if(signal?.aborted)throw e;
+        // Explicit account denials are fatal on the authenticated transport;
+        // the static route is not used to bypass a denied account.
+        if(mode==="A"&&["HTTP-401","HTTP-403"].includes(reason(e)))throw failed();
+      }
     }
-    try{return await pack("/school-original-preview/frame-package.bin");}
-    catch(e){failures.push("B-"+reason(e));if(signal?.aborted)throw e;}
   }
+  note("backup");
   try{return await loadChunkedFrame(fetcher,onProgress,signal);}
   catch(e){failures.push("C-"+reason(e));throw failed();}
 }

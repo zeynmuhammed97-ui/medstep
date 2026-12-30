@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {MessageChannel} from "node:worker_threads";
-import {loadChunkedFrame,decodeSchoolPackage} from "./school-frame-loader.mjs";
+import {loadChunkedFrame,decodeSchoolPackage,schoolDeadline} from "./school-frame-loader.mjs";
 import {bundleSchoolFrame,packSchoolFrame} from "../auth-preview/school-frame-assets.mjs";
 import {createSchoolBroker,acceptSchoolReady,connectOriginalSchoolPilot,loadOriginalFrame,frameNonceMarker,originalPilotOrigin} from "./original-school-pilot.mjs";
 import {connectSchoolFrame} from "./school-frame-services.mjs";
@@ -173,4 +173,83 @@ test("compressed package uses authorized endpoint first, validates bytes, and fa
   calls.length=0;
   await assert.rejects(loadOriginalFrame(async(path)=>{calls.push(path);return new Response("",{status:403});},()=>{},undefined,async()=>"synthetic-token"),/school-frame-unavailable/);
   assert.equal(calls.length,1);
+});
+
+test("verified enrolled parent uses the faster static transport; API remains a fallback and denial remains fatal",async()=>{
+  const source="<!doctype html><html>"+frameNonceMarker+"</html>",packed=packSchoolFrame(source);
+  const calls=[];
+  const token=async()=>"test-token";
+  const options={authorizedStatic:true,cacheStorage:null};
+  let failStatic=false,denyApi=false;
+  const fetcher=async(path,request)=>{
+    calls.push({path,auth:request.headers?.Authorization});
+    if(path.includes("frame-package.bin"))return failStatic?new Response("",{status:503}):new Response(packed);
+    if(path==="/api/student/school/frame-package")return denyApi?new Response("",{status:403}):new Response(packed);
+    throw Error("unexpected fallback");
+  };
+  assert.equal(await loadOriginalFrame(fetcher,()=>{},undefined,token,options),source);
+  assert.deepEqual(calls,[{path:"/school-original-preview/frame-package.bin",auth:undefined}]);
+  calls.length=0;failStatic=true;
+  assert.equal(await loadOriginalFrame(fetcher,()=>{},undefined,token,options),source);
+  assert.deepEqual(calls,[{path:"/school-original-preview/frame-package.bin",auth:undefined},{path:"/api/student/school/frame-package",auth:"Bearer test-token"}]);
+  calls.length=0;denyApi=true;
+  await assert.rejects(loadOriginalFrame(fetcher,()=>{},undefined,token,options),/school-frame-unavailable/);
+  assert.equal(calls.length,2);
+});
+
+test("repeat authorized entry reuses static bytes only after current manifest and digest validation",async()=>{
+  let saved=null,source="<!doctype html><html>"+frameNonceMarker+"</html>";
+  const first=source;
+  const cacheStorage={open:async()=>({
+    match:async()=>saved?.clone(),
+    put:async(path,response)=>{assert.equal(path,"/school-original-preview/frame-package.bin");saved=response.clone();}
+  })};
+  const requests=[];
+  const fetcher=async(path,opts)=>{
+    requests.push({path,opts});
+    if(path.endsWith("frame-manifest.json"))return Response.json(bundleSchoolFrame(source).manifest);
+    assert.equal(path,"/school-original-preview/frame-package.bin");
+    return new Response(packSchoolFrame(source));
+  };
+  const opt={authorizedStatic:true,cacheStorage};
+  const load=()=>loadOriginalFrame(fetcher,()=>{},undefined,async()=>"not-needed",opt);
+  assert.equal(await load(),first);
+  assert.equal(requests.length,1);
+  assert.ok(saved);
+  requests.length=0;
+  assert.equal(await load(),first);
+  assert.deepEqual(requests.map(x=>x.path),["/school-original-preview/frame-manifest.json"]);
+  assert.ok(requests.every(x=>!x.opts.headers&&x.opts.credentials==="same-origin"&&x.opts.cache==="no-store"));
+  // A new deployment cannot reuse the old bytes.
+  source=first.replace("</html>","new-release</html>");requests.length=0;
+  assert.equal(await load(),source);
+  assert.deepEqual(requests.map(x=>x.path),["/school-original-preview/frame-manifest.json","/school-original-preview/frame-package.bin"]);
+  const corrupted=packSchoolFrame(source);corrupted[corrupted.length-1]^=255;
+  saved=new Response(corrupted,{headers:{"X-MedStep-Frame-Revision":bundleSchoolFrame(source).manifest.revision}});
+  requests.length=0;assert.equal(await load(),source);
+  assert.equal(requests.length,2,"corrupt cached content must be fetched again");
+  requests.length=0;
+  const unauthorised=await loadOriginalFrame(async(path)=>{requests.push({path});return new Response(packSchoolFrame(source));},()=>{},undefined,undefined,{cacheStorage});
+  assert.equal(unauthorised,source);assert.deepEqual(requests.map(x=>x.path),["/school-original-preview/frame-package.bin"]);
+});
+
+test("cache unavailable or live manifest unavailable never prevents a checked new network package",async()=>{
+  const source="<!doctype html>"+frameNonceMarker;
+  const bytes=packSchoolFrame(source);
+  let calls=0;
+  const result=await loadOriginalFrame(async path=>{calls++;return new Response(bytes);},()=>{},undefined,undefined,{
+    authorizedStatic:true,cacheStorage:{open:async()=>{throw Error("storage unavailable");}}
+  });
+  assert.equal(result,source);assert.equal(calls,1);
+  const store={open:async()=>({match:async()=>new Response(bytes,{headers:{"X-MedStep-Frame-Revision":bundleSchoolFrame(source).manifest.revision}}),put:async()=>{}})};
+  const paths=[];
+  assert.equal(await loadOriginalFrame(async path=>{paths.push(path);return path.endsWith(".json")?new Response("",{status:503}):new Response(bytes);},()=>{},undefined,undefined,{authorizedStatic:true,cacheStorage:store}),source);
+  assert.deepEqual(paths,["/school-original-preview/frame-manifest.json","/school-original-preview/frame-package.bin"]);
+});
+
+test("deadline rejects hanging operations and cancellation promptly",async()=>{
+  await assert.rejects(schoolDeadline(()=>new Promise(()=>{}),10),{name:"AbortError"});
+  const c=new AbortController();
+  const pending=schoolDeadline(()=>new Promise(()=>{}),10000,c.signal);c.abort();
+  await assert.rejects(pending,{name:"AbortError"});
 });

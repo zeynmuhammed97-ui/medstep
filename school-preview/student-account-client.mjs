@@ -13,28 +13,29 @@ export function createStudentAccountClient(auth, fetcher = fetch) {
   const assertCurrent=user=>{
     if(!user || auth.currentUser!==user || !user.emailVerified)throw new SchoolAccountError("session_changed",401);
   };
-  async function call(action,payload,valid=data=>typeof data?.enrolled==="boolean") {
+  async function call(action,payload,valid=data=>typeof data?.enrolled==="boolean",signal) {
     const user=auth.currentUser;assertCurrent(user);
+    const checkAbort=()=>{if(signal?.aborted)throw new DOMException("School state request interrupted","AbortError");};checkAbort();
     let token;
     try{token=await user.getIdToken();}catch{throw new SchoolAccountError("authentication_unavailable",401);}
-    assertCurrent(user);
+    assertCurrent(user);checkAbort();
     let r;
     try{
       r=await fetcher("/api/student/school/"+action,{
         method:payload===undefined?"GET":"POST",
         headers:{Authorization:"Bearer "+token,...(payload===undefined?{}:{"Content-Type":"application/json"})},
-        ...(payload===undefined?{}:{body:JSON.stringify(payload)}), cache:"no-store", credentials:"same-origin", redirect:"error"
+        ...(payload===undefined?{}:{body:JSON.stringify(payload)}), cache:"no-store", credentials:"same-origin", redirect:"error",...(signal?{signal}:{})
       });
-    }catch{assertCurrent(user);throw new SchoolAccountError("connection_unavailable",503);}
-    assertCurrent(user);
+    }catch{assertCurrent(user);checkAbort();throw new SchoolAccountError("connection_unavailable",503);}
+    assertCurrent(user);checkAbort();
     const data=await r.json().catch(()=>null);
-    assertCurrent(user);
+    assertCurrent(user);checkAbort();
     if(!r.ok)throw new SchoolAccountError(typeof data?.error==="string"?data.error:"school_unavailable",r.status);
     if(!valid(data))throw new SchoolAccountError("invalid_response",502);
     return data;
   }
   return Object.freeze({
-    state:()=>call("state"),
+    state:signal=>call("state",undefined,undefined,signal),
     enroll:()=>call("enroll",{curriculumId:previewScope.curriculumId}),
     answer:(questionId,choice)=>call("answer",{curriculumId:previewScope.curriculumId,questionId,choice}),
     knowledgeMemory:problem=>{if(!memoryKernel.verifyProblem(problem))throw new SchoolAccountError("invalid_memory_request",400);

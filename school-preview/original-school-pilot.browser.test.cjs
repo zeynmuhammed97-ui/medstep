@@ -101,8 +101,7 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
           await page.locator("#schoolPilotRetry").click();
         }
         await page.locator("#schoolPilotGate").waitFor({state:"hidden",timeout:30000});
-        assert.ok(apiPackageCalls>=1);
-        if(width===390)assert.ok(staticPackageCalls>=1);else assert.equal(staticPackageCalls,0);
+        if(width===390){assert.ok(apiPackageCalls>=1);assert.ok(staticPackageCalls>=2);}else{assert.equal(apiPackageCalls,0);assert.equal(staticPackageCalls,1);}
         assert.equal(await page.locator("#schoolPilotSwitch a").getAttribute("href"),"/");
         await page.locator("#schoolPilotSwitch a").waitFor({state:"visible"});
         const locator=page.frameLocator("#schoolPilotMount iframe");
@@ -180,6 +179,12 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
         await page.locator("#schoolPilotSwitch a").click();
         await page.locator("#medstepWorkspaceChooser").waitFor({state:"visible"});
         assert.equal(new URL(page.url()).pathname,"/");
+        const beforeStatic=staticPackageCalls,beforeApi=apiPackageCalls;
+        await page.getByRole("link",{name:/القسم المدرسي/}).click();
+        await page.locator("#schoolPilotGate").waitFor({state:"hidden",timeout:30000});
+        assert.equal(staticPackageCalls,beforeStatic,"warm entry must not redownload the six-megabyte package");
+        assert.equal(apiPackageCalls,beforeApi,"warm entry must not re-fetch the package with a bearer token");
+        await page.frameLocator("#schoolPilotMount iframe").locator("#medstepGuideToggle").waitFor({state:"visible"});
       }finally{await page.close();}
     }
   }finally{await browser.close();}
