@@ -113,7 +113,7 @@ async function startHome() {
         // Use a normal browser navigation, not the old two-stage JS download.
         // University startup and storage remain untouched.
         const schoolLink=dialog.querySelector(".workspace-school");
-        if(schoolLink)schoolLink.href=selector.workspaceSchool+"?entry=embedded1";
+        if(schoolLink)schoolLink.href=selector.workspaceSchool+"?entry=embedded2";
         return;
       }
       selector.addWorkspaceSwitch();

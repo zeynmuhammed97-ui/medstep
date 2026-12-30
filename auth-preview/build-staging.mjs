@@ -2,6 +2,7 @@ import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from "node:
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
+import { createHash } from "node:crypto";
 import { installCsp, preparePublicPages } from "../scripts/prepare-public-pages.mjs";
 import { studyPages } from "./study-html.mjs";
 import { renderLibraryPage } from "./library-panels.mjs";
@@ -142,6 +143,7 @@ async function buildSite(account, library, production, schoolPreview) {
       preview_urls: false,
       assets: { directory: "./site", html_handling: "auto-trailing-slash", not_found_handling: "none" }
     };
+    const clientDefine = { __MEDSTEP_CLOUD_TEST__: "null", __MEDSTEP_STAGING__: JSON.stringify({ ...account, libraryEnabled, production, ...(schoolVars?.MEDSTEP_SCHOOL_TUTOR_AI_ENABLED==="true"?{schoolTutorAIEnabled:true}:{}), ...(schoolVars?.MEDSTEP_SCHOOL_KNOWLEDGE_MEMORY_ENABLED==="true"?{schoolKnowledgeMemoryEnabled:true}:{}), ...(schoolVars?.MEDSTEP_SCHOOL_OPEN_MATH_AI_ENABLED==="true"?{schoolOpenMathAIEnabled:true}:{}), ...(originalSchoolPilot?{schoolOriginalInterfaceEnabled:true}:{}) }) };
     const entryPoints = { "account/account": "account.mjs", "account/home": "home-account.mjs", "study/view": "study-view.mjs" };
     const additional = [];
     if (schoolVars) {
@@ -152,30 +154,37 @@ async function buildSite(account, library, production, schoolPreview) {
         copyFile(join(schoolSource,"student.css"),join(site,"school-preview","student.css"))
       );
     }
-    let schoolRevision=null;
+    let schoolRevision=null,schoolBuildKey=null;
     if(originalSchoolPilot){
       const generated=await renderUniversitySchoolDesign({authenticated:true,fast:true});
       schoolRevision=bundleSchoolFrame(generated.html).manifest.revision;
-      entryPoints["school-original-preview/account-entry"]="school-original-entry.mjs";
-      entryPoints["school-original-preview/asset-health"]="school-asset-health.mjs";
+      // The direct school response includes its own boot JavaScript and CSS,
+      // in addition to the inert frame. No separately cached entry module can
+      // execute code from an older release against this new document.
+      const releaseSha=process.env.WORKERS_CI_COMMIT_SHA??"";
+      schoolBuildKey=/^[a-f0-9]{40,64}$/.test(releaseSha)?releaseSha.slice(0,16):createHash("sha256").update("embedded2"+schoolRevision).update(await readFile(join(directory,"home-account.mjs"))).digest("hex").slice(0,16);
+      entryPoints["account/home-school-"+schoolBuildKey]="home-account.mjs";
+      async function schoolDocument(page,entry){
+        const built=await build({absWorkingDir:directory,entryPoints:[entry],bundle:true,write:false,format:"esm",charset:"utf8",minify:true,legalComments:"inline",define:clientDefine});
+        if(built.outputFiles?.length!==1||/<\/script/i.test(built.outputFiles[0].text))throw Error("Unsafe school inline bootstrap");
+        const bootstrap=built.outputFiles[0].text;
+        const shell=page.replace(/<link rel="stylesheet" href="[^"]+">/,()=>"<style>"+originalPilotCss+"</style>")
+          .replace(/<script type="module" src="[^"]+"><\/script>/,()=>'<script type="module" data-school-boot="'+schoolBuildKey+'">'+bootstrap+"</script>")
+          .replace("</head>",'<meta name="medstep-school-frame-revision" content="'+schoolRevision+'"><meta name="medstep-school-build" content="'+schoolBuildKey+'"></head>');
+        if(!shell.includes('data-school-boot="'+schoolBuildKey+'"')||/<script[^>]+src=/i.test(shell))throw Error("Incomplete school inline bootstrap");
+        return embedSchoolBoot(shell,generated.html);
+      }
       additional.push(
-        writeFile(join(site,"school-original-preview","pilot.css"),originalPilotCss),
-        Promise.resolve(generated).then(async ({html,focusPayload})=>{
-          const revision=schoolRevision;
-          const versioned=value=>value.replace(/(\/school-original-preview\/(?:account-entry\.js|asset-health\.js|pilot\.css))(?=["'])/g,"$1?v="+revision.slice(0,16)+"-embedded1").replace("</head>",'<meta name="medstep-school-frame-revision" content="'+revision+'"></head>');
-          await Promise.all([
-            writeFile(join(site,"school-original-preview","index.html"),embedSchoolBoot(versioned(originalPilotHtml),html)),
-            writeFile(join(site,"school-original-preview","asset-health","index.html"),embedSchoolBoot(versioned(schoolAssetHealthHtml),html)),
-            writeSchoolFrameAssets(join(site,"school-original-preview"),html,focusPayload)
-          ]);
-        })
+        schoolDocument(originalPilotHtml,"school-original-entry.mjs").then(html=>writeFile(join(site,"school-original-preview","index.html"),html)),
+        schoolDocument(schoolAssetHealthHtml,"school-asset-health.mjs").then(html=>writeFile(join(site,"school-original-preview","asset-health","index.html"),html)),
+        writeSchoolFrameAssets(join(site,"school-original-preview"),generated.html,generated.focusPayload)
       );
     }
     if(documentAssetRoot)additional.push(copyDocumentAssets(site,documentAssetRoot,join(directory,"..")));
     const nuwaCheck = !production && restrictStudentTools;
     if (nuwaCheck) additional.push(copyFile(join(directory, "nuwa-check.mjs"), join(site, "nuwa-check.mjs")));
     let homeWithCheck = nuwaCheck ? studyHtml.replace("</body>", '<script type="module" src="/nuwa-check.mjs"></script></body>') : studyHtml;
-    if(originalSchoolPilot)homeWithCheck=homeWithCheck.replace("</head>","<style id=\"medstepLoadingStyle\">"+workspaceLoadingCss+"</style><meta name=\"medstep-school-frame-revision\" content=\""+schoolRevision+"\"></head>").replace(/<body\b[^>]*>/,tag=>tag+universityLoadingMarkup);
+    if(originalSchoolPilot)homeWithCheck=homeWithCheck.replace("/account/home.js?v=20261223-fast1","/account/home-school-"+schoolBuildKey+".js").replace("</head>","<style id=\"medstepLoadingStyle\">"+workspaceLoadingCss+"</style><meta name=\"medstep-school-frame-revision\" content=\""+schoolRevision+"\"></head>").replace(/<body\b[^>]*>/,tag=>tag+universityLoadingMarkup);
     if (libraryEnabled) {
       entryPoints["admin/admin"] = "publisher/admin.mjs";
       config.assets.binding = "ASSETS";
@@ -238,7 +247,7 @@ async function buildSite(account, library, production, schoolPreview) {
         minify: true,
         chunkNames: "chunks/[name]-[hash]",
         legalComments: "inline",
-        define: { __MEDSTEP_CLOUD_TEST__: "null", __MEDSTEP_STAGING__: JSON.stringify({ ...account, libraryEnabled, production, ...(schoolVars?.MEDSTEP_SCHOOL_TUTOR_AI_ENABLED==="true"?{schoolTutorAIEnabled:true}:{}), ...(schoolVars?.MEDSTEP_SCHOOL_KNOWLEDGE_MEMORY_ENABLED==="true"?{schoolKnowledgeMemoryEnabled:true}:{}), ...(schoolVars?.MEDSTEP_SCHOOL_OPEN_MATH_AI_ENABLED==="true"?{schoolOpenMathAIEnabled:true}:{}), ...(originalSchoolPilot?{schoolOriginalInterfaceEnabled:true}:{}) }) }
+        define: clientDefine
       }),
       writeFile(join(site, "index.html"), restrictStudentTools ? homeWithCheck.replace("<html ", "<html "+documentAttribute+"data-student-tools data-account-study-home data-account-pdfs ") : homeWithCheck),
       writeFile(join(site, "account/index.html"), accountHtml),
