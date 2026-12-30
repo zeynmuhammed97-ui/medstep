@@ -29,7 +29,7 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
   `;
   try{
     for(const width of [1280,390]){
-      const page=await browser.newPage({viewport:{width,height:850},colorScheme:"light"});
+      const page=await browser.newPage({viewport:{width,height:850},colorScheme:"light",reducedMotion:"reduce"});
       try{
         await page.route("**/*",async route=>{
           const url=new URL(route.request().url());
