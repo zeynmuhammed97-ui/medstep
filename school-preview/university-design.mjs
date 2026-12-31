@@ -13,6 +13,7 @@ import { createStructuredMath } from "./structured-math.mjs";
 import { createVerifiedLimits } from "./verified-limits.mjs";
 import { createSchoolKnowledge } from "./knowledge-engine.mjs";
 import { createOpenMathContract } from "./open-math-assistant.mjs";
+import { createSchoolGraphEngine } from "./school-graph-engine.mjs";
 import { createSchoolMathFormatter } from "./school-chat-math.mjs";
 import { connectSchoolFrame } from "./school-frame-services.mjs";
 
@@ -180,9 +181,15 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
                 if(details){summary.textContent=message.schoolLabel;summary.classList.add("school-nuwa-source-summary");}
                 else if(label)label.after(badge);else target.prepend(badge);
               }
-              if(message.schoolGraph){
-                const graph=mathFormatter.graphForQuestion(message.schoolGraph);
-                if(graph){const figure=document.createElement("div");figure.innerHTML=graph.html;target.append(figure);}
+              const figures=message.schoolGraph?[mathFormatter.graphForQuestion(message.schoolGraph)]:
+                (Array.isArray(message.schoolGraphs)?message.schoolGraphs.slice(0,2).map(spec=>mathFormatter.graphSpec?.(spec)):[]);
+              for(const graph of figures.filter(Boolean)){
+                const figure=document.createElement("div");figure.className="school-graph-container";
+                if(message.schoolExtraGraph){const heading=document.createElement("h5");heading.className="school-graph-heading";heading.textContent="مثال بياني إضافي";figure.append(heading);}
+                const inner=document.createElement("div");inner.innerHTML=graph.html;
+                const caption=inner.querySelector("figcaption");
+                if(caption&&graph.spec?.expression){caption.innerHTML=mathFormatter.renderFormula("y="+graph.spec.expression);if(graph.spec.point){const note=document.createElement("small");note.textContent="قيمة خاصة عند النقطة ("+graph.spec.point.join(", ")+")";caption.append(note);}}
+                figure.append(inner);target.append(figure);
               }
               // A reading-sheet table of contents is useful only for long replies.
               target.querySelectorAll(".nuwa-reading-sheet details").forEach(d=>{
@@ -217,7 +224,9 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         medStepAIConversation.push(userRow);
         const token={chat,selection:selectionKey(),conversation:medStepAIConversation,tail:userRow,loadToken:typeof medStepAIConversationLoadToken==="undefined"?null:medStepAIConversationLoadToken};
         const graph=mathFormatter?.graphForQuestion?.(question);
-        if(graph){medStepAIConversation.push({...answerRow(graph.text,false,"","حساب محقّق"),schoolGraph:question});render();return;}
+        if(graph&&!/(?:اشرح|فسر|فسّر|وضح|حلل|حلّل|ادرس|أدرس|ناقش|استنتج|احسب)/u.test(question)){
+          medStepAIConversation.push({...answerRow(graph.text,false,"","رسم محسوب"),schoolGraph:question});render();return;
+        }
         let result;
         if(useMemory){
           pending=token;render();thinking("يتحقق من ذاكرة نُوى");
@@ -230,7 +239,21 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         const localStructured=["draft-knowledge","draft-comparison","catalog","verified-calculation","cache-hit","central-saved","central-hit","step-review"].includes(result.kind);
         const selectedDraft=!localStructured&&openContract?.selectedExplanation(question,selected());
         const local=selectedDraft?answerRow(selectedDraft,true,"شرح أصلي من الدروس المحددة، قيد مراجعة مدرس.","محتوى الدروس المحددة · قيد المراجعة"):answerRow(result.text,localStructured,"",result.kind==="draft-knowledge"?"محتوى المقرر · قيد المراجعة":(["verified-calculation","cache-hit","central-saved","central-hit"].includes(result.kind)?"حساب محقّق":""));
-        const append=row=>{medStepAIConversation.push(row);token.tail=row;render();};
+        const append=row=>{
+          const parsed=mathFormatter?.graphsFromAnswer?.(row.text);
+          if(parsed){
+            row.text=parsed.text||"انظر إلى الرسم البياني أدناه.";
+            if(graph){if(graph.spec)row.schoolGraphs=[graph.spec];else row.schoolGraph=question;}
+            else if(parsed.specs.length)row.schoolGraphs=parsed.specs;
+            else if(row.schoolLabel.startsWith("شرح")||row.schoolLabel.startsWith("محتوى")){
+              const example=mathFormatter.teachingExample?.(question,row.text,selected());
+              // The fallback example is explicitly labelled, never passed off
+              // as the student's own function.
+              if(example){row.schoolGraphs=[example];row.schoolExtraGraph=true;}
+            }
+          }
+          medStepAIConversation.push(row);token.tail=row;render();
+        };
         if(!requestQuestion||typeof window.medStepConfirm!=="function"){append(local);return;}
         // Display one final assistant message, never a canned fallback followed
         // by another answer. Consent and response belong to this exact chat/selection.
@@ -245,7 +268,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
           if(!openContract.validOpenMathResponse(data,requestQuestion))throw Error("invalid draft");
           const titles=openContract.draftContextLabels(data.contextIds);
           if(data.contextIds.length)lastTopics=data.contextIds;
-          const draft=data.text+
+          const draft=(data.kind==="draft"?data.text:data.text.split(/\r?\n/).filter(line=>!line.trim().startsWith("رسم_تابع:")).join("\n"))+
             (data.candidate?"\n\n### صياغة مقترحة للتحقق الحسابي\n"+data.candidate+"\nقارنها بسؤالك الأصلي؛ إذا تطابقت المعطيات أرسلها للتحقق.":"");
           const note=(data.kind==="draft"?"مسودة من الذكاء الاصطناعي — لم تُتحقق صحتها آلياً أو من مدرس":data.kind==="clarify"?"نُوى بحاجة لتوضيح":"السؤال خارج نطاق الرياضيات المدرسية")+
             (titles.length?" · سياق الدروس: "+titles.join("، "):" · لا يوجد شرح مجهز مطابق في قاعدة المحتوى.")+
@@ -352,11 +375,15 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   const source=await read("index.html");
   const schoolChatCss=await read("school-preview/school-chat.css");
   const mathRoot=process.env.MEDSTEP_SCHOOL_MATH_DEPS||join(root,"auth-preview");
-  let mathEngine="";
+  let mathEngine="",mathFont="";
   try{
     const dist=join(mathRoot,"node_modules","katex");
     const [source,license]=await Promise.all([readFile(join(dist,"dist","katex.min.js"),"utf8"),readFile(join(dist,"LICENSE"),"utf8")]);
     mathEngine="/*! KaTeX license: "+license.replace(/\*\//g,"* /")+" */\n"+source;
+    const [font,fontLicense]=await Promise.all([readFile(join(mathRoot,"school-math.woff2")),readFile(join(mathRoot,"node_modules","@fontsource","stix-two-math","LICENSE"),"utf8")]);
+    // A licensed, subsetted MATH font is embedded locally across platforms.
+    mathFont="/* "+fontLicense.replace(/\*\//g,"* /")+" */\n@font-face{font-family:'MedStep Math';font-style:normal;font-weight:400;font-display:block;src:url("+dataUrl("font/woff2",font)+") format('woff2');}";
+
   }catch(error){
     if(process.env.MEDSTEP_REQUIRE_SCHOOL_MATH==="1")throw new Error("Pinned offline school math engine unavailable",{cause:error});
   }
@@ -369,7 +396,7 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   if(!translator.test(html))throw Error("University translator navigation changed");
   html=html.replace(translator,"").replace(/<span>المحاضرات<\/span>/g,"<span>المقررات</span>").replace("<h2>مكتبة المحاضرات</h2>","<h2>مكتبة المقررات</h2>");
   html=html.replace("<head>","<head><meta http-equiv=\"Content-Security-Policy\" content=\""+csp+"\">");
-  html=html.replace("</head>",()=>'<style data-school-nuwa>'+schoolChatCss+'</style></head>');
+  html=html.replace("</head>",()=>'<style data-school-nuwa>'+mathFont+schoolChatCss+'</style></head>');
   // Declared project originals only, no downloaded assets. Photos only used
   // by Focus (and a superseded mascot background) are outside the boot frame.
   const imageMap=new Map(),deferredImages={},deferredScripts={};
@@ -466,9 +493,9 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   if(authenticated){
     // Same exact generated UI, same sandbox/CSP. Only a narrow postMessage
     // service is added; the parent substitutes a fresh nonce when authorized.
-    const script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex));"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
+    const script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()));"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
     html=html.replace("</body>",()=>"<script>"+script+"</script></body>");
-  }else html=html.replace("</body>",()=>"<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())),null,null,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex));</script></body>");
+  }else html=html.replace("</body>",()=>"<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())),null,null,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()));</script></body>");
   // Hard isolation boundary: opaque frame, no same-origin access, no forms,
   // no popups, no top navigation, no network. File can be opened offline.
   if(authenticated)return {html,outer:null,used,focusPayload,focusRevision};

@@ -1,6 +1,7 @@
+import {createSchoolGraphEngine} from "./school-graph-engine.mjs";
 // Full offline KaTeX MathML for explicit TeX; the lightweight renderer
 // remains for legacy plain/Unicode equations and standalone exports.
-export function createSchoolMathFormatter(polynomial=null,katexEngine=null){
+export function createSchoolMathFormatter(polynomial=null,katexEngine=null,graphEngine=createSchoolGraphEngine()){
   const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   const digits=v=>String(v??"").replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/(?<=\d)٫(?=\d)/g,".");
   const sub=/[₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ]+/gu,sup=/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ]+/gu;
@@ -11,6 +12,7 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null){
   const tag=(name,value)=>"<"+name+">"+esc(value)+"</"+name+">";
   function renderFormula(input,display=false,allowMatrix=true,explicit=false){
     const raw=digits(input).trim();
+    display=display||raw.length>70;
     if(!raw||raw.length>2000||/<\/?(?:script|img|iframe|html|body|svg|object)\b/i.test(raw))return '<bdi class="school-math-fallback" dir="ltr">'+esc(raw)+'</bdi>';
     const fallback=()=>'<bdi class="school-math-fallback" dir="ltr">'+esc(raw)+'</bdi>';
     const outer=(result)=>'<span class="school-math'+(display?' school-math-block':'')+'" dir="ltr"><span class="school-math-content">'+result+'</span></span>';
@@ -64,7 +66,7 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null){
       if(number){i+=number.length;return tag("mn",number);}
       const word=/^[A-Za-z]+/.exec(normalized.slice(i))?.[0];
       if(word){if(functions.has(word)){i+=word.length;return tag("mi",word);}i++;return tag("mi",c);}
-      if(/[α-ωΑ-Ω]/u.test(c)){i++;return tag("mi",c);}
+      if(/[α-ωΑ-Ωℝℕℤℚℂ]/u.test(c)){i++;return tag("mi",c);}
       if(/[+\-−=≠<>≤≥×⋅·*/÷±()\[\]|,.:;!%→←↔⇒⇔∞∫∑∏∂∈∉∪∩⊂≈≡°√∧∨∀∃⊥∥∠]/u.test(c)){
         i++;return tag("mo",c==="-"?"−":c==="*"?"×":c);
       }
@@ -98,7 +100,7 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null){
   // Recognize only math-looking Latin/Greek runs. Do not convert ordinary
   // numbers, English labels, dates or punctuation; preserve adjacent prose.
   function plain(text){
-    const run=/[A-Za-z0-9α-ωΑ-Ω₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ\\{}()[\]_^+\-=−×⋅·*/÷±<>≤≥≠→←↔⇒⇔∞∫∑∏∂∈∉∪∩⊂≈≡√∧∨∀∃⊥∥∠|.,:;!%° \t]+/gu;
+    const run=/[A-Za-z0-9α-ωΑ-Ωℝℕℤℚℂ₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ\\{}()[\]_^+\-=−×⋅·*/÷±<>≤≥≠→←↔⇒⇔∞∫∑∏∂∈∉∪∩⊂≈≡√∧∨∀∃⊥∥∠|.,:;!%° \t]+/gu;
     let result="",last=0;
     for(const m of text.matchAll(run)){
       result+=esc(text.slice(last,m.index));
@@ -106,7 +108,8 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null){
       const prefix=trim.match(/^[,:;.]\s*/)?.[0]||"";
       const rest=trim.slice(prefix.length),value=rest.replace(/[.,:;]+$/,"");
       const suffix=rest.slice(value.length);
-      const looks=/[_^₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ=≤≥≠∞∫∑√∂⇒⇔∧∨]|\\[a-z]+/u.test(value)||/(?:[0-9xyunrst)]\s*[+−\-*/÷×]\s*[0-9xyunrst(]|\b(?:f|g|sin|cos|tan|ln|log)\s*\()/i.test(value);
+      const single=/^[A-Za-zα-ωΑ-Ωℝℕℤℚℂ]$/u.test(value)&&/[\u0600-\u06ff]/u.test(text);
+      const looks=single||/[_^₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ=≤≥≠∞∫∑√∂⇒⇔∧∨]|\\[a-z]+/u.test(value)||/(?:[0-9xyunrst)]\s*[+−\-*/÷×]\s*[0-9xyunrst(]|\b(?:f|g|sin|cos|tan|ln|log)\s*\()/i.test(value);
       // Exclude mixed English prose (long words except approved functions).
       const words=value.replace(/\\[A-Za-z]+/g,"").match(/[A-Za-z]{3,}/g)||[];
       if(value&&looks&&(words.every(w=>functions.has(w))||/^\\(?:mathbb|mathcal|mathrm|mathbf|operatorname)\{[A-Za-z]+\}$/.test(value)))result+=esc(lead+prefix)+renderFormula(value,value.length>44)+esc(suffix)+esc(tail);
@@ -132,16 +135,10 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null){
   // model-supplied HTML, or invented data. Only graph when explicitly requested.
   function graphForQuestion(question){
     if(typeof question!=="string"||!/(?:ارسم|رسم|منحنى|مخطط بياني|تمثيل بياني|مثل بيانيا)/u.test(question))return null;
+    const precise=graphEngine?.fromQuestion(question);if(precise)return precise;
     const input=digits(question).replace(/[−–]/g,"-");
-    const equation=input.match(/(?:f\s*\(x\)|y)\s*=\s*([0-9x+\-*/^().⁰¹²³⁴⁵⁶⁷⁸⁹ \t]+)/i);
-    if(equation&&/^[A-Za-z√\^*/+\-]/.test(input.slice(equation.index+equation[0].length).trim()))return null;
-    const expr=equation?.[1]?.trim();
-    let points=[],label,geometry=false;
-    if(expr&&polynomial){
-      const c=polynomial(expr);if(!c||c.length>5)return null;
-      label="y = "+expr;
-      points=Array.from({length:161},(_,i)=>{const x=-5+i/16;return [x,c.reduceRight((v,k)=>v*x+k,0)];});
-    }else{
+    let points=[],label,geometry=true;
+    {
       const vertices=[...input.matchAll(/\b([A-D])\s*\(\s*(-?\d+(?:\.\d+)?)\s*[,،]\s*(-?\d+(?:\.\d+)?)\s*\)/g)].map(m=>[Number(m[2]),Number(m[3]),m[1]]);
       if(vertices.length!==3||new Set(vertices.map(v=>v[2])).size!==3||vertices.some(v=>Math.abs(v[0])>100||Math.abs(v[1])>100))return null;
       const [a,b,c]=vertices;if((b[0]-a[0])*(c[1]-a[1])===(c[0]-a[0])*(b[1]-a[1]))return null;
@@ -161,5 +158,5 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null){
     const html='<figure class="school-math-graph"><figcaption>'+esc(label)+'</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 254" role="img" aria-label="'+esc(label)+'"><g stroke="#dce5ee" stroke-width="1">'+grid+'</g><g stroke="#698099" stroke-width="1.5"><path d="M55 119H265M160 14V224"/></g><g fill="#405568" font-size="10" text-anchor="middle"><text x="160" y="134">0</text><text x="55" y="240">-'+xBound+'</text><text x="265" y="240">'+xBound+'</text><text x="276" y="117">x</text><text x="177" y="14">'+yBound+'</text><text x="177" y="224">-'+yBound+'</text><text x="151" y="12">y</text></g><path d="'+d+'" fill="none" stroke="#146d62" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'+dots+'</svg><small>رسم محسوب من المعطيات · المحوران مدرّجان بحسب القيم الظاهرة.</small></figure>';
     return {text:geometry?"رسمت المثلث باستخدام إحداثيات الرؤوس التي كتبتها.":"هيك بيطلع منحنى التابع على المجال من -5 إلى 5. المحور الأفقي هو x والعمودي هو y.",html};
   }
-  return {format,renderFormula,graphForQuestion};
+  return {format,renderFormula,graphForQuestion,graphSpec:graphEngine?.graph,graphsFromAnswer:graphEngine?.fromAnswer,teachingExample:graphEngine?.teachingExample};
 }

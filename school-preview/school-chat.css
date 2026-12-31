@@ -156,3 +156,32 @@
 #medstepAIDialog #medstepAIResults .school-math-block {
   display:block;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;
 }
+
+/* One embedded mathematical typeface and an optical size correction for
+   Cairo's tall Latin and Arabic glyphs. Keep script sizing native to MathML. */
+#medstepAIDialog #medstepAIResults :is(.school-math,.school-math-fallback) {
+  font-family:"MedStep Math","STIX Two Math","Cambria Math",serif!important;
+  font-size:inherit!important;font-weight:400!important;
+  vertical-align:baseline!important;line-height:inherit;
+}
+#medstepAIDialog #medstepAIResults .school-math:not(.school-math-block) {
+  display:inline-block;overflow:visible;vertical-align:baseline!important;
+}
+#medstepAIDialog #medstepAIResults .school-math-content,
+#medstepAIDialog #medstepAIResults .school-math-content .katex {
+  font-family:inherit!important;font-size:inherit!important;display:inline-block;vertical-align:baseline!important;
+  line-height:inherit;
+}
+#medstepAIDialog #medstepAIResults .school-math-content math {
+  font-family:"MedStep Math","STIX Two Math","Cambria Math",serif!important;
+  font-size:1.18em!important;font-weight:400!important;vertical-align:baseline!important;
+  line-height:normal;display:inline-block;
+}
+#medstepAIDialog #medstepAIResults .school-math:not(.school-math-block) .school-math-content {min-width:0;}
+#medstepAIDialog #medstepAIResults .school-math-block {overflow-x:auto;overflow-y:hidden;vertical-align:initial!important;}
+#medstepAIDialog #medstepAIResults .school-math-block .school-math-content {min-width:100%;}
+#medstepAIDialog #medstepAIResults .school-graph-container {width:100%;min-width:0;max-width:100%;}
+#medstepAIDialog #medstepAIResults .school-graph-heading {font:750 1em/1.6 Cairo,Arial,sans-serif;color:#186359;margin:10px 0 6px;}
+#medstepAIDialog #medstepAIResults .school-math-graph[data-school-function-graph] svg {max-height:420px;margin:0 auto;}
+#medstepAIDialog #medstepAIResults .school-math-graph figcaption {overflow-wrap:anywhere;}
+#medstepAIDialog #medstepAIResults .school-math-graph small {display:block;text-align:start;margin-top:8px;}

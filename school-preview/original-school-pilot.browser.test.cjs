@@ -14,13 +14,19 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
   const {bundleSchoolFrame,packSchoolFrame}=await import("../auth-preview/school-frame-assets.mjs");
   const {manifest,parts}=bundleSchoolFrame(html);const packed=packSchoolFrame(html);
   const question="المتتالية الحسابية تبدأ عند الرتبة 1 وقيمتها 2 وأساسها 3، قديش الحد الخامس؟";
-  const advancedMath=String.raw`$$f(x)=\begin{cases}\frac{x^2-1}{x-1}&\text{if }x\neq 1\\k&\text{if }x=1\end{cases}$$
+  const advancedMath=String.raw`### الاستمرار عند النقطة $a$
+
+الشرط عند النقطة a هو وجود القيمة $f(a)$.
+
+$$f(x)=\begin{cases}\frac{x^2-1}{x-1}&\text{if }x\neq 1\\k&\text{if }x=1\end{cases}$$
 
 $$f(1)=k\implies k=2$$
 
 مجموعة الأعداد الحقيقية: \mathbb{R}
 
-$$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 1}(x+1)=2$$`;
+$$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 1}(x+1)=2$$
+
+رسم_تابع: {"expression":"(x^2-1)/(x-1)","xmin":-3,"xmax":5,"point":[1,2]}`;
   const mockServices=`
     import {createSchoolKnowledge} from "/school-preview/knowledge-engine.mjs";
     import {knowledgeSnapshot} from "/school-preview/knowledge-catalog.mjs";
@@ -214,6 +220,18 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
           await advanced.getByText("شرح ذكي · يحتاج مراجعة").waitFor();
           await advanced.locator("math mtable").first().waitFor({state:"attached"});
           assert.equal(await advanced.locator(".school-math-fallback").count(),0);
+          await advanced.locator(".school-math-graph[data-school-function-graph] svg").waitFor();
+          assert.equal(await advanced.locator(".school-graph-closed").count(),1);
+          assert.equal(await advanced.locator(".school-graph-open").count(),0);
+          assert.doesNotMatch(await advanced.innerText(),/رسم_تابع:/);
+          await child.evaluate(()=>document.fonts.ready);
+          assert.equal(await child.evaluate(()=>[...document.fonts].some(f=>f.family.includes("MedStep Math")&&f.status==="loaded")),true);
+          const typography=await advanced.locator("h5 .school-math:not(.school-math-block)").first().evaluate(el=>{
+            const math=el.querySelector("math"),parent=el.parentElement;
+            return {family:getComputedStyle(math).fontFamily,align:getComputedStyle(el).verticalAlign,ratio:parseFloat(getComputedStyle(math).fontSize)/parseFloat(getComputedStyle(parent).fontSize)};
+          });
+          assert.match(typography.family,/MedStep Math/);assert.equal(typography.align,"baseline");assert.ok(typography.ratio>=1.12&&typography.ratio<=1.25);
+
           assert.ok(await advanced.locator("math mfrac").count()>0);
           assert.equal(await advanced.locator("math[dir=ltr]").count(),await advanced.locator("math").count());
           assert.equal(await advanced.locator(".school-math-block").evaluateAll(elements=>elements.every(e=>e.scrollLeft===0&&e.getBoundingClientRect().width<=e.parentElement.getBoundingClientRect().width+1)),true);
@@ -234,7 +252,11 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         assert.equal(await child.evaluate(()=>document.getElementById("medstepAIResults").scrollWidth<=document.getElementById("medstepAIResults").clientWidth+2),true);
         assert.match(await locator.locator("#medstepAILectureSourceCount").innerText(),/دروس محددة/);
         await input.fill("ارسم التابع f(x)=x^2-4");await input.press("Enter");
-        await results.locator(".school-math-graph svg").waitFor();
+        await results.locator(".medstep-ai-chat-row.is-assistant").last().locator(".school-math-graph svg").waitFor();
+        await input.fill("ارسم التابع f(x)=1/(x-2)");await input.press("Enter");
+        const rational=results.locator(".medstep-ai-chat-row.is-assistant").last();
+        await rational.locator(".school-graph-asymptote").waitFor();
+        assert.equal(await rational.locator(".school-graph-curve").count(),2);
         assert.equal(focusCalls,0,"School chat must not fetch Focus assets");
         await child.evaluate(()=>showAppView("focus"));
         await locator.locator('#focusView[data-school-assets="ready"]').waitFor({timeout:45000,state:"visible"});

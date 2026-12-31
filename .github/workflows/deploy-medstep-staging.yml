@@ -29,7 +29,9 @@ jobs:
         run: |
           set -eu
           root="$RUNNER_TEMP/medstep-school-math"
-          npm install --prefix "$root" --no-save --no-package-lock --no-audit --no-fund --ignore-scripts katex@0.16.22
+          npm install --prefix "$root" --no-save --no-package-lock --no-audit --no-fund --ignore-scripts katex@0.16.22 @fontsource/stix-two-math@6.0.0
+          python -m pip install --quiet --target "$root/fonttools" 'fonttools[woff]==4.58.5'
+          PYTHONPATH="$root/fonttools" python -m fontTools.subset "$root/node_modules/@fontsource/stix-two-math/files/stix-two-math-math-400-normal.woff2" --output-file="$root/school-math.woff2" --flavor=woff2 --unicodes='U+0020-007E,U+00A0-00FF,U+0131,U+0237,U+0300-036F,U+0370-03FF,U+2000-206F,U+2070-209F,U+2100-214F,U+2190-21FF,U+2200-22FF,U+2329-232A,U+239B-23B5,U+25A0-25FF,U+27E0-27EF,U+27F5-27FA,U+1D400-1D49F,U+1D538-1D56B,U+1D6A8-1D7FF' --layout-features='*' --name-IDs='*'
           echo "MEDSTEP_SCHOOL_MATH_DEPS=$root" >> "$GITHUB_ENV"
           echo "MEDSTEP_REQUIRE_SCHOOL_MATH=1" >> "$GITHUB_ENV"
       - name: Verify account, focus and existing Worker behavior
