@@ -64,28 +64,38 @@ export async function generateOpenMath(env,payload,timeout=36000,report=()=>{},p
   const begun=Date.now();let cloudflareExhausted=false;
   async function attempt(model,run,ms){
     let timer;const start=Date.now();
-    const failure=(reason,details={})=>{if(details.accountQuota)cloudflareExhausted=true;policy.outcome?.(model,reason,details);report({model,reason,ms:Date.now()-start});return null;};
+    const failure=(reason,details={})=>{
+      if(details.accountQuota)cloudflareExhausted=true;
+      policy.outcome?.(model,reason,details);
+      // Never write the response or error message. Fixed diagnostic codes only.
+      report({model,reason,ms:Date.now()-start,...(details.diagnostic?{diagnostic:details.diagnostic}:{})});
+      return null;
+    };
+    const invalid=diagnostic=>failure("invalid_reply",{diagnostic});
     try{
       const response=await Promise.race([run(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(Error("timeout"),{schoolTimeout:true})),ms);})]);
       if(response?.choices?.[0]?.finish_reason==="length")return failure("truncated");
       let content=response?.choices?.[0]?.message?.content??response?.response;
       if(Array.isArray(content))content=content.map(part=>typeof part?.text==="string"?part.text:"").join("\n");
       if(content&&typeof content==="object")content=JSON.stringify(content);
-      if(typeof content!=="string"||content.length>12000)return failure("invalid_reply");
+      if(typeof content!=="string"||!content.trim())return invalid("missing_text");
+      if(content.length>12000)return invalid("response_too_long");
       const trimmed=content.trim().replace(/^<think>[\s\S]*?<\/think>\s*/i,"");
       const fenced=trimmed.match(/^```(?:json)?\s*([\s\S]+?)\s*```$/i);
-      const parsed=JSON.parse(fenced?fenced[1]:trimmed);
-      if(!parsed||typeof parsed!=="object"||Array.isArray(parsed)||Object.keys(parsed).length!==3||!["kind","text","candidate"].every(k=>Object.hasOwn(parsed,k))||!["draft","clarify","outside"].includes(parsed.kind)||!validDraftText(parsed.text,parsed.kind)||
-         (parsed.candidate!==null&&typeof parsed.candidate!=="string"))return failure("invalid_reply");
+      let parsed;
+      try{parsed=JSON.parse(fenced?fenced[1]:trimmed);}catch{return invalid("json_parse");}
+      if(!parsed||typeof parsed!=="object"||Array.isArray(parsed)||Object.keys(parsed).length!==3||!["kind","text","candidate"].every(k=>Object.hasOwn(parsed,k))||!["draft","clarify","outside"].includes(parsed.kind))return invalid("response_schema");
+      if(!validDraftText(parsed.text,parsed.kind))return invalid("text_policy");
+      if(parsed.candidate!==null&&typeof parsed.candidate!=="string")return invalid("candidate_type");
       const text=createSchoolIntent().wantsGraph(splitQuestion(payload.question).question)?parsed.text:parsed.text.split(/\r?\n/).filter(line=>!line.trim().startsWith("رسم_تابع:")).join("\n").trim();
       const data={source:"ai-draft",kind:parsed.kind,text:parsed.kind==="outside"?outsideText:text,contextIds:relatedDrafts(payload.question).map(c=>c.id),candidate:parsed.kind==="draft"?cleanCandidate(parsed.candidate):null};
-      if(!validOpenMathResponse(data,payload.question))return failure("invalid_reply");
+      if(!validOpenMathResponse(data,payload.question))return invalid("response_contract");
       report({model,reason:"ok",ms:Date.now()-start});return data;
     }catch(e){
       const status=Number(e?.status||e?.statusCode||0),message=String(e?.message||"");
       const quota=status===429||/quota|neurons|allocation|rate.?limit|4006/i.test(message);
       const accountQuota=model!=="groq"&&quota&&/4006|neurons|daily.{0,48}(?:quota|limit|allocation)/i.test(message);
-      return failure(e?.schoolTimeout||/timeout|timed out/i.test(message)?"timeout":quota?"provider_quota":e instanceof SyntaxError?"invalid_reply":"provider_error",{accountQuota,retryMs:Number(e?.retryMs)||0});
+      return failure(e?.schoolTimeout||/timeout|timed out/i.test(message)?"timeout":quota?"provider_quota":e instanceof SyntaxError?"invalid_reply":"provider_error",{accountQuota,retryMs:Number(e?.retryMs)||0,...(e instanceof SyntaxError&&!quota&&!e?.schoolTimeout?{diagnostic:"provider_parse"}:{})});
     }finally{clearTimeout(timer);}
   }
   const attempts=[];
@@ -170,7 +180,8 @@ export async function openMathOperation(request,storage,env,readBody,now=Date.no
     const reports=[];
     const result=await run(env,payload,36000,event=>{
       reports.push(event.reason);
-      console.info(JSON.stringify({event:"school_open_math",model:event.model,reason:event.reason,ms:event.ms}));
+      const diagnostic=["missing_text","response_too_long","json_parse","response_schema","text_policy","candidate_type","response_contract","provider_parse"].includes(event.diagnostic)?event.diagnostic:undefined;
+      console.info(JSON.stringify({event:"school_open_math",model:event.model,reason:event.reason,ms:event.ms,...(diagnostic?{diagnostic}:{})}));
     },providerPolicy(storage,now));
     if(!validOpenMathResponse(result,payload.question)){
       const reason=["provider_quota","timeout","truncated","invalid_reply","unconfigured"].find(r=>reports.includes(r));
@@ -179,4 +190,3 @@ export async function openMathOperation(request,storage,env,readBody,now=Date.no
     return json(200,result);
   }catch{return fail(503,"open_ai_unavailable");}
 }
-

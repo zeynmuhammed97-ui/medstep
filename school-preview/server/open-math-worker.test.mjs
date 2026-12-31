@@ -262,3 +262,22 @@ test("model-specific overload cools down only that model and resumes it after co
   }finally{s.close();}
 });
 
+test("invalid response diagnostics isolate failures without logging the student's question or raw model text",async()=>{
+  const raw=(text,candidate=null)=>({response:JSON.stringify({kind:"draft",text,candidate})});
+  const cases=[
+    [{response:"  "},"missing_text"],
+    [{response:"x".repeat(12001)},"response_too_long"],
+    [{response:"PRIVATE_RESPONSE invalid JSON"},"json_parse"],
+    [{response:JSON.stringify({kind:"wrong",text:"PRIVATE_RESPONSE",candidate:null})},"response_schema"],
+    [raw("PRIVATE_RESPONSE https://example.invalid"),"text_policy"],
+    [raw("PRIVATE_RESPONSE",123),"candidate_type"],
+    [raw("رسم_تابع: PRIVATE_RESPONSE"),"response_contract"]
+  ];
+  for(const [response,diagnostic] of cases){
+    const events=[];
+    const result=await generateOpenMath({AI:{run:async()=>response}},payload,300,e=>events.push(e));
+    assert.equal(result,null,diagnostic);
+    assert.deepEqual(events.map(e=>[e.reason,e.diagnostic]),Array(2).fill(["invalid_reply",diagnostic]));
+    assert.doesNotMatch(JSON.stringify(events),/PRIVATE_RESPONSE|example\.invalid|ببرهن/);
+  }
+});
