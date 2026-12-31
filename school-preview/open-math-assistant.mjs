@@ -15,7 +15,7 @@ const injection=s=>/(?:ignore (?:all |previous |the )?instructions|system prompt
 const mathPattern=/(?:رياضيات|معادل|متتال|نهاي|تابع|دال[ةه]|اشتق|مشتق|تكامل|جذر|برهان|اثبات|استقراء|احتمال|هندس|لوغاريتم|مثلث|مصفوف|متراجح|مقارب|استمرار|قابلية|توافيق|تباديل|مساح|زاوي|عدد مركب|متجه|شعاع|مستقيم|جداء|كثيرات الحدود|حدود|اسس|كسر|نسب|تربيع|جيب|ظا|تمام الجيب)/;
 const hasMath=s=>mathPattern.test(normalize(s))||/(?:[0-9xyun)\]])\s*[+*/^=<>−-]\s*(?:[0-9xyun(\[])/i.test(normalize(s));
 function cleanQuestion(value){
-  if(typeof value!=="string"||value.length>400||value.trim().length<5||unsafeString(value)||privatePattern(value)||injection(value)||!hasMath(value))return null;
+  if(typeof value!=="string"||value.length>1000||value.trim().length<5||unsafeString(value)||privatePattern(value)||injection(value)||!hasMath(value))return null;
   return value.trim();
 }
 // Only IDs from the curated curriculum may be supplied as context. The student
@@ -35,6 +35,8 @@ function validOpenMathRequest(p){
   const decoded=splitQuestion(p.question);
   if(decoded.invalid||decoded.question.trim().length<3)return false;
   const local=newKernel().ask(decoded.question);
+  const multi=/(?:ثم|وبعدين|وبعدها|[،؛]|\sو)\s*(?:اشرح|أشرح|عطيني|اعطيني|أعطيني|حل|ارسم|أرسم|اختبرني|لخص|قارن|صحح|جهز)/.test(decoded.question);
+  if(multi)return true;
   if(["verified-calculation","cache-hit","greeting","step-review"].includes(local.kind)||local.kind==="catalog"&&!(decoded.ids.length&&/^(?:اشرح|شرح|فهمني|بدي (?:شرح|افهم))/.test(normalize(decoded.question))))return false;
   if(decoded.ids.length||decoded.scoped)return true;
   return ["unavailable","reference-only"].includes(local.kind);
@@ -129,3 +131,4 @@ return {validOpenMathRequest,cleanCandidate,relatedDrafts,validDraftText,validOp
 }
 const snapshot=knowledgeSnapshot();
 export const {validOpenMathRequest,cleanCandidate,relatedDrafts,validDraftText,validOpenMathResponse,draftContextLabels,tutoringQuestion,selectedExplanation,splitQuestion}=createOpenMathContract(snapshot,()=>createSchoolKnowledge(snapshot),foundationTopics);
+

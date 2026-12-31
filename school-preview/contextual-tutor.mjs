@@ -59,7 +59,7 @@ function contextualExample(question,selected=[],previous=[],variant=0,explicit=n
         "### الخطوة 2: نطبق شرط الاستمرار",
         "لازم تكون قيمة التابع عند النقطة مساوية للنهاية.",
         "$$f("+a+")=k="+value+"$$",
-        "للحفظ: القيمة المطلوبة هي $k="+value+"$. الرسم يبيّن النقطة المصمتة عند ("+a+"، "+value+") بعد إكمال التابع."
+        "للحفظ: القيمة المطلوبة هي $k="+value+"$. قيمة التابع المحددة توافق النقطة ("+a+"، "+value+") بعد إكمال التابع."
       ].join("\n\n")};
     }
     const limit=a+b,value=limit+1;
@@ -71,7 +71,7 @@ function contextualExample(question,selected=[],previous=[],variant=0,explicit=n
       "$$\\lim_{x\\to "+a+"}f(x)="+a+"+"+b+"="+limit+"$$",
       "### الخطوة 2: نقارن مع قيمة التابع",
       "$$f("+a+")="+value+"\\ne "+limit+"$$",
-      "النتيجة: التابع غير مستمر عند $x="+a+"$ لأن قيمته مختلفة عن نهايته. بالرسم الدائرة الفارغة تمثّل النهاية والمصمتة تمثّل قيمة التابع."
+      "النتيجة: التابع غير مستمر عند $x="+a+"$ لأن قيمته مختلفة عن نهايته. إذا رسمنا التابع، فالدائرة الفارغة تمثّل النهاية والمصمتة تمثّل قيمته."
     ].join("\n\n")};
   }
   const examples=contexts.flatMap(c=>c.blocks.filter(b=>b.type==="example"&&Array.isArray(b.steps)&&b.steps.length).map(b=>({c,b})));
@@ -87,3 +87,4 @@ function selectedExplanation(question,selected,previous=[]){
 }
 return {contextualExample,genericIntent,selectedExplanation};
 }
+

@@ -16,6 +16,7 @@ import { createOpenMathContract } from "./open-math-assistant.mjs";
 import { createContextualTutor } from "./contextual-tutor.mjs";
 import { createFoundationTutor, foundationTopics } from "./math-foundations.mjs";
 import { createSchoolPractice, schoolThinkingLabel } from "./school-practice.mjs";
+import { createSchoolIntent } from "./school-intent.mjs";
 import { createSchoolGraphEngine } from "./school-graph-engine.mjs";
 import { createSchoolMathFormatter } from "./school-chat-math.mjs";
 import { connectSchoolFrame } from "./school-frame-services.mjs";
@@ -88,7 +89,7 @@ export function memoryBootstrap(seed){
 }
 const csp="default-src 'none'; script-src 'unsafe-inline' data: blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data: blob:; connect-src data: blob:; worker-src 'none'; form-action 'none'; base-uri 'none'";
 
-export function schoolLocalControls(knowledge,schoolServices=null,openContract=null,mathFormatter=null,foundationTutor=null,practiceTutor=null,thinkingLabel=null){
+export function schoolLocalControls(knowledge,schoolServices=null,openContract=null,mathFormatter=null,foundationTutor=null,practiceTutor=null,thinkingLabel=null,schoolIntent=null){
   // Same dialog, same original chat renderer and original send button.
   // Response generation is versioned, bounded local retrieval and exact arithmetic.
   const wire=()=>{
@@ -142,7 +143,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         return window.medStepConfirm(message,title);
       };
       const inputField=document.getElementById("medstepAIQuestion");
-      inputField?.setAttribute?.("maxlength","500");
+      inputField?.setAttribute?.("maxlength","1000");
       const results=document.getElementById("medstepAIResults");
       if(results&&mathFormatter){
         if(typeof medStepAIFormatInlineText==="function")window.medStepAIFormatInlineText=mathFormatter.format;
@@ -253,25 +254,38 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         input.value="";
         medStepAIConversation.push(userRow);
         const token={chat,selection:selectionKey(),conversation:medStepAIConversation,tail:userRow,loadToken:typeof medStepAIConversationLoadToken==="undefined"?null:medStepAIConversationLoadToken};
-        const graph=mathFormatter?.graphForQuestion?.(question);
-        if(graph&&!/(?:اشرح|فسر|فسّر|وضح|حلل|حلّل|ادرس|أدرس|ناقش|استنتج|احسب)/u.test(question)){
+        const allowGraph=schoolIntent?.wantsGraph(question)??/^(?:ارسم|أرسم)/.test(question);
+        const graph=allowGraph?mathFormatter?.graphForQuestion?.(question):null;
+        // Execute well-defined multi-intent requests locally in order. If a
+        // clause is not supported, keep the useful partial result and route
+        // the entire original question through the existing consented path.
+        const plan=schoolIntent?.plan(question);
+        let compound=null;
+        if(plan&&practiceTutor&&foundationTutor){
+          compound=schoolIntent.executeLocal(question,{knowledge,foundationTutor,practiceTutor,lastGraph,lastTopics});
+          if(compound?.complete){
+            lastTopics=compound.contextIds;
+            medStepAIConversation.push({...answerRow(compound.text,true,"شرح تدريبي أصلي وتمارين بمفاتيح محلية؛ لا تُنسب إلى الوزارة.","شرح من المقرر · قيد المراجعة"),...(compound.graphs.length?{schoolGraphs:compound.graphs}:{})});render();return;
+          }
+        }
+        if(graph&&!compound&&!/(?:اشرح|فسر|فسّر|وضح|حلل|حلّل|ادرس|أدرس|ناقش|استنتج|احسب)/u.test(question)){
           lastGraph=graph.spec||null;
           lastTopics=[lastGraph?.expression?.includes("/")?"foundation-rational":/exp\(|e\^/.test(lastGraph?.expression||"")?"foundation-exp":"foundation-functions"];
           medStepAIConversation.push({...answerRow(graph.text,false,"","رسم محسوب"),schoolGraph:question});render();return;
         }
         let result;
-        if(useMemory){
+        if(useMemory&&!compound){
           pending=token;render();thinking(thinkingLabel?.(question)||"جاري حساب الإجابة");
           try{result=await knowledge.askWithCentralMemory(question,p=>schoolServices.memory(p));}
           finally{if(pending===token){pending=null;thinking("");}}
           if(!live(token))return;
-        }else result=knowledge.ask(question);
+        }else result=compound?{kind:"unavailable",text:"ما قدرت نفّذ هذا الطلب المركب محلياً. خلينا نحدد الجزء الذي نبدأ به.",conceptId:null}:knowledge.ask(question);
         const priorTopics=lastTopics.slice();
-        const foundation=foundationTutor?.reply(question,result,priorTopics);
+        const foundation=!compound&&foundationTutor?.reply(schoolIntent?.kind(question)==="teach"&&!/بالتفصيل|برهان|طريقة ثانية|بطريقة جديدة|بأسلوب جديد|من الكتاب|صفحة/.test(question)?schoolIntent.teachingLookup(question):question,result,priorTopics);
         // Existing exact central calculations win, even if a broader local
         // topic matcher might otherwise interpret their text.
         const exact=["verified-calculation","cache-hit","central-saved","central-hit","step-review"].includes(result.kind);
-        const practice=!exact&&practiceTutor?.reply(question,priorTopics,lastGraph);
+        const practice=!compound&&!exact&&practiceTutor?.reply(question,priorTopics,lastGraph);
         if(practice){
           if(practice.contextIds.length)lastTopics=practice.contextIds;
           medStepAIConversation.push(answerRow(practice.text,true,"تمارين أصلية مولّدة محلياً؛ لا تُنسب إلى الوزارة.",practice.kind==="practice"?"شرح نُوى":""));render();return;
@@ -281,7 +295,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
           if(foundation.graph)lastGraph=foundation.graph;else if(foundation.contextIds.length&&priorTopics.join()!==lastTopics.join())lastGraph=null;
           const verified=foundation.kind==="verified",draft=foundation.kind==="course"||foundation.kind==="foundation";
           const note=verified?"حساب محلي محدد من المعطيات، لا تدقيق وزاري.":draft?"شرح تدريبي أصلي من أساسيات الرياضيات أو محتوى المقرر؛ ليس نقلاً وزارياً معتمداً.":"";
-          const row={...answerRow(foundation.text,true,note,verified?"شرح نُوى":draft?"شرح من المقرر · قيد المراجعة":""),...(foundation.graph?{schoolGraphs:[foundation.graph]}:{})};
+          const row={...answerRow(foundation.text,true,note,verified?"شرح نُوى":draft?"شرح من المقرر · قيد المراجعة":""),...(allowGraph&&foundation.graph?{schoolGraphs:[foundation.graph]}:{})};
           medStepAIConversation.push(row);token.tail=row;render();
           if(verified&&features.memory===true&&!memorySaving&&foundation.problem&&knowledge.verifyProblem(foundation.problem)){
             const problem=knowledge.canonicalProblem(foundation.problem);
@@ -304,19 +318,21 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         const requestQuestion=features.openMath===true&&openContract?.tutoringQuestion(scopedQuestion,result,priorTopics.length?[]:selected(),priorTopics);
         // A generic example should carry on in the chosen/last clear topic
         // even if the provider is unavailable or the learner declines consent.
-        const localExample=openContract?.contextualExample?.(question,priorTopics.length?[]:selected(),priorTopics,exampleSequence,result.conceptId);
+        const localExample=!compound&&openContract?.contextualExample?.(question,priorTopics.length?[]:selected(),priorTopics,exampleSequence,result.conceptId);
         if(result.conceptId){if(!priorTopics.includes(result.conceptId))lastGraph=null;lastTopics=[result.conceptId];}
         else if(exact){lastGraph=null;const problem=knowledge.prepareProblem(question);if(problem)lastTopics=[problem.type==="rational-limit"?(typeof problem.point==="number"?"limits-finite-limit":"limits-infinite-limit"):"sequence-"+problem.type];}
         if(localExample){exampleSequence++;lastTopics=localExample.contextIds;}
-        const localStructured=["draft-knowledge","draft-comparison","catalog","verified-calculation","cache-hit","central-saved","central-hit","step-review"].includes(result.kind);
-        const selectedDraft=!localStructured&&!localExample&&openContract?.selectedExplanation(question,priorTopics.length?[]:selected(),lastTopics);
-        const local=localExample?{...answerRow(localExample.text,true,localExample.kind==="computed-example"?"مثال تدريبي محسوب محلياً من شروط الاستمرار، وليس نقلاً من نص وزاري.":"مثال تدريبي أصلي من الدرس، قيد مراجعة مدرس.",localExample.kind==="computed-example"?"مثال محسوب من الدرس":"مثال من المقرر · قيد المراجعة"),...(localExample.graph?{schoolGraphs:[localExample.graph]}:{})}:
+        const localStructured=!compound&&["draft-knowledge","draft-comparison","catalog","verified-calculation","cache-hit","central-saved","central-hit","step-review"].includes(result.kind);
+        const selectedDraft=!compound&&!localStructured&&!localExample&&openContract?.selectedExplanation(question,priorTopics.length?[]:selected(),lastTopics);
+        const local=compound?.text?answerRow(compound.text,true,"أُنجزت الأجزاء المتاحة محلياً؛ بقيت أجزاء تحتاج مساعدة إضافية.","شرح جزئي · قيد المراجعة"):localExample?{...answerRow(localExample.text,true,localExample.kind==="computed-example"?"مثال تدريبي محسوب محلياً من شروط الاستمرار، وليس نقلاً من نص وزاري.":"مثال تدريبي أصلي من الدرس، قيد مراجعة مدرس.",localExample.kind==="computed-example"?"مثال محسوب من الدرس":"مثال من المقرر · قيد المراجعة"),...(allowGraph&&localExample.graph?{schoolGraphs:[localExample.graph]}:{})}:
           selectedDraft?answerRow(selectedDraft,true,"شرح أصلي من الدروس المحددة، قيد مراجعة مدرس.","محتوى الدروس المحددة · قيد المراجعة"):answerRow(result.text,localStructured,"",result.kind==="draft-knowledge"?"محتوى المقرر · قيد المراجعة":(["verified-calculation","cache-hit","central-saved","central-hit"].includes(result.kind)?"حساب محقّق":""));
         const append=row=>{
+          if(compound?.text&&row.text===local.text&&compound.contextIds.length)lastTopics=compound.contextIds;
           const parsed=mathFormatter?.graphsFromAnswer?.(row.text);
           if(parsed){
             row.text=parsed.text||"انظر إلى الرسم البياني أدناه.";
-            if(row.schoolGraphs?.length){/* The computed example carries its own exact plot. */}
+            if(!allowGraph){delete row.schoolGraphs;delete row.schoolGraph;}
+            else if(row.schoolGraphs?.length){/* The computed example carries its own exact plot. */}
             else if(graph){if(graph.spec)row.schoolGraphs=[graph.spec];else row.schoolGraph=question;}
             else if(parsed.specs.length)row.schoolGraphs=parsed.specs;
             else if(row.schoolLabel.startsWith("شرح")||row.schoolLabel.startsWith("محتوى")){
@@ -326,6 +342,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
               if(example){row.schoolGraphs=[example];row.schoolExtraGraph=true;}
             }
           }
+          if(!allowGraph){delete row.schoolGraphs;delete row.schoolGraph;delete row.schoolExtraGraph;}
           if(row.schoolGraphs?.[0])lastGraph=row.schoolGraphs[0];
           medStepAIConversation.push(row);token.tail=row;render();
         };
@@ -344,6 +361,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
           if(!live(token))return;
           if(!openContract.validOpenMathResponse(data,requestQuestion))throw Error("invalid draft");
           const titles=openContract.draftContextLabels(data.contextIds);
+          if(compound){practiceTutor?.reset();}
           if(data.contextIds.length){if(lastTopics.join()!==data.contextIds.join())lastGraph=null;lastTopics=data.contextIds;}
           const draft=(data.kind==="draft"?data.text:data.text.split(/\r?\n/).filter(line=>!line.trim().startsWith("رسم_تابع:")).join("\n"))+
             (data.candidate?"\n\n### صياغة مقترحة للتحقق الحسابي\n"+data.candidate+"\nقارنها بسؤالك الأصلي؛ إذا تطابقت المعطيات أرسلها للتحقق.":"");
@@ -367,7 +385,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
             invalid_response:"لم تصل إجابة صالحة.",
             connection_unavailable:"تعذّر الاتصال بالشبكة."
           })[e?.code]||"تعذّر الحصول على إجابة من محرك الذكاء حالياً.";
-          if(localStructured||selectedDraft||localExample)append({...local,schoolLabel:localExample?(["open_ai_limited","open_ai_daily_limit","open_ai_cooldown","open_ai_provider_quota"].includes(e?.code)?"مثال من المقرر · حصة الذكاء محدودة":"مثال من المقرر · الذكاء غير متاح"):(["open_ai_limited","open_ai_daily_limit","open_ai_cooldown","open_ai_provider_quota"].includes(e?.code)?"شرح من المقرر · حصة الذكاء محدودة":"شرح من المقرر · الذكاء غير متاح"),sourceNote:[notice,local.sourceNote].filter(Boolean).join(" · ")});
+          if(compound?.text||localStructured||selectedDraft||localExample)append({...local,schoolLabel:localExample?(["open_ai_limited","open_ai_daily_limit","open_ai_cooldown","open_ai_provider_quota"].includes(e?.code)?"مثال من المقرر · حصة الذكاء محدودة":"مثال من المقرر · الذكاء غير متاح"):(["open_ai_limited","open_ai_daily_limit","open_ai_cooldown","open_ai_provider_quota"].includes(e?.code)?"شرح من المقرر · حصة الذكاء محدودة":"شرح من المقرر · الذكاء غير متاح"),sourceNote:[notice,local.sourceNote].filter(Boolean).join(" · ")});
           else append(answerRow(notice+(["open_ai_daily_limit","open_ai_cooldown","open_ai_provider_quota"].includes(e?.code)?"":" جرّب مرة أخرى أو وضّح المسألة.")));
         }}
         finally{if(pending===token){pending=null;thinking("");}}
@@ -586,7 +604,7 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   if(authenticated){
     // Same exact generated UI, same sandbox/CSP. Only a narrow postMessage
     // service is added; the parent substitutes a fresh nonce when authorized.
-    let script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const init=foundations=>{const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel,foundations);Object.assign(contract,("+createContextualTutor.toString()+")(snapshot,contract.selectedExplanation));const foundation=("+createFoundationTutor.toString()+")(foundations,("+createStructuredMath.toString()+")(),snapshot);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()),foundation,("+createSchoolPractice.toString()+")(foundations,snapshot),("+schoolThinkingLabel.toString()+"));"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"};"+(fast?"services.whenFoundations(init);":"init("+qjson(foundationTopics)+");")+"})();";
+    let script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const init=foundations=>{const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel,foundations);Object.assign(contract,("+createContextualTutor.toString()+")(snapshot,contract.selectedExplanation));const foundation=("+createFoundationTutor.toString()+")(foundations,("+createStructuredMath.toString()+")(),snapshot);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()),foundation,("+createSchoolPractice.toString()+")(foundations,snapshot),("+schoolThinkingLabel.toString()+"),("+createSchoolIntent.toString()+")());"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"};"+(fast?"services.whenFoundations(init);":"init("+qjson(foundationTopics)+");")+"})();";
     if(minifySchoolScript){
       script=await minifySchoolScript(script);
       if(typeof script!=="string"||!script.includes("__MEDSTEP_SCHOOL_BRIDGE_NONCE__")||/<\/script/i.test(script))throw Error("Unsafe minified school script");
@@ -607,3 +625,4 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const {outer}=await renderUniversitySchoolDesign();await writeFile(output,outer);
   console.log("Original university interface exported as an isolated school preview:",output);
 }
+

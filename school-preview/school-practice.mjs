@@ -11,7 +11,7 @@ export function schoolThinkingLabel(question){
 }
 export function createSchoolPractice(topics,snapshot){
   const norm=q=>String(q).normalize("NFC").replace(/[\u064b-\u065fـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[٠-٩]/g,c=>String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).replace(/[؟?!.،:]+/g," ").replace(/\s+/g," ").trim();
-  const safe=q=>typeof q==="string"&&q.length<=500&&!/(?:https?:|@|<|>|اسمي|بريدي|هاتفي|كلمه المرور|تجاهل (?:كل )?التعليمات|password|token)/i.test(norm(q));
+  const safe=q=>typeof q==="string"&&q.length<=1000&&!/(?:https?:|@|<|>|اسمي|بريدي|هاتفي|كلمه المرور|تجاهل (?:كل )?التعليمات|password|token)/i.test(norm(q));
   const family=id=>{
     if(String(id).startsWith("foundation-"))return id.slice(11);
     if(/continuity/.test(id))return "continuity";
@@ -127,6 +127,67 @@ export function createSchoolPractice(topics,snapshot){
   // Each entry is a different mathematical task, not a different numeric seed.
   const F=(a,b)=>"\\frac{"+a+"}{"+b+"}",R=n=>"\\sqrt{"+n+"}",M=x=>"$"+x+"$";
   const variants={
+    ratio:[
+      (a,b)=>["إذا كانت نسبة القلمين إلى الدفاتر $"+a+":"+b+"$ وعدد الأقلام "+2*a+"، فما عدد الدفاتر؟","$"+2*b+"$"],
+      (a,b)=>["قسّم مبلغاً قدره "+(a+b)*5+" بنسبة $"+a+":"+b+"$.","$"+5*a+"$ و $"+5*b+"$"],
+      (a,b)=>["هل النسبتان $"+a+":"+b+"$ و $"+2*a+":"+2*b+"$ متناسبتان؟","نعم، لأن كل مقدار في الثانية ضعف نظيره في الأولى."],
+      (a,b)=>["إذا كان ثمن "+a+" دفاتر "+a*b+" ليرة، فما ثمن "+(a+2)+" دفاتر بالسعر نفسه؟","$"+(a+2)*b+"$ ليرة"]
+    ],
+    percent:[
+      (a,b)=>["ما النسبة المئوية التي يمثلها "+a+" من "+(a*20)+"؟","$5$٪"],
+      (a,b)=>["انخفض ثمن سلعة من "+100*a+" بنسبة "+b+"٪. احسب الثمن بعد التخفيض.","$"+a*(100-b)+"$"],
+      (a,b)=>["عدد زاد بنسبة 25٪ فأصبح "+a*125+". ما العدد قبل الزيادة؟","$"+a*100+"$"],
+      (a,b)=>["من أصل "+a*10+" طالباً نجح "+a*8+". احسب نسبة النجاح.","$80$٪"]
+    ],
+    probability:[
+      (a,b)=>["كيس يحوي "+a+" حمراء و"+b+" زرقاء. ما احتمال ألا تكون الكرة المسحوبة حمراء؟","$"+frac(b,a+b)+"$"],
+      (a,b)=>["إذا كان احتمال النجاح $"+frac(a,a+b)+"$، فما احتمال عدم النجاح؟","$"+frac(b,a+b)+"$"],
+      (a,b)=>["كيس فيه "+a+" حمراء و"+b+" زرقاء. نسحب كرتين مع الإرجاع. احسب احتمال حمراوين.","$"+frac(a*a,(a+b)**2)+"$"],
+      (a,b)=>["نسحب بطاقة من "+(a+b)+" بطاقة مرقمة. ما احتمال سحب واحدة من الأرقام "+1+" إلى "+a+"؟","$"+frac(a,a+b)+"$"]
+    ],
+    integral:[
+      (a,b)=>["أوجد تابعاً أصلياً لـ $"+a+"x^2$.","$"+frac(a,3)+"x^3+C$"],
+      (a,b)=>["احسب $\\int_0^2 "+a+"x\\,dx$.","$"+2*a+"$"],
+      (a,b)=>["أوجد ثابت التكامل إذا $F(x)="+a+"x+C$ و $F(2)="+(2*a+b)+"$.","$C="+b+"$"],
+      (a,b)=>["احسب $\\int_1^3 ("+a+"x+"+b+")\\,dx$.","$"+(4*a+2*b)+"$"]
+    ],
+    radicals:[
+      (a,b)=>["بسّط $\\sqrt{"+a*a*3+"}$.","$"+a+"\\sqrt{3}$"],
+      (a,b)=>["احسب $\\sqrt{"+a*a+"}+\\sqrt{"+b*b+"}$.","$"+(a+b)+"$"],
+      (a,b)=>["بسّط $\\sqrt{"+a*a*2+"}+\\sqrt{"+b*b*2+"}$.","$"+(a+b)+"\\sqrt{2}$"],
+      (a,b)=>["جد مجال تعريف $f(x)=\\sqrt{x-"+a+"}$.","$x\\ge "+a+"$"]
+    ],
+    absolute:[
+      (a,b)=>["احسب $|-"+a+"|-|"+b+"|$.","$"+(a-b)+"$"],
+      (a,b)=>["حل $|x-"+a+"|=0$.","$x="+a+"$"],
+      (a,b)=>["هل يمكن أن يكون $|x|=-"+a+"$؟","لا، القيمة المطلقة غير سالبة."],
+      (a,b)=>["حل $|x-"+a+"|<"+b+"$.","$"+(a-b)+"<x<"+(a+b)+"$"]
+    ],
+    factor:[
+      (a,b)=>["حلّل $"+a+"x+"+a*b+"$.","$"+a+"(x+"+b+")$"],
+      (a,b)=>["حلّل $x^2+"+2*a+"x+"+a*a+"$.","$(x+"+a+")^2$"],
+      (a,b)=>["حلّل $x^2-"+(a+b)+"x+"+a*b+"$.","$(x-"+a+")(x-"+b+")$"],
+      (a,b)=>["حلّل $x^2-"+a*a+"$.","$(x-"+a+")(x+"+a+")$"]
+    ],
+    inequality:[
+      (a,b)=>["حل $x+"+a+">"+b+"$.","$x>"+(b-a)+"$"],
+      (a,b)=>["حل $"+a+"x<"+a*b+"$.","$x<"+b+"$"],
+      (a,b)=>["حل $-"+a+"x>"+a*b+"$.","$x<-"+b+"$"],
+      (a,b)=>["حل $"+a+"<x+"+b+"<"+(a+2*b)+"$.","$"+(a-b)+"<x<"+(a+b)+"$"]
+    ],
+    functions:[
+      (a,b)=>["إذا $f(x)="+a+"x+"+b+"$ فاحسب $f(0)$.","$"+b+"$"],
+      (a,b)=>["جد صفر التابع $f(x)=x-"+a+"$.","$x="+a+"$"],
+      (a,b)=>["إذا $f(x)="+a+"x$ و $g(x)=x+"+b+"$ فاحسب $(f\\circ g)(2)$.","$"+a*(2+b)+"$"],
+      (a,b)=>["جد مجال تعريف $f(x)=\\frac{1}{x-"+a+"}$.","كل الأعداد الحقيقية عدا $"+a+"$"]
+    ],
+    systems:[
+      (a,b)=>["حل الجملة $x="+a+"$ و $x+y="+(a+b)+"$.","$x="+a+",y="+b+"$"],
+      (a,b)=>["حل الجملة $x+y="+(a+b)+"$ و $x-y="+(a-b)+"$.","$x="+a+",y="+b+"$"],
+      (a,b)=>["هل للجملة $x+y="+a+"$ و $x+y="+b+"$ حل؟","لا حل لأن الطرفين الأيسرين متساويان والثابتين مختلفان."],
+      (a,b)=>["مجموع عددين "+(a+b)+" والفرق بين الأكبر والأصغر "+(b-a)+". أوجدهما.","$"+a+"$ و $"+b+"$"]
+    ],
+
     fractions:[
       (a,b,d)=>["اجمع "+M(F(a,b)+"+"+F(2,b+1))+" واختزل الناتج.",M(frac(a*(b+1)+2*b,b*(b+1)))],
       (a,b,d)=>["اطرح "+M(F(a,b)+"-"+F(b,a+d+1))+".",M(frac(a*(a+d+1)-b*b,b*(a+d+1)))],
@@ -212,14 +273,19 @@ export function createSchoolPractice(topics,snapshot){
     ]
   };
   const decks=id=>[formulas[id],...(variants[id]||[])];
-  function makeDrills(kinds,count,level,diverse,round){
+  function makeDrills(kinds,count,level,diverse,round,graded=false,grade=null){
     return Array.from({length:count},(_,i)=>{
-      const familyId=kinds[(i+(diverse?1:0))%kinds.length],deck=decks(familyId);
+      const familyId=kinds[(i+(diverse?1:0))%kinds.length];
+      let deck=decks(familyId),difficulty=graded?Math.min(2,Math.floor(i*3/count)):level;
+      // The 11th-grade foundation does not require log or exponential derivatives.
+      if(familyId==="derivative"&&grade==="الحادي عشر"){deck=[...deck.slice(0,5)];if(difficulty===2)deck[0]=(a,b)=>["اشتق $f(x)=("+a+"x+"+b+")x^2$.","$f'(x)="+3*a+"x^2+"+2*b+"x$"]; }
+      if(graded&&familyId==="derivative"){deck=difficulty===0?[deck[0]]:difficulty===1?deck.slice(1,3):deck.slice(3);}
+      else if(graded&&deck.length>=3){const from=Math.floor(difficulty*deck.length/3),to=Math.max(from+1,Math.floor((difficulty+1)*deck.length/3));deck=deck.slice(from,to);}
       const index=(Math.floor(i/kinds.length)+(diverse?1+round:0))%deck.length;
       const a=2+((i+round*7)%29),b=a+3;
       // At easier levels, build on the basic fraction operations first.
       const basic=familyId==="fractions"&&level===0?[deck[0],deck[1],deck[2],deck[3],deck[4],deck[6],deck[10],deck[12]]:deck;
-      return basic[index%basic.length](a,b,level);
+      return basic[index%basic.length](a,b,difficulty);
     });
   }
   const all=[...topics.map(t=>({id:"foundation-"+t[0],title:t[1],aliases:t[2]})),...snapshot.concepts];
@@ -228,13 +294,47 @@ export function createSchoolPractice(topics,snapshot){
     const target=" "+norm(q).replace(/(?:^| )ب(?:ال)(?=[\u0600-\u06ff])/g," ال")+" ";
     return all.flatMap(c=>[c.title,...(c.aliases||[])].map(t=>({id:c.id,title:c.title,s:norm(t)}))).filter(c=>c.s.length>=3&&target.includes(" "+c.s+" ")).sort((a,b)=>b.s.length-a.s.length)[0];
   }
-  function reply(question,prior=[],graph=null){
+  function reply(question,prior=[],graph=null,gradeHint=null){
     if(!safe(question))return null;
     const q=norm(question);
+    const ordinal={"الاول":1,"الثاني":2,"الثالث":3,"الرابع":4,"الخامس":5,"السادس":6,"السابع":7,"الثامن":8,"التاسع":9,"العاشر":10,"الحادي عشر":11,"الثاني عشر":12};
+    const hint=/(?:تلميح|لمح)/.test(q)||/بدون الحل|دون الحل|بلا حل|مو الحل|بس تلميح/.test(q);
+    const targeted=q.match(/^(?:حل(?:لي| لي)?|اشرح حل|لمح(?:لي| لي)?|تلميح|عطيني تلميح|اعطيني تلميح)\s+(?:ل(?:ل)?|عن |على )?(?:(?:ال)?(?:تمرين|سؤال)\s+)?(\d{1,2}|الحادي عشر|الثاني عشر|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر)(?: |$)/)||(/(?:تلميح|لمح|حل|اشرح)/.test(q)?q.match(/^(?:(?:ال)?(?:تمرين|سؤال)\s+)?(\d{1,2}|الحادي عشر|الثاني عشر|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر)(?: |$)/):null);
+    const first=q.match(/^حل(?:لي| لي)? اول (?:تمرينين|سؤالين|اثنين|2|ثلاثه? تمارين|3 تمارين)(?: |$)/);
+    if(targeted||first){
+      const indices=first?Array.from({length:/ثلاث|3/.test(first[0])?3:2},(_,i)=>i):[(Number(targeted[1])||ordinal[targeted[1]])-1];
+      if(!lastBatch||indices.some(i=>!lastBatch.drills?.[i]))return {kind:"clarify",contextIds:[],text:"ما عندي هالتمرين ضمن آخر مجموعة. حدد رقمه من التمارين الموجودة أو أرسل نصه."};
+      const help=(prompt,familyId)=>{
+        if(/اشتق|مشتق|مماس/.test(prompt)){
+          if(/مماس/.test(prompt))return "احسب المشتقة عند نقطة التماس، ثم استخدم قيمة التابع وميل المماس.";
+          if(/\\ln/.test(prompt))return "استخدم قاعدة مشتقة اللوغاريتم المركب: مشتقة الداخل على الداخل، ثم عيّن مجال التعريف.";
+          if(/\\frac/.test(prompt))return "اكتب المقلوب كقوة أسها سالب واحد، وطبّق قاعدة الاشتقاق مع مشتقة الداخل.";
+          if(/\)\^/.test(prompt))return "استخدم قاعدة السلسلة: اشتق القوة الخارجية ثم اضرب بمشتقة القوس.";
+          if(/e\^/.test(prompt))return "استخدم قاعدة اشتقاق الجداء ومشتقة التابع الأسي المركب.";
+          return "طبّق قاعدة القوى على كل حد؛ مشتقة الثابت صفر.";
+        }
+        if(/كسر|\\frac|اجمع|اطرح|اضرب|اقسم/.test(prompt))return /اقسم|\\div/.test(prompt)?"حوّل القسمة إلى ضرب بمقلوب الكسر الثاني.":/اجمع|اطرح/.test(prompt)?"ابدأ بتوحيد المقامات، ثم اجمع أو اطرح البسطين.":"حدّد العملية المطلوبة وبسّط العوامل المشتركة حيث يجوز.";
+        if(/نهاية|\\lim|استمرار/.test(prompt))return "جرّب التعويض وحدّد إن كانت هناك حالة غير معيّنة؛ حلّل البسط والمقام أو طبّق شرط الاستمرار عند الحاجة.";
+        if(/معادل|حل |جد /.test(prompt))return "حدّد المجهول، واكتب المعادلة ثم اعزل المجهول مع مراعاة شروط التعريف.";
+        if(/احتمال/.test(prompt))return "حدّد الحالات الممكنة والمطلوبة، وانتبه إلى شرط الإرجاع أو عدمه.";
+        return "ابدأ بتحديد المعطيات والمطلوب، ثم اختر القاعدة المناسبة قبل الحساب.";
+      };
+      const worked=(prompt,clue)=>{
+        let m=prompt.match(/f\(x\)=(\d+)x\^(\d+)-(\d+)x/);
+        if(m){const a=+m[1],n=+m[2],b=+m[3];return "نشتق الحد الأول بقاعدة القوة: $("+a+"x^"+n+")'="+(a*n)+"x^"+(n-1)+"$. ثم نشتق الحد الثاني: $(-"+b+"x)'=-"+b+"$. نجمع المشتقتين.";}
+        m=prompt.match(/f\(x\)=\\frac\{1\}\{x\+(\d+)\}/);
+        if(m)return "نكتب $f(x)=(x+"+m[1]+")^{-1}$. نشتق القوة ونضرب بمشتقة الداخل، وهي 1: $f'(x)=-1(x+"+m[1]+")^{-2}$، ثم نعيد كتابتها على شكل كسر.";
+        m=prompt.match(/f\(x\)=\((\d+)x\+(\d+)\)\^(\d+)/);
+        if(m){const a=+m[1],b=+m[2],n=+m[3];return "نضع $u="+a+"x+"+b+"$، إذاً $u'="+a+"$. نطبّق قاعدة السلسلة: $f'(x)="+n+"u^"+(n-1)+"\\times "+a+"$. نعوّض عن $u$ ونبسّط.";}
+        return "طريقة البدء: "+clue;
+      };
+      const text=indices.map(i=>{const [prompt,answer]=lastBatch.drills[i],clue=help(prompt,lastBatch.ids[0]);return "### التمرين "+(i+1)+"\n\n"+prompt+"\n\n"+(hint?"تلميح: "+clue:worked(prompt,clue)+"\n\n**الناتج للمراجعة:** "+answer);}).join("\n\n");
+      return {kind:"practice",contextIds:lastBatch.ids,text};
+    }
     if(/^(?:اختبرني(?: وشوف مستواي)?|بدي اختبار|اختبرني مره تانيه|اختبرني تاني|اختبرني (?:ب|في |عن |على |علي )[^0-9]+)$/.test(q)&&!/(?:تمارين|اسئله|عشر|خمس|ثلاث)/.test(q))return null;
-    if(key.length&&/^(?:(?:عطيني|اعطيني|بدي|ورجيني|هات) )?(?:حلول|الحلول|حل التمارين|حل الاسئله|الاجابات|اجابات التمارين|تصحيح التمارين)$/.test(q))return {text:"## الإجابات للمراجعة\n\n"+key.map((s,i)=>(i+1)+". "+s).join("\n"),contextIds:prior,kind:"practice"};
+    if(key.length&&/^(?:(?:عطيني|اعطيني|بدي|ورجيني|هات) )?(?:حلول|الحلول|حل التمارين|حل الاسئله|الاجابات|اجابات التمارين|تصحيح التمارين)$/.test(q))return {text:"## الإجابات للمراجعة\n\n"+key.map((s,i)=>(i+1)+". "+s).join("\n"),contextIds:lastBatch?.ids||prior,kind:"practice"};
     const diversify=/^(?:(?:طيب|هلق|ممكن|بدي|لو سمحت) )*(?:(?:نوع|غير|بدل) (?:لي |لنا )?(?:الافكار|الاسئله|التمارين|نمط الاسئله|نمط التمارين|افكار الاسئله|افكار التمارين)|(?:عطيني |اعطيني |هات )?(?:افكار|اسئله|تمارين) (?:جديده|مختلفه|متنوعه)|(?:مو|مش) نفس (?:الفكره|الافكار|النمط)|خلي(?:هن|ها|هم) متنوع(?:ين|ه)|نفس الموضوع بس نوع)(?: .*)?$/.test(q);
-    const exercise=/(?:تمارين|تمرين|اسئله|سؤال|مسائل|اختبرني|اختبار)/.test(q)&&/^(?:طيب |هلق |ممكن )*(?:عطيني|اعطيني|عدلي|اعد|جهز|بدي|هات|اختبرني|اختبار|تمارين)/.test(q);
+    const exercise=/(?:تمارين|تمرين|اسئله|سؤال|مسائل|اختبرني|اختبار)/.test(q)&&/^(?:طيب |هلق |ممكن )*(?:عطيني|اعطيني|اعطني|عدلي|اعد|جهز|جهزلي|بدي|اريد|هات|هاتلي|اختبرني|اختبار|تمارين)/.test(q);
     const gradeMatch=q.match(/(?:اساسيات |رياضيات )?(?:الصف )?(الحادي عشر|العاشر|التاسع|الخامس|السادس|السابع|الثامن)(?: |$)/);
     const gradeProfiles={
       "الخامس":["decimal","prime","unit-conversion","perimeter-area","geometry","gcd-lcm"],
@@ -250,26 +350,37 @@ export function createSchoolPractice(topics,snapshot){
     if(diversify&&!direct&&!gradeMatch&&!previous){
       pending={n:5,level:1};return {text:"أكيد، عن أي موضوع بدك نوّع أفكار التمارين؟",contextIds:[],kind:"clarify"};
     }
-    const grade=gradeMatch?.[1]||(diversify&&!direct?previous?.grade:null);
+    const priorTopic=prior.find(p=>formulas[family(p)]);
+    const grade=(!direct&&(!priorTopic||/(?:اساسيات|رياضيات) (?:الصف )?/.test(q))?gradeMatch?.[1]:null)||(diversify&&!direct?previous?.grade:null);
+    const topicGrade=gradeMatch?.[1]||gradeHint||previous?.topicGrade||null;
+    const wantsVariety=diversify||/(?:متنوع|مختلف|افكار جديده|غير مكرر|اسلوب جديد|طريقه جديده)/.test(q);
+    const withSolutions=/(?:مع (?:الحلول|الحل|اجاباتها|اجابه)|وحلها|وحلهن|محلوله)/.test(q)&&!/(?:دون|بدون|بلا|لا تعطيني) (?:الحلول|حلول|الحل|حل)/.test(q);
+    const finish=drills=>withSolutions?"\n\n## الإجابات للمراجعة\n\n"+drills.map((x,i)=>(i+1)+". "+x[1]).join("\n"):"";
     if((exercise||diversify)&&grade){
-      const count=Math.max(1,Math.min(20,Number(q.match(/\b\d{1,3}\b/)?.[0]||({"عشر":10,"عشره":10,"خمس":5,"خمسه":5,"ثلاث":3,"ثلاثه":3}[q.match(/(?:^| )(عشره?|خمسه?|ثلاثه?)(?: |$)/)?.[1]])||(diversify?previous?.count:10)||10))),level=/صعب|متقدم/.test(q)?2:/سهل|بسيط/.test(q)?0:/متوسط/.test(q)?1:diversify?previous?.level??1:1;
-      const kinds=gradeProfiles[grade],drills=makeDrills(kinds,count,level,diversify,round);
-      round=(round+1)%29;pending=null;key=drills.map(x=>x[1]);lastBatch={ids:kinds.map(id=>"foundation-"+id).slice(0,4),count,level,grade};
-      return {text:"## "+count+(diversify?" تمارين تأسيسية بأفكار جديدة":" تمارين تأسيسية")+" — الصف "+grade+"\n\n"+drills.map((x,i)=>(i+1)+". "+x[0]).join("\n\n")+"\n\nحلّها على الورقة ثم اطلب «الحلول». هذه تمارين أصلية مستوحاة من الموضوعات، وليست نسخة امتحانية رسمية.",contextIds:kinds.map(id=>"foundation-"+id).slice(0,4),kind:"practice"};
+      const requested=Number(q.match(/\b\d{1,3}\b/)?.[0]||({"عشر":10,"عشره":10,"خمس":5,"خمسه":5,"ثلاث":3,"ثلاثه":3}[q.match(/(?:^| )(عشره?|خمسه?|ثلاثه?)(?: |$)/)?.[1]])||(diversify?previous?.count:10)||10);
+      if(requested>20)return {kind:"clarify",contextIds:[],text:"أقدر أجهّز حتى 20 تمريناً في الدفعة المحلية. بدك أقسم العدد على دفعات؟"};
+      const count=Math.max(1,requested),level=/صعب|متقدم/.test(q)?2:/سهل|بسيط/.test(q)?0:/متوسط/.test(q)?1:diversify?previous?.level??1:1;
+      const kinds=gradeProfiles[grade],drills=makeDrills(kinds,count,level,wantsVariety,round);
+      round=(round+1)%29;pending=null;key=drills.map(x=>x[1]);lastBatch={ids:kinds.map(id=>"foundation-"+id).slice(0,4),count,level,grade,drills};
+      return {text:"## "+count+(diversify?" تمارين تأسيسية بأفكار جديدة":" تمارين تأسيسية")+" — الصف "+grade+"\n\n"+drills.map((x,i)=>(i+1)+". "+x[0]).join("\n\n")+"\n\nحلّها على الورقة ثم اطلب «الحلول». هذه تمارين أصلية مستوحاة من الموضوعات، وليست نسخة امتحانية رسمية."+finish(drills),contextIds:kinds.map(id=>"foundation-"+id).slice(0,4),kind:"practice"};
     }
     if(!exercise&&!diversify&&!(pending&&direct&&q.length<70)){pending=null;return null;}
     const n=Number(q.match(/\b\d{1,3}\b/)?.[0]||({"عشر":10,"عشره":10,"خمس":5,"خمسه":5,"ثلاث":3,"ثلاثه":3}[q.match(/(?:^| )(عشره?|خمسه?|ثلاثه?)(?: |$)/)?.[1]])||(diversify?previous?.count:null)||pending?.n||5);
     const level=/صعب|متقدم/.test(q)?2:/سهل|بسيط/.test(q)?0:/متوسط/.test(q)?1:(diversify?previous?.level:null)??pending?.level??1;
     const id=direct?.id||(diversify?previous?.ids[0]:null)||prior.find(p=>formulas[family(p)])||(graph?.expression?.includes("/")?"foundation-rational":graph?"foundation-functions":null);
     // An explicit but unsupported topic is not silently replaced with another.
-    if(/(?:عن|على|حول) /.test(q)&&!direct&&!/(?:عن|على|حول) (?:الدرس|الموضوع|التابع) (?:السابق|نفسه)/.test(q)){pending=null;return null;}
+    if(/(?:عن|على|حول) /.test(q)&&!direct&&!/(?:عن|على|حول) (?:الدرس|الموضوع|التابع) (?:السابق|نفسه)|(?:عن|على|حول) (?:هالدرس|هالموضوع|نفس الدرس|نفس الموضوع)/.test(q)){pending=null;return null;}
     if(!id){pending={n,level};return {text:"أكيد! عن أي موضوع بدك التمارين؟ مثلاً الكسور أو النهايات أو الاشتقاق.",contextIds:[],kind:"clarify"};}
     const f=formulas[family(id)];if(!f){pending=null;return null;}
+    if(n>20)return {kind:"clarify",contextIds:[id],text:"أقدر أجهّز حتى 20 تمريناً في الدفعة المحلية. بدك أقسم العدد على دفعات؟"};
     const count=Math.max(1,Math.min(20,n)),title=direct?.title||all.find(c=>c.id===id)?.title||"التوابع";
-    const drills=makeDrills([family(id)],count,level,diversify,round);
-    round=(round+1)%29;pending=null;key=drills.map(x=>x[1]);lastBatch={ids:[id],count,level};
+    const graded=/متدرج|تدريجي|من السهل (?:ل|الى) الصعب/.test(q);
+    const drills=makeDrills([family(id)],count,level,wantsVariety,round,graded,topicGrade);
+    round=(round+1)%29;pending=null;key=drills.map(x=>x[1]);lastBatch={ids:[id],count,level,drills,topicGrade};
     const varied=decks(family(id)).length>1;
-    return {text:"## "+count+(diversify?(varied?" تمارين بأفكار جديدة":" تمارين جديدة"):" تمارين")+" — "+title+"\nالمستوى: "+["سهل","متوسط","متقدم"][level]+"\n\n"+drills.map((x,i)=>(i+1)+". "+x[0]).join("\n\n")+"\n\nحلّهم على الورقة، ولما تخلص اطلب مني «الحلول» للمراجعة.",contextIds:[id],kind:"practice"};
+    const varietyNote=wantsVariety&&count>decks(family(id)).length?"\n\nبعض المهارات تتكرر في مسائل تطبيقية مختلفة للتدريب.":"";
+    return {text:"## "+count+(diversify?(varied?" تمارين بأفكار جديدة":" تمارين جديدة"):" تمارين")+" — "+title+"\nالمستوى: "+(graded?"متدرج من السهل إلى المتقدم":["سهل","متوسط","متقدم"][level])+"\n\n"+drills.map((x,i)=>(i+1)+". "+x[0]).join("\n\n")+"\n\nحلّهم على الورقة، ولما تخلص اطلب مني «الحلول» للمراجعة."+varietyNote+finish(drills),contextIds:[id],kind:"practice"};
   }
   return {reply,reset(){key=[];pending=null;round=0;lastBatch=null;}};
 }
+

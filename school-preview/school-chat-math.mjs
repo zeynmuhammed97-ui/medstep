@@ -6,12 +6,12 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null,graph
   const digits=v=>String(v??"").replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/(?<=\d)٫(?=\d)/g,".");
   const sub=/[₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ]+/gu,sup=/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ]+/gu;
   const greek={alpha:"α",beta:"β",gamma:"γ",delta:"δ",theta:"θ",lambda:"λ",mu:"μ",pi:"π",sigma:"σ",omega:"ω",phi:"φ",Delta:"Δ",Sigma:"Σ"};
-  const symbols={times:"×",cdot:"⋅",circ:"∘",div:"÷",pm:"±",neq:"≠",le:"≤",leq:"≤",ge:"≥",geq:"≥",to:"→",rightarrow:"→",infty:"∞",in:"∈",notin:"∉",cup:"∪",cap:"∩",subset:"⊂",approx:"≈",equiv:"≡",int:"∫",sum:"∑",prod:"∏",partial:"∂",Rightarrow:"⇒",Leftrightarrow:"⇔",land:"∧",lor:"∨",forall:"∀",exists:"∃",perp:"⊥",parallel:"∥",angle:"∠"};
+  const symbols={times:"×",cdot:"⋅",circ:"∘",div:"÷",pm:"±",neq:"≠",ne:"≠",le:"≤",leq:"≤",ge:"≥",geq:"≥",to:"→",rightarrow:"→",infty:"∞",in:"∈",notin:"∉",cup:"∪",cap:"∩",subset:"⊂",approx:"≈",equiv:"≡",int:"∫",sum:"∑",prod:"∏",partial:"∂",Rightarrow:"⇒",Leftrightarrow:"⇔",land:"∧",lor:"∨",forall:"∀",exists:"∃",perp:"⊥",parallel:"∥",angle:"∠"};
   const functions=new Set(["sin","cos","tan","cot","ln","log","exp","lim","max","min","det"]);
   const row=html=>"<mrow>"+html+"</mrow>";
   const tag=(name,value)=>"<"+name+">"+esc(value)+"</"+name+">";
   function renderFormula(input,display=false,allowMatrix=true,explicit=false){
-    const raw=digits(input).replace(/\\n(?=$|[ \t\r\n])/g," ").trim();
+    const raw=digits(input).replace(/\\text\{([^{}\\()]+)\s*\((\\frac\{[^{}]+\}\{[^{}]+\})\)\}/g,(_m,label,formula)=>"\\text{"+label.trim()+"}("+formula+")").replace(/\\n(?=$|[ \t\r\n])/g," ").trim();
     display=display||raw.length>70;
     if(!raw||raw.length>2000||/<\/?(?:script|img|iframe|html|body|svg|object)\b/i.test(raw))return '<bdi class="school-math-fallback" dir="ltr">'+esc(raw)+'</bdi>';
     const fallback=()=>'<bdi class="school-math-fallback" dir="ltr">'+esc(raw)+'</bdi>';
@@ -46,15 +46,26 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null,graph
       if(normalized[i]!=="{"){failed=true;return "";}
       i++;const result=sequence("}");if(normalized[i]!=="}")failed=true;else i++;return result;
     }
+    function texArg(){
+      spaces();
+      if(normalized[i]==="{")return row(group());
+      if(/[0-9A-Za-z]/.test(normalized[i]||"")){const c=normalized[i++];return tag(/[0-9]/.test(c)?"mn":"mi",c);}
+      return unit();
+    }
     function unit(){
       spaces();const c=normalized[i];if(!c){failed=true;return "";}
       if(c==="√"){i++;spaces();if(normalized[i]==="("){i++;const inside=sequence(")");if(normalized[i]!==")")failed=true;else i++;return "<msqrt>"+row(inside)+"</msqrt>";}return "<msqrt>"+unit()+"</msqrt>";}
       if(c==="{"){i++;const result=sequence("}");if(normalized[i]!=="}")failed=true;else i++;return row(result);}
       if(c==="\\"){
-        i++;const name=/^[A-Za-z]+/.exec(normalized.slice(i))?.[0];
+        i++;
+        if(normalized[i]==="%"){i++;return tag("mo","%");}
+        if([",",";","!"," "].includes(normalized[i])){i++;return "<mspace width=\"0.15em\"/>";}
+        const name=/^[A-Za-z]+/.exec(normalized.slice(i))?.[0];
         if(!name){failed=true;i++;return "";}i+=name.length;
-        if(name==="frac"||name==="dfrac"||name==="tfrac")return "<mfrac>"+row(group())+row(group())+"</mfrac>";
-        if(name==="sqrt")return "<msqrt>"+row(group())+"</msqrt>";
+        if(name==="frac"||name==="dfrac"||name==="tfrac")return "<mfrac>"+row(texArg())+row(texArg())+"</mfrac>";
+        if(name==="sqrt")return "<msqrt>"+row(texArg())+"</msqrt>";
+        if(name==="overline"||name==="bar")return "<mover accent=\"true\">"+row(texArg())+tag("mo","¯")+"</mover>";
+        if(name==="text"){spaces();const m=normalized.slice(i).match(/^\{([^{}\\<>]{1,100})\}/u);if(!m){failed=true;return "";}i+=m[0].length;return tag("mtext",m[1]);}
         if(name==="left"||name==="right")return unit();
         if(name==="mathrm"||name==="mathbf"||name==="operatorname")return row(group());
         if(Object.hasOwn(greek,name))return tag("mi",greek[name]);
@@ -120,7 +131,7 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null,graph
     return result+esc(text.slice(last));
   }
   function format(value){
-    const text=digits(value).replace(/\\n(?=$|[ \t\r\n]|\$)/g," ");
+    const text=digits(value).replace(/(^|\n)(\s*\\text\{[^\n]*=.+)(?=\n|$)/g,(_m,start,line)=>start+"$$"+line.trim()+"$$").replace(/\\n(?=$|[ \t\r\n]|\$)/g," ");
     const pieces=text.split(/(\$\$[\s\S]+?\$\$|\$(?!\$)[^\n$]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\\begin\{(?:cases|aligned|matrix|[pbBvV]matrix)\}[\s\S]+?\\end\{(?:cases|aligned|matrix|[pbBvV]matrix)\}|\*\*[^*]+\*\*)/g);
     return pieces.map(p=>{
       if(p.startsWith("**")&&p.endsWith("**")&&p.length>4)return "<strong>"+format(p.slice(2,-2))+"</strong>";
@@ -161,3 +172,4 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null,graph
   }
   return {format,renderFormula,graphForQuestion,graphSpec:graphEngine?.graph,graphsFromAnswer:graphEngine?.fromAnswer,teachingExample:graphEngine?.teachingExample};
 }
+

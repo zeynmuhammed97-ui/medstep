@@ -506,7 +506,7 @@ function showMemoryTrial(){
   const section=namedPanel("school-tutor-session",heading("اسأل نُوى",account.knowledgeMemoryEnabled?"تجربة الذاكرة المركزية":"تجربة الحل الذكي"),
     el("p","جرّب سؤالاً مثل: احسب نهاية (x^2-4)/(x-2) عند x=2، أو اسأل عن متتالية. بعد الحل اكتب صحح حلي لمراجعة الخطوات المحددة. لا تُحفظ محادثتك أو خطواتك في الذاكرة المركزية.","small"));
   const field=el("input",undefined,"written-input tutor-input");
-  field.setAttribute("id","school-memory-question");field.setAttribute("autocomplete","off");field.setAttribute("maxlength","500");
+  field.setAttribute("id","school-memory-question");field.setAttribute("autocomplete","off");field.setAttribute("maxlength","1000");
   field.setAttribute("placeholder","اسأل نُوى...");
   const label=el("label","سؤالك");label.setAttribute("for","school-memory-question");
   const output=el("div",undefined,"school-memory-output");
@@ -755,3 +755,4 @@ if(document.body&&document.documentElement?.style){
 }
 if(document.documentElement?.hasAttribute("data-school-account"))accountScreen("جارٍ التحقق من حسابك…");
 else navigate("home",false);
+

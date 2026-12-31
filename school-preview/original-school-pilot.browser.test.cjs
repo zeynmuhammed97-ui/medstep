@@ -228,7 +228,7 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         assert.equal(await page.evaluate(()=>pilotCalls.open),1);
         if(process.env.MEDSTEP_REQUIRE_SCHOOL_MATH==="1"){
           assert.equal(await child.evaluate(()=>window.katex?.version),"0.16.22");
-          await input.fill("حل مسألة الاستمرار عندما f(x)=(x^2-1)/(x-1) و f(1)=k");await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
+          await input.fill("حل مسألة الاستمرار عندما f(x)=(x^2-1)/(x-1) و f(1)=k وارسم التابع");await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
           const advanced=results.locator(".medstep-ai-chat-row.is-assistant").last();
           await advanced.getByText("شرح غير متحقق منه",{exact:true}).waitFor();
           await advanced.locator("math mtable").first().waitFor({state:"attached"});
@@ -269,14 +269,11 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         await input.fill("عطيني مثال واشرحلي حله");await input.press("Enter");
         const example=results.locator(".medstep-ai-chat-row.is-assistant").last();
         await example.getByText("شرح نُوى",{exact:true}).waitFor();
-        await example.locator(".school-math-graph svg").waitFor({state:"visible"});
-        assert.equal(await example.locator(".school-graph-closed").count(),1);
-        assert.equal(await example.locator(".school-graph-open").count(),0);
+        assert.equal(await example.locator(".school-math-graph svg").count(),0);
         assert.ok(await example.locator("math mfrac").count()>0);
         await input.fill("مثال تاني");await input.press("Enter");
         await example.getByText("مثال محلول: هل التابع مستمر؟").waitFor();
-        assert.equal(await example.locator(".school-graph-closed").count(),1);
-        assert.equal(await example.locator(".school-graph-open").count(),1);
+        assert.equal(await example.locator(".school-math-graph svg").count(),0);
         assert.equal(await page.evaluate(()=>window.pilotCalls.open),openBeforeExample);
         await input.fill("ارسم التابع f(x)=x^2-4");await input.press("Enter");
         await results.locator(".medstep-ai-chat-row.is-assistant").last().locator(".school-math-graph svg").waitFor();
@@ -333,3 +330,4 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
     }
   }finally{await browser.close();}
 });
+
