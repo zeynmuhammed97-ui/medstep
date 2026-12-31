@@ -162,7 +162,13 @@ export function createSchoolGraphEngine(){
     if(!expression||/=/.test(expression))return null;
     // Do not silently draw a different function when a piecewise condition
     // or separate value was given in natural language; let the tutor clarify.
-    if(/(?:عندما|إذا كان|اذا كان|عند x|غير معرّف|معرّف على أجزاء|f\s*\([^x)]*\)\s*=)/u.test(input.slice(m.index+m[0].length)))return null;
+    const tail=input.slice(m.index+m[0].length);
+    if(/(?:عندما|إذا كان|اذا كان|عند x|غير معرّف|معرّف على أجزاء|f\s*\([^x)]*\)\s*=)/u.test(tail))return null;
+    // Respect an explicit requested plotting window, but do not assume a
+    // domain restriction from ambiguous prose or an unsupported inequality.
+    const window=tail.match(/(?:من|بين)\s*(-?\d+(?:\.\d+)?)\s*(?:إلى|الى|و)\s*(-?\d+(?:\.\d+)?)/u);
+    if(window)return graph({expression,xmin:Number(window[1]),xmax:Number(window[2])});
+    if(/(?:على المجال|ضمن المجال|مجال تعريف|بشرط|إذا|اذا|حيث|من -?\d)/u.test(tail))return null;
     return graph({expression});
   }
   function fromAnswer(text){

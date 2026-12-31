@@ -40,6 +40,9 @@ test("only bounded graph directives, no script, bad values, or forged model-supp
   assert.ok(engine.fromQuestion("ارسم التابع f(x)=(x²-1)/(x-1)"));
   assert.ok(engine.fromQuestion(String.raw`ارسم التابع f(x)=\sqrt{x+2}`));
   assert.ok(engine.fromQuestion("ارسم y=sin(x)"));
+  assert.equal(engine.fromQuestion("ارسم f(x)=x^2 من -2 إلى 3").spec.xmin,-2);
+  assert.equal(engine.fromQuestion("ارسم f(x)=x^2 من -2 إلى 3").spec.xmax,3);
+  assert.equal(engine.fromQuestion("ارسم f(x)=x+1 على المجال x>0"),null);
   assert.equal(engine.fromQuestion("ارسم f(x)=x+abc"),null);
   assert.equal(engine.fromQuestion("ارسم f(x)=x+1 عندما x>0"),null);
   assert.equal(engine.teachingExample("ارسم f(x)=x+1","الاستمرار",[]),null);

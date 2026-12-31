@@ -255,7 +255,9 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         await results.locator(".medstep-ai-chat-row.is-assistant").last().locator(".school-math-graph svg").waitFor();
         await input.fill("ارسم التابع f(x)=1/(x-2)");await input.press("Enter");
         const rational=results.locator(".medstep-ai-chat-row.is-assistant").last();
-        await rational.locator(".school-graph-asymptote").waitFor();
+        await rational.locator(".school-math-graph svg").waitFor({state:"visible"});
+        await rational.locator(".school-graph-asymptote").waitFor({state:"attached"});
+        assert.equal(await rational.locator(".school-graph-asymptote").evaluate(el=>getComputedStyle(el).strokeDasharray!=="none"&&parseFloat(getComputedStyle(el).strokeWidth)>0),true);
         assert.equal(await rational.locator(".school-graph-curve").count(),2);
         assert.equal(focusCalls,0,"School chat must not fetch Focus assets");
         await child.evaluate(()=>showAppView("focus"));
