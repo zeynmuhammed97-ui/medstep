@@ -15,6 +15,7 @@ import { createSchoolKnowledge } from "./knowledge-engine.mjs";
 import { createOpenMathContract } from "./open-math-assistant.mjs";
 import { createContextualTutor } from "./contextual-tutor.mjs";
 import { createFoundationTutor, foundationTopics } from "./math-foundations.mjs";
+import { createSchoolPractice, schoolThinkingLabel } from "./school-practice.mjs";
 import { createSchoolGraphEngine } from "./school-graph-engine.mjs";
 import { createSchoolMathFormatter } from "./school-chat-math.mjs";
 import { connectSchoolFrame } from "./school-frame-services.mjs";
@@ -87,7 +88,7 @@ export function memoryBootstrap(seed){
 }
 const csp="default-src 'none'; script-src 'unsafe-inline' data: blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data: blob:; connect-src data: blob:; worker-src 'none'; form-action 'none'; base-uri 'none'";
 
-export function schoolLocalControls(knowledge,schoolServices=null,openContract=null,mathFormatter=null,foundationTutor=null){
+export function schoolLocalControls(knowledge,schoolServices=null,openContract=null,mathFormatter=null,foundationTutor=null,practiceTutor=null,thinkingLabel=null){
   // Same dialog, same original chat renderer and original send button.
   // Response generation is versioned, bounded local retrieval and exact arithmetic.
   const wire=()=>{
@@ -109,7 +110,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
     // Keep the original Nuwa modal, original conversation rows, composer,
     // menus, full-screen, close and character trigger. No direct cloud calls.
     if(typeof medStepAIRenderConversation==="function"&&typeof medStepAISearchLecture==="function"){
-      let knowledgeChat=null,pending=null,memorySaving=null,lastTopics=[],exampleSequence=0;
+      let knowledgeChat=null,pending=null,memorySaving=null,lastTopics=[],lastGraph=null,exampleSequence=0;
       const selected=()=>typeof medStepAISelectedLectureIds==="undefined"?[]:medStepAISelectedLectureIds.slice();
       const selectionKey=()=>JSON.stringify(selected());
       const live=t=>t.selection===selectionKey()&&t.chat===medStepAICurrentLectureId&&t.conversation===medStepAIConversation&&t.tail===medStepAIConversation.at(-1)&&
@@ -162,7 +163,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
             const option=document.createElement("button");option.type="button";option.className="school-subject-option";option.textContent=item.label;
             option.setAttribute("aria-pressed",String(item.id===subjectId));
             option.addEventListener("click",()=>{
-              if(item.id!==subjectId){subjectId=item.id;knowledge.resetContext();foundationTutor?.reset();lastTopics=[];exampleSequence=0;knowledgeChat=null;}
+              if(item.id!==subjectId){subjectId=item.id;knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();lastGraph=null;lastTopics=[];exampleSequence=0;knowledgeChat=null;}
               panel.hidden=true;button.setAttribute("aria-expanded","false");button.focus();
             });list.append(option);
           }
@@ -241,7 +242,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         if(pending){pending=null;thinking("");}
         const chat=medStepAICurrentLectureId;
         const contextKey=chat+"|"+selectionKey();
-        if(knowledgeChat!==contextKey||medStepAIConversation.length===0){knowledge.resetContext();foundationTutor?.reset();lastTopics=[];exampleSequence=0;}
+        if(knowledgeChat!==contextKey||medStepAIConversation.length===0){knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();lastGraph=null;lastTopics=[];exampleSequence=0;}
         knowledgeChat=contextKey;
         const userRow={role:"user",text:question,savedAt:new Date().toISOString()};
         const features=schoolServices?.features()??{};
@@ -254,11 +255,13 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         const token={chat,selection:selectionKey(),conversation:medStepAIConversation,tail:userRow,loadToken:typeof medStepAIConversationLoadToken==="undefined"?null:medStepAIConversationLoadToken};
         const graph=mathFormatter?.graphForQuestion?.(question);
         if(graph&&!/(?:اشرح|فسر|فسّر|وضح|حلل|حلّل|ادرس|أدرس|ناقش|استنتج|احسب)/u.test(question)){
+          lastGraph=graph.spec||null;
+          lastTopics=[lastGraph?.expression?.includes("/")?"foundation-rational":/exp\(|e\^/.test(lastGraph?.expression||"")?"foundation-exp":"foundation-functions"];
           medStepAIConversation.push({...answerRow(graph.text,false,"","رسم محسوب"),schoolGraph:question});render();return;
         }
         let result;
         if(useMemory){
-          pending=token;render();thinking("يتحقق من ذاكرة نُوى");
+          pending=token;render();thinking(thinkingLabel?.(question)||"جاري حساب الإجابة");
           try{result=await knowledge.askWithCentralMemory(question,p=>schoolServices.memory(p));}
           finally{if(pending===token){pending=null;thinking("");}}
           if(!live(token))return;
@@ -268,8 +271,14 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         // Existing exact central calculations win, even if a broader local
         // topic matcher might otherwise interpret their text.
         const exact=["verified-calculation","cache-hit","central-saved","central-hit","step-review"].includes(result.kind);
+        const practice=!exact&&practiceTutor?.reply(question,priorTopics,lastGraph);
+        if(practice){
+          if(practice.contextIds.length)lastTopics=practice.contextIds;
+          medStepAIConversation.push(answerRow(practice.text,true,"تمارين أصلية مولّدة محلياً؛ لا تُنسب إلى الوزارة.",practice.kind==="practice"?"شرح نُوى":""));render();return;
+        }
         if(foundation&&!exact){
           lastTopics=foundation.contextIds.length?foundation.contextIds:(foundation.kind==="clarify"?[]:lastTopics);
+          if(foundation.graph)lastGraph=foundation.graph;else if(foundation.contextIds.length&&priorTopics.join()!==lastTopics.join())lastGraph=null;
           const verified=foundation.kind==="verified",draft=foundation.kind==="course"||foundation.kind==="foundation";
           const note=verified?"حساب محلي محدد من المعطيات، لا تدقيق وزاري.":draft?"شرح تدريبي أصلي من أساسيات الرياضيات أو محتوى المقرر؛ ليس نقلاً وزارياً معتمداً.":"";
           const row={...answerRow(foundation.text,true,note,verified?"شرح نُوى":draft?"شرح من المقرر · قيد المراجعة":""),...(foundation.graph?{schoolGraphs:[foundation.graph]}:{})};
@@ -287,12 +296,17 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
           }
           return;
         }
-        const requestQuestion=features.openMath===true&&openContract?.tutoringQuestion(question,result,priorTopics.length?[]:selected(),priorTopics);
+        // Only the canonical, bounded graph expression (not chat history) may
+        // accompany a pronoun-based follow-up, and only through normal consent.
+        const graphExpression=lastGraph?.expression;
+        const graphFollowup=/مجال تعريفه|مقارب(?:ه|اته)|نهايت(?:ه|ها)|لهذا التابع|لهالتابع|منحناه|اشرحه|اشرحلي الرسم/.test(question);
+        const scopedQuestion=graphFollowup&&typeof graphExpression==="string"&&graphExpression.length<=100&&/^[A-Za-z0-9+*/^(). -]+$/.test(graphExpression)?question+"؛ التابع السابق f(x)="+graphExpression:question;
+        const requestQuestion=features.openMath===true&&openContract?.tutoringQuestion(scopedQuestion,result,priorTopics.length?[]:selected(),priorTopics);
         // A generic example should carry on in the chosen/last clear topic
         // even if the provider is unavailable or the learner declines consent.
         const localExample=openContract?.contextualExample?.(question,priorTopics.length?[]:selected(),priorTopics,exampleSequence,result.conceptId);
-        if(result.conceptId)lastTopics=[result.conceptId];
-        else if(exact){const problem=knowledge.prepareProblem(question);if(problem)lastTopics=[problem.type==="rational-limit"?(typeof problem.point==="number"?"limits-finite-limit":"limits-infinite-limit"):"sequence-"+problem.type];}
+        if(result.conceptId){if(!priorTopics.includes(result.conceptId))lastGraph=null;lastTopics=[result.conceptId];}
+        else if(exact){lastGraph=null;const problem=knowledge.prepareProblem(question);if(problem)lastTopics=[problem.type==="rational-limit"?(typeof problem.point==="number"?"limits-finite-limit":"limits-infinite-limit"):"sequence-"+problem.type];}
         if(localExample){exampleSequence++;lastTopics=localExample.contextIds;}
         const localStructured=["draft-knowledge","draft-comparison","catalog","verified-calculation","cache-hit","central-saved","central-hit","step-review"].includes(result.kind);
         const selectedDraft=!localStructured&&!localExample&&openContract?.selectedExplanation(question,priorTopics.length?[]:selected(),lastTopics);
@@ -312,6 +326,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
               if(example){row.schoolGraphs=[example];row.schoolExtraGraph=true;}
             }
           }
+          if(row.schoolGraphs?.[0])lastGraph=row.schoolGraphs[0];
           medStepAIConversation.push(row);token.tail=row;render();
         };
         if(localExample||localStructured||(selectedDraft&&(openContract?.genericIntent?.(question)||/^(?:اشرحلي|اشرح|شرح) الدروس المحددة[؟!]?$/.test(question)))||!requestQuestion||typeof window.medStepConfirm!=="function"){append(local);return;}
@@ -319,17 +334,17 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         // by another answer. Consent and response belong to this exact chat/selection.
         pending=token;render();
         try{
-          const consent=await confirmInOriginal("هل تسمح لنُوى بإرسال سؤالك وسياق الموضوع فقط إلى محرك الذكاء الاصطناعي؟ لا تدخل بيانات شخصية. لن تُرسل المحادثة أو تُحفظ المسودة في الذاكرة المشتركة.","شرح ذكي من نُوى");
+          const consent=await confirmInOriginal("هل تسمح لنُوى بإرسال سؤالك وسياق الموضوع فقط إلى محرك الذكاء الاصطناعي (Cloudflare أو خدمة Groq البديلة إن لزم)؟ لا تدخل بيانات شخصية. لن تُرسل المحادثة أو تُحفظ المسودة في الذاكرة المشتركة.","شرح ذكي من نُوى");
           if(!live(token))return;
           if(consent!==true){append(local);return;}
-          thinking("نُوى يشرح لك خطوة خطوة");
+          thinking(thinkingLabel?.(question)||"جاري إعداد الإجابة");
           if(memorySaving)await memorySaving;
           if(!live(token))return;
           const data=await schoolServices.openMath(requestQuestion,true);
           if(!live(token))return;
           if(!openContract.validOpenMathResponse(data,requestQuestion))throw Error("invalid draft");
           const titles=openContract.draftContextLabels(data.contextIds);
-          if(data.contextIds.length)lastTopics=data.contextIds;
+          if(data.contextIds.length){if(lastTopics.join()!==data.contextIds.join())lastGraph=null;lastTopics=data.contextIds;}
           const draft=(data.kind==="draft"?data.text:data.text.split(/\r?\n/).filter(line=>!line.trim().startsWith("رسم_تابع:")).join("\n"))+
             (data.candidate?"\n\n### صياغة مقترحة للتحقق الحسابي\n"+data.candidate+"\nقارنها بسؤالك الأصلي؛ إذا تطابقت المعطيات أرسلها للتحقق.":"");
           const note=(data.kind==="draft"?"مسودة من الذكاء الاصطناعي — لم تُتحقق صحتها آلياً أو من مدرس":data.kind==="clarify"?"نُوى بحاجة لتوضيح":"السؤال خارج نطاق الرياضيات المدرسية")+
@@ -337,7 +352,18 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
             " · لم تُحفظ هذه الإجابة في الذاكرة المركزية.";
           append(answerRow(draft,true,note,data.kind==="draft"?"شرح ذكي · يحتاج مراجعة":""));
         }catch(e){if(live(token)){
-          const notice=e?.code==="open_ai_limited"?"وصلنا للحد التجريبي للذكاء الاصطناعي أو يلزم الانتظار قليلاً.":"تعذّر الاتصال بمحرك الذكاء الاصطناعي حالياً.";
+          const notice=({
+            open_ai_limited:"وصلنا للحد التجريبي للذكاء الاصطناعي أو يلزم الانتظار قليلاً.",
+            open_ai_provider_quota:"محرك الذكاء بلغ حد الاستخدام مؤقتاً.",
+            open_ai_timeout:"استغرق إعداد الإجابة وقتاً أطول من المتوقع.",
+            school_timeout:"استغرق إعداد الإجابة وقتاً أطول من المتوقع.",
+            open_ai_invalid_reply:"لم يصل شرح صالح للعرض هذه المرة.",
+            open_ai_truncated:"لم تكتمل الإجابة؛ جرّب تقسيم السؤال.",
+            open_ai_unconfigured:"خدمة الذكاء غير جاهزة حالياً.",
+            invalid_open_question:"أحتاج صياغة أوضح للمسألة.",
+            invalid_response:"لم تصل إجابة صالحة.",
+            connection_unavailable:"تعذّر الاتصال بالشبكة."
+          })[e?.code]||"تعذّر الحصول على إجابة من محرك الذكاء حالياً.";
           if(localStructured||selectedDraft||localExample)append({...local,schoolLabel:localExample?(e?.code==="open_ai_limited"?"مثال من المقرر · حصة الذكاء محدودة":"مثال من المقرر · الذكاء غير متاح"):(e?.code==="open_ai_limited"?"شرح من المقرر · حصة الذكاء محدودة":"شرح من المقرر · الذكاء غير متاح"),sourceNote:[notice,local.sourceNote].filter(Boolean).join(" · ")});
           else append(answerRow(notice+" جرّب مرة أخرى أو وضّح المسألة."));
         }}
@@ -350,7 +376,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
           const chat=medStepAICurrentLectureId,conversation=medStepAIConversation;
           if(!await confirmInOriginal("هل تريد مسح المحادثة الحالية مع نَوَى؟ لن تُحذف المقررات أو البطاقات.","مسح المحادثة")||
              chat!==medStepAICurrentLectureId||conversation!==medStepAIConversation)return;
-          pending=null;thinking("");knowledge.resetContext();foundationTutor?.reset();knowledgeChat=null;lastTopics=[];exampleSequence=0;
+          pending=null;thinking("");knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();lastGraph=null;knowledgeChat=null;lastTopics=[];exampleSequence=0;
           if(typeof medStepAIConversationLoadToken!=="undefined")++medStepAIConversationLoadToken;
           medStepAIConversation=[];medStepAIConversationsByLecture[chat]=[];
           if(inputField)inputField.value="";
@@ -556,7 +582,7 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   if(authenticated){
     // Same exact generated UI, same sandbox/CSP. Only a narrow postMessage
     // service is added; the parent substitutes a fresh nonce when authorized.
-    let script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);Object.assign(contract,("+createContextualTutor.toString()+")(snapshot,contract.selectedExplanation));const foundation=("+createFoundationTutor.toString()+")("+qjson(foundationTopics)+",("+createStructuredMath.toString()+")(),snapshot);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()),foundation);"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
+    let script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const foundations="+qjson(foundationTopics)+";const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel,foundations);Object.assign(contract,("+createContextualTutor.toString()+")(snapshot,contract.selectedExplanation));const foundation=("+createFoundationTutor.toString()+")(foundations,("+createStructuredMath.toString()+")(),snapshot);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()),foundation,("+createSchoolPractice.toString()+")(foundations,snapshot),("+schoolThinkingLabel.toString()+"));"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
     if(minifySchoolScript){
       script=await minifySchoolScript(script);
       if(typeof script!=="string"||!script.includes("__MEDSTEP_SCHOOL_BRIDGE_NONCE__")||/<\/script/i.test(script))throw Error("Unsafe minified school script");

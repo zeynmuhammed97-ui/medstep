@@ -11,7 +11,7 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null,graph
   const row=html=>"<mrow>"+html+"</mrow>";
   const tag=(name,value)=>"<"+name+">"+esc(value)+"</"+name+">";
   function renderFormula(input,display=false,allowMatrix=true,explicit=false){
-    const raw=digits(input).trim();
+    const raw=digits(input).replace(/\\n(?=$|[ \t\r\n])/g," ").trim();
     display=display||raw.length>70;
     if(!raw||raw.length>2000||/<\/?(?:script|img|iframe|html|body|svg|object)\b/i.test(raw))return '<bdi class="school-math-fallback" dir="ltr">'+esc(raw)+'</bdi>';
     const fallback=()=>'<bdi class="school-math-fallback" dir="ltr">'+esc(raw)+'</bdi>';
@@ -78,6 +78,7 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null,graph
       while(i<normalized.length&&!failed){
         spaces();if(i>=normalized.length||normalized[i]===end)break;
         let base=unit(),lower=null,upper=null;
+        if(normalized[i]==="'"||normalized[i]==="′"){let prime="";while(normalized[i]==="'"||normalized[i]==="′"){prime+="′";i++;}base="<msup>"+base+tag("mo",prime)+"</msup>";}
         spaces();
         while(!failed&&["_","^"].includes(normalized[i])){
           const kind=normalized[i++];spaces();
@@ -100,7 +101,7 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null,graph
   // Recognize only math-looking Latin/Greek runs. Do not convert ordinary
   // numbers, English labels, dates or punctuation; preserve adjacent prose.
   function plain(text){
-    const run=/[A-Za-z0-9α-ωΑ-Ωℝℕℤℚℂ₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ\\{}()[\]_^+\-=−×⋅·*/÷±<>≤≥≠→←↔⇒⇔∞∫∑∏∂∈∉∪∩⊂≈≡√∧∨∀∃⊥∥∠|.,:;!%° \t]+/gu;
+    const run=/[A-Za-z0-9α-ωΑ-Ωℝℕℤℚℂ₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ'′\\{}()[\]_^+\-=−×⋅·*/÷±<>≤≥≠→←↔⇒⇔∞∫∑∏∂∈∉∪∩⊂≈≡√∧∨∀∃⊥∥∠|.,:;!%° \t]+/gu;
     let result="",last=0;
     for(const m of text.matchAll(run)){
       result+=esc(text.slice(last,m.index));
@@ -119,7 +120,7 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null,graph
     return result+esc(text.slice(last));
   }
   function format(value){
-    const text=digits(value);
+    const text=digits(value).replace(/\\n(?=$|[ \t\r\n]|\$)/g," ");
     const pieces=text.split(/(\$\$[\s\S]+?\$\$|\$(?!\$)[^\n$]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\\begin\{(?:cases|aligned|matrix|[pbBvV]matrix)\}[\s\S]+?\\end\{(?:cases|aligned|matrix|[pbBvV]matrix)\}|\*\*[^*]+\*\*)/g);
     return pieces.map(p=>{
       if(p.startsWith("**")&&p.endsWith("**")&&p.length>4)return "<strong>"+format(p.slice(2,-2))+"</strong>";

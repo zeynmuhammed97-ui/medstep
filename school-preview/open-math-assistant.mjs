@@ -2,7 +2,9 @@
 // No persistence, chat history, account identifiers, or model/provider secrets.
 import {knowledgeSnapshot} from "./knowledge-catalog.mjs";
 import {createSchoolKnowledge} from "./knowledge-engine.mjs";
-export function createOpenMathContract(snapshot,newKernel){
+import {foundationTopics} from "./math-foundations.mjs";
+export function createOpenMathContract(snapshot,newKernel,foundations=[]){
+const concepts=[...snapshot.concepts,...foundations.map(t=>({id:"foundation-"+t[0],title:t[1],aliases:t[2],goal:t[3],blocks:[{type:"text",text:t[3]},{type:"text",text:t[4]},{type:"text",text:t[5]}]}))];
 const keySet=(v,keys)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const normalize=s=>s.normalize("NFC").replace(/[\u064B-\u065F\u0670ـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي")
   .replace(/[٠-٩]/g,c=>String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).replace(/[۰-۹]/g,c=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(c))).toLowerCase();
@@ -20,7 +22,7 @@ function cleanQuestion(value){
 // question remains separate from the context and no history or private metadata
 // is needed. The prefix stays inside the existing consented question contract.
 const lessonIds=new Set(snapshot.units.flatMap(u=>u.lessons.map(l=>l.id)));
-const knownContext=id=>lessonIds.has(id)||snapshot.concepts.some(c=>c.id===id);
+const knownContext=id=>lessonIds.has(id)||concepts.some(c=>c.id===id);
 function splitQuestion(question){
   const match=question.match(/^رياضيات؛ سياق: ([a-z0-9-]+(?:,[a-z0-9-]+){0,3})؛ سؤال الطالب: ([\s\S]+)$/);
   if(!match){const scoped=question.match(/^رياضيات؛ سؤال الطالب: ([\s\S]+)$/);return {question:scoped?scoped[1]:question,ids:[],scoped:!!scoped};}
@@ -58,7 +60,7 @@ function tutoringQuestion(question,local,selected=[],previous=[]){
     ids=direct.length?direct:selection.length?selection:previous.filter(knownContext).slice(0,4);
   }
   // Do not add unnecessary context to an ordinary open math question.
-  if(!ids.length||(["unavailable","reference-only"].includes(local.kind)&&validOpenMathRequest({question,consent:true})&&!selection.length)){
+  if(!ids.length||(["unavailable","reference-only"].includes(local.kind)&&validOpenMathRequest({question,consent:true})&&!selection.length&&(!previous.length||relatedDrafts(question).length))){
     if(validOpenMathRequest({question,consent:true}))return question;
     if(local.kind==="clarify")return null;
     const scoped="رياضيات؛ سؤال الطالب: "+question;
@@ -80,7 +82,7 @@ function relatedDrafts(question){
   if(decoded.invalid)return [];
   const normalized=" "+words(decoded.question)+" ";
   const meaningful=new Set(words(decoded.question).split(" ").filter(w=>w.length>=4&& !["اشرح","اشرحلي","شرحلي","طريقة","الدرس","الدروس","الرياضيات","مثال","المحاضرة","السؤال","السوري","الثانوي","حدد","المحددة"].includes(w)));
-  const ranked=snapshot.concepts.map(c=>{
+  const ranked=concepts.map(c=>{
     let score=0;
     for(const a of [c.title,...c.aliases]){
       const phrase=words(a);if(phrase.length<5)continue;
@@ -107,7 +109,7 @@ function selectedExplanation(question,selected){
 // Returned text is deliberately draft-only, not a certified answer. Basic
 // privacy/injection checks are not a general safety or accuracy classifier.
 function validDraftText(value,kind){
-  return typeof value==="string"&&value.trim()===value&&value.length>=1&&value.length<=(kind==="clarify"?500:3000)&&
+  return typeof value==="string"&&value.trim()===value&&value.length>=1&&value.length<=(kind==="clarify"?500:5000)&&
     !unsafeString(value)&&!privatePattern(value)&&!injection(value)&&
     !/(?:تم (?:حفظ|اعتماد) (?:الاجاب|الحل)|جواب وزاري معتمد|حل وزاري مضمون|تم التحقق من صحته بالكامل)/.test(normalize(value));
 }
@@ -120,10 +122,10 @@ function validOpenMathResponse(data,question){
   return data.candidate===null||data.candidate===cleanCandidate(data.candidate);
 }
 function draftContextLabels(ids){
-  return ids.map(id=>snapshot.concepts.find(c=>c.id===id)).filter(Boolean).map(c=>c.title);
+  return ids.map(id=>concepts.find(c=>c.id===id)).filter(Boolean).map(c=>c.title);
 }
 
 return {validOpenMathRequest,cleanCandidate,relatedDrafts,validDraftText,validOpenMathResponse,draftContextLabels,tutoringQuestion,selectedExplanation,splitQuestion};
 }
 const snapshot=knowledgeSnapshot();
-export const {validOpenMathRequest,cleanCandidate,relatedDrafts,validDraftText,validOpenMathResponse,draftContextLabels,tutoringQuestion,selectedExplanation,splitQuestion}=createOpenMathContract(snapshot,()=>createSchoolKnowledge(snapshot));
+export const {validOpenMathRequest,cleanCandidate,relatedDrafts,validDraftText,validOpenMathResponse,draftContextLabels,tutoringQuestion,selectedExplanation,splitQuestion}=createOpenMathContract(snapshot,()=>createSchoolKnowledge(snapshot),foundationTopics);

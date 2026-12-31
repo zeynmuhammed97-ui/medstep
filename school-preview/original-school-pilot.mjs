@@ -10,7 +10,7 @@ export const originalPilotOrigin="https://medstep-staging.zeynmuhammed97.workers
 import {frameNonceMarker,loadOriginalFrame,schoolDeadline,loadSchoolFocusResources,loadSchoolEntryFrame} from "./school-frame-loader.mjs";
 export {frameNonceMarker,loadOriginalFrame};
 const keys=(v,expected)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===expected.length&&expected.every(k=>Object.hasOwn(v,k));
-const errorCodes=new Set(["school_unavailable","school_busy","session_changed","connection_unavailable","authentication_unavailable","invalid_response","invalid_open_question","invalid_memory_request","open_ai_limited","open_ai_unavailable","memory_unavailable","memory_storage_unavailable","school_test_not_allowed"]);
+const errorCodes=new Set(["school_unavailable","school_busy","session_changed","connection_unavailable","authentication_unavailable","invalid_response","invalid_open_question","invalid_memory_request","open_ai_limited","open_ai_unavailable","open_ai_timeout","open_ai_provider_quota","open_ai_truncated","open_ai_invalid_reply","open_ai_unconfigured","memory_unavailable","memory_storage_unavailable","school_test_not_allowed"]);
 export function createSchoolBroker({port,client,features,isCurrent,focusRevision=null,loadFocus=loadSchoolFocusResources}){
   let last=0,busy=false,closed=false,focusRequest=null,focusAttempts=0;
   const current=()=>!closed&&isCurrent();

@@ -212,6 +212,7 @@ async function buildSite(account, library, production, schoolPreview) {
         Object.assign(config, libraryConfig);
         config.compatibility_flags = ["fetch_redirect_error"];
         config.ai = { binding: "AI" };
+        if(schoolVars?.MEDSTEP_SCHOOL_OPEN_MATH_AI_ENABLED==="true")config.observability={enabled:true,logs:{enabled:true,invocation_logs:false,head_sampling_rate:1},traces:{enabled:false}};
         config.vars.MEDSTEP_FIREBASE_PROJECT_ID = account.firebase.projectId;
       }
       additional.push(

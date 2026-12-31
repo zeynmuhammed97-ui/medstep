@@ -174,7 +174,7 @@
 }
 #medstepAIDialog #medstepAIResults .school-math-content math {
   font-family:"MedStep Math","STIX Two Math","Cambria Math",serif!important;
-  font-size:1.18em!important;font-weight:400!important;vertical-align:baseline!important;
+  font-size:1.22em!important;font-weight:400!important;vertical-align:baseline!important;
   line-height:normal;display:inline-block;
 }
 #medstepAIDialog #medstepAIResults .school-math:not(.school-math-block) .school-math-content {min-width:0;}
