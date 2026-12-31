@@ -50,4 +50,32 @@ These are TOC locators, not assertions that a particular exercise is reproduced.
 - The two grade-level source guides are checked only at TOC/samples level; deeper review with current editions remains to be done.
 
 ## Runtime and verification
-Existing foundationTopics now incorporates foundationExtension, and both local tutor and consented open-model context use the same records. The practice factory generates original exercises for each topic and mixed grade-level sets for grades 5–8; no model is required locally. Scope is intentionally limited to clear questions, not arbitrary proofs. Grade 9–11 books still pending in this workspace. Review representative answers and verify source licensing before publicly offering paid content. 
+Existing foundationTopics now incorporates foundationExtension, and both local tutor and consented open-model context use the same records. The practice factory generates original exercises for each topic and mixed grade-level sets for grades 5–8; no model is required locally. Scope is intentionally limited to clear questions, not arbitrary proofs. Grade 9–11 books were pending in the first expansion; see the second expansion below. Review representative answers and verify source licensing before publicly offering paid content. 
+
+## Second expansion — grades 9–11 and late-arriving teacher guides (2026-12-31)
+The 36 additional independently authored records extend the local foundations from 51 to 87. Uploaded reference inventory below is deduplicated by file hash. Sources were consulted for scope via covers, available student TOCs and selected sample pages; no verbatim text, scans, teacher exercises or solutions included in the deployed assets. The guide files include older editions, drafts or solution collections and are not presumed to match every current exercise. Teacher-guide review is not exhaustive.
+
+| Grade | Uploaded reference | PDF pages | Inspection |
+|---|---|---:|---|
+| 7 | دليل سابع رياضيات بوت مكتبتي.pdf | 204 | sampled active-learning advice |
+| 8 | دليل ثامن رياضيات بوت مكتبتي.pdf | 407 | sampled geometry contents |
+| 9 | كتاب الجبر تاسع 2026 بوت مكتبتي.pdf | 116 | TOC: numbers, powers, algebra, equations, systems, functions, probability/statistics |
+| 9 | كتاب الهندسة تاسع 2026 بوت مكتبتي.pdf | 84 | sampled units 1–4: trig ratios, similarity, circles/polygons, solid sections |
+| 9 | حلول_الرياضيات_الدليل_بوت_مكتبتي_التعليمية_.pdf | 283 | sampled algebra exercises and worked solutions (PDF pp. 13, 23, 51) |
+| 10 | الرياضيات - الجبر (2).pdf | 117 | TOC: real numbers, functions, quadratic equations/inequalities, reference functions, probability |
+| 10 | الرياضيات - الهندسة (2).pdf | 121 | TOC: transformations, space geometry, vectors, line equations, conics |
+| 10 | دليل عاشر جبر بوت مكتبتي.pdf | 139 | sampled algebra solutions |
+| 10 | دليل عاشر هندسة بوت مكتبتي.pdf | 78 | sampled geometry solutions |
+| 11 | الرياضيات - الفصل الأول.pdf | 169 | TOC: functions, derivatives, applications, limits/asymptotes, sequences |
+| 11 | الرياضيات - الفصل الثاني.pdf | 205 | TOC: barycenter, directed angles/polar coordinates, dot product, homothety, probability, regression |
+| 11 | دليل_الرياضيات_ج_1_حادي_عشر_بوت_مكتبتي_التعليمية_.pdf | 225 | sampled contents; marked draft |
+| 11 | دليل_الرياضيات_ج_2_حادي_عشر_بوت_مكتبتي_التعليمية_.pdf | 274 | sampled teacher lesson activity; marked draft |
+
+### Topic crosswalk (chapter and printed start page, where verified)
+- Grade 9 algebra units 1–4: real-order, rationalize, product-equation; existing fraction, power, equations and systems records.
+- Grade 9 geometry units 2–4 (sampled PDF pp. 24, 29, 39, 44, 64, 69, 83–84): thales, inscribed-angle, cyclic-quadrilateral, regular-polygons, sphere, cone-frustum; existing trig and similarity.
+- Grade 10 algebra units 2–4: inverse-proportion, quadratic-sign, vieta, parabola, monotonicity. Existing real numbers, equations, basic probability support other topics.
+- Grade 10 geometry units 3–5: vector-operations, collinear-vectors, distance-midpoint, line-intersection, circle-equation, ellipse-hyperbola. Existing transformations.
+- Grade 11 part 1: monotonicity (4, 14–15), function-composition (10), polynomial-division (19), function-symmetry (25), tangent-line (37–38), derivative-rules (43–46), extrema (65–66), asymptotes (88–105), geometric-sequence (133, 137).
+- Grade 11 part 2: barycenter (8–17), directed-angle (34–44), polar-coordinates (48), dot-angle (65–72), homothety (124–133), conditional-probability (160–166), standard-deviation (181), regression (185–188).
+Mixed practice is now supported for grades 5–11, not a new enrolled course menu. External supplements selected previously remain scope references only; no new third-party text or copyrighted exercises imported. The grade 12 catalog remains unchanged. Coverage is foundational, not a complete page-by-page reconstruction or teacher-validated replacement for the textbooks. Detailed geometry proofs, complete syllabus coverage, source edition matching and teacher verification remain subsequent work.

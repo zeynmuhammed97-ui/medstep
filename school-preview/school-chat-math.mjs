@@ -6,7 +6,7 @@ export function createSchoolMathFormatter(polynomial=null,katexEngine=null,graph
   const digits=v=>String(v??"").replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/(?<=\d)٫(?=\d)/g,".");
   const sub=/[₀-₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ]+/gu,sup=/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿᵏᵐᵖᵗʳˣʸ]+/gu;
   const greek={alpha:"α",beta:"β",gamma:"γ",delta:"δ",theta:"θ",lambda:"λ",mu:"μ",pi:"π",sigma:"σ",omega:"ω",phi:"φ",Delta:"Δ",Sigma:"Σ"};
-  const symbols={times:"×",cdot:"⋅",div:"÷",pm:"±",neq:"≠",le:"≤",leq:"≤",ge:"≥",geq:"≥",to:"→",rightarrow:"→",infty:"∞",in:"∈",notin:"∉",cup:"∪",cap:"∩",subset:"⊂",approx:"≈",equiv:"≡",int:"∫",sum:"∑",prod:"∏",partial:"∂",Rightarrow:"⇒",Leftrightarrow:"⇔",land:"∧",lor:"∨",forall:"∀",exists:"∃",perp:"⊥",parallel:"∥",angle:"∠"};
+  const symbols={times:"×",cdot:"⋅",circ:"∘",div:"÷",pm:"±",neq:"≠",le:"≤",leq:"≤",ge:"≥",geq:"≥",to:"→",rightarrow:"→",infty:"∞",in:"∈",notin:"∉",cup:"∪",cap:"∩",subset:"⊂",approx:"≈",equiv:"≡",int:"∫",sum:"∑",prod:"∏",partial:"∂",Rightarrow:"⇒",Leftrightarrow:"⇔",land:"∧",lor:"∨",forall:"∀",exists:"∃",perp:"⊥",parallel:"∥",angle:"∠"};
   const functions=new Set(["sin","cos","tan","cot","ln","log","exp","lim","max","min","det"]);
   const row=html=>"<mrow>"+html+"</mrow>";
   const tag=(name,value)=>"<"+name+">"+esc(value)+"</"+name+">";

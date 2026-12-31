@@ -7,9 +7,9 @@ import {createSchoolKnowledge} from "./knowledge-engine.mjs";
 import {createSchoolGraphEngine} from "./school-graph-engine.mjs";
 const math=createStructuredMath(),snapshot=knowledgeSnapshot(),knowledge=createSchoolKnowledge(snapshot);
 const make=()=>createFoundationTutor(foundationTopics,math,snapshot);
-test("51 distinct prerequisite topics have a rule, example, mistake and exercise",()=>{
-  assert.equal(foundationTopics.length,51);
-  assert.equal(new Set(foundationTopics.map(t=>t[0])).size,51);
+test("87 distinct prerequisite topics have a rule, example, mistake and exercise",()=>{
+  assert.equal(foundationTopics.length,87);
+  assert.equal(new Set(foundationTopics.map(t=>t[0])).size,87);
   for(const t of foundationTopics){assert.equal(t.length,8);assert.ok(t[2].length>0);for(const v of t.slice(3))assert.ok(v.length>0);}
 });
 test("local teaching and quizzes follow the student's topic",()=>{
@@ -58,5 +58,27 @@ test("source-aligned extension works locally for Syrian phrases and has follow-u
     assert.equal(r?.kind,"foundation",q);
     assert.deepEqual(r.contextIds,["foundation-"+id]);
     assert.match(r.text,pattern);
+  }
+});
+
+test("new grade 9–11 topics resolve precisely in Syrian Arabic and support local quizzes",()=>{
+  for(const [q,id,pattern] of [
+    ["اشرحلي نظرية طاليس","thales",/يوازي/],
+    ["فهمني الزاوية المحيطية","inscribed-angle",/نصف/],
+    ["اشرحلي إنطاق المقام","rationalize",/المرافق/],
+    ["شو يعني إشارة ثلاثي الحدود","quadratic-sign",/الجذرين/],
+    ["فهمني تركيب التوابع","function-composition",/مجال/],
+    ["اشرحلي القسمة الإقليدية","polynomial-division",/الباقي/],
+    ["شو هو مركز الأبعاد المتناسبة","barycenter",/الأوزان/],
+    ["اشرحلي الاحتمال المشروط","conditional-probability",/الاستقلال/],
+    ["اشرحلي الانحراف المعياري","standard-deviation",/التباين/],
+    ["اشرحلي التحاكي","homothety",/المساحات/]
+  ]){
+    const t=make(),r=t.reply(q,null);assert.equal(r?.kind,"foundation",q);
+    assert.deepEqual(r.contextIds,["foundation-"+id]);assert.match(r.text,pattern);
+  }
+  for(const [topic,answer] of [["زوجية التوابع والتناظر","فردي"],["مجموعات الأعداد والترتيب","الأول"],["إشارة ثلاثي الحدود","سالبة"],["نظرية طاليس","7"]]){
+    const t=make(),r=t.reply("اختبرني عن "+topic,null);assert.equal(r?.kind,"quiz",topic);
+    assert.match(t.reply(answer,null).text,/أحسنت/);
   }
 });

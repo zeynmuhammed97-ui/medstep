@@ -85,6 +85,43 @@ export function createSchoolPractice(topics,snapshot){
     frequency:(a,b,d)=>["ظهرت قيمة "+a+" مرات من أصل "+(a+b)+" مشاهدة. احسب التكرار النسبي.","$"+frac(a,a+b)+"$"],
     "root-fraction":(a,b,d)=>["بسّط $\\frac{\\sqrt{"+(2*(a+1)**2)+"}}{"+a+"}+\\frac{\\sqrt{"+(2*(b+2)**2)+"}}{"+b+"}"+(d===2?"-\\frac{\\sqrt{"+(2*(a+b)**2)+"}}{"+a*b+"}":"")+"$.","$"+frac(2*a*b+b+2*a-(d===2?a+b:0),a*b)+"\\sqrt{2}$"],
     "proportional-graph":(a,b,d)=>["إذا كانت "+a+" دفاتر ثمنها "+(a*b)+"، فاحسب ثمن "+(a+d+1)+" دفاتر.",String((a+d+1)*b)],
+
+    "real-order":(a,b,d)=>["رتب العددين $\\sqrt{"+(a*a+1)+"}$ و $"+a+"$ تصاعدياً.","$"+a+"<\\sqrt{"+(a*a+1)+"}$"],
+    rationalize:(a,b,d)=>d===2?["أنطق مقام $\\frac{1}{\\sqrt{"+(a*a+1)+"}+"+a+"}$.","$\\sqrt{"+(a*a+1)+"}-"+a+"$"]:["أنطق مقام $\\frac{"+a+"}{\\sqrt{2}}$.","$\\frac{"+a+"\\sqrt{2}}{2}$"],
+    "product-equation":(a,b,d)=>["حل $(x-"+a+")(x+"+b+")=0$.","$x="+a+"$ أو $x=-"+b+"$"],
+    thales:(a,b,d)=>["في مثلث ABC، D على AB وE على AC وDE يوازي BC. إذا AD="+a+" وAB="+(3*a)+" وAC="+(3*b)+" فاحسب AE.",String(b)],
+    "inscribed-angle":(a,b,d)=>["قوس قياسه "+(2*a+40)+" درجة. احسب قياس الزاوية المحيطية المقابلة له.",String(a+20)+" درجة"],
+    "cyclic-quadrilateral":(a,b,d)=>["زاوية A في رباعي دائري ABCD تساوي "+(a+40)+" درجة. أوجد قياس C.",String(140-a)+" درجة"],
+    "regular-polygons":(a,b,d)=>["مضلع منتظم ذو "+(a+3)+" أضلاع. احسب زاويته الخارجية"+(d===2?" والداخلية":"")+".","الخارجية $"+frac(360,a+3)+"$ درجة"+(d===2?"؛ الداخلية $"+frac(180*(a+1),a+3)+"$ درجة":"")],
+    sphere:(a,b,d)=>d===2?["كرة نصف قطرها "+(5*a)+"، قطعها مستوى على بعد "+(3*a)+" من مركزها. احسب نصف قطر المقطع ومساحته.","نصف القطر "+4*a+"؛ المساحة $"+16*a*a+"\\pi$"]:["كرة نصف قطرها "+(3*a)+". احسب حجمها.","$"+36*a**3+"\\pi$"],
+    "cone-frustum":(a,b,d)=>["مخروط حجمه "+(27*a)+"، قُطع بمستو يوازي القاعدة على ثلث ارتفاعه من الرأس. احسب حجم المخروط الصغير"+(d===2?" وحجم الجزء المتبقي":"")+".",String(a)+(d===2?"؛ حجم الجذع "+26*a:"")],
+    "inverse-proportion":(a,b,d)=>["إذا كان $xy="+(a*b)+"$ و$x="+a+"$، احسب y"+(d===2?" ثم قيمة y عندما يتضاعف x":"")+".","$y="+b+"$"+(d===2?"؛ ثم $y="+frac(b,2)+"$":"")],
+    "quadratic-sign":(a,b,d)=>["حل المتراجحة $(x-"+a+")(x-"+b+")"+(d===2?"\\ge":"<")+"0$.",d===2?"$x\\le "+a+"$ أو $x\\ge "+b+"$":"$"+a+"<x<"+b+"$"],
+    vieta:(a,b,d)=>["دون حل المعادلة، احسب مجموع وجداء جذري $2x^2-"+(2*(a+b))+"x+"+(2*a*b)+"=0$.","المجموع "+(a+b)+"؛ الجداء "+a*b],
+    parabola:(a,b,d)=>["عيّن إحداثيات رأس القطع المكافئ $y="+(d+1)+"(x-"+a+")^2+"+b+"$"+(d===2?" ومعادلة محور التناظر":"")+".","$("+a+","+b+")$"+(d===2?"؛ $x="+a+"$":"")],
+    "function-composition":(a,b,d)=>["إذا $f(x)=x^2+"+a+"$ و$g(x)=x-"+b+"$، احسب $(f\\circ g)("+ (b+d+1)+")$"+(d===2?" و$(g\\circ f)("+ (b+d+1)+")$":"")+".","$"+((d+1)**2+a)+"$"+(d===2?"؛ الثاني $"+((b+d+1)**2+a-b)+"$":"")],
+    monotonicity:(a,b,d)=>["ادرس اطراد $f(x)="+(d===2?"-":"")+a+"x+"+b+"$ على مجموعة الأعداد الحقيقية.",d===2?"متناقص تماماً، لأن الميل سالب.":"متزايد تماماً، لأن الميل موجب."],
+    "function-symmetry":(a,b,d)=>["حدّد زوجية أو فردية $f(x)="+a+"x^"+(2*a+(d===2?1:0))+"$ المعرّف على الأعداد الحقيقية.",d===2?"فردي.":"زوجي."],
+    "polynomial-division":(a,b,d)=>["احسب باقي قسمة $P(x)=x^2+"+a+"x+"+b+"$ على $x-"+a+"$.","$P("+a+")="+(2*a*a+b)+"$"],
+    "vector-operations":(a,b,d)=>["إذا كان $u=("+a+","+b+")$ و$v=(2,-1)$، احسب $"+(d+1)+"u+v$.","$("+((d+1)*a+2)+","+((d+1)*b-1)+")$"],
+    "collinear-vectors":(a,b,d)=>["أوجد k كي يرتبط الشعاعان $("+a+","+b+")$ و$("+(a*(d+2))+",k)$ خطياً.","$k="+b*(d+2)+"$"],
+    "distance-midpoint":(a,b,d)=>["إذا A=(1،2) وB=("+ (1+3*a)+"،"+(2+4*a)+")، احسب AB"+(d===2?" وإحداثيي منتصفها":"")+".","$AB="+5*a+"$"+(d===2?"؛ المنتصف $("+frac(2+3*a,2)+","+(2+2*a)+")$":"")],
+    "line-intersection":(a,b,d)=>["أوجد نقطة تقاطع $y=2x+"+b+"$ والمستقيم $y=-x+"+(3*a+b)+"$.","$("+a+","+(2*a+b)+")$"],
+    "circle-equation":(a,b,d)=>["حدّد مركز ونصف قطر دائرة معادلتها $(x-"+a+")^2+(y+"+b+")^2="+(d+2)**2+"$.","المركز $("+a+",-"+b+")$؛ نصف القطر "+(d+2)],
+    "ellipse-hyperbola":(a,b,d)=>d===2?["أوجد ميلي مقاربي قطع زائد معادلته $\\frac{x^2}{"+a*a+"}-\\frac{y^2}{"+b*b+"}=1$.","$\\pm "+frac(b,a)+"$"]:["أوجد نصفي المحورين للقطع الناقص $\\frac{x^2}{"+a*a+"}+\\frac{y^2}{"+b*b+"}=1$.","الأفقي "+a+"؛ الشاقولي "+b],
+    "tangent-line":(a,b,d)=>["اكتب معادلة مماس $f(x)=x^2+"+b+"$ عند $x="+a+"$.","$y="+2*a+"x"+(b-a*a>=0?"+":"")+(b-a*a)+"$"],
+    "derivative-rules":(a,b,d)=>["اشتق $f(x)=("+a+"x+"+b+")^{"+(d+2)+"}$.","$f'(x)="+a*(d+2)+"("+a+"x+"+b+")^{"+(d+1)+"}$"],
+    extrema:(a,b,d)=>["عيّن القيمة "+(d===2?"العظمى":"الصغرى")+" وفاصلة تحققها للتابع $f(x)="+(d===2?"-":"")+"(x-"+a+")^2+"+b+"$.","القيمة "+b+" عند $x="+a+"$"],
+    asymptotes:(a,b,d)=>["عيّن المقاربات للتابع $f(x)="+(d===2?a+"x+"+b:b)+"+\\frac{1}{x-"+a+"}$.","$x="+a+"$؛ "+(d===2?"مائل $y="+a+"x+"+b+"$":"أفقي $y="+b+"$")],
+    "geometric-sequence":(a,b,d)=>["متتالية هندسية حدها الأول "+a+" وأساسها "+(d+2)+". احسب الحد الرابع"+(d===2?" ومجموع أول أربعة حدود":"")+".","$u_4="+a*(d+2)**3+"$"+(d===2?"؛ $S_4="+85*a+"$":"")],
+    barycenter:(a,b,d)=>["أوجد مركز الأبعاد المتناسبة للنقطتين A=(0،0) وزنها 1 وB=("+3*a+"،"+3*b+") وزنها 2.","$("+(2*a)+","+(2*b)+")$"],
+    "directed-angle":(a,b,d)=>["جد القياس الرئيسي للزاوية $"+frac(4*a+1,2)+"\\pi$ بالرد إلى المجال $]-\\pi,\\pi]$.","$\\frac{\\pi}{2}$"],
+    "polar-coordinates":(a,b,d)=>["حوّل الإحداثيات القطبية $r="+a+",\\theta="+(d===2?"\\pi":"\\frac{\\pi}{2}")+"$ إلى ديكارتية.",d===2?"$(-"+a+",0)$":"$(0,"+a+")$"],
+    "dot-angle":(a,b,d)=>["أوجد k كي يتعامد الشعاعان $("+a+","+b+")$ و$("+(d+1)+",k)$.","$k="+frac(-a*(d+1),b)+"$"],
+    homothety:(a,b,d)=>["أوجد صورة النقطة $("+a+","+b+")$ بتحاك مركزه الأصل ونسبته "+(d===2?"-3":"2")+".","$("+(a*(d===2?-3:2))+","+(b*(d===2?-3:2))+")$"],
+    "conditional-probability":(a,b,d)=>["كيس فيه "+a+" كرات حمراء و"+b+" زرقاء. سحبنا كرتين دون إرجاع. احسب احتمال أن تكون الثانية حمراء بشرط أن الأولى "+(d===2?"حمراء":"زرقاء")+".","$"+frac(a-(d===2?1:0),a+b-1)+"$"],
+    "standard-deviation":(a,b,d)=>["لتوزيع من القيم "+(b-a)+"، "+b+"، "+(b+a)+" احسب الوسط والتباين"+(d===2?" والانحراف المعياري":"")+".","الوسط "+b+"؛ التباين $"+frac(2*a*a,3)+"$"+(d===2?"؛ الانحراف $"+a+"\\sqrt{\\frac{2}{3}}$":"")],
+    regression:(a,b,d)=>["إذا كان تباين x هو "+a+" وتغاير x مع y هو "+a*b+"، والوسطان "+(d+1)+" و"+((d+1)*b+a)+" على الترتيب، أوجد مستقيم انحدار y على x.","$y="+b+"x+"+a+"$"],
     statistics:(a,b,d)=>["احسب متوسط "+a+"، "+b+"، "+(a+b)+"، "+(a+2*b)+".","$"+frac(3*a+4*b,4)+"$"]
   };
   const all=[...topics.map(t=>({id:"foundation-"+t[0],title:t[1],aliases:t[2]})),...snapshot.concepts];
@@ -99,15 +136,18 @@ export function createSchoolPractice(topics,snapshot){
     if(/^(?:اختبرني(?: وشوف مستواي)?|بدي اختبار|اختبرني مره تانيه|اختبرني تاني|اختبرني (?:ب|في |عن |على |علي )[^0-9]+)$/.test(q)&&!/(?:تمارين|اسئله|عشر|خمس|ثلاث)/.test(q))return null;
     if(key.length&&/^(?:(?:عطيني|اعطيني|بدي|ورجيني|هات) )?(?:حلول|الحلول|حل التمارين|حل الاسئله|الاجابات|اجابات التمارين|تصحيح التمارين)$/.test(q))return {text:"## الإجابات للمراجعة\n\n"+key.map((s,i)=>(i+1)+". "+s).join("\n"),contextIds:prior,kind:"practice"};
     const exercise=/(?:تمارين|تمرين|اسئله|سؤال|مسائل|اختبرني|اختبار)/.test(q)&&/^(?:طيب |هلق |ممكن )*(?:عطيني|اعطيني|عدلي|اعد|جهز|بدي|هات|اختبرني|اختبار|تمارين)/.test(q);
-    const gradeMatch=q.match(/(?:اساسيات |رياضيات )?(?:الصف )?(الخامس|السادس|السابع|الثامن)(?: |$)/);
+    const gradeMatch=q.match(/(?:اساسيات |رياضيات )?(?:الصف )?(الحادي عشر|العاشر|التاسع|الخامس|السادس|السابع|الثامن)(?: |$)/);
     const gradeProfiles={
       "الخامس":["decimal","prime","unit-conversion","perimeter-area","geometry","gcd-lcm"],
       "السادس":["percent","fractions","ratio","perimeter-area","unit-conversion","similarity"],
       "السابع":["geometry","triangle-angles","quadrilaterals","triangle-lines","solid-volume","parallel-angles"],
-      "الثامن":["root-fraction","powers","expand","linear","proportional-graph","speed","frequency","transformations","triangle-lines","solid-volume"]
+      "الثامن":["root-fraction","powers","expand","linear","proportional-graph","speed","frequency","transformations","triangle-lines","solid-volume"],
+      "التاسع":["rationalize","real-order","product-equation","linear","systems","probability","thales","trig","inscribed-angle","sphere","cone-frustum","cyclic-quadrilateral"],
+      "العاشر":["quadratic-sign","vieta","parabola","inverse-proportion","ellipse-hyperbola","vector-operations","line-intersection","circle-equation","collinear-vectors","probability"],
+      "الحادي عشر":["function-composition","polynomial-division","tangent-line","derivative-rules","extrema","asymptotes","geometric-sequence","barycenter","directed-angle","dot-angle","homothety","conditional-probability","standard-deviation","regression"]
     };
     if(exercise&&gradeMatch){
-      const count=Math.max(1,Math.min(20,Number(q.match(/\b\d{1,3}\b/)?.[0]||10))),level=/صعب|متقدم/.test(q)?2:/سهل|بسيط/.test(q)?0:1;
+      const count=Math.max(1,Math.min(20,Number(q.match(/\b\d{1,3}\b/)?.[0]||({"عشر":10,"عشره":10,"خمس":5,"خمسه":5,"ثلاث":3,"ثلاثه":3}[q.match(/(?:^| )(عشره?|خمسه?|ثلاثه?)(?: |$)/)?.[1]])||10))),level=/صعب|متقدم/.test(q)?2:/سهل|بسيط/.test(q)?0:1;
       const kinds=gradeProfiles[gradeMatch[1]],drills=Array.from({length:count},(_,i)=>{const a=2+i+round*2,b=a+3;return formulas[kinds[i%kinds.length]](a,b,level);});
       round=(round+1)%5;pending=null;key=drills.map(x=>x[1]);
       return {text:"## "+count+" تمارين تأسيسية — الصف "+gradeMatch[1]+"\n\n"+drills.map((x,i)=>(i+1)+". "+x[0]).join("\n\n")+"\n\nحلّها على الورقة ثم اطلب «الحلول». هذه تمارين أصلية مستوحاة من الموضوعات، وليست نسخة امتحانية رسمية.",contextIds:kinds.map(id=>"foundation-"+id).slice(0,4),kind:"practice"};

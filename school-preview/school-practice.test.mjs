@@ -35,7 +35,7 @@ test("foundation context can be passed to AI with consent; raw derivative newlin
   assert.match(html,/<mfrac>/);assert.doesNotMatch(html,/school-math-fallback/);
 });
 test("mixed grade practice matches source topics and retains solutions",()=>{
-  for(const grade of ["الخامس","السادس","السابع","الثامن"]){
+  for(const grade of ["الخامس","السادس","السابع","الثامن","التاسع","العاشر","الحادي عشر"]){
     const p=setup(),r=p.reply("عطيني 10 تمارين عن أساسيات الصف "+grade);
     assert.equal(r.kind,"practice");assert.match(r.text,new RegExp("10 تمارين تأسيسية — الصف "+grade));
     assert.equal((r.text.match(/^\d+\. /gm)||[]).length,10);
@@ -45,4 +45,31 @@ test("mixed grade practice matches source topics and retains solutions",()=>{
   const p=setup(),r=p.reply("عطيني 10 تمارين صعبة عن خواص الجذور والكسور معا");
   assert.equal(r.kind,"practice");assert.equal(r.contextIds[0],"foundation-root-fraction");
   assert.match(r.text,/\\frac/);assert.match(r.text,/\\sqrt/);
+});
+
+test("advanced foundation practice produces varied questions and exact answer keys",()=>{
+  for(const [q,id,answer] of [
+    ["عطيني 5 تمارين صعبة عن نظرية طاليس","thales",/1\. 5/],
+    ["عطيني 5 تمارين صعبة عن الاحتمال المشروط","conditional-probability",/\\frac\{1\}\{6\}/],
+    ["عطيني 5 تمارين صعبة عن المتتالية الهندسية","geometric-sequence",/S_4=170/],
+    ["عطيني 5 تمارين صعبة عن القسمة الإقليدية","polynomial-division",/P\(2\)=13/],
+    ["عطيني 5 تمارين صعبة عن التحاكي","homothety",/\(-6,-15\)/]
+  ]){
+    const p=setup(),r=p.reply(q);assert.equal(r?.kind,"practice",q);
+    assert.deepEqual(r.contextIds,["foundation-"+id]);
+    assert.equal(new Set(r.text.split("\n").filter(x=>/^\d+\. /.test(x)).map(x=>x.replace(/^\d+\. /,""))).size,5);
+    assert.match(p.reply("الحلول").text,answer,q);
+  }
+  assert.ok(relatedDrafts("رياضيات؛ سياق: foundation-barycenter؛ سؤال الطالب: اشرحلي بطريقة ثانية").some(x=>x.id==="foundation-barycenter"));
+});
+
+test("new foundation lessons and generated practice render without raw TeX fallback",()=>{
+  const formatter=createSchoolMathFormatter();
+  for(const t of foundationTopics.slice(51)){
+    assert.doesNotMatch(formatter.format(t.slice(3,7).join("\n")),/school-math-fallback/,t[0]);
+    for(const level of ["سهلة","متوسطة","صعبة"]){
+      const p=setup(),q=p.reply("عطيني 3 تمارين "+level,["foundation-"+t[0]]),a=p.reply("الحلول");
+      assert.doesNotMatch(formatter.format(q.text+"\n"+a.text),/school-math-fallback/,t[0]+" "+level);
+    }
+  }
 });

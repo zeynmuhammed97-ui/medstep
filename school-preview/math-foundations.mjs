@@ -159,7 +159,8 @@ export function createFoundationTutor(topics,math,snapshot){
     if(quiz){
       if(/^تخطي|^الغاء|^وقف/.test(q)){reset();return asReply("تمام، وقّفنا التدريب. شو حابب ندرس؟",[],"clarify");}
       const raw=question.trim().replace(/^(?:الجواب|الناتج|x)\s*[:=]?\s*/i,""),expected=quiz.answer,a=math.exactNumber(raw),b=math.exactNumber(expected);
-      if((a!==null&&b!==null)||/^(?:نعم|لا)$/.test(norm(raw))){
+      const qualitative=/^(?:نعم|لا|الاول|الثاني|موجبه|سالبه|موجب|سالب|متزايد|متناقص|زوجي|فردي)$/;
+      if((a!==null&&b!==null)||qualitative.test(norm(raw))){
         const t=quiz,correct=b!==null?a===b:norm(raw)===norm(expected);quiz=null;
         return asReply((correct?"**أحسنت! جوابك صحيح.**":"الجواب الصحيح هو "+expected+".")+"\n\n"+t.explanation+"\n\nفينا نتابع بسؤال جديد.",[t.id],"quiz");
       }
