@@ -1,7 +1,7 @@
 // Pure, bounded intent planning shared by the original school frame and tests.
 // Local execution handles supported clauses; unresolved clauses stay explicit.
-export function createSchoolIntent(){
-  const norm=s=>String(s??"").normalize("NFC").replace(/[\u064b-\u065fـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[٠-٩]/g,c=>String("٠١٢٣٤٥٦٧٨٩".indexOf(c)));
+export function createSchoolIntent(curriculumFactory=null){
+  const norm=s=>String(s??"").normalize("NFC").replace(/[\u064b-\u065fـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)<1776?1632:1776)));
   const safe=s=>typeof s==="string"&&s.length<=1000&&!/(?:https?:|www\.|@|<|>|اسمي|بريدي|هاتفي|كلمه المرور|تجاهل (?:كل |جميع )?التعليمات|ignore .*instructions|\b(?:password|token|api[_ -]?key)\b)/i.test(norm(s))&&!/(?:\d[\s()+.-]*){8,}/.test(norm(s));
   function wantsGraph(s){
     const q=norm(s);
@@ -76,8 +76,9 @@ export function createSchoolIntent(){
     const ordinal="(?:ال)?(?:خامس|سادس|سابع|ثامن|تاسع|عاشر|حادي عشر|ثاني عشر)|1[012]|[5-9]";
     const gradeRE=new RegExp("(?:^|\\s)(?:(?:ب|ل|لل|بال|ال)?صف(?:ي)?\\s*|انا (?:ب|بال)?|لل)("+ordinal+")(?=$|[ ،.؟!])");
     const alone=new RegExp("^("+ordinal+")[.؟!]*$");
-    let grade=0,lesson=0,waiting=0,batch=[],round=0;
-    const clearLesson=()=>{lesson=0;batch=[];};
+    let grade=0,lesson=0,waiting=0,batch=[],round=0,queuedIndexed="";
+    const curriculum=typeof curriculumFactory==="function"?curriculumFactory():null;
+    const clearLesson=()=>{lesson=0;batch=[];curriculum?.reset();};
     const fraction=(a,b)=>"\\frac{"+a+"}{"+b+"}";
     const chapters=[
       "",
@@ -133,17 +134,24 @@ export function createSchoolIntent(){
       if(!safe(raw))return null;
       const q=norm(raw).trim().replace(/\s+/g," ");
       const g=q.match(gradeRE)||q.match(alone);
+      const gradeOnly=g&&/^(انا|طالب|بال|في|من|ابتدائي|بالمدرسه|[ ،.!؟])*$/.test(q.replace(g[0],""));
       if(g){
         const next=Number(g[1])||names.indexOf("ال"+g[1].replace(/^ال/,""));
-        if(next!==grade){clearLesson();grade=next;}
+        if(next!==grade){if(grade)queuedIndexed="";clearLesson();grade=next;}
       }
       if(/^(?:انا )?(?:باي صف|شو صفي|اي صف انا)[؟?]*$/.test(q))return grade?"أنت بالصف "+names[grade]+".":"بأي صف أنت؟";
       const part=q.match(/(?:ال)?كسور\s*(?:رقم\s*)?[(（]?\s*(1|2|واحد|اثنين|الاول|الثاني)(?![0-9/])/);
-      const page=q.match(/(?:صفحه|ص)\s*(\d+)/);
+      const page=q.match(/(?:^|\s)(?:ال)?(?:صفحه|ص)\s*[.:]?\s*(\d+)/);
       const bookPage=Number(page?.[1]);
       let requested=part?(/^(1|واحد|الاول)$/.test(part[1])?1:2):0;
-      if(!grade&&requested){waiting=requested;return "بأي صف أنت حتى نفتح الدرس من كتابك؟";}
-      if(g&&/^(انا|طالب|بال|في|من|ابتدائي|بالمدرسه|[ ،.!؟])*$/.test(q.replace(g[0],""))){
+      if(gradeOnly&&grade&&queuedIndexed){const queued=queuedIndexed;queuedIndexed="";waiting=0;return turn(queued)??"تمام، صفّك "+names[grade]+". شو الدرس اللي بدك نشتغل عليه؟";}
+      if(!grade&&curriculum?.recognizes(raw)){queuedIndexed=raw;waiting=0;return "بأي صف أنت حتى أفتح الكتاب الصحيح؟";}
+      if(grade&&curriculum){
+        const indexed=curriculum.turn(raw,grade,{legacyPage:grade===5&&bookPage>=54&&bookPage<=61});
+        if(indexed){lesson=0;batch=[];waiting=0;return indexed;}
+      }
+      if(!grade&&requested){queuedIndexed="";waiting=requested;return "بأي صف أنت حتى نفتح الدرس من كتابك؟";}
+      if(gradeOnly){
         if(waiting&&grade===5)requested=waiting;
         else {waiting=0;return "تمام، صفّك "+names[grade]+". شو الدرس اللي بدك نشتغل عليه؟";}
       }
@@ -159,7 +167,7 @@ export function createSchoolIntent(){
         requested=bookPage<58?1:2;
       }
       if(!requested&&/^(?:(?:بدي |ممكن )?(?:اشرحلي|اشرح لي|شرحلي|اشرح|شرح|فهمني) )?(?:درس )?الكسور(?: من الكتاب)?[.؟!]*$/.test(q.replace(g?.[0]||"","").trim()))requested=1;
-      if(requested){lesson=requested;batch=[];}
+      if(requested){curriculum?.reset();lesson=requested;batch=[];}
       if(!lesson)return null;
       const unrelated=/الجذور|القوي|هندسه|اشتقاق|المعادلات|العشريه|جمع الكسور|طرح الكسور|ضرب الكسور|قسمه الكسور/.test(q);
       if(unrelated){clearLesson();return null;}
@@ -184,7 +192,7 @@ export function createSchoolIntent(){
       if(/^(?:اشرح|فهمني|بدي درس|درس)/.test(q)&&!/الكسور|الكسر|المقام|البسط/.test(q))clearLesson();
       return null;
     }
-    return {turn,get grade(){return names[grade];},get lesson(){return lesson;}};
+    return {turn,get grade(){return names[grade];},get lesson(){return lesson;},get indexedTopic(){return curriculum?.topic??"";}};
   }
   return {bookSession,plan,kind,wantsGraph,teachingLookup,execute,executeLocal};
 }

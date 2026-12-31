@@ -1,5 +1,7 @@
 // Data-only retrieval. No PDF parsing, OCR, or model call at runtime.
 // Call with an explicitly selected grade, subject and edition. Keep unpublished source bundles private.
+export function createCurriculumPageIndex(bundles){
+// All helpers are local so the isolated school frame can embed this function.
 const hash=/^[a-f0-9]{64}$/;
 const text=v=>typeof v==='string'&&v.trim().length>0;
 const pageNo=v=>Number.isSafeInteger(v)&&v>0;
@@ -23,7 +25,6 @@ function validate(b){
  }
 }
 const result=matches=>matches.length===1?{status:'found',...matches[0]}:matches.length?{status:'ambiguous',matches:matches.map(x=>x.reference)}:{status:'not-found'};
-export function createCurriculumPageIndex(bundles){
  const books=[],identities=new Set();
  for(const bundle of bundles){validate(bundle);const b=structuredClone(bundle),identity=key(b.source.grade,b.source.subject,b.source.edition,b.source.volume);
   if(identities.has(identity))throw new Error('duplicate book edition and volume');identities.add(identity);books.push(b);
@@ -35,6 +36,7 @@ export function createCurriculumPageIndex(bundles){
  }
  function scoped(scope){checkScope(scope);return records.filter(x=>matchScope(x.reference,scope));}
  return Object.freeze({
+  scopes(grade,subject){return books.filter(b=>(grade===undefined||b.source.grade===grade)&&b.source.subject===subject).map(b=>({grade:b.source.grade,subject:b.source.subject,edition:b.source.edition,volume:b.source.volume}));},
   page(scope,n){return structuredClone(result(scoped(scope).filter(x=>x.reference.printedPage===Number(normalize(n))).map(({reference,sections,exercises})=>({reference,sections,exercises}))));},
   exercise(scope,n,number,section){const list=[];for(const p of scoped(scope).filter(x=>x.reference.printedPage===Number(normalize(n))))for(const x of p.exercises)if(normalize(x.number)===normalize(number)&&(section===undefined||normalize(x.section)===normalize(section)))list.push({reference:{...p.reference,exerciseNumber:x.number,section:x.section},exercise:x});return structuredClone(result(list));},
   lesson(scope,topic){const q=normalize(topic);if(!q)return [];return structuredClone(scoped(scope).filter(p=>p.aliases.some(a=>normalize(a)===q)).map(({reference,sections,exercises})=>({reference,sections,exercises})).sort((a,b)=>a.reference.printedPage-b.reference.printedPage));}

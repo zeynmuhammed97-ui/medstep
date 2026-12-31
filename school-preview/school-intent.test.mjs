@@ -158,3 +158,86 @@ test("printed book lookup, reverse order clarification and session isolation",()
   assert.equal(a.turn("حل المعادلة x + 4 = 9"),null);
   assert.equal(a.turn("ارسم التابع x"),null);
 });
+
+// Real reviewed data exercises an entirely new lesson without a bespoke route.
+import {createCurriculumPageIndex} from "./curriculum-page-index.mjs";
+import {createCurriculumTutor} from "./curriculum-tutor.mjs";
+import {curriculumPilotBundles} from "./curriculum-pilot-data.mjs";
+const pilotIndex=createCurriculumPageIndex(curriculumPilotBundles);
+const pilotScope={grade:5,subject:"math",edition:"2025-2026"};
+const pilotBook=()=>createSchoolIntent(()=>createCurriculumTutor(pilotIndex)).bookSession();
+test("reviewed coordinate pilot has exact page mapping and six exercises",()=>{
+  const pages=pilotIndex.lesson(pilotScope,"شبكة الاحداثيات");
+  assert.deepEqual(pages.map(p=>p.reference.printedPage),[3,4,5,6]);
+  assert.deepEqual(pages.map(p=>p.reference.pdfPage),[4,5,6,7]);
+  assert.equal(pages.reduce((n,p)=>n+p.exercises.length,0),6);
+  assert.ok(pages.every(p=>p.reference.coverage==="partial"));
+  for(const p of pages)for(const e of p.exercises){
+    const found=pilotIndex.exercise(pilotScope,p.reference.printedPage,e.number,e.section);
+    assert.equal(found.status,"found");assert.equal(found.exercise.solution,e.solution);
+  }
+  assert.equal(pilotIndex.exercise(pilotScope,6,9).status,"not-found");
+  assert.equal(pilotIndex.page({...pilotScope,edition:"unknown"},3).status,"not-found");
+  assert.equal(pilotIndex.page({...pilotScope,grade:6},3).status,"not-found");
+});
+test("new book route follows lesson pages, exact exercises and missing references",()=>{
+  const b=pilotBook();
+  assert.match(b.turn("اشرحلي درس شبكة الإحداثيات"),/بأي صف/);
+  assert.match(b.turn("أنا صف خامس"),/ص 3/);
+  for(const n of [4,5,6])assert.match(b.turn("كمل"),new RegExp("ص "+n));
+  assert.match(b.turn("كمل"),/خلصنا الجزء المدقق/);
+  assert.match(b.turn("حل السؤال ٢ صفحة ٦"),/M=\(0,6\)/);
+  assert.match(b.turn("حل السؤال: ۱ صفحة: ۶"),/A\(1,1\)/);
+  assert.match(b.turn("حل السؤال ٩ صفحة ٦"),/ما عندي هالسؤال/);
+  assert.match(b.turn("حل تحقق من فهمك صفحة ٤"),/E\(3,3\)/);
+  assert.match(b.turn("حل الأول"),/حدّد الصفحة/);
+  assert.match(b.turn("حل السؤال ١ صفحة ١٠٠"),/ما عندي صفحة 100/);
+  assert.equal(b.indexedTopic,"");
+});
+test("grade changes, pending intent replacement and legacy book coexist",()=>{
+  const a=pilotBook(),b=pilotBook();
+  assert.match(a.turn("حل السؤال 2 صفحة 6"),/بأي صف/);
+  assert.match(a.turn("خامس"),/M=\(0,6\)/);
+  assert.match(b.turn("شو صفي"),/بأي صف/);
+  assert.match(a.turn("أنا بالصف السادس"),/السادس/);
+  assert.match(a.turn("حل السؤال 2 صفحة 6"),/ما عندي صفحة 6/);
+  assert.match(a.turn("شبكة الإحداثيات"),/ما عندي هالدرس/);
+  assert.match(a.turn("انا صف خامس"),/الخامس/);
+  assert.match(a.turn("حل السؤال ٥ صفحة: ٥٧"),/65.*64/);
+  assert.match(a.turn("كمل"),/الكسر المركّب/);
+  assert.match(a.turn("اشرحلي شبكة الاحداثيات"),/ص 3/);
+  assert.match(a.turn("كمل"),/ص 4/);
+  assert.match(a.turn("عطيني تمارين من الكتاب"),/التمارين المتاحة/);
+  assert.match(a.turn("ارسم الشبكة"),/غير متاح/);
+  assert.match(b.turn("اشرحلي الإحداثيات"),/بأي صف/);
+  assert.match(b.turn("اشرحلي الكسور 1"),/بأي صف/);
+  assert.match(b.turn("خامس"),/مقارنة كسرين/);
+});
+test("new course is data driven: no hard-coded coordinate lesson in router",()=>{
+  const fixture=structuredClone(curriculumPilotBundles);
+  fixture[0].source.edition="fixture";
+  const p=fixture[0].pages[0];p.lessonId="synthetic-lesson";p.lessonTitle="درس تجريبي مستقل";p.aliases=["تجربة الاستيراد"];p.sections=[{kind:"rule",text:"Synthetic content."}];p.exercises=[{section:"تدرب",number:"7",prompt:"2 + 2",solution:"4"}];fixture[0].pages=[p];
+  const router=createSchoolIntent(()=>createCurriculumTutor(createCurriculumPageIndex(fixture))).bookSession();
+  router.turn("انا صف خامس");assert.match(router.turn("اشرحلي تجربة الاستيراد"),/Synthetic content/);
+  assert.match(router.turn("حل السؤال 7 صفحة 3"),/### الحل\n4/);
+  const ambiguous=structuredClone(fixture[0]);ambiguous.source.edition="another-edition";
+  const other=createCurriculumTutor(createCurriculumPageIndex([...fixture,ambiguous]));
+  assert.match(other.turn("حل السؤال 7 صفحة 3",5),/أكثر من إصدار/);
+});
+test("actual school chat runs embedded index and router without provider calls",async()=>{
+  const s=setup(),input={value:"",setAttribute(){},addEventListener(){}};
+  let calls=0;
+  const env={window:null,structuredClone,document:{readyState:"complete",getElementById:id=>id==="medstepAIQuestion"?input:null,querySelectorAll:()=>[],addEventListener(){}},medStepAICurrentLectureId:"test",medStepAIConversation:[],medStepAIConversationsByLecture:{},medStepAIRenderConversation(){},medStepAISearchLecture(){},medStepAISyncSendButton(){},medStepAISetThinkingState(){},knowledge:s.knowledge,foundation:s.foundationTutor,practice:s.practiceTutor,math:createSchoolMathFormatter(),service:{features:()=>({openMath:true,memory:true}),openMath:async()=>{calls++;throw Error("unexpected remote call");},memory:async()=>{calls++;throw Error("unexpected memory call");}},medStepConfirm:async()=>{calls++;throw Error("unexpected consent");}};
+  env.window=env;
+  // Same isolated function serialization used by the generated authenticated frame.
+  vm.runInNewContext("const ix=("+createCurriculumPageIndex.toString()+")("+JSON.stringify(curriculumPilotBundles)+");const make=()=>("+createCurriculumTutor.toString()+")(ix);("+schoolLocalControls.toString()+")(knowledge,service,null,math,foundation,practice,null,("+createSchoolIntent.toString()+")(make));",env);
+  const ask=async value=>{input.value=value;await env.medStepAISearchLecture();const row=env.medStepAIConversation.at(-1);assert.equal(row.role,"assistant");assert.equal(row.schoolGraphs,undefined);assert.doesNotMatch(env.math.format(row.text),/school-math-fallback/);return row.text;};
+  assert.match(await ask("انا صف خامس"),/الخامس/);
+  assert.match(await ask("اشرحلي شبكة الإحداثيات"),/ص 3/);
+  assert.match(await ask("كمل"),/ص 4/);
+  assert.match(await ask("حل السؤال الثاني صفحة 6"),/M=\(0,6\)/);
+  assert.match(await ask("حل السؤال ٩ صفحة ٦"),/ما عندي هالسؤال/);
+  assert.match(await ask("حل السؤال ٥ صفحة ٥٧"),/65.*64/);
+  assert.match(await ask("كمل"),/الكسر المركّب/);
+  assert.equal(calls,0);
+});
