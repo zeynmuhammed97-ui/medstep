@@ -235,7 +235,9 @@ async function buildSite(account, library, production, schoolPreview) {
         ))
       );
     }
-    await Promise.all([
+    // Settle all writes before cleanup so a failed build cannot race with
+    // copies still in progress or mask the original build error.
+    const results=await Promise.allSettled([
       build({
         absWorkingDir: directory,
         entryPoints,
@@ -274,9 +276,12 @@ async function buildSite(account, library, production, schoolPreview) {
       writeFile(join(output, "wrangler.json"), JSON.stringify(config, null, 2) + "\n"),
       ...additional
     ]);
+    const failed=results.find(result=>result.status==="rejected");
+    if(failed)throw failed.reason;
     return join(output, "wrangler.json");
   } catch (error) {
-    await rm(output, { recursive: true, force: true });
+    try{await rm(output, { recursive: true, force: true, maxRetries:5,retryDelay:100 });}
+    catch{/* Preserve the build error even if cleanup fails. */}
     throw error;
   }
 }
