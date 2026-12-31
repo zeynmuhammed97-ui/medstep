@@ -8,6 +8,7 @@ import {connectSchoolFrame} from "./school-frame-services.mjs";
 import {createSchoolKnowledge} from "./knowledge-engine.mjs";
 import {knowledgeSnapshot} from "./knowledge-catalog.mjs";
 import {relatedDrafts} from "./open-math-assistant.mjs";
+import {foundationTopics} from "./math-foundations.mjs";
 import {originalPilotCsp,originalPilotHtml} from "./original-pilot-page.mjs";
 import {createStudentAccountClient} from "./student-account-client.mjs";
 
@@ -36,15 +37,17 @@ test("opaque child transfers its own private port only to the exact parent origi
   const port=ready[0].ports[0];
   port.postMessage({type:"connected",nonce:"wrong",capabilities:caps});
   await wait();assert.equal(services.features().memory,false);
-  let calls=[];
+  let calls=[],delivered=null;
+  services.whenFoundations(value=>{delivered=value;});
   const broker=createSchoolBroker({port,features:caps,isCurrent:()=>true,client:{
     knowledgeMemory:async value=>{calls.push(value);return memory;},
     openMath:async(question,consent)=>{calls.push({question,consent});return draft;}
   }});
-  port.postMessage({type:"connected",nonce,capabilities:caps});
+  port.postMessage({type:"connected",nonce,capabilities:caps,foundations:foundationTopics});
   try{
     await spin(()=>services.features().memory);
     assert.deepEqual(services.features(),caps);
+    assert.deepEqual(delivered,foundationTopics);
     assert.deepEqual(await services.memory(p),memory);
     await assert.rejects(services.memory({...p,uid:"student"}),{code:"invalid_memory_request"});
     await assert.rejects(services.openMath(q,false),{code:"invalid_open_question"});
@@ -87,7 +90,7 @@ test("parent authenticates first; explicit enrollment, nonce-scoped ready, and s
   const user={uid:"private-user",emailVerified:true,getIdToken:async()=>"private-token"},auth={currentUser:null};
   const app=connectOriginalSchoolPilot({auth,subscribe:(_a,fn)=>{listener=fn;return ()=>{};},features:caps,
     client:{state:async()=>{states++;return {enrolled:false};},enroll:async()=>{enrolls++;return{enrolled:true};}},
-    doc,win,makeNonce:()=>nonce,loadFrame:async()=>{loads++;return "<!DOCTYPE html><script>const nonce='"+frameNonceMarker+"'</script>";}});
+    doc,win,makeNonce:()=>nonce,loadFrame:async()=>{loads++;return "<!DOCTYPE html><meta name=\"medstep-school-foundations\" content=\"bridge\"><script>const nonce='"+frameNonceMarker+"'</script>";}});
   try{
     await listener(null);assert.equal(states,0);assert.equal(loads,0);
     auth.currentUser=user;await listener(user);assert.equal(states,1);assert.equal(loads,0);assert.equal(enroll.hidden,false);
@@ -100,7 +103,7 @@ test("parent authenticates first; explicit enrollment, nonce-scoped ready, and s
     win.emit("message",{...evt,source:{}});assert.equal(handshake,undefined);
     win.emit("message",{...evt,data:{...evt.data,nonce:"wrong"}});assert.equal(handshake,undefined);
     win.emit("message",evt);await spin(()=>!!handshake);
-    assert.deepEqual(handshake,{type:"connected",nonce,capabilities:caps});assert.equal(gate.hidden,true);assert.equal(mount.hidden,false);
+    assert.deepEqual(handshake,{type:"connected",nonce,capabilities:caps,foundations:foundationTopics});assert.equal(gate.hidden,true);assert.equal(mount.hidden,false);
     auth.currentUser=null;await listener(null);
     assert.equal(frame.removed,true);assert.equal(gate.hidden,false);assert.equal(mount.hidden,true);assert.equal(mount.children.length,0);
   }finally{app.close();handshakePort.port1.close();handshakePort.port2.close();}

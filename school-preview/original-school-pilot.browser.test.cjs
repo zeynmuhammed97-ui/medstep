@@ -294,6 +294,12 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         await input.fill("الحلول");await input.press("Enter");
         await results.locator(".medstep-ai-chat-row.is-assistant").last().getByText("الإجابات للمراجعة",{exact:true}).waitFor();
         assert.equal(await page.evaluate(()=>window.pilotCalls.open),beforeDrills);
+        await input.fill("اشرحلي مركز الأبعاد المتناسبة");await input.press("Enter");
+        await results.locator(".medstep-ai-chat-row.is-assistant").last().getByText("مركز الأبعاد المتناسبة",{exact:true}).waitFor();
+        assert.match(await results.locator(".medstep-ai-chat-row.is-assistant").last().innerText(),/الأوزان/);
+        await input.fill("عطيني 5 تمارين عن نظرية طاليس");await input.press("Enter");
+        await results.locator(".medstep-ai-chat-row.is-assistant").last().getByText(/5 تمارين.*نظرية طاليس/).waitFor();
+        assert.equal(await page.evaluate(()=>window.pilotCalls.open),beforeDrills);
         assert.equal(focusCalls,0,"School chat must not fetch Focus assets");
         await child.evaluate(()=>showAppView("focus"));
         await locator.locator('#focusView[data-school-assets="ready"]').waitFor({timeout:45000,state:"visible"});

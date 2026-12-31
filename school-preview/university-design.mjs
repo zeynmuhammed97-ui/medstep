@@ -561,6 +561,7 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
     focusPayload=JSON.stringify({images:deferredImages,scripts:deferredScripts});
     focusRevision=createHash("sha256").update(focusPayload).digest("hex");
     html=html.replace("</head>",'<meta name="medstep-school-focus-revision" content="'+focusRevision+'"></head>');
+    if(authenticated)html=html.replace("</head>",'<meta name="medstep-school-foundations" content="bridge"></head>');
   }
   const fixture=schoolFixture();
   if(fast){
@@ -582,7 +583,7 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   if(authenticated){
     // Same exact generated UI, same sandbox/CSP. Only a narrow postMessage
     // service is added; the parent substitutes a fresh nonce when authorized.
-    let script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const foundations="+qjson(foundationTopics)+";const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel,foundations);Object.assign(contract,("+createContextualTutor.toString()+")(snapshot,contract.selectedExplanation));const foundation=("+createFoundationTutor.toString()+")(foundations,("+createStructuredMath.toString()+")(),snapshot);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()),foundation,("+createSchoolPractice.toString()+")(foundations,snapshot),("+schoolThinkingLabel.toString()+"));"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
+    let script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const init=foundations=>{const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel,foundations);Object.assign(contract,("+createContextualTutor.toString()+")(snapshot,contract.selectedExplanation));const foundation=("+createFoundationTutor.toString()+")(foundations,("+createStructuredMath.toString()+")(),snapshot);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()),foundation,("+createSchoolPractice.toString()+")(foundations,snapshot),("+schoolThinkingLabel.toString()+"));"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"};"+(fast?"services.whenFoundations(init);":"init("+qjson(foundationTopics)+");")+"})();";
     if(minifySchoolScript){
       script=await minifySchoolScript(script);
       if(typeof script!=="string"||!script.includes("__MEDSTEP_SCHOOL_BRIDGE_NONCE__")||/<\/script/i.test(script))throw Error("Unsafe minified school script");

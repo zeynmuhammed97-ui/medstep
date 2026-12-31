@@ -198,12 +198,15 @@ test("authenticated original export runs the same chat, with verified memory and
   }
 });
 
-test("fast school startup retains every original study script and only defers optional focus resources",async()=>{
+test("fast school startup retains every original study script and receives static foundations through the private bridge",async()=>{
   const {packSchoolFrame}=await import("../auth-preview/school-frame-assets.mjs");
   const {createHash}=await import("node:crypto");
   const {html,focusPayload,focusRevision,used}=await renderUniversitySchoolDesign({authenticated:true,fast:true});
   const legacy=await renderUniversitySchoolDesign({authenticated:true});
   assert.equal(used.length,17);
+  assert.match(html,/<meta name="medstep-school-foundations" content="bridge">/);
+  assert.doesNotMatch(html,/مركز الابعاد المتناسبة لنقطتين/);
+  assert.match(legacy.html,/مركز الابعاد المتناسبة لنقطتين/);
   assert.ok(packSchoolFrame(html).length<1024*1024);
   assert.ok(packSchoolFrame(html).length<packSchoolFrame(legacy.html).length*.2);
   assert.equal(createHash("sha256").update(focusPayload).digest("hex"),focusRevision);

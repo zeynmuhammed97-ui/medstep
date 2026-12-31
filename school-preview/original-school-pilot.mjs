@@ -4,6 +4,7 @@
 import {createStudentAccountClient} from "./student-account-client.mjs";
 import {createSchoolKnowledge} from "./knowledge-engine.mjs";
 import {knowledgeSnapshot} from "./knowledge-catalog.mjs";
+import {foundationTopics} from "./math-foundations.mjs";
 import {validOpenMathRequest,validOpenMathResponse} from "./open-math-assistant.mjs";
 const kernel=createSchoolKnowledge(knowledgeSnapshot());
 export const originalPilotOrigin="https://medstep-staging.zeynmuhammed97.workers.dev";
@@ -124,7 +125,11 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
       try{
         const focusRevision=source.match(/<meta name="medstep-school-focus-revision" content="([a-f0-9]{64})">/)?.[1]??null;
         broker=createSchoolBroker({port,client,features:caps,isCurrent:alive,focusRevision});
-        port.postMessage({type:"connected",nonce,capabilities:caps});
+        // Static foundations are already in this parent bundle for model-context validation.
+        // Deliver them once through the authenticated port, instead of embedding a
+        // second copy in the frame and inflating the initial navigation.
+        const includeFoundations=source.includes('<meta name="medstep-school-foundations" content="bridge">');
+        port.postMessage({type:"connected",nonce,capabilities:caps,...(includeFoundations?{foundations:foundationTopics}:{})});
       }catch{try{port.close();}catch{}revoke();fail("تعذّر الاتصال بالواجهة المعزولة.");return;}
       frameMs=Date.now()-renderingAt;mount.hidden=false;gate.hidden=true;if(switchBar)switchBar.hidden=false;reportTiming();
     };

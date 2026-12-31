@@ -3,11 +3,11 @@
 export function connectSchoolFrame(nonce,win=window,parentOrigin="https://medstep-staging.zeynmuhammed97.workers.dev",createChannel=()=>new win.MessageChannel()){
   const keys=(v,expected)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===expected.length&&expected.every(k=>Object.hasOwn(v,k));
   let port=null,closed=false,connected=false,sequence=0,pending=null,focusPending=null;
-  let capabilities={memory:false,openMath:false};
+  let capabilities={memory:false,openMath:false},foundations=null,foundationInit=null;
   const error=code=>Object.assign(new Error(code),{code});
   function close(){
     if(closed)return;closed=true;connected=false;
-    capabilities={memory:false,openMath:false};
+    capabilities={memory:false,openMath:false};foundations=null;foundationInit=null;
     if(pending){clearTimeout(pending.timer);pending.reject(error("session_changed"));pending=null;}
     if(focusPending){clearTimeout(focusPending.timer);focusPending.reject(error("session_changed"));focusPending=null;}
     port?.close();port=null;
@@ -16,9 +16,16 @@ export function connectSchoolFrame(nonce,win=window,parentOrigin="https://medste
     if(closed)return;
     if(data?.type==="closed"){close();return;}
     if(!connected){
-      if(!keys(data,["type","nonce","capabilities"])||data.type!=="connected"||data.nonce!==nonce||
+      if(!(keys(data,["type","nonce","capabilities"])||keys(data,["type","nonce","capabilities","foundations"]))||data.type!=="connected"||data.nonce!==nonce||
         !keys(data.capabilities,["memory","openMath"])||typeof data.capabilities.memory!=="boolean"||typeof data.capabilities.openMath!=="boolean")return;
-      connected=true;capabilities={...data.capabilities};return;
+      if(Object.hasOwn(data,"foundations")){
+        if(!Array.isArray(data.foundations)||data.foundations.length<1||data.foundations.length>1000||
+          !data.foundations.every(t=>Array.isArray(t)&&t.length===8&&typeof t[0]==="string"&&typeof t[1]==="string"&&Array.isArray(t[2])&&t[2].every(a=>typeof a==="string")&&t.slice(3).every(v=>typeof v==="string")))return;
+        foundations=data.foundations;
+      }
+      connected=true;capabilities={...data.capabilities};
+      if(foundations&&foundationInit){const init=foundationInit;foundationInit=null;init(foundations);}
+      return;
     }
     if(focusPending&&keys(data,["type","ok","data"])&&data.type==="focus-response"&&typeof data.ok==="boolean"){
       const p=focusPending;focusPending=null;clearTimeout(p.timer);
@@ -57,5 +64,5 @@ export function connectSchoolFrame(nonce,win=window,parentOrigin="https://medste
     const link=createChannel();port=link.port1;port.onmessage=receive;port.onmessageerror=close;port.start?.();
     win.parent.postMessage({type:"medstep-school-ready",nonce},parentOrigin,[link.port2]);
   }catch{close();}
-  return Object.freeze({features:()=>({...capabilities}),memory:p=>call("memory",p),openMath:(question,consent)=>call("open-math",{question,consent}),focus,close});
+  return Object.freeze({features:()=>({...capabilities}),memory:p=>call("memory",p),openMath:(question,consent)=>call("open-math",{question,consent}),focus,whenFoundations:init=>{if(closed||typeof init!=="function")return;if(foundations)init(foundations);else foundationInit=init;},close});
 }
