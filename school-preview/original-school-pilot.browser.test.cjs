@@ -327,7 +327,7 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         await drills.getByText(/شبكة الإحداثيات.*ص 4/).first().waitFor();
         await input.fill("حل السؤال 2 صفحة 6");await input.press("Enter");
         await drills.getByText(/التمرين 2/).first().waitFor();
-        assert.match(await drills.innerText(),/M.*0.*6/s);
+        assert.match((await drills.innerText()).normalize("NFKC").replace(/\s+/g,""),/M=\(0,6\)/);
         assert.deepEqual(await page.evaluate(()=>({...window.pilotCalls})),beforeBook);
         assert.ok(curriculumCalls>=1,"Verified curriculum resource fetched separately");
         assert.equal(focusCalls,0,"Curriculum needs no Focus assets");
