@@ -129,8 +129,12 @@ test("authenticated original export runs the same chat, with verified memory and
   const question="المتتالية الحسابية تبدأ عند الرتبة 1 وقيمتها 2 وأساسها 3، قديش الحد الخامس؟";
   const candidate="متتالية حسابية: u1=2، r=3، احسب u5";
   const modelDraft={source:"ai-draft",kind:"draft",text:"مسودة الحل المبني على صيغة الحد العام.",contextIds:relatedDrafts(question).map(c=>c.id),candidate};
+  let childPort;
+  class ObservedChannel extends MessageChannel {
+    constructor(){super();childPort=this.port1;}
+  }
   const env={
-    window:null,parent:{postMessage:(m,target,ports)=>ready.push({m,target,ports})},MessageChannel,setTimeout,clearTimeout,
+    window:null,parent:{postMessage:(m,target,ports)=>ready.push({m,target,ports})},MessageChannel:ObservedChannel,setTimeout,clearTimeout,
     addEventListener:(n,fn)=>{if(!listeners.has(n))listeners.set(n,new Set());listeners.get(n).add(fn);},
     removeEventListener:(n,fn)=>listeners.get(n)?.delete(fn),
     document:{readyState:"complete",getElementById:id=>id==="medstepAIQuestion"?input:id==="medstepAISearchButton"?button:null,querySelectorAll:()=>[],addEventListener:()=>{}},
@@ -152,9 +156,17 @@ test("authenticated original export runs the same chat, with verified memory and
     assert.deepEqual(JSON.parse(JSON.stringify(ready.map(({m,target})=>({m,target})))),[{m:{type:"medstep-school-ready",nonce},target:originalPilotOrigin}]);
     assert.equal(ready[0].ports.length,1);port=ready[0].ports[0];
     broker=createSchoolBroker({port,features:{memory:true,openMath:true},isCurrent:()=>true,client});
+    // Observe delivery on the real child port, after its onmessage handler,
+    // rather than guessing that a fixed sleep is long enough under CI load.
+    const acknowledged=new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error("private-channel acknowledgement timed out")),5000);
+      childPort.addEventListener("message",function received(event){
+        if(event.data?.type!=="connected"||event.data.nonce!==nonce)return;
+        childPort.removeEventListener("message",received);clearTimeout(timer);resolve();
+      });
+    });
     port.postMessage({type:"connected",nonce,capabilities:{memory:true,openMath:true}});
-    // Wait until the child consumes the private-channel acknowledgement.
-    await new Promise(resolve=>setTimeout(resolve,15));
+    await acknowledged;
     await ask("شو يعني المتتالية الحسابية");assert.equal(memoryCalls,0);assert.equal(openCalls,0);
     await ask(candidate);assert.equal(memoryCalls,1);assert.match(env.medStepAIConversation.at(-1).text,/تم حفظ النتيجة الموثوقة في ذاكرة نُوى المركزية/);
     await ask(candidate);assert.equal(memoryCalls,2);assert.match(env.medStepAIConversation.at(-1).text,/استُرجعت النتيجة الموثوقة/);
