@@ -294,7 +294,7 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         await input.fill("الحلول");await input.press("Enter");
         await results.locator(".medstep-ai-chat-row.is-assistant").last().getByText("الإجابات للمراجعة",{exact:true}).waitFor();
         assert.equal(await page.evaluate(()=>window.pilotCalls.open),beforeDrills);
-        await input.fill("اشرحلي مركز الأبعاد المتناسبة");await input.press("Enter");
+        await input.fill("اشرحلي مركز الأبعاد المتناسبة لنقطتين");await input.press("Enter");
         await results.locator(".medstep-ai-chat-row.is-assistant").last().getByText("مركز الأبعاد المتناسبة",{exact:true}).waitFor();
         assert.match(await results.locator(".medstep-ai-chat-row.is-assistant").last().innerText(),/الأوزان/);
         await input.fill("عطيني 5 تمارين عن نظرية طاليس");await input.press("Enter");

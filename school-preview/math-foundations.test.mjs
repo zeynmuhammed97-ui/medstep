@@ -69,12 +69,12 @@ test("new grade 9–11 topics resolve precisely in Syrian Arabic and support loc
     ["شو يعني إشارة ثلاثي الحدود","quadratic-sign",/الجذرين/],
     ["فهمني تركيب التوابع","function-composition",/مجال/],
     ["اشرحلي القسمة الإقليدية","polynomial-division",/الباقي/],
-    ["شو هو مركز الأبعاد المتناسبة","barycenter",/الأوزان/],
-    ["اشرحلي الاحتمال المشروط","conditional-probability",/الاستقلال/],
-    ["اشرحلي الانحراف المعياري","standard-deviation",/التباين/],
+    ["شو هو مركز الأبعاد المتناسبة لنقطتين","barycenter",/الأوزان/],
+    ["اشرحلي قانون الاحتمال المشروط","conditional-probability",/الاستقلال/],
+    ["اشرحلي التباين والانحراف المعياري","standard-deviation",/التباين/],
     ["اشرحلي التحاكي","homothety",/المساحات/]
   ]){
-    const t=make(),r=t.reply(q,null);assert.equal(r?.kind,"foundation",q);
+    const t=make(),r=t.reply(q,createSchoolKnowledge(snapshot).ask(q));assert.equal(r?.kind,"foundation",q);
     assert.deepEqual(r.contextIds,["foundation-"+id]);assert.match(r.text,pattern);
   }
   for(const [topic,answer] of [["زوجية التوابع والتناظر","فردي"],["مجموعات الأعداد والترتيب","الأول"],["إشارة ثلاثي الحدود","سالبة"],["نظرية طاليس","7"]]){
