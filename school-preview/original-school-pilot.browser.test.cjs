@@ -251,6 +251,22 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         assert.equal(await last.locator("math[dir=ltr]").count(),await last.locator("math").count());
         assert.equal(await child.evaluate(()=>document.getElementById("medstepAIResults").scrollWidth<=document.getElementById("medstepAIResults").clientWidth+2),true);
         assert.match(await locator.locator("#medstepAILectureSourceCount").innerText(),/دروس محددة/);
+        // Regression from the operator's phone: a generic Syrian request
+        // with Continuity selected must produce a real example even offline.
+        await child.evaluate(()=>medStepAISelectLecture("",["school-continuity"]));
+        const openBeforeExample=await page.evaluate(()=>window.pilotCalls.open);
+        await input.fill("عطيني مثال واشرحلي حله");await input.press("Enter");
+        const example=results.locator(".medstep-ai-chat-row.is-assistant").last();
+        await example.getByText("مثال محسوب من الدرس").waitFor();
+        await example.locator(".school-math-graph svg").waitFor({state:"visible"});
+        assert.equal(await example.locator(".school-graph-closed").count(),1);
+        assert.equal(await example.locator(".school-graph-open").count(),0);
+        assert.ok(await example.locator("math mfrac").count()>0);
+        await input.fill("مثال تاني");await input.press("Enter");
+        await example.getByText("مثال محلول: هل التابع مستمر؟").waitFor();
+        assert.equal(await example.locator(".school-graph-closed").count(),1);
+        assert.equal(await example.locator(".school-graph-open").count(),1);
+        assert.equal(await page.evaluate(()=>window.pilotCalls.open),openBeforeExample);
         await input.fill("ارسم التابع f(x)=x^2-4");await input.press("Enter");
         await results.locator(".medstep-ai-chat-row.is-assistant").last().locator(".school-math-graph svg").waitFor();
         await input.fill("ارسم التابع f(x)=1/(x-2)");await input.press("Enter");
