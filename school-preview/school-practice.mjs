@@ -64,6 +64,27 @@ export function createSchoolPractice(topics,snapshot){
     complex:(a,b,d)=>["احسب $("+a+"+"+b+"i)(2-"+(d+1)+"i)$.","$"+(2*a+b*(d+1))+(2*b-a*(d+1)>=0?"+":"")+(2*b-a*(d+1))+"i$"],
     counting:(a,b,d)=>["كم طريقة لاختيار عضوين "+(d===2?"على الترتيب":"دون اعتبار الترتيب")+" من "+(a+2)+" أشخاص؟","$"+((a+2)*(a+1)/(d===2?1:2))+"$"],
     angles:(a,b,d)=>["حوّل "+a*15+" درجة إلى راديان.","$"+frac(a,12)+"\\pi$"],
+
+    "place-value":(a,b,d)=>["ما قيمة الرقم "+(a%8+1)+" في العدد "+(1000*(a%8+1)+100*(b%8+1)+23)+" في منزلة الألوف؟",String(1000*(a%8+1))],
+    rounding:(a,b,d)=>["قرّب "+(100*a+10*(b%10)+7)+" إلى أقرب عشرة.",String(100*a+10*(b%10)+10)],
+    decimal:(a,b,d)=>["احسب $"+a/10+"+"+b/100+"$.",String((10*a+b)/100)],
+    prime:(a,b,d)=>["ما أصغر عامل أولي للعدد "+(2*a+2*b)+"؟","2"],
+    "gcd-lcm":(a,b,d)=>["احسب "+(d===2?"المضاعف المشترك الأصغر":"القاسم المشترك الأكبر")+" للعددين "+(6*a)+" و"+(10*a)+".",String(d===2?30*a:2*a)],
+    "mixed-fraction":(a,b,d)=>["حوّل $"+a+"\\frac{1}{"+b+"}$ إلى كسر غير فعلي.","$"+frac(a*b+1,b)+"$"],
+    "unit-conversion":(a,b,d)=>["حوّل "+a+" "+(d===2?"متراً مربعاً إلى سنتيمتر مربع":"متراً إلى سنتيمتر")+".",String(a*(d===2?10000:100))],
+    "perimeter-area":(a,b,d)=>["مستطيل طوله "+b+" وعرضه "+a+"، احسب "+(d===2?"محيطه ومساحته":"مساحته")+".",(d===2?"المحيط "+2*(a+b)+"؛ المساحة ":"")+a*b],
+    circle:(a,b,d)=>["دائرة نصف قطرها "+a+"، احسب "+(d===2?"محيطها ومساحتها":"مساحتها")+".",(d===2?"المحيط $"+2*a+"\\pi$؛ ":"")+"المساحة $"+a*a+"\\pi$"],
+    "triangle-angles":(a,b,d)=>["مثلث فيه زاويتان قياسهما "+(30+a)+" و"+(40+b)+" درجة. احسب الثالثة.",String(110-a-b)],
+    "parallel-angles":(a,b,d)=>["زاويتان داخليتان من جهة واحدة لقاطع مستقيمين متوازيين، إحداهما "+(50+a)+" درجة. احسب الأخرى.",String(130-a)],
+    quadrilaterals:(a,b,d)=>["متوازي أضلاع طول قاعدته "+b+" وارتفاعه "+a+". احسب المساحة.",String(a*b)],
+    similarity:(a,b,d)=>["مساحة شكل "+a+"، كُبّر بعامل "+(d+2)+". احسب المساحة الجديدة.",String(a*(d+2)**2)],
+    transformations:(a,b,d)=>["أوجد صورة النقطة $("+a+","+b+")$ بالانسحاب ذي المتجه $("+(d+1)+",-2)$.", "$("+(a+d+1)+","+(b-2)+")$"],
+    "triangle-lines":(a,b,d)=>["قطعة تصل منتصفي ضلعين في مثلث، طول الضلع الثالث "+(2*b)+". احسب طول القطعة.",String(b)],
+    "solid-volume":(a,b,d)=>["مجسم مساحة قاعدته "+(3*a)+" وارتفاعه "+b+". احسب حجمه إذا كان "+(d===2?"هرماً":"موشوراً قائماً")+".",String((d===2?1:3)*a*b)],
+    speed:(a,b,d)=>["قطع طالب مسافة "+(a*b)+" كم في "+a+" ساعات. احسب السرعة الوسطى.",String(b)+" كم/ساعة"],
+    frequency:(a,b,d)=>["ظهرت قيمة "+a+" مرات من أصل "+(a+b)+" مشاهدة. احسب التكرار النسبي.","$"+frac(a,a+b)+"$"],
+    "root-fraction":(a,b,d)=>["بسّط $\\frac{\\sqrt{"+(2*(a+1)**2)+"}}{"+a+"}+\\frac{\\sqrt{"+(2*(b+2)**2)+"}}{"+b+"}"+(d===2?"-\\frac{\\sqrt{"+(2*(a+b)**2)+"}}{"+a*b+"}":"")+"$.","$"+frac(2*a*b+b+2*a-(d===2?a+b:0),a*b)+"\\sqrt{2}$"],
+    "proportional-graph":(a,b,d)=>["إذا كانت "+a+" دفاتر ثمنها "+(a*b)+"، فاحسب ثمن "+(a+d+1)+" دفاتر.",String((a+d+1)*b)],
     statistics:(a,b,d)=>["احسب متوسط "+a+"، "+b+"، "+(a+b)+"، "+(a+2*b)+".","$"+frac(3*a+4*b,4)+"$"]
   };
   const all=[...topics.map(t=>({id:"foundation-"+t[0],title:t[1],aliases:t[2]})),...snapshot.concepts];
@@ -78,6 +99,19 @@ export function createSchoolPractice(topics,snapshot){
     if(/^(?:اختبرني(?: وشوف مستواي)?|بدي اختبار|اختبرني مره تانيه|اختبرني تاني|اختبرني (?:ب|في |عن |على |علي )[^0-9]+)$/.test(q)&&!/(?:تمارين|اسئله|عشر|خمس|ثلاث)/.test(q))return null;
     if(key.length&&/^(?:(?:عطيني|اعطيني|بدي|ورجيني|هات) )?(?:حلول|الحلول|حل التمارين|حل الاسئله|الاجابات|اجابات التمارين|تصحيح التمارين)$/.test(q))return {text:"## الإجابات للمراجعة\n\n"+key.map((s,i)=>(i+1)+". "+s).join("\n"),contextIds:prior,kind:"practice"};
     const exercise=/(?:تمارين|تمرين|اسئله|سؤال|مسائل|اختبرني|اختبار)/.test(q)&&/^(?:طيب |هلق |ممكن )*(?:عطيني|اعطيني|عدلي|اعد|جهز|بدي|هات|اختبرني|اختبار|تمارين)/.test(q);
+    const gradeMatch=q.match(/(?:اساسيات |رياضيات )?(?:الصف )?(الخامس|السادس|السابع|الثامن)(?: |$)/);
+    const gradeProfiles={
+      "الخامس":["decimal","prime","unit-conversion","perimeter-area","geometry","gcd-lcm"],
+      "السادس":["percent","fractions","ratio","perimeter-area","unit-conversion","similarity"],
+      "السابع":["geometry","triangle-angles","quadrilaterals","triangle-lines","solid-volume","parallel-angles"],
+      "الثامن":["root-fraction","powers","expand","linear","proportional-graph","speed","frequency","transformations","triangle-lines","solid-volume"]
+    };
+    if(exercise&&gradeMatch){
+      const count=Math.max(1,Math.min(20,Number(q.match(/\b\d{1,3}\b/)?.[0]||10))),level=/صعب|متقدم/.test(q)?2:/سهل|بسيط/.test(q)?0:1;
+      const kinds=gradeProfiles[gradeMatch[1]],drills=Array.from({length:count},(_,i)=>{const a=2+i+round*2,b=a+3;return formulas[kinds[i%kinds.length]](a,b,level);});
+      round=(round+1)%5;pending=null;key=drills.map(x=>x[1]);
+      return {text:"## "+count+" تمارين تأسيسية — الصف "+gradeMatch[1]+"\n\n"+drills.map((x,i)=>(i+1)+". "+x[0]).join("\n\n")+"\n\nحلّها على الورقة ثم اطلب «الحلول». هذه تمارين أصلية مستوحاة من الموضوعات، وليست نسخة امتحانية رسمية.",contextIds:kinds.map(id=>"foundation-"+id).slice(0,4),kind:"practice"};
+    }
     const direct=locate(q);
     if(!exercise&&!(pending&&direct&&q.length<70)){pending=null;return null;}
     const n=Number(q.match(/\b\d{1,3}\b/)?.[0]||({"عشر":10,"عشره":10,"خمس":5,"خمسه":5,"ثلاث":3,"ثلاثه":3}[q.match(/(?:^| )(عشره?|خمسه?|ثلاثه?)(?: |$)/)?.[1]])||pending?.n||5);

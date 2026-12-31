@@ -34,3 +34,15 @@ test("foundation context can be passed to AI with consent; raw derivative newlin
   const html=math.format(String.raw`f'(a) = \lim_{h \to 0} \frac{f(a+h) - f(a)}{h}\n`);
   assert.match(html,/<mfrac>/);assert.doesNotMatch(html,/school-math-fallback/);
 });
+test("mixed grade practice matches source topics and retains solutions",()=>{
+  for(const grade of ["الخامس","السادس","السابع","الثامن"]){
+    const p=setup(),r=p.reply("عطيني 10 تمارين عن أساسيات الصف "+grade);
+    assert.equal(r.kind,"practice");assert.match(r.text,new RegExp("10 تمارين تأسيسية — الصف "+grade));
+    assert.equal((r.text.match(/^\d+\. /gm)||[]).length,10);
+    const answers=p.reply("الحلول",r.contextIds);assert.equal(answers.kind,"practice");
+    assert.equal((answers.text.match(/^\d+\. /gm)||[]).length,10);
+  }
+  const p=setup(),r=p.reply("عطيني 10 تمارين صعبة عن خواص الجذور والكسور معا");
+  assert.equal(r.kind,"practice");assert.equal(r.contextIds[0],"foundation-root-fraction");
+  assert.match(r.text,/\\frac/);assert.match(r.text,/\\sqrt/);
+});
