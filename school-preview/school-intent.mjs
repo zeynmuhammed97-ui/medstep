@@ -69,5 +69,122 @@ export function createSchoolIntent(){
       other:(q,ids)=>{const result=knowledge.ask(q);return ["verified-calculation","cache-hit"].includes(result.kind)?{...result,contextIds:ids}:null;}
     },lastTopics);
   }
-  return {plan,kind,wantsGraph,teachingLookup,execute,executeLocal};
+  // Each frame owns a fresh session. No history, identifiers or raw messages
+  // are persisted here. Lesson locators use printed pages (PDF offset +1).
+  function bookSession(){
+    const names=["","","","","","الخامس","السادس","السابع","الثامن","التاسع","العاشر","الحادي عشر","الثاني عشر"];
+    const ordinal="(?:ال)?(?:خامس|سادس|سابع|ثامن|تاسع|عاشر|حادي عشر|ثاني عشر)|1[012]|[5-9]";
+    const gradeRE=new RegExp("(?:^|\\s)(?:(?:ب|ل|لل|بال|ال)?صف(?:ي)?\\s*|انا (?:ب|بال)?|لل)("+ordinal+")(?=$|[ ،.؟!])");
+    const alone=new RegExp("^("+ordinal+")[.؟!]*$");
+    let grade=0,lesson=0,waiting=0,batch=[],round=0;
+    const clearLesson=()=>{lesson=0;batch=[];};
+    const fraction=(a,b)=>"\\frac{"+a+"}{"+b+"}";
+    const chapters=[
+      "",
+      "## الصف الخامس • الوحدة الثانية • الكسور (1)\n"+
+      "### مقارنة كسرين • ص 54–56\n"+
+      "صلاح أكل ثلاثة أرباع قالب حلوى، ومايا أكلت خُمسي قالب بنفس الحجم. مين أكل أكتر؟ ما فينا نقارن عدد القطع لحاله لأن حجم القطعة مختلف.\n"+
+      "تخيّل قسّمنا كل قالب إلى 20 قطعة متساوية. كل ربع صار 5 قطع، وكل خُمس صار 4 قطع.\n"+
+      "$$\\frac{3}{4}=\\frac{15}{20}$$\n$$\\frac{2}{5}=\\frac{8}{20}$$\n"+
+      "صلاح أكل أكتر، لأن 15 قطعة أكبر من 8 قطع من نفس الحجم. هاد معنى توحيد المقامات. منضرب البسط والمقام بنفس العدد حتى تضلّ الكمية نفسها.\n"+
+      "بالدوائر في ص 55، تلوين 3 أجزاء من 8 بيعطي نفس المساحة إذا شطرنا كل جزء لنصفين ولونّا 6 من 16. يعني $\\frac{3}{8}=\\frac{6}{16}$.\n"+
+      "### ترتيب الكسور • ص 56\n"+
+      "بمثال الكتاب، أصغر مضاعف مشترك للمقامات 4 و3 و6 و12 هو 12. بعد التوحيد، البسوط بالترتيب التصاعدي هي 4 و7 و9 و10. منرجع نكتب الكسور الأصلية بهالترتيب.\n"+
+      "$$\\frac{1}{3}<\\frac{7}{12}<\\frac{3}{4}<\\frac{5}{6}$$\n"+
+      "وصلنا لنهاية ترتيب الكسور. الخطوة التالية تمارين ص 57.",
+      "## الصف الخامس • الوحدة الثانية • الكسور (2)\n"+
+      "### الكسر العادي والكسر المركّب • ص 58–59\n"+
+      "إذا قطّعنا كل قالب لأرباع، فسبعة أرباع بتعطينا قالب كامل وثلاثة أرباع. فينا نكتب الكمية نفسها بطريقتين.\n"+
+      "$$\\frac{7}{4}=1\\frac{3}{4}$$\n"+
+      "### من كسر عادي إلى مركّب • ص 59\n"+
+      "منقسم 9 على 4، بيطلع معنا 2 والباقي 1. منكتب 2 كعدد صحيح، والباقي كبسط، ومنحافظ على المقام.\n"+
+      "$$\\frac{9}{4}=2\\frac{1}{4}$$\n"+
+      "### بالعكس • ص 60\n"+
+      "كل واحد صحيح فيه أربعة أرباع. معنا اثنين صحيحين وربع، يعني ثمانية أرباع وربع إضافي.\n"+
+      "$$2\\frac{1}{4}=\\frac{2\\times4+1}{4}=\\frac{9}{4}$$\n"+
+      "وصلنا للتحويل بين الشكلين. التالي تمارين ص 60–61."
+    ];
+    const answers=[
+      "",
+      "أ) $\\frac{3}{8} > \\frac{4}{11}$ لأن $\\frac{33}{88} > \\frac{32}{88}$.\nب) $\\frac{2}{9} < \\frac{1}{2}$ لأن $\\frac{4}{18} < \\frac{9}{18}$.\nج) $\\frac{5}{7} > \\frac{1}{3}$ لأن $\\frac{15}{21} > \\frac{7}{21}$.\nد) $\\frac{6}{7} > \\frac{7}{9}$ لأن $\\frac{54}{63} > \\frac{49}{63}$.\nهـ) $\\frac{5}{6} < \\frac{11}{12}$ لأن $\\frac{10}{12} < \\frac{11}{12}$.",
+      "منوحّد المقامات على 24، فالبسوط بالترتيب التصاعدي 14 و15 و17 و18 و24.\n$$\\frac{7}{12} < \\frac{5}{8} < \\frac{17}{24} < \\frac{3}{4} < \\frac{8}{8}$$",
+      "منوحّد المقامات على 12، ومنرتّب البسوط من الأكبر للأصغر، 11 ثم 10 ثم 8 ثم 3.\n$$\\frac{11}{12} > \\frac{5}{6} > \\frac{2}{3} > \\frac{1}{4}$$",
+      "المسافتان بالكيلومتر. منوحّد المقام على 35.\n$$\\frac{3}{5}=\\frac{21}{35} < \\frac{25}{35}=\\frac{5}{7}$$\nمنزل رهام أقرب للمدرسة.",
+      "منقارن نسبة الإجابات الصحيحة، لأن عدد الأسئلة مختلف. بالجولة الأولى $\\frac{13}{20}=\\frac{65}{100}$ وبالثانية $\\frac{16}{25}=\\frac{64}{100}$. الأداء أفضل بالجولة الأولى بفارق نقطة مئوية.",
+      "منحسب الاستهلاك لنفس المسافة. الخزانان متساويان والسيارتان قطعتا 100 كم.\n$$\\frac{13}{40}=\\frac{39}{120} < \\frac{46}{120}=\\frac{23}{60}$$\nالسيارة الأولى أوفر لأنها استهلكت جزءاً أصغر من الخزان."
+    ];
+    function exercise(i){
+      const n=i+2+round;
+      if(lesson===2){
+        const a=n+1,b=n+2;
+        const x=fraction(a*b+1,b),y=a+fraction(1,b);
+        return i%2?["اكتب ككسر عادي $"+y+"$","$"+y+"="+x+"$ لأن $"+a+"\\times"+b+"+1="+(a*b+1)+"$."]:
+          ["اكتب ككسر مركّب $"+x+"$","$"+x+"="+y+"$ لأن خارج القسمة "+a+" والباقي 1."];
+      }
+      const x=fraction(n-1,n),y=fraction(n,n+1),z=fraction(1,n+1),d=n*(n+1);
+      const sorted=[z,x,y],nums=[n,n*n-1,n*n];
+      if(i%3===0){sorted.shift();nums.shift();}
+      if(i%3===2){sorted.reverse();nums.reverse();}
+      const sign=i%3===2?" > ":" < ";
+      return [(i%3===0?"قارن":i%3===1?"رتّب تصاعدياً":"رتّب تنازلياً")+" $"+(i%3?[x,z,y]:i%2?[x,y]:[y,x]).join(", ")+"$",
+        "بعد توحيد المقام على "+d+" نرتّب البسوط $"+nums.join(sign)+"$، إذن $"+sorted.join(sign)+"$."];
+    }
+    function turn(raw){
+      if(!safe(raw))return null;
+      const q=norm(raw).trim().replace(/\s+/g," ");
+      const g=q.match(gradeRE)||q.match(alone);
+      if(g){
+        const next=Number(g[1])||names.indexOf("ال"+g[1].replace(/^ال/,""));
+        if(next!==grade){clearLesson();grade=next;}
+      }
+      if(/^(?:انا )?(?:باي صف|شو صفي|اي صف انا)[؟?]*$/.test(q))return grade?"أنت بالصف "+names[grade]+".":"بأي صف أنت؟";
+      const part=q.match(/(?:ال)?كسور\s*(?:رقم\s*)?[(（]?\s*(1|2|واحد|اثنين|الاول|الثاني)(?![0-9/])/);
+      const page=q.match(/(?:صفحه|ص)\s*(\d+)/);
+      const bookPage=Number(page?.[1]);
+      let requested=part?(/^(1|واحد|الاول)$/.test(part[1])?1:2):0;
+      if(!grade&&requested){waiting=requested;return "بأي صف أنت حتى نفتح الدرس من كتابك؟";}
+      if(g&&/^(انا|طالب|بال|في|من|ابتدائي|بالمدرسه|[ ،.!؟])*$/.test(q.replace(g[0],""))){
+        if(waiting&&grade===5)requested=waiting;
+        else {waiting=0;return "تمام، صفّك "+names[grade]+". شو الدرس اللي بدك نشتغل عليه؟";}
+      }
+      waiting=0;
+      if(grade!==5||wantsGraph(raw))return null;
+      if(page){
+        const number=q.match(/(?:سؤال|سوال|تمرين|تدريب|س)\s*(?:رقم\s*)?(\d+)/);
+        if(bookPage===57&&answers[Number(number?.[1])]){
+          lesson=1;batch=[];
+          return "## الكسور (1) • ص 57 • التمرين "+Number(number[1])+"\n"+answers[Number(number[1])];
+        }
+        if(number||/حل|سؤال|تمرين/.test(q)||bookPage<54||bookPage>61)return "ما عندي نص هالطلب مؤكّد من صفحة "+bookPage+" بكتاب الخامس. اكتبلي نص السؤال حتى نحلّه سوا.";
+        requested=bookPage<58?1:2;
+      }
+      if(!requested&&/^(?:(?:بدي |ممكن )?(?:اشرحلي|اشرح لي|شرحلي|اشرح|شرح|فهمني) )?(?:درس )?الكسور(?: من الكتاب)?[.؟!]*$/.test(q.replace(g?.[0]||"","").trim()))requested=1;
+      if(requested){lesson=requested;batch=[];}
+      if(!lesson)return null;
+      const unrelated=/الجذور|القوي|هندسه|اشتقاق|المعادلات|العشريه|جمع الكسور|طرح الكسور|ضرب الكسور|قسمه الكسور/.test(q);
+      if(unrelated){clearLesson();return null;}
+      const practice=/(تمارين|اسئله|مسائل|اختبرني|امثله|مثال|تمرين)/.test(q);
+      if(!requested&&batch.length&&/^(?:حل(?:لي|هم|هن|ها)?|الحل|الحلول|عطيني الحل|اعطيني الحل)(?:$| (?:ال|اخر|رقم|تمرين|[0-9]))/.test(q)&&!/[=+*/]/.test(q)){
+        const index=q.match(/(?:تمرين|السؤال|حل)\s*(?:رقم\s*)?(\d+)/)?.[1]||["الاول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر"].findIndex(x=>q.includes(x))+1;
+        if(index&&!batch[index-1])return "آخر مجموعة فيها "+batch.length+" تمارين. أي رقم بدك؟";
+        return batch.map(([p,a],i)=>!index||i+1===Number(index)?"### التمرين "+(i+1)+"\n"+p+"\n"+a:"").filter(Boolean).join("\n");
+      }
+      if(practice&&!/^(?:حل|اشرحلي حل)/.test(q)){
+        const examples=/امثله|مثال/.test(q);
+        const count=Number(q.match(/(\d+)\s*(?:تمارين|اسئله|مسائل|امثله|تمرين)/)?.[1])||(/عشر/.test(q)?10:/اربع/.test(q)?4:/ثلاث/.test(q)?3:/خمس/.test(q)?5:/مثال/.test(q)?1:examples?3:5);
+        if(count>30)return "خلّينا نقسّمها لمجموعات من 30 تمرين أو أقل.";
+        batch=Array.from({length:count},(_,i)=>exercise(i));round++;
+        return (requested&&/اشرح|فهمني|شرحلي/.test(q)?chapters[lesson]+"\n":"")+"### "+(examples?"أمثلة محلولة":"تمارين إضافية")+" • الكسور ("+lesson+")\n"+batch.map(([p,a],i)=>(i+1)+". "+p+(examples||/مع الحل/.test(q)?"\n"+a:"")).join("\n");
+      }
+      if(requested)return chapters[lesson];
+      if(/^(كمل|كملي|تابع|التالي|الدرس التالي|كمل الدرس)[.!؟]*$/.test(q)){
+        if(lesson===1){lesson=2;batch=[];return chapters[2];}
+        return "خلصنا الكسور (2). الدرس التالي الأجزاء العشرية (1) ص 62.";
+      }
+      if(/^(?:اشرح|فهمني|بدي درس|درس)/.test(q)&&!/الكسور|الكسر|المقام|البسط/.test(q))clearLesson();
+      return null;
+    }
+    return {turn,get grade(){return names[grade];},get lesson(){return lesson;}};
+  }
+  return {bookSession,plan,kind,wantsGraph,teachingLookup,execute,executeLocal};
 }

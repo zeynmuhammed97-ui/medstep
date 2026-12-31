@@ -111,6 +111,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
     // Keep the original Nuwa modal, original conversation rows, composer,
     // menus, full-screen, close and character trigger. No direct cloud calls.
     if(typeof medStepAIRenderConversation==="function"&&typeof medStepAISearchLecture==="function"){
+      let book=schoolIntent?.bookSession?.();
       let knowledgeChat=null,pending=null,memorySaving=null,lastTopics=[],lastGraph=null,exampleSequence=0;
       const selected=()=>typeof medStepAISelectedLectureIds==="undefined"?[]:medStepAISelectedLectureIds.slice();
       const selectionKey=()=>JSON.stringify(selected());
@@ -164,7 +165,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
             const option=document.createElement("button");option.type="button";option.className="school-subject-option";option.textContent=item.label;
             option.setAttribute("aria-pressed",String(item.id===subjectId));
             option.addEventListener("click",()=>{
-              if(item.id!==subjectId){subjectId=item.id;knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();lastGraph=null;lastTopics=[];exampleSequence=0;knowledgeChat=null;}
+              if(item.id!==subjectId){subjectId=item.id;knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();book=schoolIntent?.bookSession?.();lastGraph=null;lastTopics=[];exampleSequence=0;knowledgeChat=null;}
               panel.hidden=true;button.setAttribute("aria-expanded","false");button.focus();
             });list.append(option);
           }
@@ -243,7 +244,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         if(pending){pending=null;thinking("");}
         const chat=medStepAICurrentLectureId;
         const contextKey=chat+"|"+selectionKey();
-        if(knowledgeChat!==contextKey||medStepAIConversation.length===0){knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();lastGraph=null;lastTopics=[];exampleSequence=0;}
+        if(knowledgeChat!==contextKey||medStepAIConversation.length===0){knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();book=schoolIntent?.bookSession?.();lastGraph=null;lastTopics=[];exampleSequence=0;}
         knowledgeChat=contextKey;
         const userRow={role:"user",text:question,savedAt:new Date().toISOString()};
         const features=schoolServices?.features()??{};
@@ -254,6 +255,16 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         input.value="";
         medStepAIConversation.push(userRow);
         const token={chat,selection:selectionKey(),conversation:medStepAIConversation,tail:userRow,loadToken:typeof medStepAIConversationLoadToken==="undefined"?null:medStepAIConversationLoadToken};
+        const oldGrade=book?.grade;
+        const bookReply=book?.turn(question);
+        if(oldGrade!==book?.grade||bookReply){
+          knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();
+          lastGraph=null;lastTopics=book?.lesson?["foundation-fractions"]:[];exampleSequence=0;
+        }
+        if(bookReply){
+          medStepAIConversation.push(answerRow(bookReply,true));
+          render();return;
+        }
         const allowGraph=schoolIntent?.wantsGraph(question)??/^(?:ارسم|أرسم)/.test(question);
         const graph=allowGraph?mathFormatter?.graphForQuestion?.(question):null;
         // Execute well-defined multi-intent requests locally in order. If a
@@ -315,7 +326,9 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         const graphExpression=lastGraph?.expression;
         const graphFollowup=/مجال تعريفه|مقارب(?:ه|اته)|نهايت(?:ه|ها)|لهذا التابع|لهالتابع|منحناه|اشرحه|اشرحلي الرسم/.test(question);
         const scopedQuestion=graphFollowup&&typeof graphExpression==="string"&&graphExpression.length<=100&&/^[A-Za-z0-9+*/^(). -]+$/.test(graphExpression)?question+"؛ التابع السابق f(x)="+graphExpression:question;
-        const requestQuestion=features.openMath===true&&openContract?.tutoringQuestion(scopedQuestion,result,priorTopics.length?[]:selected(),priorTopics);
+        const gradeScope=book?.grade?" (الصف "+book.grade+")":"";
+        const graded=scopedQuestion.length+gradeScope.length<=1000?scopedQuestion+gradeScope:scopedQuestion;
+        const requestQuestion=features.openMath===true&&openContract?.tutoringQuestion(graded,result,priorTopics.length?[]:selected(),priorTopics);
         // A generic example should carry on in the chosen/last clear topic
         // even if the provider is unavailable or the learner declines consent.
         const localExample=!compound&&openContract?.contextualExample?.(question,priorTopics.length?[]:selected(),priorTopics,exampleSequence,result.conceptId);
@@ -397,7 +410,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
           const chat=medStepAICurrentLectureId,conversation=medStepAIConversation;
           if(!await confirmInOriginal("هل تريد مسح المحادثة الحالية مع نَوَى؟ لن تُحذف المقررات أو البطاقات.","مسح المحادثة")||
              chat!==medStepAICurrentLectureId||conversation!==medStepAIConversation)return;
-          pending=null;thinking("");knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();lastGraph=null;knowledgeChat=null;lastTopics=[];exampleSequence=0;
+          pending=null;thinking("");knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();book=schoolIntent?.bookSession?.();lastGraph=null;knowledgeChat=null;lastTopics=[];exampleSequence=0;
           if(typeof medStepAIConversationLoadToken!=="undefined")++medStepAIConversationLoadToken;
           medStepAIConversation=[];medStepAIConversationsByLecture[chat]=[];
           if(inputField)inputField.value="";
@@ -625,4 +638,3 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const {outer}=await renderUniversitySchoolDesign();await writeFile(output,outer);
   console.log("Original university interface exported as an isolated school preview:",output);
 }
-

@@ -118,3 +118,43 @@ test("failed external request retains the local parts and the exact session exer
   const qs=numbered(drillText(partial.text));assert.equal(qs.length,5);
   input.value="حل الخامس";await env.medStepAISearchLecture();assert.ok(env.medStepAIConversation.at(-1).text.includes(qs[4]));assert.equal(requests,1);
 });
+test("real school frame keeps grade, book and the exact exercise batch offline",async()=>{
+  const s=setup(),input={value:"",setAttribute(){},addEventListener(){}};
+  const env={window:null,document:{readyState:"complete",getElementById:id=>id==="medstepAIQuestion"?input:null,querySelectorAll:()=>[],addEventListener(){}},medStepAICurrentLectureId:"test",medStepAIConversation:[],medStepAIConversationsByLecture:{},medStepAIRenderConversation(){},medStepAISearchLecture(){},medStepAISyncSendButton(){},medStepAISetThinkingState(){},knowledge:s.knowledge,foundation:s.foundationTutor,practice:s.practiceTutor,math:createSchoolMathFormatter(),intent,confirmCalls:0,medStepConfirm:async()=>{throw Error("offline request must not call provider");}};
+  env.window=env;
+  vm.runInNewContext("("+schoolLocalControls.toString()+")(knowledge,null,null,math,foundation,practice,null,intent);",env);
+  const ask=async value=>{
+    input.value=value;await env.medStepAISearchLecture();
+    const row=env.medStepAIConversation.at(-1);
+    assert.equal(row.role,"assistant");
+    assert.doesNotMatch(env.math.format(row.text),/school-math-fallback/);
+    assert.equal(row.schoolGraphs,undefined);
+    return row.text;
+  };
+  await ask("مرحبا");
+  assert.match(await ask("انا صف خامس"),/الخامس/);
+  const lesson=await ask("بدي تشرحلي درس الكسور 1");
+  assert.match(lesson,/مقارنة كسرين/);assert.match(lesson,/ترتيب الكسور/);
+  assert.doesNotMatch(lesson,/الجمع والطرح|بأي صف/);
+  const batch=numbered(await ask("عطيني ١٠ تمارين"));
+  assert.equal(batch.length,10);
+  assert.ok((await ask("حل الخامس")).includes(batch[4]));
+  assert.equal((await ask("حلهم")).match(/### التمرين/g).length,10);
+  assert.match(await ask("حل السؤال ٥ صفحة ٥٧"),/65.*64/);
+  assert.match(await ask("كمل"),/الكسر المركّب/);
+  await ask("أنا بالصف السادس");
+  assert.match(await ask("شو صفي؟"),/السادس/);
+  env.medStepAIConversation.length=0;
+  assert.match(await ask("شو صفي؟"),/بأي صف/);
+});
+test("printed book lookup, reverse order clarification and session isolation",()=>{
+  const a=intent.bookSession(),b=intent.bookSession();
+  assert.match(a.turn("شرحلي الكسور (١)"),/بأي صف/);
+  assert.match(a.turn("خامس"),/ص 54/);
+  assert.equal(b.grade,"");
+  assert.match(a.turn("اشرحلي الكسور ٢"),/ص 58/);
+  for(let i=1;i<=6;i++)assert.match(a.turn("حل التمرين "+i+" صفحة 57"),new RegExp("التمرين "+i));
+  assert.match(a.turn("حل التمرين 7 صفحة 57"),/نص السؤال/);
+  assert.equal(a.turn("حل المعادلة x + 4 = 9"),null);
+  assert.equal(a.turn("ارسم التابع x"),null);
+});
