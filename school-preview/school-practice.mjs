@@ -75,6 +75,7 @@ export function createSchoolPractice(topics,snapshot){
   function reply(question,prior=[],graph=null){
     if(!safe(question))return null;
     const q=norm(question);
+    if(/^(?:اختبرني(?: وشوف مستواي)?|بدي اختبار|اختبرني مره تانيه|اختبرني تاني|اختبرني (?:ب|في |عن |على |علي )[^0-9]+)$/.test(q)&&!/(?:تمارين|اسئله|عشر|خمس|ثلاث)/.test(q))return null;
     if(key.length&&/^(?:(?:عطيني|اعطيني|بدي|ورجيني|هات) )?(?:حلول|الحلول|حل التمارين|حل الاسئله|الاجابات|اجابات التمارين|تصحيح التمارين)$/.test(q))return {text:"## الإجابات للمراجعة\n\n"+key.map((s,i)=>(i+1)+". "+s).join("\n"),contextIds:prior,kind:"practice"};
     const exercise=/(?:تمارين|تمرين|اسئله|سؤال|مسائل|اختبرني|اختبار)/.test(q)&&/^(?:طيب |هلق |ممكن )*(?:عطيني|اعطيني|عدلي|اعد|جهز|بدي|هات|اختبرني|اختبار|تمارين)/.test(q);
     const direct=locate(q);

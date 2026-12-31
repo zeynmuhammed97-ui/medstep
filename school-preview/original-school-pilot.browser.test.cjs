@@ -286,6 +286,14 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         await rational.locator(".school-graph-asymptote").waitFor({state:"attached"});
         assert.equal(await rational.locator(".school-graph-asymptote").evaluate(el=>getComputedStyle(el).strokeDasharray!=="none"&&parseFloat(getComputedStyle(el).strokeWidth)>0),true);
         assert.equal(await rational.locator(".school-graph-curve").count(),2);
+        const beforeDrills=await page.evaluate(()=>window.pilotCalls.open);
+        await input.fill("عطيني 10 تمارين صعبة");await input.press("Enter");
+        const drills=results.locator(".medstep-ai-chat-row.is-assistant").last();
+        await drills.getByText(/10 تمارين.*العبارات الكسرية/).waitFor();
+        assert.match(await drills.innerText(),/الثقب والمقارب/);
+        await input.fill("الحلول");await input.press("Enter");
+        await results.locator(".medstep-ai-chat-row.is-assistant").last().getByText("الإجابات للمراجعة",{exact:true}).waitFor();
+        assert.equal(await page.evaluate(()=>window.pilotCalls.open),beforeDrills);
         assert.equal(focusCalls,0,"School chat must not fetch Focus assets");
         await child.evaluate(()=>showAppView("focus"));
         await locator.locator('#focusView[data-school-assets="ready"]').waitFor({timeout:45000,state:"visible"});

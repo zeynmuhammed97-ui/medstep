@@ -20,6 +20,7 @@ test("practice asks for topic, supports spoken count, and does not claim unrelat
   const r=p.reply("الكسور");assert.match(r.text,/10 تمارين/);assert.deepEqual(r.contextIds,["foundation-fractions"]);
   assert.equal(p.reply("عطيني تمارين عن التفاضل الجزئي",["foundation-fractions"]),null);
   assert.equal(p.reply("اشرحلي كتاب"),null);
+  assert.equal(p.reply("اختبرني",["foundation-fractions"]),null);
 });
 test("all prerequisite topics can generate a drill and key; thinking copy follows intent",()=>{
   for(const t of foundationTopics){const p=setup(),id="foundation-"+t[0],r=p.reply("عطيني 3 تمارين صعبة",[id]);assert.equal(r?.kind,"practice",id);assert.equal(p.reply("الحلول",[id]).kind,"practice");}
