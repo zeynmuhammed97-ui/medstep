@@ -44,3 +44,10 @@ export async function writeSchoolFrameAssets(directory,source,focusPayload=null)
   }
   await Promise.all([writeFile(join(directory,"frame-manifest.json"),JSON.stringify(manifest)),writeFile(join(directory,"frame-package.bin"),packed)]);
 }
+
+// Only the injected school code is compacted; the original university assets
+// remain byte-for-byte unchanged. The same routine is used by browser tests.
+export async function minifySchoolScript(source){
+  const {transform}=await import("esbuild");
+  return (await transform(source,{loader:"js",minify:true,charset:"utf8",legalComments:"none"})).code;
+}

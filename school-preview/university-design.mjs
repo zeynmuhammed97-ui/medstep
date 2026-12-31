@@ -13,6 +13,7 @@ import { createStructuredMath } from "./structured-math.mjs";
 import { createVerifiedLimits } from "./verified-limits.mjs";
 import { createSchoolKnowledge } from "./knowledge-engine.mjs";
 import { createOpenMathContract } from "./open-math-assistant.mjs";
+import { createContextualTutor } from "./contextual-tutor.mjs";
 import { createSchoolGraphEngine } from "./school-graph-engine.mjs";
 import { createSchoolMathFormatter } from "./school-chat-math.mjs";
 import { connectSchoolFrame } from "./school-frame-services.mjs";
@@ -376,7 +377,7 @@ export function wireSchoolFocusResources(services,placeholderPrefix){
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",observe,{once:true});else observe();
 }
-export async function renderUniversitySchoolDesign({authenticated=false,fast=false}={}){
+export async function renderUniversitySchoolDesign({authenticated=false,fast=false,minifySchoolScript=null}={}){
   if(fast&&!authenticated)throw Error("Fast school frame requires the isolated parent service");
   const source=await read("index.html");
   const schoolChatCss=await read("school-preview/school-chat.css");
@@ -499,7 +500,11 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   if(authenticated){
     // Same exact generated UI, same sandbox/CSP. Only a narrow postMessage
     // service is added; the parent substitutes a fresh nonce when authorized.
-    const script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()));"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
+    let script="(()=>{const snapshot="+knowledge+";const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel);Object.assign(contract,("+createContextualTutor.toString()+")(snapshot,contract.selectedExplanation));("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()));"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"})();";
+    if(minifySchoolScript){
+      script=await minifySchoolScript(script);
+      if(typeof script!=="string"||!script.includes("__MEDSTEP_SCHOOL_BRIDGE_NONCE__")||/<\/script/i.test(script))throw Error("Unsafe minified school script");
+    }
     html=html.replace("</body>",()=>"<script>"+script+"</script></body>");
   }else html=html.replace("</body>",()=>"<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())),null,null,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()));</script></body>");
   // Hard isolation boundary: opaque frame, no same-origin access, no forms,

@@ -10,8 +10,8 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
   const root=path.resolve(__dirname,".."),origin="https://medstep-staging.zeynmuhammed97.workers.dev";
   const {renderUniversitySchoolDesign}=await import("./university-design.mjs");
   const {originalPilotHtml,originalPilotCsp,originalPilotCss}=await import("./original-pilot-page.mjs");
-  const {html,focusPayload,focusRevision}=await renderUniversitySchoolDesign({authenticated:true,fast:true});
-  const {bundleSchoolFrame,packSchoolFrame}=await import("../auth-preview/school-frame-assets.mjs");
+  const {bundleSchoolFrame,packSchoolFrame,minifySchoolScript}=await import("../auth-preview/school-frame-assets.mjs");
+  const {html,focusPayload,focusRevision}=await renderUniversitySchoolDesign({authenticated:true,fast:true,minifySchoolScript});
   const {manifest,parts}=bundleSchoolFrame(html);const packed=packSchoolFrame(html);
   const question="المتتالية الحسابية تبدأ عند الرتبة 1 وقيمتها 2 وأساسها 3، قديش الحد الخامس؟";
   const advancedMath=String.raw`### الاستمرار عند النقطة $a$
