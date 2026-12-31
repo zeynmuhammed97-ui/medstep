@@ -10,8 +10,8 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
   const root=path.resolve(__dirname,".."),origin="https://medstep-staging.zeynmuhammed97.workers.dev";
   const {renderUniversitySchoolDesign}=await import("./university-design.mjs");
   const {originalPilotHtml,originalPilotCsp,originalPilotCss}=await import("./original-pilot-page.mjs");
-  const {bundleSchoolFrame,packSchoolFrame,minifySchoolScript}=await import("../auth-preview/school-frame-assets.mjs");
-  const {html,focusPayload,focusRevision}=await renderUniversitySchoolDesign({authenticated:true,fast:true,minifySchoolScript});
+  const {bundleSchoolFrame,packSchoolFrame,minifySchoolScript,compactOriginalSchoolScript}=await import("../auth-preview/school-frame-assets.mjs");
+  const {html,focusPayload,focusRevision}=await renderUniversitySchoolDesign({authenticated:true,fast:true,minifySchoolScript,compactOriginalSchoolScript});
   const {manifest,parts}=bundleSchoolFrame(html);const packed=packSchoolFrame(html);
   const question="المتتالية الحسابية تبدأ عند الرتبة 1 وقيمتها 2 وأساسها 3، قديش الحد الخامس؟";
   const advancedMath=String.raw`### الاستمرار عند النقطة $a$
@@ -177,8 +177,22 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         const input=locator.locator("#medstepAIQuestion"),results=locator.locator("#medstepAIResults");
         await input.waitFor({state:"visible"});
         await results.getByText("أهلاً! كيف فيني ساعدك تدرس؟").waitFor({state:"visible"});
-        await results.getByRole("button",{name:"مراجعة النهايات"}).click();
-        assert.equal(await input.inputValue(),"شو يعني نهاية تابع؟");
+        assert.equal(await results.locator(".school-nuwa-prompts button").count(),3);
+        await locator.locator("#medstepAILectureSourceButton").click();
+        await locator.locator(".school-subject-option").waitFor({state:"visible"});
+        assert.equal(await locator.locator(".school-subject-option").count(),1);
+        assert.equal(await locator.locator("#medstepAILectureSourceList input[type=checkbox]").count(),0);
+        await locator.locator(".school-subject-option").click();
+        await results.getByRole("button",{name:"خلينا ندرس موضوع جديد"}).click();
+        await results.getByText(/شو الموضوع اللي بدك تدرسه/).waitFor();
+        await input.fill("اشرحلي الكسور");await input.press("Enter");
+        await results.getByText(/نوحّد المقامات/).first().waitFor();
+        await input.fill("اختبرني");await input.press("Enter");
+        await results.getByText("سؤال تدريبي",{exact:true}).last().waitFor();
+        await input.fill("3/4");await input.press("Enter");
+        await results.getByText(/أحسنت! جوابك صحيح/).waitFor();
+        await input.fill("ارسم التابع الاسي");await input.press("Enter");
+        await results.locator(".medstep-ai-chat-row.is-assistant").last().locator(".school-math-graph svg").waitFor();
         assert.equal(await child.evaluate(()=>JSON.parse(localStorage.getItem("medstep_lectures")).length),65);
         assert.equal(await child.evaluate(()=>JSON.parse(localStorage.getItem("medstep_cards")).length),70);
         await input.fill("شو يعني المعادلات التفاضلية؟");await input.press("Enter");
@@ -190,34 +204,33 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         assert.equal(await page.evaluate(()=>pilotCalls.open),0);
         assert.equal(await page.evaluate(()=>pilotCalls.memory),0);
         await input.fill("احسب نهاية (x^2-4)/(x-2) عند x=2");await input.press("Enter");
-        await results.getByText(/تم حفظ النتيجة الموثوقة في ذاكرة نُوى المركزية/).waitFor();
+        await results.getByText(/تم حفظ النتيجة الموثوقة في ذاكرة نُوى المركزية/).waitFor({state:"attached"});
         assert.equal(await page.evaluate(()=>pilotCalls.memory),1);
         await input.fill(question);await input.press("Enter");await locator.locator("#medStepDialogCancel").click();
         assert.equal(await page.evaluate(()=>pilotCalls.open),0);
         await input.fill(question);await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
-        await results.getByText("شرح ذكي · يحتاج مراجعة").waitFor();
+        await results.locator(".medstep-ai-chat-row.is-assistant").last().getByText("شرح غير متحقق منه",{exact:true}).waitFor();
         await results.locator("math msub").first().waitFor({state:"attached"});
         assert.equal(await results.locator(".medstep-ai-chat-label").last().isVisible(),true);
         assert.equal(await child.evaluate(()=>document.getElementById("medstepAIResults").scrollWidth<=document.getElementById("medstepAIResults").clientWidth+2),true);
         assert.ok(await results.locator(".nuwa-reading-sheet h4").count()>0);
-        assert.ok(await results.locator(".nuwa-callout.is-review").count()>0);
+        const disclosure=results.locator(".medstep-ai-chat-row.is-assistant").last().locator(".nuwa-source-disclosure").first();
+        assert.equal(await disclosure.getAttribute("open"),null);
+        assert.equal(await disclosure.getByText(/لم تُحفظ هذه الإجابة/).isVisible(),false);
+        await disclosure.locator("summary").click();
+        assert.equal(await disclosure.getByText(/لم تُحفظ هذه الإجابة/).isVisible(),true);
+        await disclosure.locator("summary").click();
         assert.equal(await page.evaluate(()=>pilotCalls.open),1);
         assert.equal(await page.evaluate(()=>pilotCalls.memory),1);
-        // Reproduce the tester screenshot: two selected lessons and a generic Arabic question.
-        await child.evaluate(()=>medStepAISelectLecture("",["school-sequence-basics","school-induction"]));
-        const beforeCount=await results.locator(".medstep-ai-chat-row.is-assistant").count();
-        await input.fill("اشرحلي الدروس المحددة");await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
-        await results.getByText("شرح ذكي · يحتاج مراجعة").last().waitFor();
-        await page.waitForFunction(()=>window.pilotCalls.open===2);
-        await results.locator(".medstep-ai-chat-row.is-assistant").nth(beforeCount).waitFor();
-        assert.equal(await results.locator(".medstep-ai-chat-row.is-assistant").count(),beforeCount+1);
-        assert.match(await results.locator(".medstep-ai-chat-row.is-assistant").last().innerText(),/مثال محلول/);
+        // A syllabus topic inferred from the question uses prepared content.
+        await input.fill("اشرحلي مبدأ الإثبات بالتدريج");await input.press("Enter");
+        await results.locator(".medstep-ai-chat-row.is-assistant").last().getByText(/الفرض/).first().waitFor();
+        assert.equal(await page.evaluate(()=>pilotCalls.open),1);
         if(process.env.MEDSTEP_REQUIRE_SCHOOL_MATH==="1"){
           assert.equal(await child.evaluate(()=>window.katex?.version),"0.16.22");
-          const prior=await results.locator(".medstep-ai-chat-row.is-assistant").count();
-          await input.fill("اشرحلي الاستمرار مع مثال جديد");await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
-          const advanced=results.locator(".medstep-ai-chat-row.is-assistant").nth(prior);
-          await advanced.getByText("شرح ذكي · يحتاج مراجعة").waitFor();
+          await input.fill("حل مسألة الاستمرار عندما f(x)=(x^2-1)/(x-1) و f(1)=k");await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
+          const advanced=results.locator(".medstep-ai-chat-row.is-assistant").last();
+          await advanced.getByText("شرح غير متحقق منه",{exact:true}).waitFor();
           await advanced.locator("math mtable").first().waitFor({state:"attached"});
           assert.equal(await advanced.locator(".school-math-fallback").count(),0);
           await advanced.locator(".school-math-graph[data-school-function-graph] svg").waitFor();
@@ -240,24 +253,22 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
             assert.ok(await advanced.locator(".school-math-block").evaluateAll(elements=>elements.some(e=>e.scrollWidth>e.clientWidth+2)),"long equation scrolls within its card");
           }
         }
-        // Actual screenshot regression: provider outage still renders
-        // prepared lessons honestly, with complete Unicode induction formulae.
+        // A provider outage must not prevent prepared syllabus explanations
+        // or conversation-aware examples.
         await page.evaluate(()=>{window.pilotFailOpen=true;});
-        await input.fill("اشرحلي الدروس المحددة");await input.press("Enter");await locator.locator("#medStepDialogAccept").click();
+        await input.fill("اشرحلي مبدأ الإثبات بالتدريج");await input.press("Enter");
         const last=results.locator(".medstep-ai-chat-row.is-assistant").last();
-        await last.getByText("شرح من المقرر · الذكاء غير متاح").waitFor();
-        assert.ok(await last.locator("math msup").count()>0);
+        await last.getByText("شرح غير متحقق منه",{exact:true}).waitFor();
         assert.ok(await last.locator("math msub").count()>0);
         assert.equal(await last.locator("math[dir=ltr]").count(),await last.locator("math").count());
         assert.equal(await child.evaluate(()=>document.getElementById("medstepAIResults").scrollWidth<=document.getElementById("medstepAIResults").clientWidth+2),true);
-        assert.match(await locator.locator("#medstepAILectureSourceCount").innerText(),/دروس محددة/);
-        // Regression from the operator's phone: a generic Syrian request
-        // with Continuity selected must produce a real example even offline.
-        await child.evaluate(()=>medStepAISelectLecture("",["school-continuity"]));
+        assert.equal(await locator.locator("#medstepAILectureSourceCount").innerText(),"الرياضيات");
+        await input.fill("اشرحلي الاستمرار");await input.press("Enter");
+        await last.getByText(/عند نقطة داخلية/).first().waitFor();
         const openBeforeExample=await page.evaluate(()=>window.pilotCalls.open);
         await input.fill("عطيني مثال واشرحلي حله");await input.press("Enter");
         const example=results.locator(".medstep-ai-chat-row.is-assistant").last();
-        await example.getByText("مثال محسوب من الدرس").waitFor();
+        await example.getByText("شرح نُوى",{exact:true}).waitFor();
         await example.locator(".school-math-graph svg").waitFor({state:"visible"});
         assert.equal(await example.locator(".school-graph-closed").count(),1);
         assert.equal(await example.locator(".school-graph-open").count(),0);

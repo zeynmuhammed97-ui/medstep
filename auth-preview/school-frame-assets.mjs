@@ -51,3 +51,11 @@ export async function minifySchoolScript(source){
   const {transform}=await import("esbuild");
   return (await transform(source,{loader:"js",minify:true,charset:"utf8",legalComments:"none"})).code;
 }
+
+// Compact whitespace only in copied classic school scripts (not identifiers,
+// syntax, or the university's actual published files). This protects the
+// navigation budget as curriculum content grows.
+export async function compactOriginalSchoolScript(source){
+  const {transform}=await import("esbuild");
+  return (await transform(source,{loader:"js",minifyWhitespace:true,charset:"utf8",legalComments:"inline"})).code;
+}

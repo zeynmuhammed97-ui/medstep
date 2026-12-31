@@ -185,3 +185,11 @@
 #medstepAIDialog #medstepAIResults .school-math-graph[data-school-function-graph] svg {max-height:420px;margin:0 auto;}
 #medstepAIDialog #medstepAIResults .school-math-graph figcaption {overflow-wrap:anywhere;}
 #medstepAIDialog #medstepAIResults .school-math-graph small {display:block;text-align:start;margin-top:8px;}
+
+/* School subject selector, distinct from the university's lecture picker. */
+#medstepAIDialog .school-subject-option{display:flex;align-items:center;width:100%;min-height:48px;padding:10px 14px;border:1px solid #cfdae5;border-radius:10px;background:#fff;color:#192b42;font:700 .95rem/1.6 Cairo,Arial,sans-serif;text-align:start;cursor:pointer}
+#medstepAIDialog .school-subject-option[aria-pressed="true"]{background:#eaf1f6;border-color:#bdcbd8}
+#medstepAIDialog .school-subject-option[aria-pressed="true"]::after{content:"✓";margin-inline-start:auto;color:#246b5c;font-weight:800}
+#medstepAIDialog #medstepAIResults .school-nuwa-source-summary{font:600 .72rem/1.5 Cairo,Arial,sans-serif;color:#596b7e!important;opacity:.9}
+#medstepAIDialog #medstepAIResults .school-nuwa-source-label[data-kind="review"]{color:#875329;background:#fff3e7;border-color:#f2dec7}
+#medstepAIDialog #medstepAIResults .school-nuwa-prompts{grid-template-columns:1fr;max-width:460px;margin:auto}

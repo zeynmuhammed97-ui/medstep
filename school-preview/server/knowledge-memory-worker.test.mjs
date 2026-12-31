@@ -29,7 +29,7 @@ function environment(s){
     return {fetch:async request=>{
       assert.equal(request.url,INTERNAL);assert.equal(request.headers.has("Authorization"),false);assert.equal(request.headers.has("Cookie"),false);
       const body=await request.clone().json();
-      assert.deepEqual(Object.keys(body).sort(),body.type==="rational-limit"?["denominator","numerator","point","side","type"]:body.operation==="sum"?["first","from","operation","step","to","type"]:["first","from","step","to","type"]);
+      assert.deepEqual(Object.keys(body).sort(),body.type==="polynomial-operation"?["coefficients","operation","type"]:body.type==="rational-limit"?["denominator","numerator","point","side","type"]:body.operation==="sum"?["first","from","operation","step","to","type"]:["first","from","step","to","type"]);
       return knowledgeMemoryOperation(request,s,envBase,readBody);
     }};
   }}};
@@ -175,4 +175,19 @@ test("rational limits persist across separate database connections and users; on
       assert.equal((await routeKnowledgeMemory(req(BASE,bad),environment(s),async()=>"alice",readBody)).status,400);
     }
   }finally{s.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test("bounded polynomial operations are independently calculated and stored without student prompts",async()=>{
+  const s=storage(),env=environment(s);
+  try{
+    for(const [operation,coefficients,value] of [["linear",[-12,3],"4"],["derivative",[1,-2,3],'["-2","6"]'],["antiderivative",[0,1,3],'["0","0","1/2","1"]']]){
+      const p={type:"polynomial-operation",operation,coefficients};
+      const first=await routeKnowledgeMemory(req(BASE,p),env,async()=>"alice",readBody);
+      assert.equal(first.status,200);const a=await first.json();assert.equal(a.value,value);assert.equal(a.source,"central-saved");
+      const second=await routeKnowledgeMemory(req(BASE,p),env,async()=>"bob",readBody);
+      const b=await second.json();assert.equal(b.value,value);assert.equal(b.source,"central-hit");assert.equal(a.key,b.key);
+      assert.equal((await routeKnowledgeMemory(req(BASE,{...p,answer:"untrusted"}),env,async()=>"alice",readBody)).status,400);
+    }
+    assert.equal(s.sql.exec("SELECT COUNT(*) AS n FROM school_verified_math").toArray()[0].n,3);
+  }finally{s.close();}
 });

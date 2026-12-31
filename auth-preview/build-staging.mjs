@@ -12,7 +12,7 @@ import { renderSchoolShell } from "../school-preview/medstep-shell.mjs";
 import { renderUniversitySchoolDesign } from "../school-preview/university-design.mjs";
 import { originalPilotHtml,originalPilotCss,originalPilotCsp,schoolAssetHealthHtml } from "../school-preview/original-pilot-page.mjs";
 import {workspaceLoadingCss,universityLoadingMarkup} from "../school-preview/workspace-loading.mjs";
-import {writeSchoolFrameAssets,bundleSchoolFrame,embedSchoolBoot,minifySchoolScript} from "./school-frame-assets.mjs";
+import {writeSchoolFrameAssets,bundleSchoolFrame,embedSchoolBoot,minifySchoolScript,compactOriginalSchoolScript} from "./school-frame-assets.mjs";
 import { schoolPreviewSettings } from "./school-preview-settings.mjs";
 
 const directory = fileURLToPath(new URL("./", import.meta.url));
@@ -156,7 +156,7 @@ async function buildSite(account, library, production, schoolPreview) {
     }
     let schoolRevision=null,schoolBuildKey=null;
     if(originalSchoolPilot){
-      const generated=await renderUniversitySchoolDesign({authenticated:true,fast:true,minifySchoolScript});
+      const generated=await renderUniversitySchoolDesign({authenticated:true,fast:true,minifySchoolScript,compactOriginalSchoolScript});
       schoolRevision=bundleSchoolFrame(generated.html).manifest.revision;
       // The direct school response includes its own boot JavaScript and CSS,
       // in addition to the inert frame. No separately cached entry module can

@@ -60,7 +60,23 @@ export function createSchoolKnowledge(snapshot,cache=new Map(),limits=createVeri
       p.from>=0&&p.from<=99&&p.to>=p.from&&p.to<=99&&p.to-p.from<=30&&
       Math.abs(p.first)<=100000&&Math.abs(p.step)<=100;
   }
-  const keyFor=p=>p.type==="rational-limit"?[snapshot.version,"rational-polynomial-limits-v1",p.numerator.join(","),p.denominator.join(","),p.point,p.side].join(":"):[snapshot.version,engineVersion,p.type,p.from,p.first,p.step,p.to,p.operation??"term"].join(":");
+  // Exact canonical algebra: numeric coefficient arrays only. No question
+  // strings, student data or precomputed answers cross the shared cache.
+  function canonicalFoundation(p){
+    if(!p||typeof p!=="object"||Array.isArray(p)||Object.keys(p).length!==3||!["type","operation","coefficients"].every(k=>Object.hasOwn(p,k))||p.type!=="polynomial-operation"||!["linear","derivative","antiderivative"].includes(p.operation)||!Array.isArray(p.coefficients)||!p.coefficients.length||p.coefficients.length>12||!Array.from(p.coefficients).every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1000000))return null;
+    const c=p.coefficients.slice();while(c.length>1&&!c.at(-1))c.pop();
+    if(p.operation==="linear"&&(c.length!==2||!c[1]))return null;
+    return {type:p.type,operation:p.operation,coefficients:c};
+  }
+  function foundationValue(p){
+    const gcd=(a,b)=>{a=a<0n?-a:a;b=b<0n?-b:b;while(b){const t=a%b;a=b;b=t;}return a||1n;};
+    const rational=(n,d)=>{if(d<0n){n=-n;d=-d;}const g=gcd(n,d);n/=g;d/=g;return d===1n?String(n):n+"/"+d;};
+    const c=p.coefficients.map(BigInt);
+    if(p.operation==="linear")return rational(-c[0],c[1]);
+    if(p.operation==="derivative")return JSON.stringify(c.length===1?["0"]:c.slice(1).map((v,i)=>String(v*BigInt(i+1))));
+    return JSON.stringify(["0",...c.map((v,i)=>rational(v,BigInt(i+1)))]);
+  }
+  const keyFor=p=>p.type==="polynomial-operation"?[snapshot.version,"exact-poly-v1",p.operation,p.coefficients.join(",")].join(":"):p.type==="rational-limit"?[snapshot.version,"rational-polynomial-limits-v1",p.numerator.join(","),p.denominator.join(","),p.point,p.side].join(":"):[snapshot.version,engineVersion,p.type,p.from,p.first,p.step,p.to,p.operation??"term"].join(":");
   function verified(p){
     const n=BigInt(p.to-p.from),start=BigInt(p.first),step=BigInt(p.step);
     // Formula and independently iterated recurrence must agree. Supports
@@ -76,12 +92,13 @@ export function createSchoolKnowledge(snapshot,cache=new Map(),limits=createVeri
     return closed===iterative?closed.toString():null;
   }
   function canonicalProblem(p){
+    if(p?.type==="polynomial-operation")return canonicalFoundation(p);
     if(p?.type==="rational-limit")return limits.canonical(p);
     return validSequence(p)?{type:p.type,from:p.from,first:p.first,step:p.step,to:p.to,...(p.operation==="sum"?{operation:"sum"}:{})}:null;
   }
   function verifyProblem(p){
     p=canonicalProblem(p);if(!p)return null;
-    const value=p.type==="rational-limit"?limits.solve(p)?.value:verified(p);
+    const value=p.type==="polynomial-operation"?foundationValue(p):p.type==="rational-limit"?limits.solve(p)?.value:verified(p);
     return value==null?null:{key:keyFor(p),value};
   }
   function validMemoryResult(p,result){
