@@ -353,8 +353,11 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
           append(answerRow(draft,true,note,data.kind==="draft"?"شرح ذكي · يحتاج مراجعة":""));
         }catch(e){if(live(token)){
           const notice=({
-            open_ai_limited:"وصلنا للحد التجريبي للذكاء الاصطناعي أو يلزم الانتظار قليلاً.",
-            open_ai_provider_quota:"محرك الذكاء بلغ حد الاستخدام مؤقتاً.",
+            open_ai_limited:"حصة الذكاء الاصطناعي محدودة مؤقتاً.",
+            open_ai_daily_limit:"وصلت للحد اليومي الخاص بالتجربة. يتجدد تلقائياً عند بداية اليوم بتوقيت UTC؛ الدروس والتمارين المحلية ما زالت تعمل.",
+            open_ai_cooldown:"انتظر ثانيتين أو ثلاثاً وأعد إرسال السؤال.",
+
+            open_ai_provider_quota:"محركات الذكاء المتاحة وصلت لحد الاستخدام مؤقتاً. الدروس والتمارين المحلية ما زالت تعمل.",
             open_ai_timeout:"استغرق إعداد الإجابة وقتاً أطول من المتوقع.",
             school_timeout:"استغرق إعداد الإجابة وقتاً أطول من المتوقع.",
             open_ai_invalid_reply:"لم يصل شرح صالح للعرض هذه المرة.",
@@ -364,8 +367,8 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
             invalid_response:"لم تصل إجابة صالحة.",
             connection_unavailable:"تعذّر الاتصال بالشبكة."
           })[e?.code]||"تعذّر الحصول على إجابة من محرك الذكاء حالياً.";
-          if(localStructured||selectedDraft||localExample)append({...local,schoolLabel:localExample?(e?.code==="open_ai_limited"?"مثال من المقرر · حصة الذكاء محدودة":"مثال من المقرر · الذكاء غير متاح"):(e?.code==="open_ai_limited"?"شرح من المقرر · حصة الذكاء محدودة":"شرح من المقرر · الذكاء غير متاح"),sourceNote:[notice,local.sourceNote].filter(Boolean).join(" · ")});
-          else append(answerRow(notice+" جرّب مرة أخرى أو وضّح المسألة."));
+          if(localStructured||selectedDraft||localExample)append({...local,schoolLabel:localExample?(["open_ai_limited","open_ai_daily_limit","open_ai_cooldown","open_ai_provider_quota"].includes(e?.code)?"مثال من المقرر · حصة الذكاء محدودة":"مثال من المقرر · الذكاء غير متاح"):(["open_ai_limited","open_ai_daily_limit","open_ai_cooldown","open_ai_provider_quota"].includes(e?.code)?"شرح من المقرر · حصة الذكاء محدودة":"شرح من المقرر · الذكاء غير متاح"),sourceNote:[notice,local.sourceNote].filter(Boolean).join(" · ")});
+          else append(answerRow(notice+(["open_ai_daily_limit","open_ai_cooldown","open_ai_provider_quota"].includes(e?.code)?"":" جرّب مرة أخرى أو وضّح المسألة.")));
         }}
         finally{if(pending===token){pending=null;thinking("");}}
       };

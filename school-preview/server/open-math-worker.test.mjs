@@ -216,3 +216,48 @@ test("provider diagnostics distinguish quota, truncated, malformed and successfu
     assert.deepEqual(log.map(e=>e.reason),[reason,reason]);
   }
 });
+
+test("existing 16-request day continues up to the new pilot ceiling, and rate errors are distinct",async()=>{
+  const s=store(),start=Date.UTC(2026,11,31,10),env={...envBase,AI:{run(){}}};
+  try{
+    s.sql.exec("CREATE TABLE school_open_ai_day (day TEXT PRIMARY KEY,calls INTEGER NOT NULL,last_ms INTEGER NOT NULL) STRICT");
+    s.sql.exec("INSERT INTO school_open_ai_day VALUES(?,?,?)","2026-12-31",16,start-3000);
+    const call=(now)=>openMathOperation(req(internal),s,env,readBody,now,async(_env,p)=>replyFor(p));
+    assert.equal(openMathDailyLimit,120);
+    assert.equal((await call(start)).status,200);
+    assert.deepEqual(await (await call(start+1)).json(),{error:"open_ai_cooldown"});
+    s.sql.exec("UPDATE school_open_ai_day SET calls=?",openMathDailyLimit);
+    assert.deepEqual(await (await call(start+3000)).json(),{error:"open_ai_daily_limit"});
+    for(const code of ["open_ai_daily_limit","open_ai_cooldown"]){
+      const outer={...env,MEDSTEP_LIBRARY:{getByName:()=>({fetch:async()=>Response.json({error:code},{status:429})})}};
+      const r=await routeOpenMath(req(),outer,async()=>"alice",readBody);
+      assert.equal(r.status,429);assert.deepEqual(await r.json(),{error:code});
+    }
+  }finally{s.close();}
+});
+test("account-wide neuron exhaustion skips both Workers AI models, uses existing independent fallback, and resets next UTC day",async t=>{
+  const s=store(),start=Date.UTC(2026,11,31,10),calls=[];
+  const valid=JSON.stringify({kind:"draft",text:"الفرق ثابت، نطبّق القاعدة.",candidate:null});
+  let groq=0,exhausted=true;
+  t.mock.method(globalThis,"fetch",async(url)=>{assert.equal(url,"https://api.groq.com/openai/v1/chat/completions");groq++;return Response.json({choices:[{message:{content:valid}}]});});
+  const env={...envBase,GROQ_API_KEY:"fake-test-only",AI:{run:async model=>{calls.push(model);if(exhausted)throw Object.assign(Error("4006 daily neurons allocation exhausted"),{status:429});return {response:valid};}}};
+  const call=now=>openMathOperation(req(internal),s,env,readBody,now);
+  try{
+    assert.equal((await call(start)).status,200);assert.equal(calls.length,1);assert.equal(groq,1);
+    assert.equal((await call(start+3000)).status,200);assert.equal(calls.length,1);assert.equal(groq,2);
+    for(let i=2;i<16;i++)assert.equal((await call(start+i*3000)).status,200);
+    const limited=await call(start+16*3000);assert.equal(limited.status,503);assert.deepEqual(await limited.json(),{error:"open_ai_provider_quota"});
+    assert.equal(groq,16);assert.equal(calls.length,1);
+    exhausted=false;assert.equal((await call(start+86400000)).status,200);assert.equal(calls.length,2);assert.equal(groq,16);
+    assert.doesNotMatch(JSON.stringify(s.sql.exec("SELECT * FROM school_open_ai_provider").toArray()),/fake-test-only|الفرق ثابت|4006/);
+  }finally{s.close();}
+});
+test("model-specific overload cools down only that model and resumes it after cooldown",async()=>{
+  const s=store(),start=Date.UTC(2026,11,31,10),calls=[];
+  const valid=JSON.stringify({kind:"draft",text:"شرح جديد",candidate:null});
+  const env={...envBase,AI:{run:async(model)=>{calls.push(model);if(calls.length===1)throw Object.assign(Error("rate limit"),{status:429});return {response:valid};}}};
+  try{
+    for(const now of [start,start+3000,start+60001])assert.equal((await openMathOperation(req(internal),s,env,readBody,now)).status,200);
+    assert.deepEqual(calls,["@cf/google/gemma-4-26b-a4b-it","@cf/zai-org/glm-4.7-flash","@cf/zai-org/glm-4.7-flash","@cf/google/gemma-4-26b-a4b-it"]);
+  }finally{s.close();}
+});

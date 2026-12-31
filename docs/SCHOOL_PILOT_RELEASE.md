@@ -33,6 +33,23 @@ not the library publisher and not a real learner.
    learner consent before sending text to the existing Cloudflare model; generated
    prose is not saved to shared memory. No model call is made by the release script.
 
+## Open-math reliability (private tester only)
+
+- The internal safeguard is 120 external question attempts per UTC day and
+  2.5 seconds between starts; local explanations, graphs, verified calculations
+  and practice are not counted. Existing daily counts are retained on deploy.
+- The existing Workers AI models share the actual account-level neuron allowance.
+  A daily neuron exhaustion skips both models until the next UTC day; transient
+  model overload pauses only that model, allowing the configured alternate.
+  The existing optional Groq fallback is not expanded beyond 16 attempts/day.
+  No plan upgrade, new provider, key, or paid subscription is implied.
+- The account was checked on Workers Free on 2026-12-31. Recheck the plan and
+  account-wide usage before expanding to public students or changing the cap;
+  this single-tester ceiling is not a production capacity guarantee.
+- The two internal limits, provider outage, and network failures have separate
+  error messages. Only fixed provider names, counters and cooldown timestamps
+  are stored; no student prompt or draft is written by this mechanism.
+
 ## Real acceptance checks (pending)
 
 - With no session or an unauthorized verified account, school APIs reject requests;

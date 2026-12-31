@@ -542,7 +542,7 @@ function showMemoryTrial(){
         }
       }catch(e){
         if(!valid())return;
-        output.replaceChildren(tutorMessage(e?.code==="open_ai_limited"?"وصلنا للحد التجريبي أو لازم ننتظر شوي قبل محاولة جديدة. ما انحفظت أي إجابة.":"تعذّر الحصول على مسودة صالحة حالياً. ما انحفظت أي إجابة."));
+        output.replaceChildren(tutorMessage(({open_ai_daily_limit:"وصلت للحد اليومي للتجربة، الدروس المحلية ما زالت تعمل.",open_ai_cooldown:"انتظر ثانيتين أو ثلاثاً ثم أعد المحاولة.",open_ai_provider_quota:"محركات الذكاء المتاحة وصلت لحد الاستخدام مؤقتاً.",open_ai_limited:"حصة الذكاء محدودة مؤقتاً."})[e?.code]||"تعذّر الحصول على مسودة صالحة حالياً. ما انحفظت أي إجابة."));
       }finally{if(valid()){busy=false;send.disabled=false;}}
     },"primary");
     output.append(notice,smart);

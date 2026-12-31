@@ -6,7 +6,12 @@ const host="medstep-staging.zeynmuhammed97.workers.dev",internalHost="medstep-in
 export const openMathPath="/api/student/school/open-math",openMathInternalPath="/school-open-math";
 export const openMathObjectName="school-open-math-pilot:SY:12:scientific";
 // Bounded tester-only quota; still subject to the existing account/provider limit.
-export const openMathDailyLimit=16,openMathMinInterval=2500;
+// Owner-only Staging: the account is on Workers Free. Keep a meaningful
+// additional safety ceiling, rather than blocking after only 16 questions.
+// The provider still enforces its actual account-wide free allocation.
+export const openMathDailyLimit=120,openMathMinInterval=2500;
+export const openMathGroqDailyLimit=16;
+const quotaErrors=new Set(["open_ai_daily_limit","open_ai_cooldown","open_ai_limited"]);
 export const schoolMathFallbackModel="@cf/zai-org/glm-4.7-flash";
 const providerErrors=new Set(["open_ai_timeout","open_ai_provider_quota","open_ai_truncated","open_ai_invalid_reply","open_ai_unconfigured"]);
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
@@ -32,7 +37,7 @@ export async function routeOpenMath(request,env,verifyStudent,readBody){
     const object=env.MEDSTEP_LIBRARY.getByName(openMathObjectName);
     const r=await object.fetch(new Request("https://"+internalHost+openMathInternalPath,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}));
     const data=await r.json();
-    if(r.status===429)return fail(429,"open_ai_limited");
+    if(r.status===429)return fail(429,quotaErrors.has(data?.error)?data.error:"open_ai_limited");
     if(!r.ok)return fail(503,providerErrors.has(data?.error)?data.error:"open_ai_unavailable");
     if(!validOpenMathResponse(data,payload.question))return fail(503,"open_ai_invalid_reply");
     return json(200,data);
@@ -48,15 +53,15 @@ export function buildOpenMathInput(payload){
   ],max_completion_tokens:2400,temperature:0.15,chat_template_kwargs:{enable_thinking:false}};
 }
 const outsideText="هالتجربة مخصصة لأسئلة الرياضيات المدرسية فقط.";
-export async function generateOpenMath(env,payload,timeout=36000,report=()=>{}){
+export async function generateOpenMath(env,payload,timeout=36000,report=()=>{},policy={}){
   // Report only fixed provider names, classifications and elapsed time.
   const provider=resolveAIProvider({AI:env.AI});
   if(!provider&&!env.GROQ_API_KEY){report({model:"none",reason:"unconfigured",ms:0});return null;}
   const input=buildOpenMathInput(payload);
-  const begun=Date.now();
+  const begun=Date.now();let cloudflareExhausted=false;
   async function attempt(model,run,ms){
     let timer;const start=Date.now();
-    const failure=reason=>{report({model,reason,ms:Date.now()-start});return null;};
+    const failure=(reason,details={})=>{if(details.accountQuota)cloudflareExhausted=true;policy.outcome?.(model,reason,details);report({model,reason,ms:Date.now()-start});return null;};
     try{
       const response=await Promise.race([run(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(Error("timeout"),{schoolTimeout:true})),ms);})]);
       if(response?.choices?.[0]?.finish_reason==="length")return failure("truncated");
@@ -74,7 +79,9 @@ export async function generateOpenMath(env,payload,timeout=36000,report=()=>{}){
       report({model,reason:"ok",ms:Date.now()-start});return data;
     }catch(e){
       const status=Number(e?.status||e?.statusCode||0),message=String(e?.message||"");
-      return failure(e?.schoolTimeout||/timeout|timed out/i.test(message)?"timeout":status===429||/quota|neurons|rate.?limit|4006/i.test(message)?"provider_quota":e instanceof SyntaxError?"invalid_reply":"provider_error");
+      const quota=status===429||/quota|neurons|allocation|rate.?limit|4006/i.test(message);
+      const accountQuota=model!=="groq"&&quota&&/4006|neurons|daily.{0,48}(?:quota|limit|allocation)/i.test(message);
+      return failure(e?.schoolTimeout||/timeout|timed out/i.test(message)?"timeout":quota?"provider_quota":e instanceof SyntaxError?"invalid_reply":"provider_error",{accountQuota,retryMs:Number(e?.retryMs)||0});
     }finally{clearTimeout(timer);}
   }
   const attempts=[];
@@ -84,6 +91,12 @@ export async function generateOpenMath(env,payload,timeout=36000,report=()=>{}){
     const remaining=timeout-(Date.now()-begun);
     if(remaining<2)break;
     const [model,run]=attempts[i];
+    // An account-wide Workers AI quota affects both local CF models. A
+    // model-specific 429 can still be recovered by trying the other model.
+    const blocked=model!=="groq"&&cloudflareExhausted?"provider_quota":policy.before?.(model);
+    if(blocked){
+      report({model,reason:blocked,ms:0});continue;
+    }
     const result=await attempt(model,run,Math.max(1,Math.floor(remaining/(attempts.length-i))));
     if(result)return result;
   }
@@ -99,10 +112,47 @@ function reserve(storage,now){
     sql.exec("CREATE TABLE IF NOT EXISTS school_open_ai_day (day TEXT PRIMARY KEY, calls INTEGER NOT NULL, last_ms INTEGER NOT NULL) STRICT");
     sql.exec("DELETE FROM school_open_ai_day WHERE day<>?",day);
     const row=sql.exec("SELECT calls,last_ms FROM school_open_ai_day WHERE day=?",day).toArray()[0];
-    if(row&&(row.calls>=openMathDailyLimit||now-row.last_ms<openMathMinInterval))return false;
+    if(row?.calls>=openMathDailyLimit)return "open_ai_daily_limit";
+    if(row&&now-row.last_ms<openMathMinInterval)return "open_ai_cooldown";
     sql.exec("INSERT INTO school_open_ai_day(day,calls,last_ms) VALUES(?,?,?) ON CONFLICT(day) DO UPDATE SET calls=excluded.calls,last_ms=excluded.last_ms",day,(row?.calls??0)+1,now);
-    return true;
+    return null;
   });
+}
+// Persist only provider counters and short circuit-breaker timestamps. No
+// prompts, output, student identifiers, tokens, or private vendor errors.
+function providerPolicy(storage,now){
+  const day=new Date(now).toISOString().slice(0,10),resetAt=Date.parse(day+"T00:00:00Z")+86400000;
+  const sql=storage.sql;
+  const prepare=()=>{
+    sql.exec("CREATE TABLE IF NOT EXISTS school_open_ai_provider (model TEXT NOT NULL, day TEXT NOT NULL, calls INTEGER NOT NULL, blocked_until INTEGER NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(day,model)) STRICT");
+    sql.exec("DELETE FROM school_open_ai_provider WHERE day<?",day);
+  };
+  const read=model=>sql.exec("SELECT calls,blocked_until,reason FROM school_open_ai_provider WHERE day=? AND model=?",day,model).toArray()[0];
+  const block=(model,until,reason)=>sql.exec("INSERT INTO school_open_ai_provider(model,day,calls,blocked_until,reason) VALUES(?,?,0,?,?) ON CONFLICT(day,model) DO UPDATE SET reason=CASE WHEN excluded.blocked_until>=blocked_until THEN excluded.reason ELSE reason END,blocked_until=MAX(blocked_until,excluded.blocked_until)",model,day,until,reason);
+  return {
+    before:model=>storage.transactionSync(()=>{
+      prepare();
+      if(model!=="groq"&&(read("cloudflare")?.blocked_until||0)>now)return "provider_quota";
+      const row=read(model);
+      if((row?.blocked_until||0)>now)return row.reason;
+      // Do not expand the already configured, optional third-party fallback
+      // allowance: its billing plan is not verified by the Workers dashboard.
+      if(model==="groq"){
+        if((row?.calls||0)>=openMathGroqDailyLimit)return "provider_quota";
+        sql.exec("INSERT INTO school_open_ai_provider(model,day,calls,blocked_until,reason) VALUES(?,?,1,0,'') ON CONFLICT(day,model) DO UPDATE SET calls=calls+1",model,day);
+      }
+      return null;
+    }),
+    outcome:(model,reason,{accountQuota=false,retryMs=0}={})=>{
+      if(!["provider_quota","timeout","provider_error"].includes(reason))return;
+      storage.transactionSync(()=>{
+        prepare();
+        if(accountQuota&&model!=="groq")block("cloudflare",resetAt,"provider_quota");
+        else if(reason==="provider_quota")block(model,now+Math.min(86400000,Math.max(60000,retryMs)),reason);
+        else block(model,now+30000,reason);
+      });
+    }
+  };
 }
 export async function openMathOperation(request,storage,env,readBody,now=Date.now(),run=generateOpenMath){
   const url=new URL(request.url);
@@ -111,12 +161,13 @@ export async function openMathOperation(request,storage,env,readBody,now=Date.no
   let payload;try{payload=await readPayload(request,readBody);}catch(e){return fail([413,415].includes(e?.status)?e.status:400,"invalid_open_question");}
   if(typeof env.AI?.run!=="function"&&!env.GROQ_API_KEY)return fail(503,"open_ai_unconfigured");
   try{
-    if(!reserve(storage,now)){console.info(JSON.stringify({event:"school_open_math",model:"none",reason:"pilot_limit"}));return fail(429,"open_ai_limited");}
+    const limited=reserve(storage,now);
+    if(limited){console.info(JSON.stringify({event:"school_open_math",model:"none",reason:limited==="open_ai_daily_limit"?"pilot_daily_limit":"pilot_cooldown"}));return fail(429,limited);}
     const reports=[];
     const result=await run(env,payload,36000,event=>{
       reports.push(event.reason);
       console.info(JSON.stringify({event:"school_open_math",model:event.model,reason:event.reason,ms:event.ms}));
-    });
+    },providerPolicy(storage,now));
     if(!validOpenMathResponse(result,payload.question)){
       const reason=["provider_quota","timeout","truncated","invalid_reply","unconfigured"].find(r=>reports.includes(r));
       return fail(503,reason?"open_ai_"+reason:"open_ai_unavailable");

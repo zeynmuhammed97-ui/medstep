@@ -82,3 +82,13 @@ test("new grade 9–11 topics resolve precisely in Syrian Arabic and support loc
     assert.match(t.reply(answer,null).text,/أحسنت/);
   }
 });
+
+test("lesson and properties phrasing resolves powers locally even when every provider is unavailable",()=>{
+  const t=make();
+  for(const q of ["اشرحلي درس القوى وخواصه","اشرحلي درس القوى","اشرحلي موضوع عن القوى وخواصها","اشرحلي قوانين القوى","اشرحلي درس الجذور وخواصها","اشرحلي درس الكسور"]){
+    const r=t.reply(q,createSchoolKnowledge(snapshot).ask(q));
+    assert.equal(r?.kind,"foundation",q);
+    if(q.includes("القوى")){assert.deepEqual(r.contextIds,["foundation-powers"]);assert.match(r.text,/الأس السالب/);assert.match(r.text,/قوة القوة/);}
+  }
+  assert.equal(t.reply("اشرحلي درس القوى 2^x=3",null),null);
+});
