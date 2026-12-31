@@ -67,6 +67,11 @@ test("actual build opts in the isolated original pilot only on Staging and keeps
     const packed=await readFile(join(pilot,"frame-package.bin"));
     assert.equal(JSON.parse(await read(join(pilot,"frame-document",manifest.revision+".json"))),frame);
     assert.ok(packed.length<=1024*1024,"school opening bundle must stay below 1 MiB");
+    const curriculumRevision=frame.match(/<meta name="medstep-school-curriculum-revision" content="([a-f0-9]{64})">/)[1];
+    const curriculum=await read(join(pilot,"curriculum-resources",curriculumRevision+".json"));
+    assert.equal(createHash("sha256").update(curriculum).digest("hex"),curriculumRevision);
+    assert.match(JSON.parse(curriculum).script,/^data:text\/javascript;charset=utf-8;base64,/);
+    assert.ok(!frame.includes("coordinate-grid"),"curriculum payload stays off the startup path");
     const focusRevision=frame.match(/<meta name="medstep-school-focus-revision" content="([a-f0-9]{64})">/)[1];
     const focus=await read(join(pilot,"focus-resources",focusRevision+".json"));
     assert.equal(createHash("sha256").update(focus).digest("hex"),focusRevision);

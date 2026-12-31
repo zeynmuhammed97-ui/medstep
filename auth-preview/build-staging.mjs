@@ -178,7 +178,7 @@ async function buildSite(account, library, production, schoolPreview) {
         schoolDocument(originalPilotHtml,"school-original-entry.mjs").then(html=>writeFile(join(site,"school-original-preview","index.html"),html)),
         schoolDocument(originalPilotHtml,"school-original-entry.mjs",false).then(html=>writeFile(join(site,"school-original-preview","fast","index.html"),html)),
         schoolDocument(schoolAssetHealthHtml,"school-asset-health.mjs").then(html=>writeFile(join(site,"school-original-preview","asset-health","index.html"),html)),
-        writeSchoolFrameAssets(join(site,"school-original-preview"),generated.html,generated.focusPayload)
+        writeSchoolFrameAssets(join(site,"school-original-preview"),generated.html,generated.focusPayload,generated.curriculumPayload)
       );
     }
     if(documentAssetRoot)additional.push(copyDocumentAssets(site,documentAssetRoot,join(directory,"..")));

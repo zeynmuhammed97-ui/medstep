@@ -11,7 +11,8 @@ test("original school pilot in Chromium desktop/mobile: real sandbox, original c
   const {renderUniversitySchoolDesign}=await import("./university-design.mjs");
   const {originalPilotHtml,originalPilotCsp,originalPilotCss}=await import("./original-pilot-page.mjs");
   const {bundleSchoolFrame,packSchoolFrame,minifySchoolScript,compactOriginalSchoolScript}=await import("../auth-preview/school-frame-assets.mjs");
-  const {html,focusPayload,focusRevision}=await renderUniversitySchoolDesign({authenticated:true,fast:true,minifySchoolScript,compactOriginalSchoolScript});
+  const {html,focusPayload,focusRevision,curriculumPayload}=await renderUniversitySchoolDesign({authenticated:true,fast:true,minifySchoolScript,compactOriginalSchoolScript});
+  const curriculumRevision=html.match(/<meta name="medstep-school-curriculum-revision" content="([a-f0-9]{64})">/)[1];
   const {manifest,parts}=bundleSchoolFrame(html);const packed=packSchoolFrame(html);
   const question="المتتالية الحسابية تبدأ عند الرتبة 1 وقيمتها 2 وأساسها 3، قديش الحد الخامس؟";
   const advancedMath=String.raw`### الاستمرار عند النقطة $a$
@@ -51,7 +52,7 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         // Mirror the real Cloudflare Access edge. Its HttpOnly cookie is
         // present for navigation and same-origin requests, not credentials:omit.
         await page.context().addCookies([{name:"CF_Authorization",value:"synthetic-access",url:origin+"/",secure:true,httpOnly:true,sameSite:"Lax"}]);
-        let denyManifest=width===390,apiPackageCalls=0,staticPackageCalls=0,focusCalls=0,directSchoolVisits=0;
+        let denyManifest=width===390,apiPackageCalls=0,staticPackageCalls=0,focusCalls=0,curriculumCalls=0,directSchoolVisits=0;
         const mockHome=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body><nav class="student-account-actions"></nav><script type="module">
           import {isWorkspaceChooser,mayChooseWorkspace,showWorkspaceChooser,addWorkspaceSwitch} from "/school-preview/workspace-selector.mjs";
           ${mockServices}
@@ -76,6 +77,10 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
           if(url.pathname==="/api/student/school/frame-package"){
             apiPackageCalls++;assert.equal((await route.request().allHeaders()).authorization,"Bearer synthetic-token");
             return denyManifest||width===390?route.fulfill({status:503,body:"retry"}):route.fulfill({status:200,contentType:"application/octet-stream",body:packed});
+          }
+          if(url.pathname==="/school-original-preview/curriculum-resources/"+curriculumRevision+".json"){
+            curriculumCalls++;assert.equal((await route.request().allHeaders()).authorization,undefined);
+            return route.fulfill({status:200,contentType:"application/json",body:curriculumPayload});
           }
           if(url.pathname==="/school-original-preview/focus-resources/"+focusRevision+".json"){
             focusCalls++;assert.equal((await route.request().allHeaders()).authorization,undefined);
@@ -313,6 +318,19 @@ $$\lim_{x\to 1}\frac{x^2-1}{x-1}=\lim_{x\to 1}\frac{(x-1)(x+1)}{x-1}=\lim_{x\to 
         await results.locator(".medstep-ai-chat-row.is-assistant").last().getByText(/5 تمارين.*نظرية طاليس/).waitFor();
         assert.equal(await page.evaluate(()=>window.pilotCalls.open),beforeDrills);
         assert.equal(focusCalls,0,"School chat must not fetch Focus assets");
+        const beforeBook=await page.evaluate(()=>({...window.pilotCalls}));
+        await input.fill("أنا صف خامس");await input.press("Enter");
+        await drills.getByText(/تمام، صفّك الخامس/).waitFor();
+        await input.fill("اشرحلي شبكة الإحداثيات");await input.press("Enter");
+        await drills.getByText(/شبكة الإحداثيات.*ص 3/).first().waitFor();
+        await input.fill("كمل");await input.press("Enter");
+        await drills.getByText(/شبكة الإحداثيات.*ص 4/).first().waitFor();
+        await input.fill("حل السؤال 2 صفحة 6");await input.press("Enter");
+        await drills.getByText(/التمرين 2/).first().waitFor();
+        assert.match(await drills.innerText(),/M.*0.*6/s);
+        assert.deepEqual(await page.evaluate(()=>({...window.pilotCalls})),beforeBook);
+        assert.ok(curriculumCalls>=1,"Verified curriculum resource fetched separately");
+        assert.equal(focusCalls,0,"Curriculum needs no Focus assets");
         await child.evaluate(()=>showAppView("focus"));
         await locator.locator('#focusView[data-school-assets="ready"]').waitFor({timeout:45000,state:"visible"});
         assert.equal(focusCalls,1,"Focus resources fetched on demand");

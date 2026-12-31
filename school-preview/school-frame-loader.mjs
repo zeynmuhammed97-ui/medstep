@@ -272,6 +272,22 @@ export async function loadSchoolFocusResources(revision,fetcher=fetch,signal){
   },90000,signal);
 }
 
+// Retrieve only the small, digest-pinned curriculum resource; no student data.
+export async function loadSchoolCurriculumResource(revision,fetcher=fetch,signal){
+  if(!revisionPattern.test(revision))throw Error("invalid curriculum revision");
+  return schoolDeadline(async active=>{
+    const r=await fetcher(root+"curriculum-resources/"+revision+".json",{credentials:"same-origin",redirect:"error",cache:"force-cache",signal:active});
+    if(!r.ok||Number(r.headers.get("Content-Length")||0)>100000)throw Error("curriculum unavailable");
+    const bytes=new Uint8Array(await r.arrayBuffer());
+    if(bytes.length>100000)throw Error("curriculum size");
+    const hash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].map(v=>v.toString(16).padStart(2,"0")).join("");
+    if(hash!==revision)throw Error("curriculum integrity");
+    const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+    if(!keys(data,["script"])||typeof data.script!=="string"||!/^data:text\/javascript;charset=utf-8;base64,[A-Za-z0-9+/=]+$/.test(data.script))throw Error("curriculum invalid");
+    return data.script;
+  },6000,signal);
+}
+
 // The direct embedded navigation already has a verified frame. Remember only
 // those static bytes, never the response HTML, Firebase config, identity,
 // conversation or enrollment. A fresh build digest and fresh server account

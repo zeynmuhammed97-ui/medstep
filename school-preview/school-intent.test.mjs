@@ -241,3 +241,19 @@ test("actual school chat runs embedded index and router without provider calls",
   assert.match(await ask("كمل"),/الكسر المركّب/);
   assert.equal(calls,0);
 });
+
+import {loadSchoolCurriculumResource} from "./school-frame-loader.mjs";
+import {createHash} from "node:crypto";
+test("deferred curriculum resource has pinned digest and no student credentials",async()=>{
+  const raw=JSON.stringify({script:"data:text/javascript;charset=utf-8;base64,Y29uc3QgeD0xOw=="});
+  const digest=createHash("sha256").update(raw).digest("hex");
+  const fetcher=async(path,options)=>{
+    assert.equal(path,"/school-original-preview/curriculum-resources/"+digest+".json");
+    assert.equal(options.headers,undefined);
+    assert.equal(options.redirect,"error");
+    return new Response(raw);
+  };
+  assert.match(await loadSchoolCurriculumResource(digest,fetcher),/^data:text\/javascript/);
+  await assert.rejects(loadSchoolCurriculumResource(digest,async()=>new Response(raw+" ")),/integrity/);
+  await assert.rejects(loadSchoolCurriculumResource("not-a-digest",fetcher),/invalid curriculum/);
+});

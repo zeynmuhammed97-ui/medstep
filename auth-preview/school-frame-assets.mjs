@@ -25,7 +25,7 @@ export function embedSchoolBoot(page,source) {
   if(Buffer.byteLength(document)>20000000||gzipSync(document).length>1024*1024)throw Error("Embedded school navigation exceeds boot budget");
   return document;
 }
-export async function writeSchoolFrameAssets(directory,source,focusPayload=null){
+export async function writeSchoolFrameAssets(directory,source,focusPayload=null,curriculumPayload=null){
   const {manifest,parts}=bundleSchoolFrame(source),partDirectory=join(directory,"frame-parts",manifest.revision);
   await mkdir(partDirectory,{recursive:true});
   await Promise.all(parts.map((part,i)=>writeFile(join(partDirectory,i+".json"),JSON.stringify(part))));
@@ -41,6 +41,13 @@ export async function writeSchoolFrameAssets(directory,source,focusPayload=null)
     if(!source.includes('<meta name="medstep-school-focus-revision" content="'+digest+'">'))throw Error("Focus revision mismatch");
     const focusDirectory=join(directory,"focus-resources");await mkdir(focusDirectory,{recursive:true});
     await writeFile(join(focusDirectory,digest+".json"),focusPayload);
+  }
+  if(curriculumPayload!==null){
+    if(Buffer.byteLength(curriculumPayload)>100000)throw Error("Curriculum resource exceeds pilot budget");
+    const digest=createHash("sha256").update(curriculumPayload).digest("hex");
+    if(!source.includes('<meta name="medstep-school-curriculum-revision" content="'+digest+'">'))throw Error("Curriculum revision mismatch");
+    const folder=join(directory,"curriculum-resources");await mkdir(folder,{recursive:true});
+    await writeFile(join(folder,digest+".json"),curriculumPayload);
   }
   await Promise.all([writeFile(join(directory,"frame-manifest.json"),JSON.stringify(manifest)),writeFile(join(directory,"frame-package.bin"),packed)]);
 }

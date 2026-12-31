@@ -92,7 +92,7 @@ export function memoryBootstrap(seed){
 }
 const csp="default-src 'none'; script-src 'unsafe-inline' data: blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data: blob:; connect-src data: blob:; worker-src 'none'; form-action 'none'; base-uri 'none'";
 
-export function schoolLocalControls(knowledge,schoolServices=null,openContract=null,mathFormatter=null,foundationTutor=null,practiceTutor=null,thinkingLabel=null,schoolIntent=null){
+export function schoolLocalControls(knowledge,schoolServices=null,openContract=null,mathFormatter=null,foundationTutor=null,practiceTutor=null,thinkingLabel=null,schoolIntent=null,curriculumReady=null){
   // Same dialog, same original chat renderer and original send button.
   // Response generation is versioned, bounded local retrieval and exact arithmetic.
   const wire=()=>{
@@ -258,6 +258,11 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         input.value="";
         medStepAIConversation.push(userRow);
         const token={chat,selection:selectionKey(),conversation:medStepAIConversation,tail:userRow,loadToken:typeof medStepAIConversationLoadToken==="undefined"?null:medStepAIConversationLoadToken};
+        if(curriculumReady){
+          const ready=curriculumReady;pending=token;render();thinking("جاري فتح فهرس الكتب");
+          try{await ready;}finally{curriculumReady=null;if(pending===token){pending=null;thinking("");}}
+          if(!live(token))return;
+        }
         const oldGrade=book?.grade;
         const bookReply=book?.turn(question);
         if(oldGrade!==book?.grade||bookReply){
@@ -572,7 +577,7 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
     if(path==="app.js")source=source.replaceAll("محاضرات محددة","دروس محددة").replaceAll("اختر محاضراتك","اختر دروسك").replaceAll("مصادر المحاضرات:","مصادر الدروس:");
     const tagFor=async(file,script)=>{
       let embedded=embedAssets(script);
-      if(fast&&compactOriginalSchoolScript&&embedded.length>20000)embedded=await compactOriginalSchoolScript(embedded);
+      if(fast&&compactOriginalSchoolScript&&embedded.length>4000)embedded=await compactOriginalSchoolScript(embedded);
       // Inline classic scripts execute in the same order without base64
       // inflation or nineteen separately parsed data-script resources.
       if(fast){if(/<\/script/i.test(embedded))throw Error("Unsafe inline script terminator: "+file);return '<script data-university-source="'+file+'">'+embedded+'</script>';}
@@ -593,12 +598,17 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   if(JSON.stringify(used)!==JSON.stringify(localScripts))throw Error("University script order changed");
   // Inline HTML asset paths are original artwork / original fonts.
   html=embedAssets(html);
-  let focusPayload=null,focusRevision=null;
+  let focusPayload=null,focusRevision=null,curriculumPayload=null;
+  let curriculumScript="(()=>{const ix=("+createCurriculumPageIndex.toString()+")("+qjson(curriculumPilotBundles)+");window.MedStepSchoolCurriculumFactory=()=>("+createCurriculumTutor.toString()+")(ix);})();";
   if(fast){
     focusPayload=JSON.stringify({images:deferredImages,scripts:deferredScripts});
     focusRevision=createHash("sha256").update(focusPayload).digest("hex");
     html=html.replace("</head>",'<meta name="medstep-school-focus-revision" content="'+focusRevision+'"></head>');
     if(authenticated)html=html.replace("</head>",'<meta name="medstep-school-foundations" content="bridge"></head>');
+    if(minifySchoolScript)curriculumScript=await minifySchoolScript(curriculumScript);
+    curriculumPayload=JSON.stringify({script:jsUrl(curriculumScript)});
+    const revision=createHash("sha256").update(curriculumPayload).digest("hex");
+    html=html.replace("</head>",'<meta name="medstep-school-curriculum-revision" content="'+revision+'"></head>');
   }
   const fixture=schoolFixture();
   if(fast){
@@ -620,7 +630,7 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   if(authenticated){
     // Same exact generated UI, same sandbox/CSP. Only a narrow postMessage
     // service is added; the parent substitutes a fresh nonce when authorized.
-    let script="(()=>{const snapshot="+knowledge+";const curriculumIndex=("+createCurriculumPageIndex.toString()+")("+qjson(curriculumPilotBundles)+");const curriculumFactory=()=>("+createCurriculumTutor.toString()+")(curriculumIndex);const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const init=foundations=>{const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel,foundations);Object.assign(contract,("+createContextualTutor.toString()+")(snapshot,contract.selectedExplanation));const foundation=("+createFoundationTutor.toString()+")(foundations,("+createStructuredMath.toString()+")(),snapshot);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()),foundation,("+createSchoolPractice.toString()+")(foundations,snapshot),("+schoolThinkingLabel.toString()+"),("+createSchoolIntent.toString()+")(curriculumFactory));"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"};"+(fast?"services.whenFoundations(init);":"init("+qjson(foundationTopics)+");")+"})();";
+    let script="(()=>{const snapshot="+knowledge+";"+(fast?"":curriculumScript)+"const curriculumFactory=()=>window.MedStepSchoolCurriculumFactory?.();const makeKernel=()=>("+createSchoolKnowledge.toString()+")(snapshot,undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")()));const services=("+connectSchoolFrame.toString()+")(\"__MEDSTEP_SCHOOL_BRIDGE_NONCE__\");const init=foundations=>{const curriculumReady="+(fast?"services.curriculum().then(url=>new Promise((resolve,reject)=>{if(typeof url!==\"string\"||!url.startsWith(\"data:text/javascript;charset=utf-8;base64,\")){reject(Error(\"curriculum resource\"));return;}const el=document.createElement(\"script\");el.onload=resolve;el.onerror=reject;el.src=url;document.head.append(el);})).catch(()=>null)":"null")+";const contract=("+createOpenMathContract.toString()+")(snapshot,makeKernel,foundations);Object.assign(contract,("+createContextualTutor.toString()+")(snapshot,contract.selectedExplanation));const foundation=("+createFoundationTutor.toString()+")(foundations,("+createStructuredMath.toString()+")(),snapshot);("+schoolLocalControls.toString()+")(makeKernel(),services,contract,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()),foundation,("+createSchoolPractice.toString()+")(foundations,snapshot),("+schoolThinkingLabel.toString()+"),("+createSchoolIntent.toString()+")(curriculumFactory),curriculumReady);"+(fast?"("+wireSchoolFocusResources.toString()+")(services,"+JSON.stringify(placeholderPrefix)+");":"")+"};"+(fast?"services.whenFoundations(init);":"init("+qjson(foundationTopics)+");")+"})();";
     if(minifySchoolScript){
       script=await minifySchoolScript(script);
       if(typeof script!=="string"||!script.includes("__MEDSTEP_SCHOOL_BRIDGE_NONCE__")||/<\/script/i.test(script))throw Error("Unsafe minified school script");
@@ -629,7 +639,7 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
   }else html=html.replace("</body>",()=>"<script>("+schoolLocalControls.toString()+")(("+createSchoolKnowledge.toString()+")("+knowledge+",undefined,("+createVerifiedLimits.toString()+")(("+createStructuredMath.toString()+")())),null,null,("+createSchoolMathFormatter.toString()+")(("+createStructuredMath.toString()+")().integerPolynomial,window.katex,("+createSchoolGraphEngine.toString()+")()));</script></body>");
   // Hard isolation boundary: opaque frame, no same-origin access, no forms,
   // no popups, no top navigation, no network. File can be opened offline.
-  if(authenticated)return {html,outer:null,used,focusPayload,focusRevision};
+  if(authenticated)return {html,outer:null,used,focusPayload,focusRevision,curriculumPayload};
   const b64=Buffer.from(html).toString("base64");
   const outer='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="'+csp+"; frame-src 'self' data: blob:"+'"><title>MedStep — معاينة الواجهة المدرسية الأصلية</title><style>html,body{height:100%;margin:0;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}</style></head><body><iframe id="medstep-school" sandbox="allow-scripts allow-downloads" allow="fullscreen" title="واجهة MedStep المدرسية"></iframe><script>const bytes=Uint8Array.from(atob("'+b64+'"),c=>c.charCodeAt(0));document.getElementById("medstep-school").srcdoc=new TextDecoder().decode(bytes);</script></body></html>';
   return {html,outer,used};

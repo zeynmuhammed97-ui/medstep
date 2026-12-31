@@ -77,7 +77,7 @@ export function createSchoolIntent(curriculumFactory=null){
     const gradeRE=new RegExp("(?:^|\\s)(?:(?:ب|ل|لل|بال|ال)?صف(?:ي)?\\s*|انا (?:ب|بال)?|لل)("+ordinal+")(?=$|[ ،.؟!])");
     const alone=new RegExp("^("+ordinal+")[.؟!]*$");
     let grade=0,lesson=0,waiting=0,batch=[],round=0,queuedIndexed="";
-    const curriculum=typeof curriculumFactory==="function"?curriculumFactory():null;
+    let curriculum=typeof curriculumFactory==="function"?curriculumFactory():null;
     const clearLesson=()=>{lesson=0;batch=[];curriculum?.reset();};
     const fraction=(a,b)=>"\\frac{"+a+"}{"+b+"}";
     const chapters=[
@@ -132,6 +132,7 @@ export function createSchoolIntent(curriculumFactory=null){
     }
     function turn(raw){
       if(!safe(raw))return null;
+      if(!curriculum&&typeof curriculumFactory==="function")curriculum=curriculumFactory();
       const q=norm(raw).trim().replace(/\s+/g," ");
       const g=q.match(gradeRE)||q.match(alone);
       const gradeOnly=g&&/^(انا|طالب|بال|في|من|ابتدائي|بالمدرسه|[ ،.!؟])*$/.test(q.replace(g[0],""));

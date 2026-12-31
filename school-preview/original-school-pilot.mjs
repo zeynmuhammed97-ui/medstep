@@ -8,17 +8,27 @@ import {foundationTopics} from "./math-foundations.mjs";
 import {validOpenMathRequest,validOpenMathResponse} from "./open-math-assistant.mjs";
 const kernel=createSchoolKnowledge(knowledgeSnapshot());
 export const originalPilotOrigin="https://medstep-staging.zeynmuhammed97.workers.dev";
-import {frameNonceMarker,loadOriginalFrame,schoolDeadline,loadSchoolFocusResources,loadSchoolEntryFrame} from "./school-frame-loader.mjs";
+import {frameNonceMarker,loadOriginalFrame,schoolDeadline,loadSchoolFocusResources,loadSchoolEntryFrame,loadSchoolCurriculumResource} from "./school-frame-loader.mjs";
 export {frameNonceMarker,loadOriginalFrame};
 const keys=(v,expected)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===expected.length&&expected.every(k=>Object.hasOwn(v,k));
 const errorCodes=new Set(["school_unavailable","school_busy","session_changed","connection_unavailable","authentication_unavailable","invalid_response","invalid_open_question","invalid_memory_request","open_ai_limited","open_ai_daily_limit","open_ai_cooldown","open_ai_unavailable","open_ai_timeout","open_ai_provider_quota","open_ai_truncated","open_ai_invalid_reply","open_ai_unconfigured","memory_unavailable","memory_storage_unavailable","school_test_not_allowed"]);
-export function createSchoolBroker({port,client,features,isCurrent,focusRevision=null,loadFocus=loadSchoolFocusResources}){
-  let last=0,busy=false,closed=false,focusRequest=null,focusAttempts=0;
+export function createSchoolBroker({port,client,features,isCurrent,focusRevision=null,loadFocus=loadSchoolFocusResources,curriculumRevision=null,loadCurriculum=loadSchoolCurriculumResource}){
+  let last=0,busy=false,closed=false,focusRequest=null,focusAttempts=0,curriculumRequest=null,curriculumAttempts=0;
   const current=()=>!closed&&isCurrent();
   const respond=(id,ok,data)=>{if(current())try{port.postMessage({type:"response",id,ok,data});}catch{close();}};
-  function close(){if(closed)return;closed=true;focusRequest?.abort();try{port.postMessage({type:"closed"});}catch{}port.close();port.onmessage=null;}
+  function close(){if(closed)return;closed=true;focusRequest?.abort();curriculumRequest?.abort();try{port.postMessage({type:"closed"});}catch{}port.close();port.onmessage=null;}
   port.onmessage=async({data:m})=>{
     if(!current()){close();return;}
+    if(keys(m,["type"])&&m.type==="curriculum-request"){
+      if(curriculumRequest)return;
+      const reply=(ok,data)=>{if(current())try{port.postMessage({type:"curriculum-response",ok,data});}catch{close();}};
+      if(!curriculumRevision||curriculumAttempts++>=2){reply(false,"school_unavailable");return;}
+      curriculumRequest=new AbortController();
+      try{reply(true,await loadCurriculum(curriculumRevision,undefined,curriculumRequest.signal));}
+      catch{reply(false,"school_unavailable");}
+      finally{curriculumRequest=null;}
+      return;
+    }
     if(keys(m,["type"])&&m.type==="focus-request"){
       if(focusRequest)return;
       const reply=(ok,data)=>{if(current())try{port.postMessage({type:"focus-response",ok,data});}catch{close();}};
@@ -124,7 +134,8 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
       // only through it, never a wildcard WindowProxy after navigation.
       try{
         const focusRevision=source.match(/<meta name="medstep-school-focus-revision" content="([a-f0-9]{64})">/)?.[1]??null;
-        broker=createSchoolBroker({port,client,features:caps,isCurrent:alive,focusRevision});
+        const curriculumRevision=source.match(/<meta name="medstep-school-curriculum-revision" content="([a-f0-9]{64})">/)?.[1]??null;
+        broker=createSchoolBroker({port,client,features:caps,isCurrent:alive,focusRevision,curriculumRevision});
         // Static foundations are already in this parent bundle for model-context validation.
         // Deliver them once through the authenticated port, instead of embedding a
         // second copy in the frame and inflating the initial navigation.
