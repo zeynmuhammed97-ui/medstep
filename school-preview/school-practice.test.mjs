@@ -73,3 +73,39 @@ test("new foundation lessons and generated practice render without raw TeX fallb
     }
   }
 });
+
+const numbered=r=>r.text.split("\n").filter(x=>/^\d+\. /.test(x)).map(x=>x.replace(/^\d+\. /,""));
+test("ten fraction tasks span distinct operations; Syrian follow-up preserves count, level and scope",()=>{
+  const p=setup(),a=p.reply("عطيني 10 تمارين صعبة عن الكسور");
+  assert.equal(a.kind,"practice");assert.equal(numbered(a).length,10);
+  for(const idea of [/اجمع/,/اطرح/,/اضرب/,/اقسم/,/العدد الكسري/,/قارن/,/الكسر المركب/,/المعادلة/,/مصروفه/])assert.match(a.text,idea);
+  const initialKeys=numbered(p.reply("الحلول"));
+  assert.equal(initialKeys.length,10);assert.equal(initialKeys[3],"$\\frac{3}{2}$");
+  const b=p.reply("نوع الافكار",a.contextIds);
+  assert.match(b.text,/10 تمارين بأفكار جديدة — الكسور/);assert.match(b.text,/المستوى: متقدم/);
+  assert.equal(numbered(b).length,10);assert.deepEqual(b.contextIds,a.contextIds);
+  assert.equal(numbered(b).filter(q=>numbered(a).includes(q)).length,0);
+  assert.equal(numbered(p.reply("الحلول")).length,10);
+  assert.equal(schoolThinkingLabel("نوع الافكار"),"جاري إعداد الأسئلة");
+  const c=p.reply("نوّع الأسئلة وخليها سهلة",b.contextIds);
+  assert.match(c.text,/المستوى: سهل/);assert.equal(numbered(c).length,10);
+  assert.equal(p.reply("غير الأفكار عن التفاضل الجزئي",c.contextIds),null);
+  p.reset();assert.equal(p.reply("نوع الافكار").kind,"clarify");
+});
+test("diverse combined radicals/fractions and calculus drills keep solutions and render math",()=>{
+  const formatter=createSchoolMathFormatter();
+  for(const id of ["fractions","radicals","root-fraction","powers","rational","continuity","limits","derivative","quadratic","linear"]){
+    for(const level of ["سهلة","متوسطة","صعبة"]){
+      const p=setup(),a=p.reply("عطيني 20 تمارين "+level,["foundation-"+id]),b=p.reply("غير نمط الأسئلة",a.contextIds),answers=p.reply("الحلول");
+      assert.equal(numbered(a).length,20,id);assert.equal(numbered(b).length,20,id);
+      assert.equal(numbered(answers).length,20,id);
+      assert.doesNotMatch(formatter.format(a.text+"\n"+b.text+"\n"+answers.text),/school-math-fallback/,id+" "+level);
+    }
+  }
+});
+test("mixed grade diversity remains scoped to the same grade",()=>{
+ const p=setup(),a=p.reply("عطيني 10 تمارين صعبة عن أساسيات الصف التاسع");
+ const b=p.reply("غير الأفكار",a.contextIds);
+ assert.match(b.text,/10 تمارين تأسيسية بأفكار جديدة — الصف التاسع/);
+ assert.equal(numbered(b).length,10);assert.equal(numbered(p.reply("الحلول")).length,10);
+});

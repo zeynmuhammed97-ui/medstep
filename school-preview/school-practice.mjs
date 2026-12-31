@@ -2,7 +2,7 @@
 export function schoolThinkingLabel(question){
   const q=String(question).replace(/[أإآ]/g,"ا").replace(/ى/g,"ي");
   if(/صحح|تصحيح|راجع حلي/.test(q))return "جاري مراجعة الحل";
-  if(/(?:اسئل|تمارين|اختبر|اختبار|اسئلة|مسائل تدريب)/.test(q))return "جاري إعداد الأسئلة";
+  if(/(?:اسئل|تمارين|اختبر|اختبار|اسئلة|مسائل تدريب|نوع|نوّع|الافكار|غير الافكار)/.test(q))return "جاري إعداد الأسئلة";
   if(/رسم|ارسم|منحنى/.test(q))return "جاري رسم التابع";
   if(/مثال|امثل/.test(q))return "جاري إعداد مثال";
   if(/احسب|اوجد|حل |حللي|اثبت|برهن/.test(q))return "جاري حل المسألة";
@@ -48,8 +48,8 @@ export function createSchoolPractice(topics,snapshot){
     interval:(a,b,d)=>["جد تقاطع $["+a+","+(a+b)+"]$ و $"+(d===2?"(":"[")+(a+1)+","+(a+b+2)+"]$","$"+(d===2?"(":"[")+(a+1)+","+(a+b)+"]$"],
     coordinates:(a,b,d)=>["احسب ميل المستقيم المار بـ $("+a+","+b+")$ و $("+(a+2)+","+(b+2*(d+1))+")$","$"+(d+1)+"$"],
     functions:(a,b,d)=>["إذا $f(x)="+a+"x^2-"+b+"$ احسب $f("+(d+2)+")$.","$"+(a*(d+2)**2-b)+"$"],
-    rational:(a,b,d)=>d===2?["حدّد مجال تعريف $f(x)=\\frac{x+"+b+"}{(x-"+a+")(x+"+b+")}$ ثم بسّط وحدّد موضع الثقب والمقارب.","المجال $\\mathbb{R}\\setminus\\{"+a+",-"+b+"\\}$؛ الثقب عند $x=-"+b+"$ والمقارب $x="+a+"$."]:["حدّد مجال تعريف $f(x)=\\frac{"+(d+1)+"}{x-"+a+"}$.","$\\mathbb{R}\\setminus\\{"+a+"\\}$"],
-    limits:(a,b,d)=>d===2?["احسب $\\lim_{x\\to "+a+"}\\frac{x^3-"+a**3+"}{x^2-"+a*a+"}$ وعلّل خطوات الاختزال.","$"+frac(3*a,2)+"$ بعد تحليل البسط والمقام."]:["احسب $\\lim_{x\\to "+a+"}\\frac{x^2-"+a*a+"}{x-"+a+"}$"+(d===2?" ثم بيّن سبب عدم جواز التعويض المباشر.":"."),"$"+2*a+"$ بعد التحليل والاختزال، مع $x\\ne "+a+"$."],
+    rational:(a,b,d)=>d===2?["حدّد مجال تعريف $f(x)=\\frac{x+"+b+"}{(x-"+a+")(x+"+b+")}$ ثم بسّط وحدّد موضع الثقب والمقارب.","المجال: جميع الأعداد الحقيقية عدا $"+a+"$ و $-"+b+"$؛ الثقب عند $x=-"+b+"$ والمقارب $x="+a+"$."]:["حدّد مجال تعريف $f(x)=\\frac{"+(d+1)+"}{x-"+a+"}$.","جميع الأعداد الحقيقية عدا $"+a+"$"],
+    limits:(a,b,d)=>d===2?["احسب $\\lim_{x\\to "+a+"}\\frac{x^3-"+a**3+"}{x^2-"+a*a+"}$ وعلّل خطوات الاختزال.","$"+frac(3*a,2)+"$ بعد تحليل البسط والمقام."]:["احسب $\\lim_{x\\to "+a+"}\\frac{x^2-"+a*a+"}{x-"+a+"}$"+(d===2?" ثم بيّن سبب عدم جواز التعويض المباشر.":"."),"$"+2*a+"$ بعد التحليل والاختزال، مع $x\\neq "+a+"$."],
     continuity:(a,b,d)=>["أوجد $k$ لكي يكون $f$ مستمراً عند $x="+a+"$، إذا $f(x)=\\frac{x^2-"+a*a+"}{x-"+a+"}$ خارج النقطة و $f("+a+")=k$. "+(d===2?"ثم حدّد معادلة المماس للتابع بعد إكماله.":""),"$k="+2*a+"$"+(d===2?"؛ المماس $y=x+"+a+"$.":"")],
     derivative:(a,b,d)=>d===2?["أوجد مشتقة $f(x)=(x+"+a+")e^{"+b+"x}$.","$f'(x)=e^{"+b+"x}(1+"+b+"(x+"+a+"))$"]:["أوجد مشتقة $f(x)="+a+"x^"+(d+2)+"-"+b+"x$.","$f'(x)="+a*(d+2)+"x^"+(d+1)+"-"+b+"$"],
     integral:(a,b,d)=>d===2?["احسب $\\int_0^"+(d+1)+"("+a+"x^2+"+b+")\\,dx$.","$"+(9*a+3*b)+"$"]:["أوجد تابعاً أصلياً لـ $"+a+"x+"+b+"$.","$"+frac(a,2)+"x^2+"+b+"x+C$"],
@@ -124,8 +124,106 @@ export function createSchoolPractice(topics,snapshot){
     regression:(a,b,d)=>["إذا كان تباين x هو "+a+" وتغاير x مع y هو "+a*b+"، والوسطان "+(d+1)+" و"+((d+1)*b+a)+" على الترتيب، أوجد مستقيم انحدار y على x.","$y="+b+"x+"+a+"$"],
     statistics:(a,b,d)=>["احسب متوسط "+a+"، "+b+"، "+(a+b)+"، "+(a+2*b)+".","$"+frac(3*a+4*b,4)+"$"]
   };
+  // Each entry is a different mathematical task, not a different numeric seed.
+  const F=(a,b)=>"\\frac{"+a+"}{"+b+"}",R=n=>"\\sqrt{"+n+"}",M=x=>"$"+x+"$";
+  const variants={
+    fractions:[
+      (a,b,d)=>["اجمع "+M(F(a,b)+"+"+F(2,b+1))+" واختزل الناتج.",M(frac(a*(b+1)+2*b,b*(b+1)))],
+      (a,b,d)=>["اطرح "+M(F(a,b)+"-"+F(b,a+d+1))+".",M(frac(a*(a+d+1)-b*b,b*(a+d+1)))],
+      (a,b,d)=>["اضرب بعد الاختزال "+M(F(2*a,3*b)+"\\times"+F(9*b,4*a))+".",M(frac(3,2))],
+      (a,b,d)=>["اقسم "+M(F(a,b)+"\\div"+F(a+1,b+2))+".",M(frac(a*(b+2),b*(a+1)))],
+      (a,b,d)=>["حوّل العدد الكسري "+M(a+F(2,b))+" إلى كسر غير فعلي ثم اطرح منه "+M(F(1,b+1))+".",M(frac((a*b+2)*(b+1)-b,b*(b+1)))],
+      (a,b,d)=>["قارن دون تقريب بين "+M(F(a,b))+" و "+M(F(a+1,b+1))+" وعلّل.",M(F(a,b)+"<"+F(a+1,b+1))+" لأن المقامين موجبان و"+M(a*(b+1)+"<"+(a+1)*b)+"."],
+      (a,b,d)=>["بسّط الكسر المركب "+M(F(F(a,b)+"+"+F(1,b),F(2,b)+"-"+F(1,b+1)))+".",M(frac((a+1)*(b+1),b+2))],
+      (a,b,d)=>["حل المعادلة "+M(F(a,b)+"x-"+F(1,b)+"="+F(2,b))+".",M("x="+frac(3,a))],
+      (a,b,d)=>["أنفق طالب "+M(F(1,a))+" من مصروفه، ثم "+M(F(1,b))+" مما تبقى. ما الكسر المتبقي من المصروف الأصلي؟",M(frac((a-1)*(b-1),a*b))],
+      (a,b,d)=>["صحّح الخطأ: قيل إن "+M(F(1,a)+"+"+F(1,b)+"="+F(2,a+b))+". احسب الناتج الصحيح.",M(frac(a+b,a*b))+"؛ نُوحّد المقامات قبل الجمع."],
+      (a,b,d)=>["أوجد العدد الذي إذا ضربنا "+M(F(a,b))+" به حصلنا على "+M(F(2,b+1))+".",M(frac(2*b,a*(b+1)))],
+      (a,b,d)=>["رتّب تصاعدياً "+M(F(a,b))+" و "+M(F(a,b+1))+" و "+M(F(a+1,b))+".",M(F(a,b+1)+"<"+F(a,b)+"<"+F(a+1,b))]
+    ],
+    radicals:[
+      (a,b,d)=>["بسّط "+M(R(2*a*a)+"+"+R(2*b*b)+"-"+R(8))+".",M((a+b-2)+R(2))],
+      (a,b,d)=>["احسب "+M(R(2*a*a)+"\\times"+R(3*b*b))+".",M(a*b+R(6))],
+      (a,b,d)=>["أنطق المقام "+M(F(a,R(3)))+".",M(F(a+R(3),3))],
+      (a,b,d)=>["حل "+M(R("x+"+a)+"="+b)+".",M("x="+(b*b-a))],
+      (a,b,d)=>["قارن "+M(R(a*a+1))+" و "+M(a)+".",M(R(a*a+1)+">"+a)],
+      (a,b,d)=>["بسّط "+M("("+R(2)+"+"+a+")("+R(2)+"-"+a+")")+".",M(2-a*a)],
+      (a,b,d)=>["أنطق مقام "+M(F(1,R(a*a+1)+"+"+a))+".",M(R(a*a+1)+"-"+a)],
+      (a,b,d)=>["صحّح العبارة "+M(R(a*a+b*b)+"="+(a+b))+". هل تصح؟ ولماذا؟","خطأ؛ مربع الطرف الأيمن "+M((a+b)**2)+" أكبر من "+M(a*a+b*b)+"."],
+      (a,b,d)=>["بسّط "+M(R("("+a+"-"+b+")^2"))+".",M(b-a)],
+      (a,b,d)=>["أوجد مجال تعريف "+M("f(x)="+R(a+"x-"+b))+".",M("x\\ge "+frac(b,a))]
+    ],
+    "root-fraction":[
+      (a,b,d)=>["اضرب واختزل "+M(F(R(2*a*a),b)+"\\times"+F(b,R(8)))+".",M(frac(a,2))],
+      (a,b,d)=>["أنطق مقام "+M(F(a,R(3)))+" ثم اجمع معه "+M(F(b+R(3),3))+".",M(F((a+b)+R(3),3))],
+      (a,b,d)=>["اقسم "+M(F(R(3*a*a),b)+"\\div"+F(R(3),b+1))+".",M(frac(a*(b+1),b))],
+      (a,b,d)=>["بسّط "+M(F(R(8*a*a)+"-"+R(2*a*a),R(2)))+".",M(a)],
+      (a,b,d)=>["حل "+M(F(R(2)+"x",a)+"="+R(2))+".",M("x="+a)],
+      (a,b,d)=>["أنطق مقام "+M(F(1,R(a*a+1)+"+"+a))+".",M(R(a*a+1)+"-"+a)],
+      (a,b,d)=>["احسب "+M(F(R(2*a*a),b)+"+"+F(R(2*b*b),a))+".",M(frac(a*a+b*b,a*b)+R(2))],
+      (a,b,d)=>["قارن "+M(F(R(2),a))+" و "+M(F(R(2),b))+".",M(F(R(2),a)+">"+F(R(2),b))+" لأن "+M(a+"<"+b)+"."],
+      (a,b,d)=>["بسّط "+M(F(R(a*a+b*b),R(a*a+b*b)))+".",M(1)],
+      (a,b,d)=>["جد مجال تعريف "+M("f(x)="+F(1,R("x-"+a)))+".",M("x>"+a)]
+    ],
+    powers:[
+      (a,b,d)=>["بسّط "+M(a+"^3\\times"+a+"^2")+".",M(a**5)],
+      (a,b,d)=>["احسب "+M("("+a+"^2)^3")+".",M(a**6)],
+      (a,b,d)=>["حوّل إلى أس موجب "+M(a+"^{-2}")+".",M(F(1,a*a))],
+      (a,b,d)=>["حل "+M(a+"^x="+a**3)+".",M("x=3")],
+      (a,b,d)=>["بسّط "+M(F("x^"+(d+4),"x^2"))+" حيث x غير صفري.",M("x^"+(d+2))]
+    ],
+    rational:[
+      (a,b,d)=>["بسّط "+M(F("x^2-"+a*a,"x-"+a))+" مع ذكر شرط الاختزال.",M("x+"+a)+ " عندما "+M("x\\neq "+a)],
+      (a,b,d)=>["حل "+M(F("x+"+a,"x-"+a)+"=3")+".",M("x="+2*a)],
+      (a,b,d)=>["حدّد المقاربين للتابع "+M("f(x)="+b+"+"+F(1,"x-"+a))+".",M("x="+a)+ " و "+M("y="+b)],
+      (a,b,d)=>["أوجد أصفار التابع "+M("f(x)="+F("x-"+a,"x+"+b))+".",M("x="+a)],
+      (a,b,d)=>["احسب "+M(F(1,"x-"+a)+"+"+F(1,"x+"+a))+" وحدّد شروط التعريف.",M(F("2x","x^2-"+a*a))+" حيث "+M("x\\neq "+a)+ " و "+M("x\\neq -"+a)]
+    ],
+    continuity:[
+      (a,b,d)=>["هل التابع "+M("f(x)="+F(1,"x-"+a))+" مستمر عند "+M("x="+a)+"؟ علّل.","لا؛ التابع غير معرّف عند تلك النقطة."],
+      (a,b,d)=>["أوجد k لاستمرار التابع عند "+M("x="+a)+" إذا كان "+M("f(x)=kx")+" عندما "+M("x<"+a)+" و "+M("f(x)="+b)+" فيما عدا ذلك.",M("k="+frac(b,a))],
+      (a,b,d)=>["حدّد مجال استمرار "+M("f(x)="+R("x-"+a))+".",M("["+a+",+\\infty[")],
+      (a,b,d)=>["هل يمكن إكمال "+M(F(1,"x-"+a))+" بالاستمرار عند "+M("x="+a)+"؟","لا؛ لا توجد نهاية حقيقية منتهية عند النقطة."]
+    ],
+    limits:[
+      (a,b,d)=>["احسب "+M("\\lim_{x\\to "+a+"}(x^2+"+b+")")+".",M(a*a+b)],
+      (a,b,d)=>["احسب "+M("\\lim_{x\\to +\\infty}"+F(a+"x^2+"+b,b+"x^2+1"))+".",M(frac(a,b))],
+      (a,b,d)=>["احسب النهاية اليمنى "+M("\\lim_{x\\to "+a+"^+}"+F(1,"x-"+a))+".",M("+\\infty")],
+      (a,b,d)=>["احسب "+M("\\lim_{x\\to 0}"+F(R("x+"+a*a)+"-"+a,"x"))+" باستعمال المرافق.",M(frac(1,2*a))]
+    ],
+    derivative:[
+      (a,b,d)=>["اشتق "+M("f(x)="+F(1,"x+"+a))+".",M("f'(x)=-"+F(1,"(x+"+a+")^2"))],
+      (a,b,d)=>["اشتق "+M("f(x)=("+a+"x+"+b+")^3")+".",M("f'(x)="+3*a+"("+a+"x+"+b+")^2")],
+      (a,b,d)=>["أوجد معادلة المماس لـ "+M("f(x)=x^2+"+b)+" عند "+M("x="+a)+".",M("y="+2*a+"x"+(b-a*a>=0?"+":"")+(b-a*a))],
+      (a,b,d)=>["أوجد نقاط انعدام مشتقة "+M("f(x)=x^3-"+3*a*a+"x")+".",M("x="+a)+" أو "+M("x=-"+a)],
+      (a,b,d)=>["اشتق "+M("f(x)=\\ln("+a+"x+"+b+")")+" مع شرط التعريف.",M("f'(x)="+F(a,a+"x+"+b))+" حيث "+M("x>"+frac(-b,a))]
+    ],
+    quadratic:[
+      (a,b,d)=>["أوجد مميّز المعادلة "+M("x^2-"+(a+b)+"x+"+a*b+"=0")+".",M((a-b)**2)],
+      (a,b,d)=>["كوّن معادلة تربيعية جذراها "+a+" و "+b+".",M("x^2-"+(a+b)+"x+"+a*b+"=0")],
+      (a,b,d)=>["حل المتراجحة "+M("(x-"+a+")(x-"+b+")<0")+".",M(a+"<x<"+b)],
+      (a,b,d)=>["أوجد رأس القطع المكافئ "+M("y=(x-"+a+")^2+"+b)+".",M("("+a+","+b+")")]
+    ],
+    linear:[
+      (a,b,d)=>["حل "+M(F("x+"+a,b)+"=2")+".",M("x="+(2*b-a))],
+      (a,b,d)=>["حل "+M(a+"(x-"+b+")=0")+".",M("x="+b)],
+      (a,b,d)=>["عدد إذا ضُرب في "+a+" وأضيف إليه "+b+" كان الناتج "+(a*b+b)+". ما العدد؟",M(b)],
+      (a,b,d)=>["هل للمعادلة "+M(a+"x+"+b+"="+a+"x+"+(b+1))+" حل؟ علّل.","لا حل، لأن الثابتين مختلفان."]
+    ]
+  };
+  const decks=id=>[formulas[id],...(variants[id]||[])];
+  function makeDrills(kinds,count,level,diverse,round){
+    return Array.from({length:count},(_,i)=>{
+      const familyId=kinds[(i+(diverse?1:0))%kinds.length],deck=decks(familyId);
+      const index=(Math.floor(i/kinds.length)+(diverse?1+round:0))%deck.length;
+      const a=2+((i+round*7)%29),b=a+3;
+      // At easier levels, build on the basic fraction operations first.
+      const basic=familyId==="fractions"&&level===0?[deck[0],deck[1],deck[2],deck[3],deck[4],deck[6],deck[10],deck[12]]:deck;
+      return basic[index%basic.length](a,b,level);
+    });
+  }
   const all=[...topics.map(t=>({id:"foundation-"+t[0],title:t[1],aliases:t[2]})),...snapshot.concepts];
-  let key=[],pending=null,round=0;
+  let key=[],pending=null,round=0,lastBatch=null;
   function locate(q){
     const target=" "+norm(q).replace(/(?:^| )ب(?:ال)(?=[\u0600-\u06ff])/g," ال")+" ";
     return all.flatMap(c=>[c.title,...(c.aliases||[])].map(t=>({id:c.id,title:c.title,s:norm(t)}))).filter(c=>c.s.length>=3&&target.includes(" "+c.s+" ")).sort((a,b)=>b.s.length-a.s.length)[0];
@@ -135,6 +233,7 @@ export function createSchoolPractice(topics,snapshot){
     const q=norm(question);
     if(/^(?:اختبرني(?: وشوف مستواي)?|بدي اختبار|اختبرني مره تانيه|اختبرني تاني|اختبرني (?:ب|في |عن |على |علي )[^0-9]+)$/.test(q)&&!/(?:تمارين|اسئله|عشر|خمس|ثلاث)/.test(q))return null;
     if(key.length&&/^(?:(?:عطيني|اعطيني|بدي|ورجيني|هات) )?(?:حلول|الحلول|حل التمارين|حل الاسئله|الاجابات|اجابات التمارين|تصحيح التمارين)$/.test(q))return {text:"## الإجابات للمراجعة\n\n"+key.map((s,i)=>(i+1)+". "+s).join("\n"),contextIds:prior,kind:"practice"};
+    const diversify=/^(?:(?:طيب|هلق|ممكن|بدي|لو سمحت) )*(?:(?:نوع|غير|بدل) (?:لي |لنا )?(?:الافكار|الاسئله|التمارين|نمط الاسئله|نمط التمارين|افكار الاسئله|افكار التمارين)|(?:عطيني |اعطيني |هات )?(?:افكار|اسئله|تمارين) (?:جديده|مختلفه|متنوعه)|(?:مو|مش) نفس (?:الفكره|الافكار|النمط)|خلي(?:هن|ها|هم) متنوع(?:ين|ه)|نفس الموضوع بس نوع)(?: .*)?$/.test(q);
     const exercise=/(?:تمارين|تمرين|اسئله|سؤال|مسائل|اختبرني|اختبار)/.test(q)&&/^(?:طيب |هلق |ممكن )*(?:عطيني|اعطيني|عدلي|اعد|جهز|بدي|هات|اختبرني|اختبار|تمارين)/.test(q);
     const gradeMatch=q.match(/(?:اساسيات |رياضيات )?(?:الصف )?(الحادي عشر|العاشر|التاسع|الخامس|السادس|السابع|الثامن)(?: |$)/);
     const gradeProfiles={
@@ -146,25 +245,31 @@ export function createSchoolPractice(topics,snapshot){
       "العاشر":["quadratic-sign","vieta","parabola","inverse-proportion","ellipse-hyperbola","vector-operations","line-intersection","circle-equation","collinear-vectors","probability"],
       "الحادي عشر":["function-composition","polynomial-division","tangent-line","derivative-rules","extrema","asymptotes","geometric-sequence","barycenter","directed-angle","dot-angle","homothety","conditional-probability","standard-deviation","regression"]
     };
-    if(exercise&&gradeMatch){
-      const count=Math.max(1,Math.min(20,Number(q.match(/\b\d{1,3}\b/)?.[0]||({"عشر":10,"عشره":10,"خمس":5,"خمسه":5,"ثلاث":3,"ثلاثه":3}[q.match(/(?:^| )(عشره?|خمسه?|ثلاثه?)(?: |$)/)?.[1]])||10))),level=/صعب|متقدم/.test(q)?2:/سهل|بسيط/.test(q)?0:1;
-      const kinds=gradeProfiles[gradeMatch[1]],drills=Array.from({length:count},(_,i)=>{const a=2+i+round*2,b=a+3;return formulas[kinds[i%kinds.length]](a,b,level);});
-      round=(round+1)%5;pending=null;key=drills.map(x=>x[1]);
-      return {text:"## "+count+" تمارين تأسيسية — الصف "+gradeMatch[1]+"\n\n"+drills.map((x,i)=>(i+1)+". "+x[0]).join("\n\n")+"\n\nحلّها على الورقة ثم اطلب «الحلول». هذه تمارين أصلية مستوحاة من الموضوعات، وليست نسخة امتحانية رسمية.",contextIds:kinds.map(id=>"foundation-"+id).slice(0,4),kind:"practice"};
-    }
     const direct=locate(q);
-    if(!exercise&&!(pending&&direct&&q.length<70)){pending=null;return null;}
-    const n=Number(q.match(/\b\d{1,3}\b/)?.[0]||({"عشر":10,"عشره":10,"خمس":5,"خمسه":5,"ثلاث":3,"ثلاثه":3}[q.match(/(?:^| )(عشره?|خمسه?|ثلاثه?)(?: |$)/)?.[1]])||pending?.n||5);
-    const level=/صعب|متقدم/.test(q)?2:/سهل|بسيط/.test(q)?0:pending?.level??1;
-    const id=direct?.id||prior.find(p=>formulas[family(p)])||(graph?.expression?.includes("/")?"foundation-rational":graph?"foundation-functions":null);
+    const previous=lastBatch&&(!prior.length||prior.some(id=>lastBatch.ids.includes(id)))?lastBatch:null;
+    if(diversify&&!direct&&!gradeMatch&&!previous){
+      pending={n:5,level:1};return {text:"أكيد، عن أي موضوع بدك نوّع أفكار التمارين؟",contextIds:[],kind:"clarify"};
+    }
+    const grade=gradeMatch?.[1]||(diversify&&!direct?previous?.grade:null);
+    if((exercise||diversify)&&grade){
+      const count=Math.max(1,Math.min(20,Number(q.match(/\b\d{1,3}\b/)?.[0]||({"عشر":10,"عشره":10,"خمس":5,"خمسه":5,"ثلاث":3,"ثلاثه":3}[q.match(/(?:^| )(عشره?|خمسه?|ثلاثه?)(?: |$)/)?.[1]])||(diversify?previous?.count:10)||10))),level=/صعب|متقدم/.test(q)?2:/سهل|بسيط/.test(q)?0:/متوسط/.test(q)?1:diversify?previous?.level??1:1;
+      const kinds=gradeProfiles[grade],drills=makeDrills(kinds,count,level,diversify,round);
+      round=(round+1)%29;pending=null;key=drills.map(x=>x[1]);lastBatch={ids:kinds.map(id=>"foundation-"+id).slice(0,4),count,level,grade};
+      return {text:"## "+count+(diversify?" تمارين تأسيسية بأفكار جديدة":" تمارين تأسيسية")+" — الصف "+grade+"\n\n"+drills.map((x,i)=>(i+1)+". "+x[0]).join("\n\n")+"\n\nحلّها على الورقة ثم اطلب «الحلول». هذه تمارين أصلية مستوحاة من الموضوعات، وليست نسخة امتحانية رسمية.",contextIds:kinds.map(id=>"foundation-"+id).slice(0,4),kind:"practice"};
+    }
+    if(!exercise&&!diversify&&!(pending&&direct&&q.length<70)){pending=null;return null;}
+    const n=Number(q.match(/\b\d{1,3}\b/)?.[0]||({"عشر":10,"عشره":10,"خمس":5,"خمسه":5,"ثلاث":3,"ثلاثه":3}[q.match(/(?:^| )(عشره?|خمسه?|ثلاثه?)(?: |$)/)?.[1]])||(diversify?previous?.count:null)||pending?.n||5);
+    const level=/صعب|متقدم/.test(q)?2:/سهل|بسيط/.test(q)?0:/متوسط/.test(q)?1:(diversify?previous?.level:null)??pending?.level??1;
+    const id=direct?.id||(diversify?previous?.ids[0]:null)||prior.find(p=>formulas[family(p)])||(graph?.expression?.includes("/")?"foundation-rational":graph?"foundation-functions":null);
     // An explicit but unsupported topic is not silently replaced with another.
     if(/(?:عن|على|حول) /.test(q)&&!direct&&!/(?:عن|على|حول) (?:الدرس|الموضوع|التابع) (?:السابق|نفسه)/.test(q)){pending=null;return null;}
     if(!id){pending={n,level};return {text:"أكيد! عن أي موضوع بدك التمارين؟ مثلاً الكسور أو النهايات أو الاشتقاق.",contextIds:[],kind:"clarify"};}
     const f=formulas[family(id)];if(!f){pending=null;return null;}
     const count=Math.max(1,Math.min(20,n)),title=direct?.title||all.find(c=>c.id===id)?.title||"التوابع";
-    const drills=Array.from({length:count},(_,i)=>{const a=2+i+round*2,b=a+3;return f(a,b,level);});
-    round=(round+1)%5;pending=null;key=drills.map(x=>x[1]);
-    return {text:"## "+count+" تمارين — "+title+"\nالمستوى: "+["سهل","متوسط","متقدم"][level]+"\n\n"+drills.map((x,i)=>(i+1)+". "+x[0]).join("\n\n")+"\n\nحلّهم على الورقة، ولما تخلص اطلب مني «الحلول» للمراجعة.",contextIds:[id],kind:"practice"};
+    const drills=makeDrills([family(id)],count,level,diversify,round);
+    round=(round+1)%29;pending=null;key=drills.map(x=>x[1]);lastBatch={ids:[id],count,level};
+    const varied=decks(family(id)).length>1;
+    return {text:"## "+count+(diversify?(varied?" تمارين بأفكار جديدة":" تمارين جديدة"):" تمارين")+" — "+title+"\nالمستوى: "+["سهل","متوسط","متقدم"][level]+"\n\n"+drills.map((x,i)=>(i+1)+". "+x[0]).join("\n\n")+"\n\nحلّهم على الورقة، ولما تخلص اطلب مني «الحلول» للمراجعة.",contextIds:[id],kind:"practice"};
   }
-  return {reply,reset(){key=[];pending=null;round=0;}};
+  return {reply,reset(){key=[];pending=null;round=0;lastBatch=null;}};
 }
