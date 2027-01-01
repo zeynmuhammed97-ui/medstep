@@ -1,4 +1,4 @@
-"""Offline draft index for sequential green exercise badges. Requires Pillow and NumPy.
+"""Offline draft index for sequential green and yellow exercise badges. Requires Pillow and NumPy.
 Usage: python exercise_regions.py batch review 5 new.sqlite
 """
 import hashlib
@@ -11,18 +11,19 @@ import numpy as np
 from PIL import Image
 
 
-def badges(image):
+def badges(image, review=False):
     width, height = image.size
-    strip = image.convert('RGB').crop((round(width*.79), 0, round(width*.93), height))
+    strip = image.convert('RGB').crop((round(width*(.74 if review else .79)), 0, round(width*.93), height))
     r, g, b = np.asarray(strip, dtype=int).transpose(2, 0, 1)
     green = (g > 145) & (r > 90) & (b < 140) & (g-r > 14) & (g-b > 60)
-    rows = np.where(green.sum(1) > .011*width)[0]
+    yellow = (r > 220) & (g > 210) & (b < 195) & (g-b > 58)
+    rows = np.where((green | yellow if review else green).sum(1) > (.007 if review else .011)*width)[0]
     for span in np.split(rows, np.where(np.diff(rows) > .0035*height)[0]+1):
         if not len(span):
             continue
         top, bottom = int(span[0]), int(span[-1])+1
-        if .010*height < bottom-top < .027*height:
-            purple = (b > r+25) & (b > g+20) & (g < 135)
+        if .010*height < bottom-top < .030*height:
+            purple = (b > r+(8 if review else 25)) & (b > g+20) & (g < 135)
             if purple[top:bottom].sum() > width*height*.000007:
                 yield top
 
@@ -48,7 +49,7 @@ def build(batch, review, unit, db):
             db.execute('INSERT INTO draft VALUES(?,?,?,?,?,?)',
                        (source, unit, group['title'], p['printed'], p['pdf'], p['imageSha256']))
             with Image.open(path) as image:
-                for y in badges(image):
+                for y in badges(image, group["kind"] == "review"):
                     number += 1
                     db.execute('INSERT INTO badge VALUES(?,?,?)', (p['printed'], number, y))
 
