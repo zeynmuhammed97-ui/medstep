@@ -368,6 +368,7 @@ test("compressed study resource preserves Arabic, checks integrity and limits de
 
 test("Local scored attempts and actual missed item survive a fresh session",()=>{
  const a=createSchoolIntent().bookSession(),b=createSchoolIntent().bookSession();
+ assert.equal(a.turn("اختبرني"),null);
  assert.match(a.turn("اختبرني وشوف مستواي"),/4 \+ 9/);
  assert.match(a.turn("١٢"),/جرّب/);
  assert.ok(b.restoreLearning(a.learning()));

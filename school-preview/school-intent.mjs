@@ -115,7 +115,7 @@ export function createSchoolIntent(curriculumFactory=null){
         const i=due.sort((a,b)=>learning[pos(a)+2]-learning[pos(b)+2])[0],k=pos(i);
         return "آخر جواب بهالمهارة كان "+(learning[k+3]/1000-5000).toFixed(3).replace(/\.?0+$/,"")+"، خلينا نعيد المحاولة.\n"+ask(i,learning[k+2]-1);
       }
-      if(/^(?:اختبرني(?: وشوف مستواي| لتحديد مستواي| بالرياضيات)?|حدد مستواي|سؤال تاني|سوال تاني|سؤال ثاني|سوال ثاني|تمرين تاني)$/.test(q)){
+      if(/^(?:اختبرني(?: وشوف مستواي| لتحديد مستواي| بالرياضيات)|حدد مستواي|سؤال تاني|سوال تاني|سؤال ثاني|سوال ثاني|تمرين تاني)$/.test(q)){
         const i=skills.slice().sort((a,b)=>learning[pos(a)]-learning[pos(b)]||a-b)[0];
         learning[2]=(learning[2]+1)%997;
         return ask(i,learning[2]);
