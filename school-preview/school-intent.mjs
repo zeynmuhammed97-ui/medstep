@@ -147,7 +147,12 @@ export function createSchoolIntent(curriculumFactory=null){
       let requested=part?(/^(1|واحد|الاول)$/.test(part[1])?1:2):0;
       if(gradeOnly&&grade&&queuedIndexed){const queued=queuedIndexed;queuedIndexed="";waiting=0;return turn(queued)??"تمام، صفّك "+names[grade]+". شو الدرس اللي بدك نشتغل عليه؟";}
       if(!grade&&curriculum?.recognizes(raw)){queuedIndexed=raw;waiting=0;return "بأي صف أنت حتى أفتح الكتاب الصحيح؟";}
-      if(grade&&curriculum){
+      // Keep the existing detailed worked examples and their continuation.
+      const worked=page&&q.match(/(?:سؤال|سوال|تمرين|تدريب|س)\s*(?:رقم\s*)?(\d+)/);
+      const useWorked=grade===5&&bookPage===57&&answers[Number(worked?.[1])]&&
+        /حل/.test(q)&&!/(تحقق|شفهي|انطلاقه|تمرينات الوحده)/.test(q);
+      if(useWorked)curriculum?.reset?.();
+      if(grade&&curriculum&&!useWorked){
         const indexed=curriculum.turn(raw,grade,{legacyPage:grade===5&&bookPage>=54&&bookPage<=61});
         if(indexed){lesson=0;batch=[];waiting=0;return indexed;}
       }

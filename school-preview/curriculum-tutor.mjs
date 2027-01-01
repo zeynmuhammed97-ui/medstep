@@ -8,13 +8,13 @@ export function createCurriculumTutor(index){
   const scopes=index.scopes(grade,"math"),editions=[...new Set(scopes.map(s=>s.edition))];
   return editions.length===1?{grade,subject:"math",edition:editions[0]}:null;
  };
- const pageNumber=q=>Number(q.match(/(?:^|\s)(?:ال)?(?:صفحه|ص)\s*[.:]?\s*(\d+)(?=$|\D)/)?.[1])||null;
+ const pageNumber=q=>Number(q.match(/(?:^|\s)ب?(?:ال)?(?:صفحه|ص)\s*[.:]?\s*(\d+)(?=$|\D)/)?.[1])||null;
  const questionNumber=q=>{
   const m=q.match(/(?:^|\s)(?:ال)?(?:سوال|سؤال|تمرين|تدريب|س)\s*[.:]?\s*(?:رقم\s*)?(\d+|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر)(?=$|\s|[،؟.!])/)
    ||q.match(/^(?:حل(?:لي| لي)?|اشرحلي حل)\s+(?:رقم\s*)?(\d+|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر)(?=$|\s|[،؟.!])/);
   return m?(Number(m[1])||ordinal.indexOf(m[1])+1):null;
  };
- const sectionName=q=>q.includes("تعبير شفهي")?"تعبير شفهي":q.includes("تحقق من فهمك")?"تحقق من فهمك":q.includes("انطلاقه نشطه")?"انطلاقة نشطة":/(?:^|\s)تدرب(?:$|\s)/.test(q)?"تدرب":undefined;
+ const sectionName=q=>q.includes("تمرينات الوحده")?"تمرينات الوحدة":q.includes("تعبير شفهي")?"تعبير شفهي":q.includes("تحقق من فهمك")?"تحقق من فهمك":q.includes("انطلاقه نشطه")?"انطلاقة نشطة":/(?:^|\s)ا?تدرب(?:$|\s)/.test(q)?"تدرب":undefined;
  // Strip explicit grade introductions/qualifiers before exact lesson lookup.
  // Keep punctuation handling local to the lesson name, not exercise text.
  const topicText=q=>norm(q
@@ -50,7 +50,7 @@ export function createCurriculumTutor(index){
  function turn(raw,grade,{legacyPage=false}={}){
   const q=norm(raw),n=pageNumber(q),number=questionNumber(q),section=sectionName(q),scope=scopeFor(grade);
   const previous=pending;pending=null;
-  if(previous&&previous.grade===grade&&section&&!n&&!number&&q===norm(section))
+  if(previous&&previous.grade===grade&&section&&!n&&!number&&(q===norm(section)||q==="اتدرب"))
    return turn("حل السؤال "+previous.number+" صفحة "+previous.page+" "+section,grade);
   if(!scope){reset();if((n||isKnownTopic(q))&&index.scopes(grade,"math").length)return "في أكثر من إصدار متاح لكتاب صفّك. حدّد إصدار الكتاب قبل الاسترجاع.";if(n)return "ما عندي صفحة "+n+" مؤكّدة للصف اللي اخترته. اكتب نص السؤال حتى نحلّه سوا.";if(isKnownTopic(q))return "ما عندي هالدرس مؤكّد من كتاب صفّك حالياً. إذا بدك شرح عام قلّي بدون تحديد الكتاب.";return null;}
   if(n){

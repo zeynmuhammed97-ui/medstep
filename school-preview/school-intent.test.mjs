@@ -191,7 +191,8 @@ test("new book route follows lesson pages, exact exercises and missing reference
   assert.match(b.turn("حل السؤال ٩ صفحة ٦"),/ما عندي هالسؤال/);
   assert.match(b.turn("حل تحقق من فهمك صفحة ٤"),/E\(3,3\)/);
   assert.match(b.turn("حل الأول"),/حدّد الصفحة/);
-  assert.match(b.turn("حل السؤال ١ صفحة ١٠٠"),/ما عندي صفحة 100/);
+  assert.match(b.turn("حل السؤال ١ صفحة ١٠٠"),/ما عندي هالسؤال/);
+  assert.match(b.turn("حل السؤال ١ صفحة ١٧٣"),/ما عندي صفحة 173/);
   assert.equal(b.indexedTopic,"");
 });
 test("explicit grade and reviewed lesson in one message stay local",()=>{
@@ -310,4 +311,28 @@ test("rounding pages, colored digits and original-value rounding",()=>{
  assert.match(b.turn("حل السؤال ١٣ صفحة ١٨"),/7000000.*7500000/);
  assert.match(b.turn("حل السؤال ٤ صفحة ١٨"),/5167.*5176/);
  assert.match(b.turn("حل السؤال ١٤ صفحة ١٨"),/ما عندي هالسؤال/);
+});
+
+test("grade five book coverage and section-safe references",()=>{
+ const b=pilotBook();
+ b.turn("أنا بالصف الخامس");
+ assert.match(b.turn("حل الخامس بالصفحة ١٤٩"),/21750/);
+ assert.match(b.turn("حل السؤال ١ صفحة ١٢"),/مكرر/);
+ assert.match(b.turn("أتدرب"),/أربعة ملايين/);
+ assert.match(b.turn("حل السؤال 14 صفحة 172"),/5 ساعات/);
+ assert.match(b.turn("حل السؤال 15 صفحة 172"),/ما عندي هالسؤال/);
+ assert.match(b.turn("حل السؤال 1 صفحة 57 تحقق من فهمك"),/ما عندي هالسؤال/);
+ assert.doesNotMatch(b.turn("هات السؤال 5 صفحة 57"),/### الحل/);
+ for(let n=3;n<=172;n++){
+   const page=pilotIndex.page(pilotScope,n);
+   assert.equal(page.status,"found");
+   assert.equal(page.reference.pdfPage,n+1);
+   assert.ok(page.exercises.length||page.sections.length);
+   for(const e of page.exercises){
+     const exact=pilotIndex.exercise(pilotScope,n,e.number,e.section);
+     assert.deepEqual(exact.exercise,e);
+     const ask="حل "+(e.number==="غير مرقم"?"":"السؤال "+e.number+" ")+"بالصفحة "+n+" "+e.section;
+     assert.ok(b.turn(ask)?.includes(e.solution),ask);
+   }
+ }
 });
