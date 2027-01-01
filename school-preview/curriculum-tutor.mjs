@@ -15,8 +15,11 @@ export function createCurriculumTutor(index){
   return m?(Number(m[1])||ordinal.indexOf(m[1])+1):null;
  };
  const sectionName=q=>q.includes("تحقق من فهمك")?"تحقق من فهمك":q.includes("انطلاقه نشطه")?"انطلاقة نشطة":/(?:^|\s)تدرب(?:$|\s)/.test(q)?"تدرب":undefined;
+ // Strip explicit grade introductions/qualifiers before exact lesson lookup.
+ // Keep punctuation handling local to the lesson name, not exercise text.
  const topicText=q=>norm(q
-  .replace(/(?:^|\s)(?:(?:ب|ل|لل|بال|ال)?صف(?:ي)?\s*|انا (?:ب|بال)?|لل)(?:ال)?(?:خامس|سادس|سابع|ثامن|تاسع|عاشر|حادي عشر|ثاني عشر|1[012]|[5-9])(?=$|\s)/g," ")
+  .replace(/(?:^|[\s،,؛;:.!?؟])(?:(?:انا\s+)?(?:ب|ل|لل|بال|ال)?صف(?:ي)?\s*|انا\s+(?:ب|بال)?|لل)(?:ال)?(?:خامس|سادس|سابع|ثامن|تاسع|عاشر|حادي عشر|ثاني عشر|1[012]|[5-9])(?=$|[\s،,؛;:.!?؟])/g," ")
+  .replace(/^[\s،,؛;:.!?؟]+|[\s،,؛;:.!?؟]+$/g,"")
   .replace(/^(?:(?:بدي|ممكن|اريد)\s+)?(?:(?:تشرحلي|تشرح لي|اشرحلي|اشرح لي|اشرح|شرحلي|شرح|فهمني|ادرس)\s+)?(?:درس\s+)?/,"")
   .replace(/\s+(?:من الكتاب|بالكتاب|كامل(?:ا)?|بالكامل|بطريقه مبسطه|ببساطه|لو سمحت)(?=$|\s)/g,""));
  const isTeaching=q=>/^(?:بدي|ممكن|اريد|تشرح|اشرح|شرح|فهمني|ادرس|درس)/.test(q);

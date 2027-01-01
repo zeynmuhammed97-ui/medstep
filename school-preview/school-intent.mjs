@@ -74,7 +74,7 @@ export function createSchoolIntent(curriculumFactory=null){
   function bookSession(){
     const names=["","","","","","الخامس","السادس","السابع","الثامن","التاسع","العاشر","الحادي عشر","الثاني عشر"];
     const ordinal="(?:ال)?(?:خامس|سادس|سابع|ثامن|تاسع|عاشر|حادي عشر|ثاني عشر)|1[012]|[5-9]";
-    const gradeRE=new RegExp("(?:^|\\s)(?:(?:ب|ل|لل|بال|ال)?صف(?:ي)?\\s*|انا (?:ب|بال)?|لل)("+ordinal+")(?=$|[ ،.؟!])");
+    const gradeRE=new RegExp("(?:^|\\s)(?:(?:ب|ل|لل|بال|ال)?صف(?:ي)?\\s*|انا (?:ب|بال)?|لل)("+ordinal+")(?=$|[ ،,؛;:.؟?!])");
     const alone=new RegExp("^("+ordinal+")[.؟!]*$");
     let grade=0,lesson=0,waiting=0,batch=[],round=0,queuedIndexed="";
     let curriculum=typeof curriculumFactory==="function"?curriculumFactory():null;

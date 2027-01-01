@@ -194,6 +194,20 @@ test("new book route follows lesson pages, exact exercises and missing reference
   assert.match(b.turn("حل السؤال ١ صفحة ١٠٠"),/ما عندي صفحة 100/);
   assert.equal(b.indexedTopic,"");
 });
+test("explicit grade and reviewed lesson in one message stay local",()=>{
+  for(const q of [
+    "أنا بالصف الخامس، اشرحلي درس شبكة الإحداثيات",
+    "أنا بالصف الخامس اشرحلي درس شبكة الإحداثيات",
+    "أنا بالصف الخامس, اشرحلي درس شبكة الإحداثيات",
+    "اشرحلي درس شبكة الإحداثيات، للصف الخامس",
+    "اشرحلي درس شبكة الإحداثيات للصف الخامس"
+  ]){
+    const b=pilotBook();assert.match(b.turn(q),/ص 3/);assert.match(b.turn("كمل"),/ص 4/);
+  }
+  const wrong=pilotBook();
+  assert.match(wrong.turn("أنا بالصف السادس، اشرحلي درس شبكة الإحداثيات"),/ما عندي هالدرس/);
+  assert.equal(wrong.indexedTopic,"");
+});
 test("grade changes, pending intent replacement and legacy book coexist",()=>{
   const a=pilotBook(),b=pilotBook();
   assert.match(a.turn("حل السؤال 2 صفحة 6"),/بأي صف/);
@@ -232,8 +246,7 @@ test("actual school chat runs embedded index and router without provider calls",
   // Same isolated function serialization used by the generated authenticated frame.
   vm.runInNewContext("const ix=("+createCurriculumPageIndex.toString()+")("+JSON.stringify(curriculumPilotBundles)+");const make=()=>("+createCurriculumTutor.toString()+")(ix);("+schoolLocalControls.toString()+")(knowledge,service,null,math,foundation,practice,null,("+createSchoolIntent.toString()+")(make));",env);
   const ask=async value=>{input.value=value;await env.medStepAISearchLecture();const row=env.medStepAIConversation.at(-1);assert.equal(row.role,"assistant");assert.equal(row.schoolGraphs,undefined);assert.doesNotMatch(env.math.format(row.text),/school-math-fallback/);return row.text;};
-  assert.match(await ask("انا صف خامس"),/الخامس/);
-  assert.match(await ask("اشرحلي شبكة الإحداثيات"),/ص 3/);
+  assert.match(await ask("أنا بالصف الخامس، اشرحلي درس شبكة الإحداثيات"),/ص 3/);
   assert.match(await ask("كمل"),/ص 4/);
   assert.match(await ask("حل السؤال الثاني صفحة 6"),/M=\(0,6\)/);
   assert.match(await ask("حل السؤال ٩ صفحة ٦"),/ما عندي هالسؤال/);
