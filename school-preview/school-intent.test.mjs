@@ -299,3 +299,15 @@ test("natural numbers: resolve duplicate numbers by section and check all possib
  assert.match(b.turn("حل السؤال 15 صفحة 14"),/149992/);
  assert.match(b.turn("حل السؤال 5 صفحة 13"),/2000000/);
 });
+test("rounding pages, colored digits and original-value rounding",()=>{
+ const b=pilotBook();
+ assert.match(b.turn("أنا بالصف الخامس، اشرحلي درس تقريب الأعداد الطبيعية"),/الطبيعية • ص 15/);
+ for(const n of [16,17,18])assert.match(b.turn("كمل"),new RegExp("الطبيعية • ص "+n));
+ for(const [p,i,expected] of [[17,3,[1523000,7933000,3000000,50500000]],[18,5,[300000,100000,450000,290000,2000000,1000000]],[18,8,[5000000,2000000,7000000,9236550,232698,9220000,236000,4231700,3200000]]]){
+ const reply=b.turn("حل السؤال "+i+" صفحة "+p);
+ assert.deepEqual(reply.split("### الحل\n")[1].split("\n")[0].match(/\d+/g).map(Number),expected);
+ }
+ assert.match(b.turn("حل السؤال ١٣ صفحة ١٨"),/7000000.*7500000/);
+ assert.match(b.turn("حل السؤال ٤ صفحة ١٨"),/5167.*5176/);
+ assert.match(b.turn("حل السؤال ١٤ صفحة ١٨"),/ما عندي هالسؤال/);
+});
