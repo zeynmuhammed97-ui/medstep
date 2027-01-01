@@ -4,6 +4,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import { studyPages } from "../auth-preview/study-html.mjs";
 import { mathCatalog } from "./math-catalog.mjs";
@@ -606,7 +607,8 @@ export async function renderUniversitySchoolDesign({authenticated=false,fast=fal
     html=html.replace("</head>",'<meta name="medstep-school-focus-revision" content="'+focusRevision+'"></head>');
     if(authenticated)html=html.replace("</head>",'<meta name="medstep-school-foundations" content="bridge"></head>');
     if(minifySchoolScript)curriculumScript=await minifySchoolScript(curriculumScript);
-    curriculumPayload=JSON.stringify({script:jsUrl(curriculumScript)});
+    if(Buffer.byteLength(curriculumScript)>512000)throw Error("Curriculum exceeds decoded size limit");
+    curriculumPayload=JSON.stringify({gzip:gzipSync(curriculumScript,{level:9}).toString("base64")});
     const revision=createHash("sha256").update(curriculumPayload).digest("hex");
     html=html.replace("</head>",'<meta name="medstep-school-curriculum-revision" content="'+revision+'"></head>');
   }

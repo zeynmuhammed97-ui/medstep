@@ -336,3 +336,16 @@ test("grade five book coverage and section-safe references",()=>{
    }
  }
 });
+
+import {gzipSync} from 'node:zlib';
+test("compressed study resource preserves Arabic, checks integrity and limits decoded size",async()=>{
+ const pack=s=>JSON.stringify({gzip:gzipSync(s,{level:9}).toString('base64')});
+ const digest=s=>createHash("sha256").update(s).digest("hex");
+ const input=JSON.stringify(curriculumPilotBundles),raw=pack(input);
+ assert.ok(Buffer.byteLength(raw)<100000);
+ const url=await loadSchoolCurriculumResource(digest(raw),async()=>new Response(raw));
+ assert.equal(Buffer.from(url.split(",")[1],"base64").toString(),input);
+ await assert.rejects(loadSchoolCurriculumResource(digest(raw),async()=>new Response(raw+" ")),/integrity/);
+ const huge=pack("a".repeat(512001));
+ await assert.rejects(loadSchoolCurriculumResource(digest(huge),async()=>new Response(huge)),/decoded size/);
+});

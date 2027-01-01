@@ -283,6 +283,22 @@ export async function loadSchoolCurriculumResource(revision,fetcher=fetch,signal
     const hash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].map(v=>v.toString(16).padStart(2,"0")).join("");
     if(hash!==revision)throw Error("curriculum integrity");
     const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+    // Only unpack bytes authenticated by the frame revision. Old frames still use script.
+    if(keys(data,["gzip"])&&typeof data.gzip==="string"&&/^[A-Za-z0-9+/=]+$/.test(data.gzip)){
+      const compressed=Uint8Array.from(atob(data.gzip),c=>c.charCodeAt(0));
+      const reader=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+      let binary="";
+      try{
+        for(;;){
+          const {done,value}=await reader.read();
+          if(done)break;
+          if(active?.aborted||binary.length+value.byteLength>512000)throw Error("curriculum decoded size");
+          for(let i=0;i<value.length;i+=8192)binary+=String.fromCharCode(...value.subarray(i,i+8192));
+        }
+      }finally{await reader.cancel().catch(()=>{});}
+      if(!binary)throw Error("curriculum empty");
+      return "data:text/javascript;charset=utf-8;base64,"+btoa(binary);
+    }
     if(!keys(data,["script"])||typeof data.script!=="string"||!/^data:text\/javascript;charset=utf-8;base64,[A-Za-z0-9+/=]+$/.test(data.script))throw Error("curriculum invalid");
     return data.script;
   },6000,signal);
