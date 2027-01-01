@@ -116,6 +116,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
     // menus, full-screen, close and character trigger. No direct cloud calls.
     if(typeof medStepAIRenderConversation==="function"&&typeof medStepAISearchLecture==="function"){
       let book=schoolIntent?.bookSession?.();
+      let positionId=null;
       let knowledgeChat=null,pending=null,memorySaving=null,lastTopics=[],lastGraph=null,exampleSequence=0;
       const selected=()=>typeof medStepAISelectedLectureIds==="undefined"?[]:medStepAISelectedLectureIds.slice();
       const selectionKey=()=>JSON.stringify(selected());
@@ -248,7 +249,8 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         if(pending){pending=null;thinking("");}
         const chat=medStepAICurrentLectureId;
         const contextKey=chat+"|"+selectionKey();
-        if(knowledgeChat!==contextKey||medStepAIConversation.length===0){knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();book=schoolIntent?.bookSession?.();lastGraph=null;lastTopics=[];exampleSequence=0;}
+        const entering=knowledgeChat!==contextKey||medStepAIConversation.length===0;
+        if(entering){positionId=null;knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();book=schoolIntent?.bookSession?.();lastGraph=null;lastTopics=[];exampleSequence=0;}
         knowledgeChat=contextKey;
         const userRow={role:"user",text:question,savedAt:new Date().toISOString()};
         const features=schoolServices?.features()??{};
@@ -264,8 +266,19 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
           try{await ready;}finally{curriculumReady=null;if(pending===token){pending=null;thinking("");}}
           if(!live(token))return;
         }
+        if(entering&&schoolServices?.bookKey){
+          pending=token;
+          try{
+            const id=await schoolServices.bookKey(contextKey);
+            const state=await schoolServices.readBook(id);
+            if(!live(token))return;
+            positionId=id;
+            book?.resume?.(state);
+          }finally{if(pending===token)pending=null;}
+        }
         const oldGrade=book?.grade;
         const bookReply=book?.turn(question);
+        if(positionId&&book?.grade)schoolServices?.writeBook?.(positionId,book.checkpoint());
         if(oldGrade!==book?.grade||bookReply){
           knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();
           lastGraph=null;lastTopics=book?.lesson?["foundation-fractions"]:[];exampleSequence=0;
@@ -416,9 +429,15 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         // School chats exist only in this isolated session. Keep the same
         // confirmation and clear controls, and do not call university sync.
         window.medStepAIClearConversation=async()=>{
-          const chat=medStepAICurrentLectureId,conversation=medStepAIConversation;
+          const chat=medStepAICurrentLectureId,conversation=medStepAIConversation,selection=selectionKey();
           if(!await confirmInOriginal("هل تريد مسح المحادثة الحالية مع نَوَى؟ لن تُحذف المقررات أو البطاقات.","مسح المحادثة")||
-             chat!==medStepAICurrentLectureId||conversation!==medStepAIConversation)return;
+             chat!==medStepAICurrentLectureId||conversation!==medStepAIConversation||selection!==selectionKey())return;
+          if(schoolServices?.bookKey){
+            const id=await schoolServices.bookKey(chat+"|"+selection);
+            if(chat!==medStepAICurrentLectureId||conversation!==medStepAIConversation||selection!==selectionKey())return;
+            schoolServices.writeBook(id,null);
+          }
+          positionId=null;
           pending=null;thinking("");knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();book=schoolIntent?.bookSession?.();lastGraph=null;knowledgeChat=null;lastTopics=[];exampleSequence=0;
           if(typeof medStepAIConversationLoadToken!=="undefined")++medStepAIConversationLoadToken;
           medStepAIConversation=[];medStepAIConversationsByLecture[chat]=[];

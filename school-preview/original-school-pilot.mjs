@@ -12,13 +12,45 @@ import {frameNonceMarker,loadOriginalFrame,schoolDeadline,loadSchoolFocusResourc
 export {frameNonceMarker,loadOriginalFrame};
 const keys=(v,expected)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===expected.length&&expected.every(k=>Object.hasOwn(v,k));
 const errorCodes=new Set(["school_unavailable","school_busy","session_changed","connection_unavailable","authentication_unavailable","invalid_response","invalid_open_question","invalid_memory_request","open_ai_limited","open_ai_daily_limit","open_ai_cooldown","open_ai_unavailable","open_ai_timeout","open_ai_provider_quota","open_ai_truncated","open_ai_invalid_reply","open_ai_unconfigured","memory_unavailable","memory_storage_unavailable","school_test_not_allowed"]);
-export function createSchoolBroker({port,client,features,isCurrent,focusRevision=null,loadFocus=loadSchoolFocusResources,curriculumRevision=null,loadCurriculum=loadSchoolCurriculumResource}){
+// Scoped by the verified parent account and curriculum version. No child-provided UID or storage key.
+export function createBookPositions(win,uid,revision){
+  if(!uid||!revision)return null;
+  const key="medstep:book:v1:"+JSON.stringify([uid,revision]);
+  const valid=s=>Array.isArray(s)&&s.length===6&&s.every(v=>Number.isInteger(v)&&v>=0&&v<=10000);
+  return (id,value)=>{
+    if(typeof id!=="string"||!/^[a-f0-9]{64}$/.test(id))return null;
+    try{
+      const storage=win.localStorage;
+      const raw=storage.getItem(key);
+      let rows=[];
+      try{rows=JSON.parse(raw||"[]");}catch{}
+      if(!Array.isArray(rows))rows=[];
+      rows=rows.filter(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==="string"&&/^[a-f0-9]{64}$/.test(x[0])&&valid(x[1])).slice(-24);
+      if(value===undefined)return rows.find(x=>x[0]===id)?.[1]??null;
+      if(value!==null&&!valid(value))return null;
+      rows=rows.filter(x=>x[0]!==id);
+      if(value)rows.push([id,value]);
+      if(rows.length)storage.setItem(key,JSON.stringify(rows.slice(-24)));
+      else storage.removeItem(key);
+    }catch{} // Storage disabled or full: leave the active conversation usable.
+    return null;
+  };
+}
+export function createSchoolBroker({port,client,features,isCurrent,positions=null,focusRevision=null,loadFocus=loadSchoolFocusResources,curriculumRevision=null,loadCurriculum=loadSchoolCurriculumResource}){
   let last=0,busy=false,closed=false,focusRequest=null,focusAttempts=0,curriculumRequest=null,curriculumAttempts=0;
   const current=()=>!closed&&isCurrent();
   const respond=(id,ok,data)=>{if(current())try{port.postMessage({type:"response",id,ok,data});}catch{close();}};
   function close(){if(closed)return;closed=true;focusRequest?.abort();curriculumRequest?.abort();try{port.postMessage({type:"closed"});}catch{}port.close();port.onmessage=null;}
   port.onmessage=async({data:m})=>{
     if(!current()){close();return;}
+    if(keys(m,["type","id"])&&m.type==="book-read"&&typeof m.id==="string"&&/^[a-f0-9]{64}$/.test(m.id)){
+      const state=positions?.(m.id)??null;
+      if(current())try{port.postMessage({type:"book-state",id:m.id,state});}catch{close();}
+      return;
+    }
+    if(keys(m,["type","id","state"])&&m.type==="book-write"){
+      positions?.(m.id,m.state);return;
+    }
     if(keys(m,["type"])&&m.type==="curriculum-request"){
       if(curriculumRequest)return;
       const reply=(ok,data)=>{if(current())try{port.postMessage({type:"curriculum-response",ok,data});}catch{close();}};
@@ -135,7 +167,7 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
       try{
         const focusRevision=source.match(/<meta name="medstep-school-focus-revision" content="([a-f0-9]{64})">/)?.[1]??null;
         const curriculumRevision=source.match(/<meta name="medstep-school-curriculum-revision" content="([a-f0-9]{64})">/)?.[1]??null;
-        broker=createSchoolBroker({port,client,features:caps,isCurrent:alive,focusRevision,curriculumRevision});
+        broker=createSchoolBroker({port,client,features:caps,isCurrent:alive,focusRevision,curriculumRevision,positions:createBookPositions(win,user.uid,curriculumRevision)});
         // Static foundations are already in this parent bundle for model-context validation.
         // Deliver them once through the authenticated port, instead of embedding a
         // second copy in the frame and inflating the initial navigation.

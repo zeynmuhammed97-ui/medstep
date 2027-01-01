@@ -243,6 +243,12 @@ test("actual school chat runs embedded index and router without provider calls",
   const s=setup(),input={value:"",setAttribute(){},addEventListener(){}};
   let calls=0;
   const env={window:null,document:{readyState:"complete",getElementById:id=>id==="medstepAIQuestion"?input:null,querySelectorAll:()=>[],addEventListener(){}},medStepAICurrentLectureId:"test",medStepAIConversation:[],medStepAIConversationsByLecture:{},medStepAIRenderConversation(){},medStepAISearchLecture(){},medStepAISyncSendButton(){},medStepAISetThinkingState(){},knowledge:s.knowledge,foundation:s.foundationTutor,practice:s.practiceTutor,math:createSchoolMathFormatter(),service:{features:()=>({openMath:true,memory:true}),openMath:async()=>{calls++;throw Error("unexpected remote call");},memory:async()=>{calls++;throw Error("unexpected memory call");}},medStepConfirm:async()=>{calls++;throw Error("unexpected consent");}};
+  const positions=new Map();
+  Object.assign(env.service,{
+    bookKey:async key=>key,
+    readBook:async key=>positions.get(key),
+    writeBook:(key,value)=>positions.set(key,value)
+  });
   env.window=env;
   // Same isolated function serialization used by the generated authenticated frame.
   vm.runInNewContext("const ix=("+createCurriculumPageIndex.toString()+")("+JSON.stringify(curriculumPilotBundles)+");const make=()=>("+createCurriculumTutor.toString()+")(ix);("+schoolLocalControls.toString()+")(knowledge,service,null,math,foundation,practice,null,("+createSchoolIntent.toString()+")(make));",env);
@@ -253,6 +259,15 @@ test("actual school chat runs embedded index and router without provider calls",
   assert.match(await ask("حل السؤال ٩ صفحة ٦"),/ما عندي هالسؤال/);
   assert.match(await ask("حل السؤال ٥ صفحة ٥٧"),/65.*64/);
   assert.match(await ask("كمل"),/الكسر المركّب/);
+  await ask("صفحة 148");
+  env.medStepAIConversation=[];
+  assert.match(await ask("كمل"),/ص 149/);
+  env.medStepAICurrentLectureId="other";
+  env.medStepAIConversation=[];
+  assert.match(await ask("صفحة 149"),/بأي صف/);
+  env.medStepAICurrentLectureId="test";
+  env.medStepAIConversation=[];
+  assert.match(await ask("حل الخامس"),/21750/);
   assert.equal(calls,0);
 });
 

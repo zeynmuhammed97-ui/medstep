@@ -198,7 +198,26 @@ export function createSchoolIntent(curriculumFactory=null){
       if(/^(?:اشرح|فهمني|بدي درس|درس)/.test(q)&&!/الكسور|الكسر|المقام|البسط/.test(q))clearLesson();
       return null;
     }
-    return {turn,get grade(){return names[grade];},get lesson(){return lesson;},get indexedTopic(){return curriculum?.topic??"";}};
+    // Store only numeric positions. Rebuild practice from its generator, never replay user messages.
+    function checkpoint(){
+      return grade?[grade,curriculum?.page||0,curriculum?.clarification||0,lesson,round,batch.length]:null;
+    }
+    function resume(state){
+      if(grade||!Array.isArray(state)||state.length!==6||!state.every(n=>Number.isSafeInteger(n)&&n>=0))return false;
+      const [g,page,number,part,r,count]=state;
+      if(g<5||g>12||part>2||r>10000||count>30||(!page&&number)||
+        (part&&(g!==5||page))||(count&&(!part||!r)))return false;
+      if(!curriculum&&typeof curriculumFactory==="function")curriculum=curriculumFactory();
+      if(page&&!curriculum?.resume?.(g,page,number))return false;
+      grade=g;lesson=part;round=r;
+      if(count){
+        round--;
+        batch=Array.from({length:count},(_,i)=>exercise(i));
+        round++;
+      }
+      return true;
+    }
+    return {turn,checkpoint,resume,get grade(){return names[grade];},get lesson(){return lesson;},get indexedTopic(){return curriculum?.topic??"";}};
   }
   return {bookSession,plan,kind,wantsGraph,teachingLookup,execute,executeLocal};
 }

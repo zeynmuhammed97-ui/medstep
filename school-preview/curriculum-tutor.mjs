@@ -98,5 +98,15 @@ export function createCurriculumTutor(index){
   if(isTeaching(q)&&/درس |اشرحلي |اشرح |شرحلي |فهمني /.test(q)&&!/(?:هالدرس|هالفكره|اكتر|اكثر|مره تانيه|الحل|حله|مثال)/.test(q))reset();
   return null;
  }
- return Object.freeze({turn,reset,recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q);},get topic(){return active[0]?.reference.lessonTitle??"";}});
+ function resume(grade,page,number){
+  const scope=scopeFor(grade);
+  if(!scope)return false;
+  const p=index.page(scope,page);
+  if(p.status!=="found")return false;
+  if(number&&index.exercise(scope,page,number).status!=="ambiguous")return false;
+  reset();selectPage(p,scope);
+  if(number)pending={grade,page,number};
+  return true;
+ }
+ return Object.freeze({turn,reset,resume,get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q);},get topic(){return active[0]?.reference.lessonTitle??"";}});
 }
