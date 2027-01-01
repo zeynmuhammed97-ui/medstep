@@ -1,4 +1,5 @@
 // Staging-only, synthetic student account checkpoint. Not an enrollment service for live learners.
+import {validBookPosition} from "../book-position-sync.mjs";
 import { curriculum } from "../preview-content.mjs";
 import { previewScope, validatePreviewCurriculum, questionsFor, conceptEvidence, nextConcept } from "../student-core.mjs";
 const concepts = validatePreviewCurriculum(curriculum);
@@ -7,7 +8,7 @@ const stagingHost = "medstep-staging.zeynmuhammed97.workers.dev";
 const internalHost = "medstep-internal";
 const publicPrefix = "/api/student/school/";
 const internalPrefix = "/school-student/";
-const methods = new Map([["workspace-access","GET"],["frame-package","GET"],["state","GET"],["enroll","POST"],["answer","POST"]]);
+const methods = new Map([["workspace-access","GET"],["frame-package","GET"],["state","GET"],["enroll","POST"],["answer","POST"],["book-position","POST"]]);
 const privateHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const response = (status, body) => Response.json(body,{status,headers:privateHeaders});
 const error = (status, code) => response(status,{error:code});
@@ -59,6 +60,7 @@ function view(state) {
   if(!state) return { enrolled:false, curriculumId:previewScope.curriculumId };
   const attempts=Object.fromEntries(Object.entries(state.attempts).map(([id,record])=>[id,record.choice]));
   return { enrolled:true, profile:state.profile, attempts,
+    ...(state.bookPositions?{bookPositions:state.bookPositions}:{}),
     evidence:[...concepts.values()].map(c=>({conceptId:c.id,diagnostic:conceptEvidence(c,attempts),practice:conceptEvidence(c,attempts,"practice")})),
     nextConceptId:nextConcept(concepts,attempts)?.id??null };
 }
@@ -68,6 +70,8 @@ function readState(sql) {
   const state=JSON.parse(item.payload);
   // Fail closed on unsupported/corrupt state rather than overwriting a student's history.
   if(state?.version!==1 || state.profile?.curriculumId!==previewScope.curriculumId ||
+    (state.bookPositions!==undefined&&(!Array.isArray(state.bookPositions)||state.bookPositions.length>24||
+      !state.bookPositions.every(validBookPosition)))||
     !isObject(state.attempts) || Object.entries(state.attempts).some(([id,a])=>{
       const q=questions.get(id);
       return !q || !Number.isInteger(a?.choice) || a.choice<0 || a.choice>=q.options.length;
@@ -94,6 +98,22 @@ export async function schoolStudentOperation(request, storage, readBody) {
     const sql=storage.sql;
     sql.exec("CREATE TABLE IF NOT EXISTS school_student_state (singleton INTEGER PRIMARY KEY CHECK(singleton=1), payload TEXT NOT NULL) STRICT");
     if(action==="state")return response(200,view(readState(sql)));
+    if(action==="book-position"){
+      if(!validBookPosition(payload))return error(400,"invalid_book_position");
+      return storage.transactionSync(()=>{
+        const state=readState(sql);
+        if(!state)return error(409,"enrollment_required");
+        const rows=state.bookPositions??[];
+        const matches=r=>r.revision===payload.revision&&r.id===payload.id;
+        const previous=rows.find(matches);
+        if(payload.version!==(previous?.version??0))return error(409,"stale_book_position");
+        const version=Math.max(0,...rows.map(r=>r.version))+1;
+        if(!Number.isSafeInteger(version))return error(409,"position_limit");
+        state.bookPositions=[...rows.filter(r=>!matches(r)),{...payload,version}].slice(-24);
+        saveState(sql,state);
+        return response(200,{version});
+      });
+    }
     if(action==="enroll"){
       if(!exactKeys(payload,["curriculumId"]) || payload.curriculumId!==previewScope.curriculumId)return error(400,"invalid_curriculum");
       return storage.transactionSync(()=>{

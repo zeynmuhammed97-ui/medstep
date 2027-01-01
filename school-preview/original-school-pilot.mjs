@@ -1,6 +1,7 @@
 // Parent-only brokerage for the original opaque school UI. The parent owns the
 // existing Firebase account; no identity, token, storage or arbitrary fetch
 // access is handed to the sandboxed original application.
+import {syncedPositions} from "./book-position-sync.mjs";
 import {createStudentAccountClient} from "./student-account-client.mjs";
 import {createSchoolKnowledge} from "./knowledge-engine.mjs";
 import {knowledgeSnapshot} from "./knowledge-catalog.mjs";
@@ -127,7 +128,7 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
   }
   function say(text){status.textContent=text;}
   function fail(text){stopClock();if(elapsed){elapsed.hidden=false;elapsed.textContent="الوقت المنقضي: "+Math.round((Date.now()-runStarted)/1000)+" ثانية";}say(text);if(retry)retry.hidden=false;if(spinner)spinner.hidden=true;}
-  async function mountFrame(ticket,user){
+  async function mountFrame(ticket,user,rows){
     say("جارٍ تحميل واجهة القسم المدرسي…");
     let source;const requestedAt=Date.now();
     const request=new AbortController();download=request;
@@ -167,7 +168,7 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
       try{
         const focusRevision=source.match(/<meta name="medstep-school-focus-revision" content="([a-f0-9]{64})">/)?.[1]??null;
         const curriculumRevision=source.match(/<meta name="medstep-school-curriculum-revision" content="([a-f0-9]{64})">/)?.[1]??null;
-        broker=createSchoolBroker({port,client,features:caps,isCurrent:alive,focusRevision,curriculumRevision,positions:createBookPositions(win,user.uid,curriculumRevision)});
+        broker=createSchoolBroker({port,client,features:caps,isCurrent:alive,focusRevision,curriculumRevision,positions:syncedPositions({local:createBookPositions(win,user.uid,curriculumRevision),revision:curriculumRevision,client,rows,current:alive})});
         // Static foundations are already in this parent bundle for model-context validation.
         // Deliver them once through the authenticated port, instead of embedding a
         // second copy in the frame and inflating the initial navigation.
@@ -213,7 +214,7 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
       }
       if(!isCurrent(ticket,user))return;
       accountMs=Date.now()-checkingAt;
-      if(data.enrolled===true){await mountFrame(ticket,user);return;}
+      if(data.enrolled===true){await mountFrame(ticket,user,data.bookPositions);return;}
       preloadRequest?.abort();preloadRequest=null;preload=null;
       say("هيّئ مساحة الطالب التجريبية أولاً. لن تظهر البيانات الجامعية داخلها.");
       stopClock();enroll.hidden=false;if(spinner)spinner.hidden=true;
@@ -221,7 +222,7 @@ export function connectOriginalSchoolPilot({auth,subscribe,features,client=creat
         if(!isCurrent(ticket,user)||enroll.disabled)return;
         enroll.disabled=true;runStarted=Date.now();startClock();
         try{const result=await client.enroll();if(!isCurrent(ticket,user))return;
-          if(result.enrolled!==true)throw Error("enrollment failed");enroll.hidden=true;if(spinner)spinner.hidden=false;await mountFrame(ticket,user);
+          if(result.enrolled!==true)throw Error("enrollment failed");enroll.hidden=true;if(spinner)spinner.hidden=false;await mountFrame(ticket,user,result.bookPositions);
         }catch{if(isCurrent(ticket,user)){stopClock();say("تعذّرت تهيئة المساحة المدرسية.");enroll.disabled=false;}}
       };
     }catch(error){

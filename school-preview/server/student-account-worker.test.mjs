@@ -131,3 +131,74 @@ test("compressed package is accessible only by designated Staging tester and cal
     const r=await s.call("frame-package");assert.equal(r.status,200);assert.equal(r.headers.get("Content-Type"),"application/octet-stream");assert.equal(await r.text(),"packed");assert.equal(calls,1);assert.deepEqual(s.calls,[]);
   }finally{s.close();}
 });
+
+import {syncedPositions} from "../book-position-sync.mjs";
+import {createStudentAccountClient} from "../student-account-client.mjs";
+import {createCurriculumPageIndex} from "../curriculum-page-index.mjs";
+import {curriculumPilotBundles} from "../curriculum-pilot-data.mjs";
+import {createCurriculumTutor} from "../curriculum-tutor.mjs";
+import {createSchoolIntent} from "../school-intent.mjs";
+const marker={id:"a".repeat(64),revision:"b".repeat(64),version:0,state:[5,148,0,0,0,0]};
+test("book positions require enrollment, a verified account and bounded numeric data",async()=>{
+ const s=setup();try{
+  const write=(x,user)=>s.call("book-position",x,user);
+  assert.equal((await write(marker)).status,409);
+  await s.call("enroll",enrollment);
+  assert.equal((await write(marker,"bob")).status,403);
+  for(const extra of [{uid:"alice"},{text:"message"},{state:[5,0,3,0,0,0]},{state:[5,0,0,1,1,35]},{state:["5",1,0,0,0,0]},{id:"message"},{revision:""},{version:-1}])
+    assert.equal((await write({...marker,...extra})).status,400);
+  assert.equal((await write(marker)).status,200);
+  assert.equal((await write(marker)).status,409);
+  const state=await (await s.call("state")).json();
+  assert.deepEqual(state.bookPositions,[{...marker,version:1}]);
+  assert.deepEqual(state.attempts,{});
+  assert.equal((await write({...marker,version:1,state:null})).status,200);
+  assert.equal((await write({...marker,version:1})).status,409);
+  assert.equal((await (await s.call("state")).json()).bookPositions[0].state,null);
+ }finally{s.close();}
+});
+test("two simulated clients resume the same book via account API and SQLite, reject stale writes",async()=>{
+ const s=setup();try{
+  const index=createCurriculumPageIndex(curriculumPilotBundles);
+  const make=()=>createSchoolIntent(()=>createCurriculumTutor(index)).bookSession();
+  await s.call("enroll",enrollment);
+  async function device(){
+   const auth={currentUser:{emailVerified:true,getIdToken:async()=>"alice"}};
+   const client=createStudentAccountClient(auth,async(path,opts)=>routeSchoolStudent(
+    new Request(base+path,opts),s.env,async r=>r.headers.get("Authorization").slice(7),readBody));
+   const data=await client.state(),book=make(),cache=new Map();
+   let last;
+   const pos=syncedPositions({rows:data.bookPositions,revision:marker.revision,current:()=>true,
+     client:{saveBookPosition:p=>last=client.saveBookPosition(p)},
+     local:(k,v)=>v===undefined?cache.get(k):cache.set(k,v)});
+   book.resume(pos(marker.id));
+   return {book,write(value){pos(marker.id,value);return last;}};
+  }
+  const a=await device();
+  a.book.turn("أنا بالصف الخامس");a.book.turn("صفحة 148");
+  await a.write(a.book.checkpoint());
+  const b=await device();
+  assert.match(b.book.turn("كمل"),/ص 149/);
+  await b.write(b.book.checkpoint());
+  await assert.rejects(a.write([5,150,0,0,0,0]),{status:409});
+  const c=await device();
+  assert.match(c.book.turn("حل الخامس"),/21750/);
+  await c.write(null);
+  assert.equal((await device()).book.grade,"");
+ }finally{s.close();}
+});
+test("offline fallback and a superseded session never queue another student write",async()=>{
+ let active=true,calls=0;
+ const map=new Map();
+ const pos=syncedPositions({local:(k,v)=>v===undefined?map.get(k):map.set(k,v),
+  rows:[{...marker,version:3}],revision:marker.revision,current:()=>active,
+  client:{saveBookPosition:async()=>{calls++;throw new Error("offline");}}});
+ const newer=[5,149,0,0,0,0];
+ pos(marker.id,newer);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(pos(marker.id),newer);
+ active=false;
+ pos(marker.id,null);
+ assert.equal(pos(marker.id),null);
+ assert.equal(calls,1);
+});

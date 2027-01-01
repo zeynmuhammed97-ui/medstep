@@ -35,6 +35,7 @@ export function createStudentAccountClient(auth, fetcher = fetch) {
     return data;
   }
   return Object.freeze({
+    saveBookPosition:position=>call("book-position",position,d=>Number.isSafeInteger(d?.version)&&d.version>0,AbortSignal.timeout(8000)),
     state:signal=>call("state",undefined,undefined,signal),
     enroll:()=>call("enroll",{curriculumId:previewScope.curriculumId}),
     answer:(questionId,choice)=>call("answer",{curriculumId:previewScope.curriculumId,questionId,choice}),
