@@ -285,3 +285,17 @@ test("line charts use the shared book index and distinguish unnumbered sections"
  assert.match(b.turn("حل السؤال 2 صفحة 6"),/M=\(0,6\)/);
  assert.match(b.turn("أنا بالصف السادس، اشرحلي التمثيل البياني بالخطوط"),/ما عندي هالدرس/);
 });
+test("natural numbers: resolve duplicate numbers by section and check all possibilities",()=>{
+ const b=pilotBook();
+ assert.match(b.turn("أنا بالصف الخامس، اشرحلي الأعداد الطبيعية"),/ص 10/);
+ for(const n of [11,12,13,14])assert.match(b.turn("كمل"),new RegExp("الطبيعية • ص "+n));
+ assert.match(b.turn("حل السؤال ١ صفحة ١٢"),/تحقق من فهمك أم تدرب/);
+ assert.match(b.turn("تدرب"),/أربعة ملايين/);
+ assert.match(b.turn("حل السؤال ٢ صفحة ١٢"),/مكرر/);
+ assert.match(b.turn("تحقق من فهمك"),/300000/);
+ assert.match(b.turn("حل تعبير شفهي صفحة 12"),/ألفان/);
+ const answer=b.turn("حل السؤال 13 صفحة 14");
+ for(let n=2200;n<2300;n++)assert.equal(answer.includes(String(n)),Math.floor(n/10)%10+n%10===14);
+ assert.match(b.turn("حل السؤال 15 صفحة 14"),/149992/);
+ assert.match(b.turn("حل السؤال 5 صفحة 13"),/2000000/);
+});

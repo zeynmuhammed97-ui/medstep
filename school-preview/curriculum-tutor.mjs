@@ -3,7 +3,7 @@
 export function createCurriculumTutor(index){
  const norm=s=>String(s??"").normalize("NFKC").replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)<1776?1632:1776))).replace(/[\u064b-\u065f\u0670\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[؟!.,،؛:]+$/g,"").trim().replace(/\s+/g," ");
  const ordinal=["الاول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر"];
- let active=[],cursor=-1,chosenPage=null;
+ let pending=null,active=[],cursor=-1,chosenPage=null;
  const scopeFor=grade=>{
   const scopes=index.scopes(grade,"math"),editions=[...new Set(scopes.map(s=>s.edition))];
   return editions.length===1?{grade,subject:"math",edition:editions[0]}:null;
@@ -14,7 +14,7 @@ export function createCurriculumTutor(index){
    ||q.match(/^(?:حل(?:لي| لي)?|اشرحلي حل)\s+(?:رقم\s*)?(\d+|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر)(?=$|\s|[،؟.!])/);
   return m?(Number(m[1])||ordinal.indexOf(m[1])+1):null;
  };
- const sectionName=q=>q.includes("تحقق من فهمك")?"تحقق من فهمك":q.includes("انطلاقه نشطه")?"انطلاقة نشطة":/(?:^|\s)تدرب(?:$|\s)/.test(q)?"تدرب":undefined;
+ const sectionName=q=>q.includes("تعبير شفهي")?"تعبير شفهي":q.includes("تحقق من فهمك")?"تحقق من فهمك":q.includes("انطلاقه نشطه")?"انطلاقة نشطة":/(?:^|\s)تدرب(?:$|\s)/.test(q)?"تدرب":undefined;
  // Strip explicit grade introductions/qualifiers before exact lesson lookup.
  // Keep punctuation handling local to the lesson name, not exercise text.
  const topicText=q=>norm(q
@@ -29,7 +29,7 @@ export function createCurriculumTutor(index){
  const notice=r=>r.coverage==="partial"?"\n\nشرح أصلي مستند إلى الجزء المدقق من الصفحة، وليس نقلاً حرفياً.":"";
  const drawRequested=q=>/(?:^|\s)(?:ارسم|ارسمل[يي]|مع رسم|وضح بالرسم)(?:$|\s)/.test(q)&&!/(?:بدون|بلا|دون|لا)\s+(?:رسم|ترسم)/.test(q);
  const limitDraw=q=>drawRequested(q)?"\n\nالرسم الهندسي التفاعلي لهذا السؤال غير متاح في الفهرس بعد. الإحداثيات موضّحة في الحل.":"";
- const reset=()=>{active=[];cursor=-1;chosenPage=null;};
+ const reset=()=>{pending=null;active=[];cursor=-1;chosenPage=null;};
  const sameLesson=(a,b)=>a.reference.lessonId===b.reference.lessonId&&a.reference.sourceId===b.reference.sourceId&&a.reference.volume===b.reference.volume;
  function selectPage(p,scope){
   active=index.lesson({...scope,volume:p.reference.volume},p.reference.lessonTitle).filter(x=>sameLesson(x,p));
@@ -49,6 +49,9 @@ export function createCurriculumTutor(index){
  }
  function turn(raw,grade,{legacyPage=false}={}){
   const q=norm(raw),n=pageNumber(q),number=questionNumber(q),section=sectionName(q),scope=scopeFor(grade);
+  const previous=pending;pending=null;
+  if(previous&&previous.grade===grade&&section&&!n&&!number&&q===norm(section))
+   return turn("حل السؤال "+previous.number+" صفحة "+previous.page+" "+section,grade);
   if(!scope){reset();if((n||isKnownTopic(q))&&index.scopes(grade,"math").length)return "في أكثر من إصدار متاح لكتاب صفّك. حدّد إصدار الكتاب قبل الاسترجاع.";if(n)return "ما عندي صفحة "+n+" مؤكّدة للصف اللي اخترته. اكتب نص السؤال حتى نحلّه سوا.";if(isKnownTopic(q))return "ما عندي هالدرس مؤكّد من كتاب صفّك حالياً. إذا بدك شرح عام قلّي بدون تحديد الكتاب.";return null;}
   if(n){
    const p=index.page(scope,n);
@@ -57,6 +60,10 @@ export function createCurriculumTutor(index){
    selectPage(p,scope);
    if(number||section){
     const items=p.exercises.filter(e=>(!number||norm(e.number)===String(number))&&(!section||norm(e.section)===norm(section)));
+    if(number&&items.length>1){
+     pending={grade,page:n,number};
+     return "السؤال "+number+" مكرر في ص "+n+". أي قسم تقصد؟ "+items.map(e=>e.section).join(" أم ")+"؟";
+    }
     if(items.length!==1)return items.length?"أي سؤال من هالقسم بدك؟ حدّد رقمه.":"ما عندي هالسؤال مؤكّد من ص "+n+". اكتبلي نصّه حتى نحلّه سوا.";
     const exact=index.exercise({...scope,volume:p.reference.volume},n,items[0].number,items[0].section);
     return exact.status==="found"?renderExercise(exact,!/^(?:اعطيني|عطيني|هات|اعرض)/.test(q)||/حل/.test(q),q):"ما قدرت أحدد السؤال بدقة.";
