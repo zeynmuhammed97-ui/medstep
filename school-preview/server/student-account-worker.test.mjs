@@ -202,3 +202,16 @@ test("offline fallback and a superseded session never queue another student writ
  assert.equal(pos(marker.id),null);
  assert.equal(calls,1);
 });
+test("Private transcript, grade and skills persist only for the verified student",async()=>{
+ const s=setup();try{
+  await s.call("enroll",enrollment);
+  const meta={skills:Array(35).fill(0),turns:[[0,"سؤال".repeat(800)],[1,"جواب"]],topics:[],practice:null};
+  const payload={...marker,state:[...marker.state,meta]};
+  assert.equal((await s.call("book-position",payload,"bob")).status,403);
+  assert.equal((await s.call("book-position",payload)).status,200);
+  assert.deepEqual((await (await s.call("state")).json()).bookPositions[0].state,payload.state);
+  for(const turns of [[[2,"fake"]],Array(31).fill([1,"x"])]){
+    assert.equal((await s.call("book-position",{...payload,version:1,state:[...marker.state,{...meta,turns}]})).status,400);
+  }
+ }finally{s.close();}
+});

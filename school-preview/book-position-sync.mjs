@@ -5,8 +5,21 @@ export function validBookPosition(row){
     !digest(row.id)||!digest(row.revision)||!Number.isSafeInteger(row.version)||row.version<0)return false;
   const s=row.state;
   if(s===null)return true; // Versioned clear, so an older tab cannot undo it.
-  if(!Array.isArray(s)||s.length!==6||!s.every(n=>Number.isSafeInteger(n)&&n>=0))return false;
+  if(!Array.isArray(s)||![6,7].includes(s.length)||!s.slice(0,6).every(n=>Number.isSafeInteger(n)&&n>=0))return false;
   const [grade,page,question,lesson,round,count]=s;
+  if(s.length===7){
+    const m=s[6],id=x=>typeof x==="string"&&/^[a-z0-9_-]{1,96}$/i.test(x);
+    if(!m||Object.keys(m).length!==4||!Array.isArray(m.skills)||m.skills.length!==35||
+      !m.skills.every(x=>Number.isInteger(x)&&x>=0&&x<=10000000)||
+      !Array.isArray(m.topics)||m.topics.length>4||!m.topics.every(id)||
+      !Array.isArray(m.turns)||m.turns.length>30||JSON.stringify(m.turns).length>6800||
+      !m.turns.every(t=>Array.isArray(t)&&t.length===2&&[0,1].includes(t[0])&&typeof t[1]==="string"))return false;
+    const p=m.practice;
+    if(p!==null&&(!Array.isArray(p)||p.length!==8||!id(p[1])||
+      ![p[0],p[7]].every(x=>typeof x==="string"&&/^[ء-ي ]{0,24}$/.test(x))||
+      !p.slice(2,7).every((x,i)=>Number.isInteger(x)&&x>=0&&x<=[30,5,28,1,1][i])))return false;
+    if(!grade)return s.slice(0,6).every(x=>x===0);
+  }
   return grade>=5&&grade<=12&&page<=10000&&question<=1000&&lesson<=2&&round<=10000&&count<=30&&
     (!question||page>0)&&(!lesson||grade===5&&!page)&&(!count||lesson>0&&round>0);
 }

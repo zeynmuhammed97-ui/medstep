@@ -38,6 +38,24 @@ const result=matches=>matches.length===1?{status:'found',...matches[0]}:matches.
  }
  function scoped(scope){checkScope(scope);return records.filter(x=>matchScope(x.reference,scope));}
  return Object.freeze({
+  related(scope,query){
+    // Match mathematical concepts in reviewed titles and sections within one edition.
+    const groups=[/مساح|سطح/,/مثلث|تلات اضلاع|ثلاث اضلاع/,/مستطيل|اوضه|غرفه/,/محيط|حول الشكل/,/جمع|بضيف|زائد|بزيد/,/طرح|بنقص|ناقص/,/كسر|كسور|مقام/,/عشري|فاصله/,/ضرب|بضرب/,/قسم|وزع بالتساوي/,/تقريب|بقرب|لاقرب/,/عدد|اعداد|رقم|ارقام/,/قياس|بقيس/,/زاوي|زوايا/,/احداثي|محورين/,/شبك|نقطه/,/طول|مسافه/,/متر|سنتي/,/زمن|وقت/,/دقيقه|ساعه/,/كتله|وزن/,/كيلو|غرام/,/ترتيب|برتب/,/مقارنه|بقارن|اكبر واصغر/];
+    const clean=x=>x.replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/[ً-ْ]/g,"");
+    const concepts=groups.filter(g=>g.test(clean(query)));
+    if(concepts.length<2)return null;
+    const ranked=[];
+    for(const p of scoped(scope)){
+      const title=clean(p.aliases.join(" ")),body=clean(p.sections.map(s=>s.text).join(" "));
+      if(!concepts.every(g=>g.test(title)||g.test(body)))continue;
+      const score=concepts.filter(g=>g.test(title)).length;
+      if(score)ranked.push({p,score});
+    }
+    ranked.sort((a,b)=>b.score-a.score);
+    const best=ranked[0];
+    if(!best||ranked.some(x=>x.score===best.score&&x.p.reference.lessonId!==best.p.reference.lessonId))return null;
+    return clone(best.p);
+  },
   scopes(grade,subject){return books.filter(b=>(grade===undefined||b.source.grade===grade)&&b.source.subject===subject).map(b=>({grade:b.source.grade,subject:b.source.subject,edition:b.source.edition,volume:b.source.volume}));},
   page(scope,n){return clone(result(scoped(scope).filter(x=>x.reference.printedPage===Number(normalize(n))).map(({reference,sections,exercises})=>({reference,sections,exercises}))));},
   exercise(scope,n,number,section){const list=[];for(const p of scoped(scope).filter(x=>x.reference.printedPage===Number(normalize(n))))for(const x of p.exercises)if(normalize(x.number)===normalize(number)&&(section===undefined||normalize(x.section)===normalize(section)))list.push({reference:{...p.reference,exerciseNumber:x.number,section:x.section},exercise:x});return clone(result(list));},

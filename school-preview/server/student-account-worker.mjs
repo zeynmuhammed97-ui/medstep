@@ -42,9 +42,9 @@ export async function routeSchoolStudent(request, env, verifyStudent, readBody) 
   }
   let body;
   if(request.method==="POST"){
-    try{ body=await readBody(request,"application/json",2048); }
+    try{ body=await readBody(request,"application/json",(action==="book-position"?32768:2048)); }
     catch(e){return error([400,413,415].includes(e?.status)?e.status:400,"invalid_request");}
-    if(!(body instanceof Uint8Array) || body.byteLength>2048) return error(413,"invalid_request");
+    if(!(body instanceof Uint8Array) || body.byteLength>(action==="book-position"?32768:2048)) return error(413,"invalid_request");
   }
   try{
     // Always derive the object name from verified identity, never from URL or payload.
@@ -89,8 +89,8 @@ export async function schoolStudentOperation(request, storage, readBody) {
   let payload;
   if(request.method==="POST"){
     try{
-      const data=await readBody(request,"application/json",2048);
-      if(!(data instanceof Uint8Array) || data.byteLength>2048)return error(413,"invalid_request");
+      const data=await readBody(request,"application/json",(action==="book-position"?32768:2048));
+      if(!(data instanceof Uint8Array) || data.byteLength>(action==="book-position"?32768:2048))return error(413,"invalid_request");
       payload=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(data));
     }catch(e){return error([400,413,415].includes(e?.status)?e.status:400,"invalid_request");}
   }
@@ -110,6 +110,14 @@ export async function schoolStudentOperation(request, storage, readBody) {
         const version=Math.max(0,...rows.map(r=>r.version))+1;
         if(!Number.isSafeInteger(version))return error(409,"position_limit");
         state.bookPositions=[...rows.filter(r=>!matches(r)),{...payload,version}].slice(-24);
+        let remaining=60000;
+        for(const row of [...state.bookPositions].reverse()){
+          const meta=row.state?.[6];
+          if(!meta)continue;
+          const bytes=new TextEncoder().encode(JSON.stringify(meta.turns)).length;
+          if(bytes>remaining)meta.turns=[];
+          else remaining-=bytes;
+        }
         saveState(sql,state);
         return response(200,{version});
       });

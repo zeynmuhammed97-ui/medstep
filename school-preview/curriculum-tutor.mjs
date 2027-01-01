@@ -79,7 +79,15 @@ export function createCurriculumTutor(index){
    if(/كامل|بالكامل/.test(q)){cursor=matches.length-1;chosenPage=matches[cursor].reference.printedPage;return matches.map((p,i)=>renderPage(p,matches[i+1])).join("\n\n---\n\n")+limitDraw(q);}
    return renderPage(matches[0],matches[1])+limitDraw(q);
   }
+  if(/^(?:كيف|شلون|شو طريقه|بدي افهم|قديش|اشلون) /.test(q)&&!/[0-9=+*/]|تمارين|اختبار|ارسم/.test(q)){
+   const match=index.related?.(scope,q);
+   if(match){
+    selectPage(match,scope);
+    return "أقرب شرح من كتابك\n"+renderPage(match,active[cursor+1]);
+   }
+  }
   if(!active.length)return null;
+  if(/^(?:وين وقفنا|لوين وصلنا|كمل من وين وقفنا|رجعني للدرس)$/.test(q))return renderPage(active[cursor],active[cursor+1]);
   if(drawRequested(q)&&/^(?:ارسم|ارسمل[يي]) (?:الشكل|الرسم|الشبكه|المستطيل|النقاط)(?:$|\s)/.test(q))return "لسه ما عندي أداة لرسم هالشكل الهندسي التفاعلي."+limitDraw(q);
   if(/^(?:كمل|كملي|تابع|التالي|كمل الدرس|الفقرة التالية|الصفحه التاليه)$/.test(q)){
    if(cursor+1>=active.length)return "خلصنا الجزء المدقق من درس "+active[0].reference.lessonTitle+". ما عندي تكملة معتمدة حالياً.";

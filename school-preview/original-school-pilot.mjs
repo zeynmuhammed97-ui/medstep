@@ -1,7 +1,7 @@
 // Parent-only brokerage for the original opaque school UI. The parent owns the
 // existing Firebase account; no identity, token, storage or arbitrary fetch
 // access is handed to the sandboxed original application.
-import {syncedPositions} from "./book-position-sync.mjs";
+import {syncedPositions,validBookPosition} from "./book-position-sync.mjs";
 import {createStudentAccountClient} from "./student-account-client.mjs";
 import {createSchoolKnowledge} from "./knowledge-engine.mjs";
 import {knowledgeSnapshot} from "./knowledge-catalog.mjs";
@@ -28,6 +28,7 @@ export function createBookPositions(win,uid,revision){
       if(!Array.isArray(rows))rows=[];
       rows=rows.filter(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==="string"&&/^[a-f0-9]{64}$/.test(x[0])&&valid(x[1])).slice(-24);
       if(value===undefined)return rows.find(x=>x[0]===id)?.[1]??null;
+      if(value?.length===7&&validBookPosition({id,revision,state:value,version:0}))value=value.slice(0,6);
       if(value!==null&&!valid(value))return null;
       rows=rows.filter(x=>x[0]!==id);
       if(value)rows.push([id,value]);

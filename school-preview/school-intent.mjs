@@ -78,6 +78,76 @@ export function createSchoolIntent(curriculumFactory=null){
     const alone=new RegExp("^("+ordinal+")[.؟!]*$");
     let grade=0,lesson=0,waiting=0,batch=[],round=0,queuedIndexed="";
     let curriculum=typeof curriculumFactory==="function"?curriculumFactory():null;
+    // Learning evidence comes only from explicit, locally scored responses.
+    const labels=["الجمع","الطرح","الضرب","القسمة","مساحة المستطيل","محيط المستطيل","تحويل الطول","الأعداد العشرية"];
+    let learning=[0,0,0,...labels.flatMap(()=>[0,0,0,0])];
+    function challenge(skill,seed){
+      const a=3+seed%9,b=2+(seed*7)%8;
+      return [
+        [a+" + "+b,a+b,"اجمع العددين."],
+        [a+b+" − "+b,a,"ابدأ بالعدد الأكبر واطرح الثاني."],
+        [a+" × "+b,a*b,"استعمل الجمع المتكرر."],
+        [a*b+" ÷ "+a,b,"ما العدد الذي إذا ضربته بالمقسوم عليه يعطي المقسوم؟"],
+        ["مساحة مستطيل بعداه "+a+" و"+b+" سم، بالسم²",a*b,"اضرب الطول بالعرض."],
+        ["محيط مستطيل بعداه "+a+" و"+b+" سم، بالسم",2*(a+b),"ضاعف مجموع الطول والعرض."],
+        ["كم سنتيمتراً في "+a+" أمتار؟",a*100,"المتر مئة سنتيمتر."],
+        [(a*10+b)+" ÷ 10",(a*10+b)/10,"حرّك الفاصلة منزلة واحدة لليسار."]
+      ][skill];
+    }
+    function diagnostic(q){
+      const pos=i=>3+4*i, skills=labels.map((_,i)=>i);
+      const due=skills.filter(i=>learning[pos(i)+2]);
+      const tries=skills.reduce((n,i)=>n+learning[pos(i)],0);
+      const current=learning[0]-1;
+      const ask=(i,seed)=>{
+        learning[0]=i+1;learning[1]=seed;
+        return "تدريب محلي • "+labels[i]+"\n\n"+challenge(i,seed)[0]+"\n\nاكتب الناتج فقط أو قل «تلميح».";
+      };
+      if(/^(?:شو مستواي|مستواي|شو تقدمي|تقدمي|كيف وضعي|وين ضعفي)$/.test(q)){
+        if(!tries)return "ما عندي محاولات مصححة بعد. قل «اختبرني وشوف مستواي».";
+        return "تقدير من التدريبات المحلية فقط\n"+skills.filter(i=>learning[pos(i)]).map(i=>{
+          const k=pos(i),n=learning[k],c=learning[k+1];
+          return labels[i]+" • "+c+" من "+n+" • "+(n<3?"نحتاج محاولات إضافية":c/n>=.8?"جيد":c/n>=.5?"قيد التحسن":"بحاجة لمراجعة")+(learning[k+2]?" • خطأ للمراجعة":"");
+        }).join("\n");
+      }
+      if(/^(?:راجع اخطائي|راجعلي اخطائي|اخطائي|شو اخطائي|رجعلي غلطاتي)$/.test(q)){
+        if(!due.length)return "ما في أخطاء معلّقة من التدريبات المصححة.";
+        const i=due.sort((a,b)=>learning[pos(a)+2]-learning[pos(b)+2])[0],k=pos(i);
+        return "آخر جواب بهالمهارة كان "+(learning[k+3]/1000-5000).toFixed(3).replace(/\.?0+$/,"")+"، خلينا نعيد المحاولة.\n"+ask(i,learning[k+2]-1);
+      }
+      if(/^(?:اختبرني(?: وشوف مستواي| لتحديد مستواي| بالرياضيات)?|حدد مستواي|سؤال تاني|سوال تاني|سؤال ثاني|سوال ثاني|تمرين تاني)$/.test(q)){
+        const i=skills.slice().sort((a,b)=>learning[pos(a)]-learning[pos(b)]||a-b)[0];
+        learning[2]=(learning[2]+1)%997;
+        return ask(i,learning[2]);
+      }
+      if(current<0)return null;
+      const [problem,correct,hint]=challenge(current,learning[1]);
+      if(/^(?:تلميح|لمحلي|ساعدني)$/.test(q))return hint;
+      if(/^(?:كمل|عيد السؤال|وين وقفنا)$/.test(q))return ask(current,learning[1]);
+      if(/^(?:الحل|شو الحل|عطيني الحل|ما بعرف)$/.test(q)){
+        learning[0]=0;return hint+" الناتج "+correct+". ما حسبتها محاولة.";
+      }
+      if(/^(?:الغي الاختبار|وقف الاختبار)$/.test(q)){learning[0]=0;return "وقفنا التدريب.";}
+      const m=q.match(/^(?:(?:جوابي|الجواب|الناتج|طلع معي)\s*[=:]?\s*)?(-?\d{1,4}(?:[.٫,]\d{1,3})?)$/);
+      if(!m)return null;
+      const v=Number(m[1].replace(/[٫,]/,"."));
+      if(Math.abs(v)>5000)return "تأكد من العدد واكتبه مرة ثانية.";
+      const k=pos(current);
+      if(learning[k]<9999){learning[k]++;if(v===correct)learning[k+1]++;}
+      if(v===correct){
+        if(learning[k+2]===learning[1]+1){learning[k+2]=0;learning[k+3]=0;}
+        learning[0]=0;
+        return "صحيح، الناتج "+correct+". قل «سؤال تاني» أو «شو مستواي».";
+      }
+      learning[k+2]=learning[1]+1;learning[k+3]=Math.round((v+5000)*1000);
+      return "جرّب مرة تانية. "+hint+"\n"+problem;
+    }
+    function restoreLearning(values){
+      if(!Array.isArray(values)||values.length!==35||!values.every(x=>Number.isInteger(x)&&x>=0&&x<=10000000)||
+        values[0]>8||values[1]>996||values[2]>996)return false;
+      for(let k=3;k<35;k+=4)if(values[k]>9999||values[k+1]>values[k]||values[k+2]>997)return false;
+      learning=values.slice();return true;
+    }
     const clearLesson=()=>{lesson=0;batch=[];curriculum?.reset();};
     const fraction=(a,b)=>"\\frac{"+a+"}{"+b+"}";
     const chapters=[
@@ -138,9 +208,12 @@ export function createSchoolIntent(curriculumFactory=null){
       const gradeOnly=g&&/^(انا|طالب|بال|في|من|ابتدائي|بالمدرسه|[ ،.!؟])*$/.test(q.replace(g[0],""));
       if(g){
         const next=Number(g[1])||names.indexOf("ال"+g[1].replace(/^ال/,""));
-        if(next!==grade){if(grade)queuedIndexed="";clearLesson();grade=next;}
+        if(next!==grade){if(grade){queuedIndexed="";learning.fill(0);}clearLesson();grade=next;}
       }
       if(/^(?:انا )?(?:باي صف|شو صفي|اي صف انا)[؟?]*$/.test(q))return grade?"أنت بالصف "+names[grade]+".":"بأي صف أنت؟";
+      const evaluation=diagnostic(q.replace(/[؟?!]+$/,"").replace(/^(?:هلق |طيب )/,""));
+      if(evaluation)return evaluation;
+      if(/صفحه|اشرح|درس |تمارين|حل السؤال/.test(q))learning[0]=0;
       const part=q.match(/(?:ال)?كسور\s*(?:رقم\s*)?[(（]?\s*(1|2|واحد|اثنين|الاول|الثاني)(?![0-9/])/);
       const page=q.match(/(?:^|\s)(?:ال)?(?:صفحه|ص)\s*[.:]?\s*(\d+)/);
       const bookPage=Number(page?.[1]);
@@ -217,7 +290,7 @@ export function createSchoolIntent(curriculumFactory=null){
       }
       return true;
     }
-    return {turn,checkpoint,resume,get grade(){return names[grade];},get lesson(){return lesson;},get indexedTopic(){return curriculum?.topic??"";}};
+    return {turn,checkpoint,resume,restoreLearning,learning:()=>learning.slice(),get grade(){return names[grade];},get lesson(){return lesson;},get indexedTopic(){return curriculum?.topic??"";}};
   }
   return {bookSession,plan,kind,wantsGraph,teachingLookup,execute,executeLocal};
 }

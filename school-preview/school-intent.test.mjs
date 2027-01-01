@@ -262,6 +262,7 @@ test("actual school chat runs embedded index and router without provider calls",
   await ask("صفحة 148");
   env.medStepAIConversation=[];
   assert.match(await ask("كمل"),/ص 149/);
+  assert.ok(env.medStepAIConversation.some(r=>r.text==="صفحة 148"));
   env.medStepAICurrentLectureId="other";
   env.medStepAIConversation=[];
   assert.match(await ask("صفحة 149"),/بأي صف/);
@@ -363,4 +364,30 @@ test("compressed study resource preserves Arabic, checks integrity and limits de
  await assert.rejects(loadSchoolCurriculumResource(digest(raw),async()=>new Response(raw+" ")),/integrity/);
  const huge=pack("a".repeat(512001));
  await assert.rejects(loadSchoolCurriculumResource(digest(huge),async()=>new Response(huge)),/decoded size/);
+});
+
+test("Local scored attempts and actual missed item survive a fresh session",()=>{
+ const a=createSchoolIntent().bookSession(),b=createSchoolIntent().bookSession();
+ assert.match(a.turn("اختبرني وشوف مستواي"),/4 \+ 9/);
+ assert.match(a.turn("١٢"),/جرّب/);
+ assert.ok(b.restoreLearning(a.learning()));
+ assert.match(b.turn("راجع أخطائي"),/4 \+ 9/);
+ assert.match(b.turn("١٣"),/صحيح/);
+ assert.match(b.turn("شو مستواي"),/1 من 2/);
+ assert.doesNotMatch(b.turn("شو مستواي"),/خطأ للمراجعة/);
+ assert.doesNotMatch(a.turn("شو مستواي"),/1 من 2/);
+});
+test("Dialect retrieves by concepts within grade and restores selected lesson",()=>{
+ const ix=createCurriculumPageIndex(curriculumPilotBundles),a=createCurriculumTutor(ix);
+ assert.match(a.turn("شلون بطلع مساحة شكل عنده تلات اضلاع",5),/مساحة المثلث/);
+ assert.match(a.turn("وين وقفنا",5),/مساحة المثلث/);
+ assert.equal(createCurriculumTutor(ix).turn("شلون بطلع مساحة المثلث",8),null);
+});
+test("Generated drills restore identical selected answer",()=>{
+ const a=setup().practiceTutor,b=setup().practiceTutor;
+ a.reply("عطيني 5 تمارين متنوعة عن الكسور");
+ assert.ok(b.resume(a.checkpoint()));
+ const answer=a.reply("حل الخامس");
+ assert.match(answer.text,/التمرين 5/);
+ assert.equal(b.reply("حل الخامس").text,answer.text);
 });

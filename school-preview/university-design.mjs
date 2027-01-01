@@ -125,6 +125,18 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
       const thinking=label=>{if(typeof medStepAISetThinkingState==="function")medStepAISetThinkingState(label);};
       const render=()=>{
         if(medStepAIConversation.length>30)medStepAIConversation.splice(0,medStepAIConversation.length-30);
+        if(positionId&&book?.learning&&knowledgeChat===medStepAICurrentLectureId+"|"+selectionKey()&&medStepAIConversation.at(-1)?.role==="assistant"){
+          const turns=[];
+          for(const row of medStepAIConversation.slice(-30).reverse()){
+            const text=String(row.text||"");
+            if(/@|(?:[0-9٠-٩][ -]?){8}|password|bearer |token|كلمه المرور|كلمة السر|رمز التحقق/i.test(text))continue;
+            const pair=[Number(row.role==="assistant"),text];
+            if(JSON.stringify([pair,...turns]).length>6700)break;
+            turns.unshift(pair);
+          }
+          const state=book.checkpoint()||[0,0,0,0,0,0];
+          schoolServices.writeBook(positionId,[...state,{skills:book.learning(),topics:lastTopics.slice(0,4),practice:practiceTutor?.checkpoint?.()??null,turns}]);
+        }
         medStepAIConversationsByLecture[medStepAICurrentLectureId]=medStepAIConversation.slice(-30);
         medStepAIRenderConversation();medStepAISyncSendButton();
 
@@ -182,7 +194,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
             const welcome=document.createElement("section");welcome.className="school-nuwa-welcome";
             const image=avatar();if(image){image.alt="";welcome.append(image);}
             const title=document.createElement("h3");title.textContent="أهلاً! كيف فيني ساعدك تدرس؟";
-            const note=document.createElement("p");note.textContent="شو حابب ندرس اليوم؟";
+            const note=document.createElement("p");note.textContent="شو حابب ندرس اليوم؟ بحسابك منحتفظ بآخر 30 رسالة كحد أقصى مع تقدّمك. تجنّب كتابة بيانات شخصية.";
             const prompts=document.createElement("div");prompts.className="school-nuwa-prompts";
             for(const [label,question] of [
               ["خلينا ندرس موضوع جديد","بدي ادرس موضوع جديد"],
@@ -273,12 +285,19 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
             const state=await schoolServices.readBook(id);
             if(!live(token))return;
             positionId=id;
-            book?.resume?.(state);
+            book?.resume?.(state?.slice(0,6));
+            const saved=state?.[6];
+            if(saved&&book?.restoreLearning?.(saved.skills)){
+              lastTopics=saved.topics.slice();
+              practiceTutor?.resume?.(saved.practice);
+              if(medStepAIConversation.length===1)medStepAIConversation.unshift(...saved.turns.map(([role,text])=>({role:role?"assistant":"user",text,verbatim:true})));
+            }
           }finally{if(pending===token)pending=null;}
         }
         const oldGrade=book?.grade;
-        const bookReply=book?.turn(question);
-        if(positionId&&book?.grade)schoolServices?.writeBook?.(positionId,book.checkpoint());
+        const solvingPractice=practiceTutor?.checkpoint?.()&&/^حل(?:لي)?\s+(?:رقم\s*)?(?:الاول|الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الكل|[0-9٠-٩]+)[؟!.]*$/.test(question);
+        const bookReply=solvingPractice?null:book?.turn(question);
+
         if(oldGrade!==book?.grade||bookReply){
           knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();
           lastGraph=null;lastTopics=book?.lesson?["foundation-fractions"]:[];exampleSequence=0;
@@ -426,11 +445,11 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         finally{if(pending===token){pending=null;thinking("");}}
       };
       if(schoolServices&&typeof window.medStepConfirm==="function"){
-        // School chats exist only in this isolated session. Keep the same
+        // School chats use a private account checkpoint. Keep the same
         // confirmation and clear controls, and do not call university sync.
         window.medStepAIClearConversation=async()=>{
           const chat=medStepAICurrentLectureId,conversation=medStepAIConversation,selection=selectionKey();
-          if(!await confirmInOriginal("هل تريد مسح المحادثة الحالية مع نَوَى؟ لن تُحذف المقررات أو البطاقات.","مسح المحادثة")||
+          if(!await confirmInOriginal("هل تريد مسح المحادثة الحالية مع نَوَى وتقدّم التدريب المحفوظ فيها؟ لن تُحذف المقررات أو البطاقات.","مسح المحادثة")||
              chat!==medStepAICurrentLectureId||conversation!==medStepAIConversation||selection!==selectionKey())return;
           if(schoolServices?.bookKey){
             const id=await schoolServices.bookKey(chat+"|"+selection);

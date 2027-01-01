@@ -289,6 +289,15 @@ export function createSchoolPractice(topics,snapshot){
     });
   }
   const all=[...topics.map(t=>({id:"foundation-"+t[0],title:t[1],aliases:t[2]})),...snapshot.concepts];
+    const gradeProfiles={
+      "الخامس":["decimal","prime","unit-conversion","perimeter-area","geometry","gcd-lcm"],
+      "السادس":["percent","fractions","ratio","perimeter-area","unit-conversion","similarity"],
+      "السابع":["geometry","triangle-angles","quadrilaterals","triangle-lines","solid-volume","parallel-angles"],
+      "الثامن":["root-fraction","powers","expand","linear","proportional-graph","speed","frequency","transformations","triangle-lines","solid-volume"],
+      "التاسع":["rationalize","real-order","product-equation","linear","systems","probability","thales","trig","inscribed-angle","sphere","cone-frustum","cyclic-quadrilateral"],
+      "العاشر":["quadratic-sign","vieta","parabola","inverse-proportion","ellipse-hyperbola","vector-operations","line-intersection","circle-equation","collinear-vectors","probability"],
+      "الحادي عشر":["function-composition","polynomial-division","tangent-line","derivative-rules","extrema","asymptotes","geometric-sequence","barycenter","directed-angle","dot-angle","homothety","conditional-probability","standard-deviation","regression"]
+    };
   let key=[],pending=null,round=0,lastBatch=null;
   function locate(q){
     const target=" "+norm(q).replace(/(?:^| )ب(?:ال)(?=[\u0600-\u06ff])/g," ال")+" ";
@@ -336,15 +345,6 @@ export function createSchoolPractice(topics,snapshot){
     const diversify=/^(?:(?:طيب|هلق|ممكن|بدي|لو سمحت) )*(?:(?:نوع|غير|بدل) (?:لي |لنا )?(?:الافكار|الاسئله|التمارين|نمط الاسئله|نمط التمارين|افكار الاسئله|افكار التمارين)|(?:عطيني |اعطيني |هات )?(?:افكار|اسئله|تمارين) (?:جديده|مختلفه|متنوعه)|(?:مو|مش) نفس (?:الفكره|الافكار|النمط)|خلي(?:هن|ها|هم) متنوع(?:ين|ه)|نفس الموضوع بس نوع)(?: .*)?$/.test(q);
     const exercise=/(?:تمارين|تمرين|اسئله|سؤال|مسائل|اختبرني|اختبار)/.test(q)&&/^(?:طيب |هلق |ممكن )*(?:عطيني|اعطيني|اعطني|عدلي|اعد|جهز|جهزلي|بدي|اريد|هات|هاتلي|اختبرني|اختبار|تمارين)/.test(q);
     const gradeMatch=q.match(/(?:اساسيات |رياضيات )?(?:الصف )?(الحادي عشر|العاشر|التاسع|الخامس|السادس|السابع|الثامن)(?: |$)/);
-    const gradeProfiles={
-      "الخامس":["decimal","prime","unit-conversion","perimeter-area","geometry","gcd-lcm"],
-      "السادس":["percent","fractions","ratio","perimeter-area","unit-conversion","similarity"],
-      "السابع":["geometry","triangle-angles","quadrilaterals","triangle-lines","solid-volume","parallel-angles"],
-      "الثامن":["root-fraction","powers","expand","linear","proportional-graph","speed","frequency","transformations","triangle-lines","solid-volume"],
-      "التاسع":["rationalize","real-order","product-equation","linear","systems","probability","thales","trig","inscribed-angle","sphere","cone-frustum","cyclic-quadrilateral"],
-      "العاشر":["quadratic-sign","vieta","parabola","inverse-proportion","ellipse-hyperbola","vector-operations","line-intersection","circle-equation","collinear-vectors","probability"],
-      "الحادي عشر":["function-composition","polynomial-division","tangent-line","derivative-rules","extrema","asymptotes","geometric-sequence","barycenter","directed-angle","dot-angle","homothety","conditional-probability","standard-deviation","regression"]
-    };
     const direct=locate(q);
     const previous=lastBatch&&(!prior.length||prior.some(id=>lastBatch.ids.includes(id)))?lastBatch:null;
     if(diversify&&!direct&&!gradeMatch&&!previous){
@@ -361,7 +361,7 @@ export function createSchoolPractice(topics,snapshot){
       if(requested>20)return {kind:"clarify",contextIds:[],text:"أقدر أجهّز حتى 20 تمريناً في الدفعة المحلية. بدك أقسم العدد على دفعات؟"};
       const count=Math.max(1,requested),level=/صعب|متقدم/.test(q)?2:/سهل|بسيط/.test(q)?0:/متوسط/.test(q)?1:diversify?previous?.level??1:1;
       const kinds=gradeProfiles[grade],drills=makeDrills(kinds,count,level,wantsVariety,round);
-      round=(round+1)%29;pending=null;key=drills.map(x=>x[1]);lastBatch={ids:kinds.map(id=>"foundation-"+id).slice(0,4),count,level,grade,drills};
+      round=(round+1)%29;pending=null;key=drills.map(x=>x[1]);lastBatch={ids:kinds.map(id=>"foundation-"+id).slice(0,4),count,level,grade,drills,wantsVariety};
       return {text:"## "+count+(diversify?" تمارين تأسيسية بأفكار جديدة":" تمارين تأسيسية")+" — الصف "+grade+"\n\n"+drills.map((x,i)=>(i+1)+". "+x[0]).join("\n\n")+"\n\nحلّها على الورقة ثم اطلب «الحلول». هذه تمارين أصلية مستوحاة من الموضوعات، وليست نسخة امتحانية رسمية."+finish(drills),contextIds:kinds.map(id=>"foundation-"+id).slice(0,4),kind:"practice"};
     }
     if(!exercise&&!diversify&&!(pending&&direct&&q.length<70)){pending=null;return null;}
@@ -376,11 +376,24 @@ export function createSchoolPractice(topics,snapshot){
     const count=Math.max(1,Math.min(20,n)),title=direct?.title||all.find(c=>c.id===id)?.title||"التوابع";
     const graded=/متدرج|تدريجي|من السهل (?:ل|الى) الصعب/.test(q);
     const drills=makeDrills([family(id)],count,level,wantsVariety,round,graded,topicGrade);
-    round=(round+1)%29;pending=null;key=drills.map(x=>x[1]);lastBatch={ids:[id],count,level,drills,topicGrade};
+    round=(round+1)%29;pending=null;key=drills.map(x=>x[1]);lastBatch={ids:[id],count,level,drills,topicGrade,wantsVariety,graded};
     const varied=decks(family(id)).length>1;
     const varietyNote=wantsVariety&&count>decks(family(id)).length?"\n\nبعض المهارات تتكرر في مسائل تطبيقية مختلفة للتدريب.":"";
     return {text:"## "+count+(diversify?(varied?" تمارين بأفكار جديدة":" تمارين جديدة"):" تمارين")+" — "+title+"\nالمستوى: "+(graded?"متدرج من السهل إلى المتقدم":["سهل","متوسط","متقدم"][level])+"\n\n"+drills.map((x,i)=>(i+1)+". "+x[0]).join("\n\n")+"\n\nحلّهم على الورقة، ولما تخلص اطلب مني «الحلول» للمراجعة."+varietyNote+finish(drills),contextIds:[id],kind:"practice"};
   }
-  return {reply,reset(){key=[];pending=null;round=0;lastBatch=null;}};
+  return {reply,checkpoint(){
+    const b=lastBatch;
+    return b?[b.grade||"",b.ids[0],b.count,b.level,round,Number(!!b.wantsVariety),Number(!!b.graded),b.topicGrade||""]:null;
+  },resume(p){
+    if(!Array.isArray(p)||p.length!==8)return false;
+    const [grade,id,count,level,next,diverse,graded,topicGrade]=p;
+    if(!Number.isInteger(count)||count<1||count>30||![1,2,3,4,5].includes(level)||!Number.isInteger(next)||next<0||next>28||
+      typeof id!=="string"||(grade?!Object.hasOwn(gradeProfiles,grade):!Object.hasOwn(formulas,family(id))))return false;
+    const kinds=grade?gradeProfiles[grade]:[family(id)];
+    const drills=makeDrills(kinds,count,level,!!diverse,(next+28)%29,!!graded,topicGrade||null);
+    round=next;key=drills.map(x=>x[1]);pending=null;
+    lastBatch={ids:grade?kinds.map(x=>"foundation-"+x).slice(0,4):[id],count,level,grade,topicGrade,drills,wantsVariety:!!diverse,graded:!!graded};
+    return true;
+  },reset(){key=[];pending=null;round=0;lastBatch=null;}};
 }
 
