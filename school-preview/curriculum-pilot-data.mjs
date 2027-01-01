@@ -1,13 +1,16 @@
 // Original lesson summaries and mathematical data derived from the visually
 // checked private Grade 5 pilot. No page scans, PDF, raw OCR or verbatim
-// textbook transcription in the deployed bundle. Only these four pages
+// textbook transcription in the deployed bundle. Only these seven pages
 // have partial reviewed coverage. Extend this list with reviewed data, not code.
 const sourceHash="9cd8c78a4234e6f01ae0fcb3d5070598a559c232dc05b27981e9ae1d5106e988";
 const imageHashes=[
  "743dd7a8e4a685a48ec58e7bf3bce42689e0fd00ec8609659cae14356883cf4d",
  "65b2ac5d228e2f5c678d8ac66cc986be612525ae27a437aa5120bc581f1a7932",
  "e1e9c5793d30c5098de7eb45087b0db3ddd0b3b1b50b3f3c81a9e3be91439f95",
- "59f4202c16173036b4c018c620cb7233f6141aaea1d971548a440e847891701b"
+ "59f4202c16173036b4c018c620cb7233f6141aaea1d971548a440e847891701b",
+ "c5676f202295b01cbafb7e68ec6c0744715a3f75c214506e60fa6e3a669ed6d1",
+ "64439d6ea912af1e84bd673b3c9b3be7537dfc10c377aa5b223fef42f071b9f8",
+ "ccc034277dd0d7f96c2b20a2ff8d0e85666127b7f1d90fb77f4ce0ba75c67b6f"
 ];
 const section=(kind,text)=>({kind,text});
 const exercise=(number,section,prompt,solution)=>({number,section,prompt,solution});
@@ -15,6 +18,7 @@ const page=(printedPage,sections,exercises)=>{
  const imageSha256=imageHashes[printedPage-3];
  return {pdfPage:printedPage+1,printedPage,image:"private-review:"+imageSha256,imageSha256,review:"reviewed",coverage:"partial",reviewedImageSha256:imageSha256,reviewNote:"Selected mathematical facts and exercises checked visually against the private page image. Original explanatory wording, not a full transcription.",unit:"الوحدة الأولى",lessonId:"coordinate-grid",lessonTitle:"شبكة الإحداثيات",aliases:["الإحداثيات","قراءة النقاط","تمثيل النقاط","شبكة الاحداثيات","المحاور الاحداثية"],sections,exercises};
 };
+const linePage=(n,sections,exercises)=>({...page(n,sections,exercises),lessonId:"line-charts",lessonTitle:"التمثيلات البيانية بالخطوط",aliases:["التمثيل البياني بالخطوط","التمثيل بالخطوط","التمثيلات بالخطوط","الرسم البياني بالخطوط"]});
 export const curriculumPilotBundles=[{schemaVersion:1,source:{id:"sha256:"+sourceHash,sha256:sourceHash,grade:5,subject:"math",edition:"2025-2026",volume:"1",title:"رياضيات الصف الخامس",pdfPageCount:173,publication:"original-study-notes-only"},pages:[
  page(3,[
   section("concept","تخيّل أنك تريد تحدد مكان على خريطة. بدل ما تقول يمين شوي أو فوق شوي، منستخدم رقمين: الأول للمسافة الأفقية والثاني للمسافة الشاقولية."),
@@ -41,5 +45,24 @@ export const curriculumPilotBundles=[{schemaVersion:1,source:{id:"sha256:"+sourc
  ],[
   exercise("1","تدرب","اقرأ إحداثيات النقاط $A,B,C,D,E$ من الشكل الأول في الصفحة.","نقرأ المحور الأفقي أولاً ثم الشاقولي لكل نقطة: $A(1,1)$، $B(3,0)$، $C(4,2)$، $D(5,0)$، $E(0,4)$."),
   exercise("2","تدرب","مثّل $L(4,0)$ و $H(2,6)$ و $G(0,1)$ و $F(2,1)$، ثم حدّد الرأس $M$ حتى يكون $GFHM$ مستطيلاً.","أ) $L$ على الأفقي عند 4، $H$ يميناً 2 وفوق 6، $G$ على الشاقولي عند 1، $F$ يميناً 2 وفوق 1.\nب) الضلع $GF$ أفقي و $FH$ شاقولي، فيجب أن يكون $M$ على نفس ارتفاع $H$ ونفس المسافة الأفقية للنقطة $G$.\n$$M=(0,6)$$")
+ ]),
+ linePage(7,[
+  section("concept","كيف تغيّرت الحرارة خلال الأسبوع؟ نضع الأيام بالترتيب على المحور الأفقي والحرارة على المحور الشاقولي. نحدّد نقطة لكل يوم ثم نصل النقاط المتتالية بخطوط مستقيمة."),
+  section("example","درجات الحرارة من الأحد إلى السبت بالترتيب هي 15، 14، 16، 18، 18، 17، 16. جرّب رسم النقاط على ورقة قبل الحل.")
+ ],[
+  exercise("1","انطلاقة نشطة","اقرأ حرارة الأربعاء في دمشق.","الأربعاء هو اليوم الرابع في الجدول. القيمة الموافقة له 18 درجة."),
+  exercise("2","انطلاقة نشطة","حدّد أبرد يوم في الأسبوع.","أصغر قيمة في الجدول هي 14 درجة، وتقابل يوم الاثنين."),
+  exercise("3","انطلاقة نشطة","ما الأيام التي بلغت فيها الحرارة أعلى قيمة؟","أكبر قيمة 18 درجة وتكررت يومي الأربعاء والخميس.")
+ ]),
+ linePage(8,[
+  section("rule","ابدأ من اليوم على المحور الأفقي، واصعد إلى النقطة ثم اتجه يساراً لقراءة القيمة. انتبه إلى تدريج المحور، فقد يبدأ من عدد أكبر من الصفر."),
+  section("example","نقطة الجمعة تقابل 17 درجة. من الأربعاء إلى الخميس بقي الخط أفقياً عند 18، ثم انخفض إلى 17 يوم الجمعة وإلى 16 يوم السبت."),
+  section("concept","في نشاط طول الطفل يمثّل المحور الأفقي العمر بالأشهر من 0 إلى 12، والشاقولي الطول بالسنتيمتر. الفرق بين خطين أفقيين متتاليين 5 سم. أسئلة هذا الرسم في ص 9.")
+ ],[]),
+ linePage(9,[
+  section("concept","استخدم رسم ص 8 لنشاط الطول. في تدريب عدد الطلاب هنا نقرأ السنة أفقياً وعدد الطلاب شاقولياً. لتحديد سنة من عدد معلوم نعكس اتجاه القراءة، فنبدأ بالعدد ونصل إلى النقطة ثم ننزل إلى السنة.")
+ ],[
+  exercise("غير مرقم","تحقق من فهمك","استعمل رسم ص 8 لتقدير الطول عند الولادة وفي الأشهر 1، 2، 3، 5، 7، 12. حدّد طول الولادة وقارن 72 سم بقيمة السنة في الرسم.","أ) الأطوال بالترتيب نحو 50، 55، 58، 62، 65، 69، 76 سم.\nب) عند الولادة نقرأ نقطة الشهر صفر فنجد 50 سم.\nج) نعم، 72 سم قريبة من قيمة الرسم عند عمر سنة، وهي أقل منها بنحو 4 سم."),
+  exercise("غير مرقم","تدرب","اقرأ أعداد الطلاب للأعوام 2006 و2007 و2009 و2012 و2015. صف التغيّر وحدّد سنة وجود 70 طالباً.","أ) عام 2006 كان العدد 60، وعام 2007 بلغ 70، وعام 2009 بلغ 90، وعام 2012 بلغ 105، وعام 2015 بلغ 120.\nب) ازداد العدد إجمالاً، وبقي ثابتاً عند 105 في عامي 2011 و2012.\nج) من 70 نتحرك أفقياً إلى النقطة، ثم ننزل فنقرأ عام 2007.")
  ])
 ]}];

@@ -61,6 +61,7 @@ export function createCurriculumTutor(index){
     const exact=index.exercise({...scope,volume:p.reference.volume},n,items[0].number,items[0].section);
     return exact.status==="found"?renderExercise(exact,!/^(?:اعطيني|عطيني|هات|اعرض)/.test(q)||/حل/.test(q),q):"ما قدرت أحدد السؤال بدقة.";
    }
+   if(!p.exercises.length&&/حل|سوال|تمرين/.test(q))return "ما عندي تمرين مدقّق على ص "+n+". "+(active[cursor+1]?"تابع إلى ص "+active[cursor+1].reference.printedPage+" أو اكتب نص السؤال.":"اكتب نص السؤال.");
    if(/حل|سوال|تمرين/.test(q))return "أي سؤال من ص "+n+"؟ "+p.exercises.map(e=>e.number==="غير مرقم"?e.section:"رقم "+e.number+" ("+e.section+")").join("، ")+".";
    return renderPage(p,active[cursor+1])+limitDraw(q);
   }

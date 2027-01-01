@@ -270,3 +270,18 @@ test("deferred curriculum resource has pinned digest and no student credentials"
   await assert.rejects(loadSchoolCurriculumResource(digest,async()=>new Response(raw+" ")),/integrity/);
   await assert.rejects(loadSchoolCurriculumResource("not-a-digest",fetcher),/invalid curriculum/);
 });
+test("line charts use the shared book index and distinguish unnumbered sections",()=>{
+ const b=pilotBook();
+ assert.match(b.turn("أنا بالصف الخامس، اشرحلي درس التمثيلات البيانية بالخطوط"),/بالخطوط • ص 7/);
+ assert.match(b.turn("كمل"),/بالخطوط • ص 8/);
+ assert.match(b.turn("كمل"),/بالخطوط • ص 9/);
+ assert.match(b.turn("حل صفحة ٩"),/تحقق من فهمك، تدرب/);
+ assert.match(b.turn("حل تحقق من فهمك صفحة ٩"),/50، 55، 58، 62، 65، 69، 76/);
+ assert.match(b.turn("حل تدرب صفحة ٩"),/نقرأ عام 2007/);
+ assert.match(b.turn("حل السؤال 1 صفحة 9"),/ما عندي هالسؤال/);
+ assert.match(b.turn("حل صفحة ٨"),/تابع إلى ص 9/);
+ for(const [i,re] of [/18 درجة/,/الاثنين/,/الأربعاء والخميس/].entries())assert.match(b.turn("حل السؤال "+(i+1)+" صفحة 7"),re);
+ assert.match(b.turn("حل الثاني"),/الاثنين/);
+ assert.match(b.turn("حل السؤال 2 صفحة 6"),/M=\(0,6\)/);
+ assert.match(b.turn("أنا بالصف السادس، اشرحلي التمثيل البياني بالخطوط"),/ما عندي هالدرس/);
+});
