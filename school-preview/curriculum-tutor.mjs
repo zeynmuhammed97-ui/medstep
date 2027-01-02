@@ -197,5 +197,5 @@ export function createCurriculumTutor(index){
   if(number)pending={grade,page,number};
   return true;
  }
- return Object.freeze({turn,reset,resume,get inDialogue(){return !!(chosenPage||needPage||choosing);},get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q)||!!definitionTerm(q)||/^(?:بدي )?(?:حل|حللي|عندي) (?:سؤال|سوال|تمرين) من الكتاب$/.test(q)||!!(questionNumber(q)&&/(?:سؤال|سوال|تمرين|من الكتاب)/.test(q));},get topic(){return active[0]?.reference.lessonTitle??"";}});
+ return Object.freeze({turn,reset,resume,get inDialogue(){return !!(chosenPage||needPage||choosing);},get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q)||(!!definitionTerm(q)&&allScopes().some(s=>index.definition?.(s,definitionTerm(q))))||/^(?:بدي )?(?:حل|حللي|عندي) (?:سؤال|سوال|تمرين) من الكتاب$/.test(q)||!!(questionNumber(q)&&/(?:سؤال|سوال|تمرين|من الكتاب)/.test(q));},get topic(){return active[0]?.reference.lessonTitle??"";}});
 }

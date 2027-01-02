@@ -480,3 +480,4 @@ test("Imported definitions honor review, ambiguity and edition",()=>{
  source.pages[0].review="draft";
  assert.doesNotMatch(tutor().turn("شو يعني الوسيط",5),/القيمة الوسطى/);
 });
+test("Unselected grade does not block unrelated general math",()=>assert.equal(pilotBook().turn("شو يعني المعادلات التفاضلية؟"),null));
