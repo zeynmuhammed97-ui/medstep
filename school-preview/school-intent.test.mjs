@@ -442,3 +442,41 @@ test("Open definition requests stay within the reviewed fifth grade topic",()=>{
  assert.match(b.turn("اشرحلي القوى"),/بأي صفحة/);
  assert.match(b.turn("١٤٩"),/ص 149/);
 });
+
+test("Open questions retrieve reviewed sentences without unrelated examples",()=>{
+ const b=pilotBook();
+ assert.match(b.turn("شو يعني المعين؟"),/بأي صف/);
+ assert.match(b.turn("الخامس"),/متوازي أضلاع/);
+ for(const [question,page,part] of [
+  ["ما هي الزاوية الحادة؟",27,"90°"],
+  ["شو يعني نصف القطر؟",109,"المركز"],
+  ["شو قانون مساحة المثلث؟",133,"نصف جداء"],
+  ["شلون بحسب مساحة المثلث",133,"القاعدة"],
+  ["عرفلي ارتفاع المثلث",133,"عمودي"]
+ ]){
+  const answer=b.turn(question);
+  assert.ok(answer?.includes("ص "+page)&&answer.includes(part),question+" "+answer);
+  assert.doesNotMatch(answer,/للتدريب من الصفحة/);
+  assert.equal(b.checkpoint()[1],page);
+ }
+ assert.match(b.turn("شو يعني التفاضل؟"),/بأي صفحة/);
+ assert.match(b.turn("١٤٩"),/ص 149/);
+});
+
+test("Imported definitions honor review, ambiguity and edition",()=>{
+ const source=structuredClone(curriculumPilotBundles[0]);
+ source.source.edition="new-fixture";
+ source.pages=source.pages.slice(0,2);
+ source.pages.forEach((p,i)=>{
+   p.lessonId="fixture-"+i;p.lessonTitle="وحدة "+i;p.aliases=[];p.exercises=[];
+   p.sections=[{kind:"rule",text:"الوسيط هو القيمة الوسطى لعينة مرتبة فردية الحجم. شرح إضافي."}];
+ });
+ const tutor=()=>createCurriculumTutor(createCurriculumPageIndex([source]));
+ assert.match(tutor().turn("شو يعني الوسيط",5),/أي صفحة/);
+ source.pages[1].review="draft";
+ const result=tutor().turn("شو يعني الوسيط",5);
+ assert.match(result,/القيمة الوسطى/);
+ assert.doesNotMatch(result,/شرح إضافي/);
+ source.pages[0].review="draft";
+ assert.doesNotMatch(tutor().turn("شو يعني الوسيط",5),/القيمة الوسطى/);
+});

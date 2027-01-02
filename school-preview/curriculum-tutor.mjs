@@ -22,6 +22,11 @@ export function createCurriculumTutor(index){
   .replace(/^[\s،,؛;:.!?؟]+|[\s،,؛;:.!?؟]+$/g,"")
   .replace(/^(?:(?:بدي|ممكن|اريد)\s+)?(?:(?:تشرحلي|تشرح لي|اشرحلي|اشرح لي|اشرح|شرحلي|شرح|فهمني|ادرس)\s+)?(?:درس\s+)?/,"")
   .replace(/\s+(?:من الكتاب|بالكتاب|كامل(?:ا)?|بالكامل|بطريقه مبسطه|ببساطه|لو سمحت)(?=$|\s)/g,""));
+ const definitionTerm=q=>{
+  const m=topicText(q).match(/^(?:شو يعني|شو معني|شو هو|شو هي|ما هو|ما هي|ما معني|شو تعريف|ما تعريف|عرفلي|عرف لي|عرف|شو قانون|ما قانون|كيف بحسب|شلون بحسب|شلون بطلع|كيف بطلع|قانون) (.+)$/);
+  if(!m||/[0-9=+*/]|تمارين|مثال|خارج الكتاب|الفرق بين|مع الحل/.test(m[1]))return "";
+  return m[1].replace(/^(?:قانون|معني|تعريف) /,"").replace(/ (?:بس|فقط|بالكتاب|باختصار|من فضلك)$/,"");
+ };
  const isTeaching=q=>/^(?:بدي|ممكن|اريد|تشرح|اشرح|شرح|فهمني|ادرس|درس)/.test(q);
  const allScopes=()=>index.scopes(undefined,"math");
  const isKnownTopic=q=>allScopes().some(s=>index.lesson(s,topicText(q)).length);
@@ -132,6 +137,22 @@ export function createCurriculumTutor(index){
    if(/حل|سوال|تمرين/.test(q))return "أي سؤال من ص "+n+"؟ "+p.exercises.map(e=>e.number==="غير مرقم"?e.section:"رقم "+e.number+" ("+e.section+")").join("، ")+".";
    return renderPage(p,active[cursor+1])+limitDraw(q);
   }
+  const term=definitionTerm(q);
+  if(term&&index.definition){
+   const hit=index.definition(scope,term);
+   if(hit?.choices){
+    reset();needPage={number:null,q:"اشرحلي"};
+    return "لقيت أكتر من موضع. أي صفحة تقصد؟ "+hit.choices.join("، ");
+   }
+   if(hit?.page){
+    reset();selectPage(hit.page,scope);
+    return "## "+hit.page.reference.lessonTitle+" • ص "+chosenPage+"\n"+hit.sentence+"\n\n"+refText(hit.page.reference);
+   }
+   if(!/^(?:شلون|كيف) /.test(q)){
+    reset();needPage={number:null,q:"اشرحلي"};
+    return "ما عندي تعريف واضح لهالفكرة ضمن المحتوى المدقّق. بأي صفحة شفتها؟";
+   }
+  }
   const topic=topicText(q),matches=topic?index.lesson(scope,topic):[];
   if(matches.length){
    if(matches.some(x=>!sameLesson(x,matches[0])))return "في أكثر من درس مطابق لهالاسم. حدّد الجزء أو رقم الصفحة.";
@@ -176,5 +197,5 @@ export function createCurriculumTutor(index){
   if(number)pending={grade,page,number};
   return true;
  }
- return Object.freeze({turn,reset,resume,get inDialogue(){return !!(chosenPage||needPage||choosing);},get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q)||/^(?:بدي )?(?:حل|حللي|عندي) (?:سؤال|سوال|تمرين) من الكتاب$/.test(q)||!!(questionNumber(q)&&/(?:سؤال|سوال|تمرين|من الكتاب)/.test(q));},get topic(){return active[0]?.reference.lessonTitle??"";}});
+ return Object.freeze({turn,reset,resume,get inDialogue(){return !!(chosenPage||needPage||choosing);},get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q)||!!definitionTerm(q)||/^(?:بدي )?(?:حل|حللي|عندي) (?:سؤال|سوال|تمرين) من الكتاب$/.test(q)||!!(questionNumber(q)&&/(?:سؤال|سوال|تمرين|من الكتاب)/.test(q));},get topic(){return active[0]?.reference.lessonTitle??"";}});
 }

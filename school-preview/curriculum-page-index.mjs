@@ -38,6 +38,33 @@ const result=matches=>matches.length===1?{status:'found',...matches[0]}:matches.
  }
  function scoped(scope){checkScope(scope);return records.filter(x=>matchScope(x.reference,scope));}
  return Object.freeze({
+  definition(scope,term){
+    // Rank whole phrases in reviewed sentences, never arbitrary substrings.
+    const tokens=x=>(normalize(x).match(/[ء-ي0-9]+/g)||[]).map(w=>w.replace(/^(?:وال|ال)(?=...)/,""));
+    const phrase=tokens(term).join(" ");
+    if(phrase.length<3)return null;
+    const candidates=[];
+    for(const p of scoped(scope)){
+      const title=p.aliases.some(a=>tokens(a).join(" ")===phrase);
+      for(const section of p.sections){
+        for(const sentence of section.text.split(/(?<=[.؟!])\s+|\n+/)){
+          const words=tokens(sentence).join(" ");
+          const start=(" "+words+" ").indexOf(" "+phrase+" ");
+          if(start<0)continue;
+          const score=(start===0?8:0)+(title?4:0)+(section.kind==="example"?0:2);
+          if(score<4&&tokens(term).length===1)continue;
+          candidates.push({p,sentence,score});
+        }
+      }
+    }
+    candidates.sort((a,b)=>b.score-a.score||a.p.reference.printedPage-b.p.reference.printedPage);
+    const best=candidates[0];
+    if(!best)return null;
+    const tied=candidates.filter(c=>c.score===best.score);
+    const lessons=new Set(tied.map(({p})=>JSON.stringify([p.reference.sourceId,p.reference.lessonId,p.reference.volume])));
+    if(lessons.size>1)return {choices:[...new Set(tied.map(c=>c.p.reference.lessonTitle+" ص "+c.p.reference.printedPage))].slice(0,4)};
+    return clone({page:best.p,sentence:best.sentence});
+  },
   related(scope,query){
     // Match mathematical concepts in reviewed titles and sections within one edition.
     const groups=[/مساح|سطح/,/مثلث|تلات اضلاع|ثلاث اضلاع/,/مستطيل|اوضه|غرفه/,/محيط|حول الشكل/,/جمع|بضيف|زائد|بزيد/,/طرح|بنقص|ناقص/,/كسر|كسور|مقام/,/عشري|فاصله/,/ضرب|بضرب/,/قسم|وزع بالتساوي/,/تقريب|بقرب|لاقرب/,/عدد|اعداد|رقم|ارقام/,/قياس|بقيس/,/زاوي|زوايا/,/احداثي|محورين/,/شبك|نقطه/,/طول|مسافه/,/متر|سنتي/,/زمن|وقت/,/دقيقه|ساعه/,/كتله|وزن/,/كيلو|غرام/,/ترتيب|برتب/,/مقارنه|بقارن|اكبر واصغر/];
