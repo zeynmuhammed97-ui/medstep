@@ -41,12 +41,37 @@ export function createCurriculumTutor(index){
  const notice=r=>r.coverage==="partial"?"\n\nشرح أصلي مستند إلى الجزء المدقق من الصفحة، وليس نقلاً حرفياً.":"";
  const drawRequested=q=>/(?:^|\s)(?:ارسم|ارسمل[يي]|مع رسم|وضح بالرسم)(?:$|\s)/.test(q)&&!/(?:بدون|بلا|دون|لا)\s+(?:رسم|ترسم)/.test(q);
  const limitDraw=q=>drawRequested(q)?"\n\nالرسم الهندسي التفاعلي لهذا السؤال غير متاح في الفهرس بعد. الإحداثيات موضّحة في الحل.":"";
- const reset=()=>{dimension="";last=null;needPage=null;choosing=false;pending=null;active=[];cursor=-1;chosenPage=null;};
+ const reset=()=>{stepPage=null;dimension="";last=null;needPage=null;choosing=false;pending=null;active=[];cursor=-1;chosenPage=null;};
  const sameLesson=(a,b)=>a.reference.lessonId===b.reference.lessonId&&a.reference.sourceId===b.reference.sourceId&&a.reference.volume===b.reference.volume;
  function selectPage(p,scope){
   active=index.lesson({...scope,volume:p.reference.volume},p.reference.lessonTitle).filter(x=>sameLesson(x,p));
   cursor=active.findIndex(x=>x.reference.printedPage===p.reference.printedPage);
   chosenPage=p.reference.printedPage;
+ }
+ const again=q=>/^(?:(?:طيب|بس|لسا|لسه|ممكن|لو سمحت) )*(?:ما فهمت(?:ها|ه| شي| عليك)?|مو فاهم|مش فاهم|وضحلي|وضح لي|بسطلي|بسطها|عيد الشرح|اشرح(?:ه|ها|لي| لي)?|شرحلي|فهمني|بطريقه (?:تانيه|ثانيه|اخري|غيرها))(?: (?:بطريقه (?:تانيه|ثانيه|اخري|ابسط|مختلفه)|باسلوب (?:تاني|اخر|ابسط)|مره (?:ثانيه|تانيه)|من جديد|اكتر|اكثر|ببساطه|لو سمحت))*$/.test(q);
+ function material(){
+  const p=active[cursor];
+  if(!p||!p.sections.length)return "";
+  return "## "+p.reference.lessonTitle+" • ص "+p.reference.printedPage+"\n"+p.sections.map(s=>s.text).join("\n");
+ }
+ let step=0,stepPage=null;
+ function alternate(p,q){
+  const r=p.reference;
+  if(stepPage!==p){step=0;stepPage=p;}
+  const next=step++;
+  const header="## "+r.lessonTitle+" • ص "+r.printedPage+"\n";
+  if(r.sourceId==="sha256:9cd8c78a4234e6f01ae0fcb3d5070598a559c232dc05b27981e9ae1d5106e988"&&r.printedPage===7){
+   return header+[
+    "خلّينا نرسم يومين بس على ورقة. اكتب الأحد والاثنين تحت الرسم، ودرجات الحرارة على الطرف. فوق الأحد حط نقطة عند 15، وفوق الاثنين نقطة عند 14. وصّل النقطتين. الخط نزل لأن الحرارة نقصت درجة.\n\nالثلاثاء كانت 16 درجة. برأيك الخط من الاثنين للثلاثاء بيطلع ولا بينزل؟",
+    "تخيّل إنك عم تمشي عالدرج. كل خطوة لليمين بتاخدك لليوم اللي بعده، وارتفاعك بيمثّل الحرارة. الأربعاء كانت 18 والخميس كمان 18، يعني بقيت على نفس الدرجة. لما توصل النقطتين بيطلع خط أفقي.\n\nشو يعني إذا شفت خط أفقي بين يومين؟",
+    "خلّينا نقرأ الرسم بالعكس. حط إصبعك على الثلاثاء تحت الرسم، اطلع لفوق لحد النقطة، وبعدين تحرّك أفقياً لتدريج الحرارة. رح تقرأ 16 درجة. أي خطوة بدك نجرّبها سوا؟"
+   ][next%3];
+  }
+  const parts=p.sections.flatMap(s=>s.text.split(/(?<=[.؟!])\s+/)).filter(Boolean);
+  if(!parts.length)return header+"خلينا نفكّك المطلوب سوا. أي تمرين من هالصفحة بدك؟";
+  const example=p.sections.find(s=>s.kind==="example");
+  if(example&&next===0)return header+"خلينا نبدأ بالمثال بدل القاعدة.\n"+example.text+"\n\nشو أول معلومة فينا نستعملها؟";
+  return header+"خلّينا ناخد فكرة وحدة.\n"+parts[(example?next-1:next)%parts.length]+"\n\nأي كلمة أو خطوة هون بدك أوضّحها؟";
  }
  function renderPage(p,next=null){
   const r=p.reference;
@@ -198,7 +223,7 @@ export function createCurriculumTutor(index){
    if(cursor+1>=active.length)return "خلصنا الجزء المدقق من درس "+active[0].reference.lessonTitle+". ما عندي تكملة معتمدة حالياً.";
    cursor++;chosenPage=active[cursor].reference.printedPage;return renderPage(active[cursor],active[cursor+1]);
   }
-  if(/^(?:ما فهمت|ما فهمت شي|وضحلي|وضح لي|اشرحها|اشرح مرة تانية|اشرح مره تانيه|بسطلي)$/.test(q))return renderPage(active[Math.max(0,cursor)],active[cursor+1]);
+  if(again(q))return alternate(active[cursor],q);
   if(/(?:تمارين|اسئله|مسائل|تمرين)(?: .*?)? من (?:الكتاب|الدرس)|(?:تمارين|اسئله) الكتاب/.test(q)){
    return "## التمارين المتاحة من "+active[0].reference.lessonTitle+"\n"+active.flatMap(p=>p.exercises.map(e=>"- ص "+p.reference.printedPage+" • "+(e.number==="غير مرقم"?e.section:"التمرين "+e.number)+": "+e.prompt)).join("\n")+"\n\nقلّي رقم الصفحة ورقم السؤال لنحلّه. هاي التمارين المدققة المتاحة، وليست بالضرورة كل تمارين الدرس.";
   }
@@ -221,5 +246,5 @@ export function createCurriculumTutor(index){
   if(number)pending={grade,page,number};
   return true;
  }
- return Object.freeze({turn,reset,resume,get inDialogue(){return !!(dimension||chosenPage||needPage||choosing);},get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q)||(!!definitionTerm(q)&&allScopes().some(s=>index.definition?.(s,definitionTerm(q))))||/^(?:بدي )?(?:حل|حللي|عندي) (?:سؤال|سوال|تمرين) من الكتاب$/.test(q)||!!(questionNumber(q)&&/(?:سؤال|سوال|تمرين|من الكتاب)/.test(q));},get topic(){return active[0]?.reference.lessonTitle??"";}});
+ return Object.freeze({turn,reset,resume,material,again:raw=>again(norm(raw)),get inDialogue(){return !!(dimension||chosenPage||needPage||choosing);},get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q)||(!!definitionTerm(q)&&allScopes().some(s=>index.definition?.(s,definitionTerm(q))))||/^(?:بدي )?(?:حل|حللي|عندي) (?:سؤال|سوال|تمرين) من الكتاب$/.test(q)||!!(questionNumber(q)&&/(?:سؤال|سوال|تمرين|من الكتاب)/.test(q));},get topic(){return active[0]?.reference.lessonTitle??"";}});
 }

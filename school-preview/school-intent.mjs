@@ -290,7 +290,7 @@ export function createSchoolIntent(curriculumFactory=null){
       }
       return true;
     }
-    return {turn,checkpoint,resume,restoreLearning,learning:()=>learning.slice(),get grade(){return names[grade];},get lesson(){return lesson;},get indexedTopic(){return curriculum?.topic??"";}};
+    return {turn,checkpoint,resume,restoreLearning,material:()=>curriculum?.material?.(),again:q=>curriculum?.again?.(q),learning:()=>learning.slice(),get grade(){return names[grade];},get lesson(){return lesson;},get indexedTopic(){return curriculum?.topic??"";}};
   }
   return {bookSession,plan,kind,wantsGraph,teachingLookup,execute,executeLocal};
 }

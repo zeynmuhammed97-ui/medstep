@@ -577,3 +577,43 @@ test("Session opt-in explains from the book, handles followups and stops on revo
   assert.match(await ask("اشرحلي درس المعين"),/ص 36/);
   assert.equal(sent.length,2);
 });
+
+test("Screenshot dialogue keeps page 7 for local, declined and repeated AI replies",async()=>{
+  const s=setup(),input={value:"",setAttribute(){},addEventListener(){}};
+  const kernel=()=>createSchoolKnowledge(snapshot);
+  const contract=createOpenMathContract(snapshot,kernel,foundationTopics);
+  Object.assign(contract,createContextualTutor(snapshot,contract.selectedExplanation));
+  let requests=0,consents=0;
+  const sent=[];
+  const service={features:()=>({openMath:true}),openMath:async q=>{
+    sent.push(q);
+    return {source:"ai-draft",kind:"draft",text:"مثال الشرح السابق من الرياضيات",contextIds:contract.relatedDrafts(q).map(c=>c.id),candidate:null};
+  }};
+  const env={window:null,document:{readyState:"complete",getElementById:id=>id==="medstepAIQuestion"?input:null,querySelectorAll:()=>[],addEventListener(){}},medStepAICurrentLectureId:"test",medStepAIConversation:[],medStepAIConversationsByLecture:{},medStepAIRenderConversation(){},medStepAISearchLecture(){},medStepAISyncSendButton(){},medStepAISetThinkingState(){},knowledge:s.knowledge,foundation:s.foundationTutor,practice:s.practiceTutor,math:createSchoolMathFormatter(),intent,contract,service,medStepConfirm:async()=>{consents++;return true;}};
+  env.window=env;
+  vm.runInNewContext("const ix=("+createCurriculumPageIndex.toString()+")("+JSON.stringify(curriculumPilotBundles)+");const make=()=>("+createCurriculumTutor.toString()+")(ix);("+schoolLocalControls.toString()+")(knowledge,service,contract,math,foundation,practice,null,("+createSchoolIntent.toString()+")(make));",env);
+  const ask=async text=>{input.value=text;await env.medStepAISearchLecture();return env.medStepAIConversation.at(-1).text;};
+
+  const start="انا صف خامس اشرحلي درس التمثيل البياني بالخطوط";
+  const first=await ask(start);
+  assert.match(first,/ص 7/);
+  env.medStepConfirm=async()=>false;
+  const second=await ask("ما فهمت");
+  assert.match(second,/الأحد.*15/);
+  assert.doesNotMatch(second,/للتدريب من الصفحة/);
+  const third=await ask("اشرحه بطريقة اخرى");
+  assert.match(third,/خط أفقي/);
+  assert.equal(sent.length,0);
+  env.medStepConfirm=async()=>true;
+  await ask("فعل الشرح الذكي");
+  await ask(start);
+  const retry=await ask("ما فهمت");
+  const again=await ask("اشرحه بطريقة أخرى");
+  assert.equal(sent.length,3);
+  for(const q of sent)assert.match(q,/مرجع الدرس الوحيد: .*التمثيلات البيانية بالخطوط.*ص 7/s);
+  assert.notEqual(retry,"مثال الشرح السابق من الرياضيات");
+  assert.notEqual(again,retry);
+  service.openMath=async()=>{throw Error("offline")};
+  assert.match(await ask("ما فهمت"),/ص 7/);
+  assert.match(await ask("كمل"),/ص 8/);
+});

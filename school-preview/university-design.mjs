@@ -346,28 +346,34 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         }
         // Prefer the consented tutor for explanations. Keep retrieval, exercises,
         // grading, graphs and exact arithmetic on their deterministic paths.
-        const follow=/^(?:طيب |بس )?(?:ما فهمت|وضحلي|بسطلي|عيد الشرح|اشرحها|اشرحلي اكتر|ليش هيك|بطريقه تانيه|عطيني مثال|اعطيني مثال|فهمني اكتر)(?: |$)/.test(reply);
-        const teach=/^(?:اشرح|شرحلي|فهمني|شو يعني|كيف |شلون |ليش |ما هو |ما هي |بدي افهم)/.test(reply);
-        const bookText=bookReply?.startsWith("## ")&&book?.indexedTopic&&!/التمرين |المطلوب|### الحل/.test(bookReply)
-          ?bookReply.split(/### للتدريب|كتاب رياضيات/)[0].trim():"";
-        const prior=follow&&previous?.role==="assistant"&&previous.schoolLabel?.startsWith("شرح ذكي")?previous.text.slice(0,320):"";
-        const eligible=smart()&&(teach||follow)&&(!bookReply||bookText)&&!useMemory&&!knowledge.prepareProblem(question)&&
+        const follow=book?.again?.(question)||/^(?:طيب |بس )?(?:ما فهمت|وضحلي|بسطلي|عيد الشرح|اشرحها|اشرحلي اكتر|ليش هيك|بطريقه تانيه|عطيني مثال|اعطيني مثال|فهمني اكتر)(?: |$)/.test(reply);
+        const teach=/(?:^|[ ،])(?:اشرح|شرحلي|فهمني|شو يعني|كيف |شلون |ليش |ما هو |ما هي |بدي افهم)/.test(reply);
+        const bookText=bookReply?.startsWith("## ")&&book?.indexedTopic&&!/المطلوب|### الحل/.test(bookReply)
+          ?(follow?book.material?.():bookReply.split(/### للتدريب|كتاب رياضيات/)[0].trim()):"";
+        const prior=smart()&&follow&&previous?.role==="assistant"&&previous.schoolLabel?.startsWith("شرح ذكي")?previous.text.slice(0,320):"";
+        const retryLesson=follow&&bookText&&features.openMath&&openContract&&typeof window.medStepConfirm==="function";
+        const eligible=(smart()||retryLesson)&&(teach||follow)&&(!bookReply||bookText)&&!useMemory&&!knowledge.prepareProblem(question)&&
           !/صفحه|تمرين|تمارين|اسئله|اختبرني|ارسم|حل |[=+*/]/.test(reply)&&!schoolIntent?.wantsGraph(question);
         if(eligible&&(!book?.indexedTopic||bookText||prior)){
-          const source=(bookText||(prior&&smartSession.topic===book?.indexedTopic&&smartSession.reference)||"").slice(0,490);
+          const source=(bookText||(prior&&smart()&&smartSession.topic===book?.indexedTopic&&smartSession.reference)||"").slice(0,490);
           const prefix="رياضيات؛ سؤال الطالب: ";
-          const body=question+(book?.grade?" (الصف "+book.grade+")":"")+
+          const body=question+(follow?" — غيّر أسلوب الشرح بمثال مبسط وخطوة واحدة وسؤال قصير. لا تكرر النص ولا تطلب اسم الدرس الموجود.":"")+(book?.grade?" (الصف "+book.grade+")":"")+
             (source?"\nمرجع الدرس الوحيد: "+source:"")+(prior?"\nمقتطف الرد السابق للمتابعة: "+prior:"");
-          const request=prefix+body;
+          const request=prior?(prefix+body).slice(0,1000).trim():prefix+body;
           if(request.length<=1000&&openContract.validOpenMathRequest?.({question:request,consent:true})){
             pending=token;render();thinking("جاري إعداد الشرح");
             try{
+              if(!smart()){
+                const ok=await confirmInOriginal("أرسل طلب التوضيح ومقتطف الدرس إلى Cloudflare أو Groq لشرح مختلف؟ يمكنك الرفض للمتابعة محلياً.","شرح بطريقة ثانية");
+                if(!live(token))return;
+                if(ok!==true){medStepAIConversation.push(answerRow(bookReply,true));render();return;}
+              }
               const data=await schoolServices.openMath(request,true);
               if(!live(token))return;
-              if(data.kind==="draft"&&openContract.validOpenMathResponse(data,request)){
-                smartSession.reference=source;smartSession.topic=book?.indexedTopic;
+              if(data.kind==="draft"&&openContract.validOpenMathResponse(data,request)&&(!follow||plain(data.text)!==plain(previous?.text)&&!/شو (?:هو )?(?:الدرس|الموضوع)|ما وصلني اي موضوع|حدد (?:الدرس|الموضوع)/.test(plain(data.text)))){
+                if(smart()){smartSession.reference=source;smartSession.topic=book?.indexedTopic;}
                 if(data.contextIds.length&&!source)lastTopics=data.contextIds;
-                const note=(source?source.split("\n")[0].replace(/^## /,"")+" · ":"")+"شرح ذكي يحتاج مراجعة · للإلغاء اكتب «أوقف الذكاء»";
+                const note=(source?source.split("\n")[0].replace(/^## /,"")+" · ":"")+"شرح ذكي يحتاج مراجعة"+(smart()?" · للإلغاء اكتب «أوقف الذكاء»":"");
                 medStepAIConversation.push(answerRow(data.text,true,note,"شرح ذكي"));
                 render();return;
               }
