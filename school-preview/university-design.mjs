@@ -116,7 +116,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
     // menus, full-screen, close and character trigger. No direct cloud calls.
     if(typeof medStepAIRenderConversation==="function"&&typeof medStepAISearchLecture==="function"){
       let book=schoolIntent?.bookSession?.();
-      let positionId=null;
+      let positionId=null,smartSession=null;
       let knowledgeChat=null,pending=null,memorySaving=null,lastTopics=[],lastGraph=null,exampleSequence=0;
       const selected=()=>typeof medStepAISelectedLectureIds==="undefined"?[]:medStepAISelectedLectureIds.slice();
       const selectionKey=()=>JSON.stringify(selected());
@@ -205,7 +205,13 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
               button.addEventListener("click",()=>{if(inputField){inputField.value=question;medStepAISyncSendButton();void window.medStepAISearchLecture();inputField.focus();}});
               prompts.append(button);
             }
-            welcome.append(title,note,prompts);results.append(welcome);return;
+            welcome.append(title,note,prompts);
+            if(schoolServices?.features?.()?.openMath&&openContract){
+              const smart=document.createElement("button");
+              smart.type="button";smart.textContent="تفعيل الشرح الذكي لهالمحادثة";
+              smart.addEventListener("click",()=>{if(inputField&&!inputField.value.trim()){inputField.value="فعل الشرح الذكي";void window.medStepAISearchLecture();}});
+              welcome.append(smart);
+            }results.append(welcome);return;
           }
           results.querySelectorAll(".medstep-ai-chat-row").forEach((row,i)=>{
             const message=medStepAIConversation[i];if(!message)return;
@@ -262,7 +268,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         const chat=medStepAICurrentLectureId;
         const contextKey=chat+"|"+selectionKey();
         const entering=knowledgeChat!==contextKey||medStepAIConversation.length===0;
-        if(entering){positionId=null;knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();book=schoolIntent?.bookSession?.();lastGraph=null;lastTopics=[];exampleSequence=0;}
+        if(entering){smartSession=null;positionId=null;knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();book=schoolIntent?.bookSession?.();lastGraph=null;lastTopics=[];exampleSequence=0;}
         knowledgeChat=contextKey;
         const userRow={role:"user",text:question,savedAt:new Date().toISOString()};
         const features=schoolServices?.features()??{};
@@ -301,6 +307,21 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         const previous=medStepAIConversation.at(-2);
         const plain=x=>String(x||"").normalize("NFKC").replace(/[ً-ْـ*]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[،,!.؟?]+/g," ").trim().replace(/\s+/g," ");
         const reply=plain(question);
+        const smart=()=>smartSession?.key===contextKey&&smartSession.conversation===medStepAIConversation&&features.openMath===true;
+        const activate=/^(?:فعل|شغل) (?:الشرح الذكي|الذكاء|الذكاء الاصطناعي)$/.test(reply);
+        if(activate||/^(?:اوقف|وقف|الغي|طفي) (?:الشرح الذكي|الذكاء|الذكاء الاصطناعي)$/.test(reply)){
+          if(!activate)smartSession=null;
+          else if(!smart()&&features.openMath&&openContract&&typeof window.medStepConfirm==="function"){
+            pending=token;render();
+            try{
+              const ok=await confirmInOriginal("لهالمحادثة حتى تبديلها أو إعادة التحميل، هل تسمح بإرسال أسئلتك الرياضية وصفّك وسياق الدرس ومقتطف من الكتاب أو ردّ نُوى السابق عند المتابعة إلى Cloudflare أو Groq؟ تجنّب البيانات الشخصية. للإلغاء اكتب «أوقف الذكاء».","تفعيل الشرح الذكي");
+              if(!live(token))return;
+              if(ok===true)smartSession={key:contextKey,conversation:medStepAIConversation};
+            }finally{if(pending===token)pending=null;}
+          }
+          medStepAIConversation.push(answerRow(smart()?"الشرح الذكي مفعّل لهالمحادثة. للإلغاء اكتب «أوقف الذكاء».":activate?"الشرح الذكي غير مفعّل. فيك تتابع محلياً.":"أوقفت الموافقة التلقائية. رح أطلب إذنك قبل أي إرسال جديد."));
+          render();return;
+        }
         if(previous?.role==="assistant"&&(!entering||restoredTurns)&&/^(?:لا|لا شكرا|لا شكرا الك|مو هلق|بعدين|(?:(?:نعم|اي|ايه|ايوه|تمام|اكيد|ماشي|يلا|طيب|موافق)(?: |$))*(?:(?:اعطيني|عطيني|هات|ابعتلي|بدي|بلش)(?: (?:ياهن|يلا|كمان|لو سمحت))?)?)$/.test(reply)&&reply){
           const offer=plain(String(previous.text).trim().split(/[\n.!؟?]+/).filter(x=>x.trim()).at(-1)).slice(-220);
           const drills=offer.match(/(?:تحب|بتحب|حابب|بدك|رايك|اعطيك|عطيك|نعمل|نجرب|نحل|نتدرب|نتمرن).*?(?:(\d{1,2}|ثلاثه?|تلاته?|خمسه?) )?(?:اسئله|تمارين|تدريبات|مسائل|تتمرن|تتدرب)/);
@@ -322,6 +343,42 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         if(oldGrade!==book?.grade||bookReply){
           knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();
           lastGraph=null;lastTopics=book?.lesson?["foundation-fractions"]:[];exampleSequence=0;
+        }
+        // Prefer the consented tutor for explanations. Keep retrieval, exercises,
+        // grading, graphs and exact arithmetic on their deterministic paths.
+        const follow=/^(?:طيب |بس )?(?:ما فهمت|وضحلي|بسطلي|عيد الشرح|اشرحها|اشرحلي اكتر|ليش هيك|بطريقه تانيه|عطيني مثال|اعطيني مثال|فهمني اكتر)(?: |$)/.test(reply);
+        const teach=/^(?:اشرح|شرحلي|فهمني|شو يعني|كيف |شلون |ليش |ما هو |ما هي |بدي افهم)/.test(reply);
+        const bookText=bookReply?.startsWith("## ")&&book?.indexedTopic&&!/التمرين |المطلوب|### الحل/.test(bookReply)
+          ?bookReply.split(/### للتدريب|كتاب رياضيات/)[0].trim():"";
+        const prior=follow&&previous?.role==="assistant"&&previous.schoolLabel?.startsWith("شرح ذكي")?previous.text.slice(0,320):"";
+        const eligible=smart()&&(teach||follow)&&(!bookReply||bookText)&&!useMemory&&!knowledge.prepareProblem(question)&&
+          !/صفحه|تمرين|تمارين|اسئله|اختبرني|ارسم|حل |[=+*/]/.test(reply)&&!schoolIntent?.wantsGraph(question);
+        if(eligible&&(!book?.indexedTopic||bookText||prior)){
+          const source=(bookText||(prior&&smartSession.topic===book?.indexedTopic&&smartSession.reference)||"").slice(0,490);
+          const prefix="رياضيات؛ سؤال الطالب: ";
+          const body=question+(book?.grade?" (الصف "+book.grade+")":"")+
+            (source?"\nمرجع الدرس الوحيد: "+source:"")+(prior?"\nمقتطف الرد السابق للمتابعة: "+prior:"");
+          const request=prefix+body;
+          if(request.length<=1000&&openContract.validOpenMathRequest?.({question:request,consent:true})){
+            pending=token;render();thinking("جاري إعداد الشرح");
+            try{
+              const data=await schoolServices.openMath(request,true);
+              if(!live(token))return;
+              if(data.kind==="draft"&&openContract.validOpenMathResponse(data,request)){
+                smartSession.reference=source;smartSession.topic=book?.indexedTopic;
+                if(data.contextIds.length&&!source)lastTopics=data.contextIds;
+                const note=(source?source.split("\n")[0].replace(/^## /,"")+" · ":"")+"شرح ذكي يحتاج مراجعة · للإلغاء اكتب «أوقف الذكاء»";
+                medStepAIConversation.push(answerRow(data.text,true,note,"شرح ذكي"));
+                render();return;
+              }
+            }catch{if(!live(token))return;}
+            finally{if(pending===token){pending=null;thinking("");}}
+            // Do not submit the same turn a second time after a provider failure.
+            if(!bookReply){
+              const fallback=foundationTutor?.reply(question,knowledge.ask(question),lastTopics);
+              medStepAIConversation.push(answerRow(fallback?.text||"تعذّر الشرح الذكي حالياً. حدّد صفحة من كتابك لنشتغل عليها محلياً.",true,"تعذّر الشرح الذكي، المتابعة محلية."));render();return;
+            }
+          }
         }
         if(bookReply){
           medStepAIConversation.push(answerRow(bookReply,true));
@@ -426,7 +483,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         // by another answer. Consent and response belong to this exact chat/selection.
         pending=token;render();
         try{
-          const consent=await confirmInOriginal("هل تسمح لنُوى بإرسال سؤالك وسياق الموضوع فقط إلى محرك الذكاء الاصطناعي (Cloudflare أو خدمة Groq البديلة إن لزم)؟ لا تدخل بيانات شخصية. لن تُرسل المحادثة أو تُحفظ المسودة في الذاكرة المشتركة.","شرح ذكي من نُوى");
+          const consent=smart()||await confirmInOriginal("هل تسمح لنُوى بإرسال سؤالك وسياق الموضوع فقط إلى محرك الذكاء الاصطناعي (Cloudflare أو خدمة Groq البديلة إن لزم)؟ لا تدخل بيانات شخصية. لن تُرسل المحادثة أو تُحفظ المسودة في الذاكرة المشتركة.","شرح ذكي من نُوى");
           if(!live(token))return;
           if(consent!==true){append(local);return;}
           thinking(thinkingLabel?.(question)||"جاري إعداد الإجابة");
@@ -477,7 +534,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
             if(chat!==medStepAICurrentLectureId||conversation!==medStepAIConversation||selection!==selectionKey())return;
             schoolServices.writeBook(id,null);
           }
-          positionId=null;
+          positionId=null;smartSession=null;
           pending=null;thinking("");knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();book=schoolIntent?.bookSession?.();lastGraph=null;knowledgeChat=null;lastTopics=[];exampleSequence=0;
           if(typeof medStepAIConversationLoadToken!=="undefined")++medStepAIConversationLoadToken;
           medStepAIConversation=[];medStepAIConversationsByLecture[chat]=[];

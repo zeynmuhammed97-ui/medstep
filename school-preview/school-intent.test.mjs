@@ -546,3 +546,34 @@ test("Affirming an AI exercise offer executes the offer instead of repeating the
   assert.match(await ask("إي، عطيني"),/3 تمارين/);
   assert.equal(requests,1);assert.equal(consents,1);
 });
+
+test("Session opt-in explains from the book, handles followups and stops on revoke",async()=>{
+  const s=setup(),input={value:"",setAttribute(){},addEventListener(){}};
+  const kernel=()=>createSchoolKnowledge(snapshot);
+  const contract=createOpenMathContract(snapshot,kernel,foundationTopics);
+  Object.assign(contract,createContextualTutor(snapshot,contract.selectedExplanation));
+  let requests=0,consents=0;
+  const sent=[];
+  const service={features:()=>({openMath:true}),openMath:async q=>{
+    sent.push(q);
+    return {source:"ai-draft",kind:"draft",text:"مثال الشرح السابق من الرياضيات",contextIds:contract.relatedDrafts(q).map(c=>c.id),candidate:null};
+  }};
+  const env={window:null,document:{readyState:"complete",getElementById:id=>id==="medstepAIQuestion"?input:null,querySelectorAll:()=>[],addEventListener(){}},medStepAICurrentLectureId:"test",medStepAIConversation:[],medStepAIConversationsByLecture:{},medStepAIRenderConversation(){},medStepAISearchLecture(){},medStepAISyncSendButton(){},medStepAISetThinkingState(){},knowledge:s.knowledge,foundation:s.foundationTutor,practice:s.practiceTutor,math:createSchoolMathFormatter(),intent,contract,service,medStepConfirm:async()=>{consents++;return true;}};
+  env.window=env;
+  vm.runInNewContext("const ix=("+createCurriculumPageIndex.toString()+")("+JSON.stringify(curriculumPilotBundles)+");const make=()=>("+createCurriculumTutor.toString()+")(ix);("+schoolLocalControls.toString()+")(knowledge,service,contract,math,foundation,practice,null,("+createSchoolIntent.toString()+")(make));",env);
+  const ask=async text=>{input.value=text;await env.medStepAISearchLecture();return env.medStepAIConversation.at(-1).text;};
+  assert.match(await ask("فعل الشرح الذكي"),/مفعّل/);
+  await ask("الصف الخامس");
+  assert.match(await ask("اشرحلي درس المعين"),/مثال الشرح السابق/);
+  assert.match(sent[0],/مرجع الدرس الوحيد.*المعين/s);
+  await ask("ما فهمت");
+  assert.match(sent[1],/مقتطف الرد السابق/);
+  assert.match(sent[1],/مرجع الدرس الوحيد/);
+  const model=buildOpenMathInput({question:sent[1],consent:true});
+  assert.deepEqual(JSON.parse(model.messages[1].content).context,[]);
+  await ask("حل السؤال ٥ صفحة ١٤٩");
+  assert.equal(sent.length,2);assert.equal(consents,1);
+  await ask("أوقف الذكاء");
+  assert.match(await ask("اشرحلي درس المعين"),/ص 36/);
+  assert.equal(sent.length,2);
+});
