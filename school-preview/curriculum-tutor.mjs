@@ -141,8 +141,8 @@ export function createCurriculumTutor(index){
     const exact=index.exercise({...scope,volume:p.reference.volume},n,items[0].number,items[0].section);
     return exact.status==="found"?renderExercise(exact,!/بدون حل|بلا حل|نص السؤال/.test(q)&&(!/^(?:اعطيني|عطيني|هات|اعرض)/.test(q)||/حل/.test(q)),q):"ما قدرت أحدد السؤال بدقة.";
    }
-   if(!p.exercises.length&&/حل|سوال|تمرين/.test(q))return "ما عندي تمرين مدقّق على ص "+n+". "+(active[cursor+1]?"تابع إلى ص "+active[cursor+1].reference.printedPage+" أو اكتب نص السؤال.":"اكتب نص السؤال.");
-   if(/حل|سوال|تمرين/.test(q))return "أي سؤال من ص "+n+"؟ "+p.exercises.map(e=>e.number==="غير مرقم"?e.section:"رقم "+e.number+" ("+e.section+")").join("، ")+".";
+   if(!p.exercises.length&&/(?:^|\s)(?:حل|تحل)|سوال|سؤال|تمرين/.test(q))return "ما عندي تمرين مدقّق على ص "+n+". "+(active[cursor+1]?"تابع إلى ص "+active[cursor+1].reference.printedPage+" أو اكتب نص السؤال.":"اكتب نص السؤال.");
+   if(/(?:^|\s)(?:حل|تحل)|سوال|سؤال|تمرين/.test(q))return "أي سؤال من ص "+n+"؟ "+p.exercises.map(e=>e.number==="غير مرقم"?e.section:"رقم "+e.number+" ("+e.section+")").join("، ")+".";
    return renderPage(p,active[cursor+1])+limitDraw(q);
   }
   let term=definitionTerm(q);
@@ -157,8 +157,13 @@ export function createCurriculumTutor(index){
    reset();dimension=measure[1];
    return "أي شكل تقصد؟ اكتب اسمه أو صفه، مثلاً شكل إلو تلات أضلاع.";
   }
-  if(term&&index.definition){
-   const hit=index.definition(scope,term);
+  const open=/^(?:كيف|شلون|اشلون|شو بصير|شو منعمل|وين|هل|ايمت|متي) /.test(q)&&!/[0-9=+*/]|تمارين|اختبرني|ارسم|مثال/.test(q);
+  if((term||open)&&index.definition){
+   const hit=(term&&index.definition(scope,term))||index.passage?.(scope,q,true);
+   if(hit?.partial){
+    reset();needPage={number:null,q:"اشرحلي"};
+    return "لقيت جزء من سؤالك بالكتاب، بس ما قدرت أحدد الفكرة كاملة. بأي صفحة شفتها؟";
+   }
    if(hit?.choices){
     reset();needPage={number:null,q:"اشرحلي"};
     return "لقيت أكتر من موضع. أي صفحة تقصد؟ "+hit.choices.join("، ");
@@ -167,7 +172,7 @@ export function createCurriculumTutor(index){
     reset();selectPage(hit.page,scope);
     return "## "+hit.page.reference.lessonTitle+" • ص "+chosenPage+"\n"+hit.sentence+"\n\n"+refText(hit.page.reference);
    }
-   if(/^(?:ال)?(?:مساحه|محيط|ارتفاع) /.test(term)||!/^(?:شلون|كيف|اشلون) /.test(q)){
+   if(term&&(/^(?:ال)?(?:مساحه|محيط|ارتفاع) /.test(term)||!/^(?:شلون|كيف|اشلون) /.test(q))){
     reset();needPage={number:null,q:"اشرحلي"};
     return "ما عندي تعريف واضح لهالفكرة ضمن المحتوى المدقّق. بأي صفحة شفتها؟";
    }

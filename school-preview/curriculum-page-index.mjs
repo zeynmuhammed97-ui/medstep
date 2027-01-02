@@ -37,7 +37,47 @@ const result=matches=>matches.length===1?{status:'found',...matches[0]}:matches.
   records.push({reference,aliases:[p.lessonTitle,...p.aliases],sections:p.sections,exercises:p.exercises});
  }
  function scoped(scope){checkScope(scope);return records.filter(x=>matchScope(x.reference,scope));}
+ // Build once on demand. A match must cover every substantive query word
+ // in one reviewed passage, without combining facts from separate pages.
+ let postings;
+ const filler=new Set("كيف شلون اشلون شو وين ايمت متي هل اذا عند لما انا بدي ممكن لو سمحت من في علي الي عن بين مع لما هو هي فيني لازم يلي اللي بصير بيصير نعمل منعمل بنعمل فينا طريقه بالكتاب يعني ليش".split(" "));
+ function terms(value){
+   const words=normalize(value).match(/[ء-ي]+/g)||[];
+   return [...new Set(words.filter(w=>!filler.has(w)).map(w=>w
+     .replace(/^(?:بال|وال|لل|ال)(?=...)/,"")
+     .replace(/^(?:من|بي|ب|ن|ا|ي)(قيس|حسب|قارن|جمع|طرح|ضرب|قسم|حدد|حط|رسم|كتب|رتب|بدل|غير|وحد|حول|قرب|قرا)$/,"$1")
+     .replace(/^قياس$/,"قيس").replace(/^تبديل$/,"بدل").replace(/^مقارنه$/,"قارن")
+     .replace(/^ل?تحديد$/,"حدد").replace(/^توحيد$/,"وحد").replace(/^تحويل$/,"حول")
+     .replace(/^وقت$/,"زمن").replace(/^نضع$/,"حط")))];
+ }
+ function passage(scope,query,reportPartial=false){
+   checkScope(scope);
+   const keys=terms(query);
+   if(keys.length<2||keys.length>10||/[0-9=+*/]|(?:^| )(?:لا|مو|مش|بدون|ليش|لماذا|ما عدا)(?: |$)/.test(normalize(query)))return null;
+   if(!postings){
+     postings=new Map();
+     for(const page of records)for(const section of page.sections){
+       const doc={page,section};
+       for(const key of terms(section.text)){
+         if(!postings.has(key))postings.set(key,new Set());
+         postings.get(key).add(doc);
+       }
+     }
+   }
+   const lists=keys.map(k=>postings.get(k));
+   if(lists.some(x=>!x)){
+     const known=lists.filter(l=>l&&[...l].some(d=>matchScope(d.page.reference,scope)));
+     return reportPartial&&known.length>=2?{partial:true}:null;
+   }
+   lists.sort((a,b)=>a.size-b.size);
+   const hits=[...lists[0]].filter(d=>matchScope(d.page.reference,scope)&&lists.every(l=>l.has(d)));
+   if(!hits.length)return null;
+   if(hits.length>1)return {choices:[...new Set(hits.map(d=>d.page.reference.lessonTitle+" ص "+d.page.reference.printedPage))].slice(0,4)};
+   const {page,section}=hits[0];
+   return clone({page,sentence:section.text});
+ }
  return Object.freeze({
+  passage,
   definition(scope,term){
     // Rank whole phrases in reviewed sentences, never arbitrary substrings.
     const tokens=x=>(normalize(x).match(/[ء-ي0-9]+/g)||[]).map(w=>w.replace(/^(?:وال|ال)(?=...)/,""));

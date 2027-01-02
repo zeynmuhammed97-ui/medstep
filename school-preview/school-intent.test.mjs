@@ -496,3 +496,23 @@ test("Syrian descriptions retrieve the rule and retain the missing shape",()=>{
  assert.match(b.turn("شو قانون محيط الشكل"),/أي شكل/);
  assert.doesNotMatch(b.turn("المثلث"),/نصف جداء/);
 });
+
+test("Reviewed passages tolerate reordered words and Syrian verb prefixes",()=>{
+ const b=pilotBook();b.turn("الصف الخامس");
+ for(const [q,n,part] of [
+  ["وين منحط الحرارة على المحور الشاقولي؟",7,"الحرارة"],
+  ["كيف بحدد عدد الأصفار؟",13,"سبعون"],
+  ["هل تبديل العوامل بيغير الجداء؟",50,"الجداء"],
+  ["شو منعمل عند اختلاف المقامين؟",55,"مقام واحد"],
+  ["شلون منقيس حجم المجسم؟",162,"مكعبات"],
+  ["كيف منجمع الوقت؟",167,"الثواني"]
+ ]){
+  const answer=b.turn(q);
+  assert.ok(answer?.includes("ص "+n)&&answer.includes(part),q+" "+answer);
+ }
+ assert.match(b.turn("كيف منقيس حجم المجسم الفضائي؟"),/بأي صفحة/);
+ assert.match(b.turn("١٦٢"),/مكعبات/);
+ assert.equal(pilotIndex.passage(pilotScope,"كيف منقيس حجم المجسم الفضائي"),null);
+ assert.equal(pilotIndex.passage(pilotScope,"كيف منقيس حجم المجسم 55"),null);
+ assert.equal(pilotIndex.passage({...pilotScope,grade:8},"كيف منقيس حجم المجسم"),null);
+});
