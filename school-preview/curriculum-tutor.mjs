@@ -3,12 +3,12 @@
 export function createCurriculumTutor(index){
  const norm=s=>String(s??"").normalize("NFKC").replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)<1776?1632:1776))).replace(/[\u064b-\u065f\u0670\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[؟!.,،؛:]+$/g,"").trim().replace(/\s+/g," ");
  const ordinal=["الاول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر"];
- let pending=null,active=[],cursor=-1,chosenPage=null;
+ let last=null,needPage=null,choosing=false,pending=null,active=[],cursor=-1,chosenPage=null;
  const scopeFor=grade=>{
   const scopes=index.scopes(grade,"math"),editions=[...new Set(scopes.map(s=>s.edition))];
   return editions.length===1?{grade,subject:"math",edition:editions[0]}:null;
  };
- const pageNumber=q=>Number(q.match(/(?:^|\s)ب?(?:ال)?(?:صفحه|ص)\s*[.:]?\s*(\d+)(?=$|\D)/)?.[1])||null;
+ const pageNumber=q=>Number(q.match(/(?:^|\s)ب?(?:ال)?(?:صفحه|صفحة|ص)\s*(?:رقم\s*)?[.:]?\s*(\d+)(?=$|\D)/)?.[1])||null;
  const questionNumber=q=>{
   const m=q.match(/(?:^|\s)(?:ال)?(?:سوال|سؤال|تمرين|تدريب|س)\s*[.:]?\s*(?:رقم\s*)?(\d+|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر)(?=$|\s|[،؟.!])/)
    ||q.match(/^(?:حل(?:لي| لي)?|اشرحلي حل)\s+(?:رقم\s*)?(\d+|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر)(?=$|\s|[،؟.!])/);
@@ -29,7 +29,7 @@ export function createCurriculumTutor(index){
  const notice=r=>r.coverage==="partial"?"\n\nشرح أصلي مستند إلى الجزء المدقق من الصفحة، وليس نقلاً حرفياً.":"";
  const drawRequested=q=>/(?:^|\s)(?:ارسم|ارسمل[يي]|مع رسم|وضح بالرسم)(?:$|\s)/.test(q)&&!/(?:بدون|بلا|دون|لا)\s+(?:رسم|ترسم)/.test(q);
  const limitDraw=q=>drawRequested(q)?"\n\nالرسم الهندسي التفاعلي لهذا السؤال غير متاح في الفهرس بعد. الإحداثيات موضّحة في الحل.":"";
- const reset=()=>{pending=null;active=[];cursor=-1;chosenPage=null;};
+ const reset=()=>{last=null;needPage=null;choosing=false;pending=null;active=[];cursor=-1;chosenPage=null;};
  const sameLesson=(a,b)=>a.reference.lessonId===b.reference.lessonId&&a.reference.sourceId===b.reference.sourceId&&a.reference.volume===b.reference.volume;
  function selectPage(p,scope){
   active=index.lesson({...scope,volume:p.reference.volume},p.reference.lessonTitle).filter(x=>sameLesson(x,p));
@@ -44,14 +44,55 @@ export function createCurriculumTutor(index){
  }
  function renderExercise(r,showSolution=true,q=""){
   const e=r.exercise,p=r.reference;
+  last={r,page:p.printedPage};
   return "## "+p.lessonTitle+" • ص "+p.printedPage+" • "+(e.number==="غير مرقم"?e.section:"التمرين "+e.number+" ("+e.section+")")+
    "\n\n**المطلوب (بصياغة مبسطة):** "+e.prompt+(showSolution?"\n\n### الحل\n"+e.solution:"")+"\n\n"+refText(p)+notice(p)+limitDraw(q);
  }
- function turn(raw,grade,{legacyPage=false}={}){
-  const q=norm(raw),n=pageNumber(q),number=questionNumber(q),section=sectionName(q),scope=scopeFor(grade);
-  const previous=pending;pending=null;
-  if(previous&&previous.grade===grade&&section&&!n&&!number&&(q===norm(section)||q==="اتدرب"))
-   return turn("حل السؤال "+previous.number+" صفحة "+previous.page+" "+section,grade);
+ const shortNumber=q=>{
+  const token=q.replace(/^(?:(?:لا|طيب|اي|قصدي|اقصد|بدي|هو|يعني|حل|حللي|لي|رقم|رقمو|السؤال|السوال|التمرين|يلي|اللي|منهم|اول|بس)[ ،]+)+/,"").replace(/\s+(?:لو سمحت|من فضلك|بس|منهم|يلي فيها|من نفس الصفحه|من هالصفحه)$/,"");
+  const words=["واحد","اتنين","تلاته","اربعه","خمسه","سته","سبعه","تمانيه","تسعه","عشره"];
+  return /^\d{1,4}$/.test(token)?Number(token):ordinal.indexOf(token)+1||words.indexOf(token)+1||null;
+ };
+ function turn(raw,grade,{legacyPage=false,standalone=true}={}){
+  let q=norm(raw).replace(/^(?:لو سمحت |ممكن |بدي |طيب )+/,"").replace(/^(?:تحللي|تحل لي|حل لي) /,"حل ");
+  const scope=scopeFor(grade);
+  let n=pageNumber(q),number=questionNumber(q),section=sectionName(q);
+  const previous=pending;
+  if(choosing&&/^(?:الاول|الاولي|واحد|1|التاني|الثاني|الثانيه|اتنين|2)$/.test(q)){
+   q="الكسور ("+(/^(الاول|الاولي|واحد|1)$/.test(q)?1:2)+")";
+  }
+  choosing=false;
+  if(scope&&topicText(q)==="الكسور"&&index.lesson(scope,"الكسور (1)").length&&index.lesson(scope,"الكسور (2)").length){
+   reset();choosing=true;return "أي درس تقصد من كتابك، الكسور (1) أم الكسور (2)؟";
+  }
+  if(scope&&topicText(q)==="المربعات"&&index.lesson(scope,"المربع").length)q="المربع";
+  if(scope&&standalone&&/^(?:حل|حللي|عندي|ساعدني بحل) (?:سؤال|سوال|تمرين)(?: من الكتاب| من كتابي)?$/.test(q)&&!chosenPage){
+   needPage={number:null,q:"حل سؤال"};return "بأي صفحة من كتابك؟";
+  }
+  if(!n&&needPage&&/^(?:(?:هي|رقم|بالصفحه|صفحه|ص|قصدي|من|ب) *)*\d{1,4}$/.test(q))n=Number(q.match(/\d+/)[0]);
+  if(n&&needPage&&!number){number=needPage.number;q=needPage.q+" صفحة "+n;}
+  if(!n&&chosenPage){
+   if(last?.page===chosenPage&&/^(?:حله|حلها|حلو|حللي ياه|عطيني الحل|شو الحل|اشرحلي الحل|عيد الحل|رجعلي السؤال|نص السؤال|بدون حل)$/.test(q))
+    return renderExercise(last.r,!/السؤال|بدون/.test(q),q);
+   if(previous&&section&&!number)number=previous.number;
+   if(!number)number=shortNumber(q.replace(/^(?:رقم السؤال|رقم التمرين|السؤال رقم|السوال رقم) /,""));
+   if(last?.page===chosenPage&&/^(?:اللي بعده|يلي بعده|السؤال التالي|حل يلي بعده|اللي قبله)$/.test(q)){
+    const items=active[cursor].exercises,k=items.findIndex(x=>x.number===last.r.exercise.number&&x.section===last.r.exercise.section);
+    const e=items[k+(q.includes("قبله")?-1:1)];
+    if(!e)return "ما في تمرين تاني بهالاتجاه على ص "+chosenPage+".";
+    return renderExercise({reference:active[cursor].reference,exercise:e},true,q);
+   }
+   if(number&&!/[=+*\/<>]/.test(q)){
+    if(/^(?:حل|اشرحلي حل)/.test(q)&&!active[cursor].exercises.some(e=>norm(e.number)===String(number))&&!section)
+      return "حدّد الصفحة المقصودة، ما عندي هالسؤال على ص "+chosenPage+".";
+    n=chosenPage;
+   }
+   if(previous&&!n&&/^(?:اي|نعم|تمام|حله|حلها|ما فهمت|شو يعني)$/.test(q))n=chosenPage,number=previous.number;
+  }
+  if(!n&&scope&&standalone&&number&&/(?:سؤال|سوال|تمرين|تدريب|من الكتاب)/.test(q)&&!/[=+*\/<>]/.test(q)){
+   needPage={number,q};return "السؤال "+number+" بأي صفحة من كتابك؟";
+  }
+  if(n||isTeaching(q)||((pending||needPage||last)&&isKnownTopic(q))||/^(?:كمل|تابع|التالي)$/.test(q)){pending=null;needPage=null;last=null;}
   if(!scope){reset();if((n||isKnownTopic(q))&&index.scopes(grade,"math").length)return "في أكثر من إصدار متاح لكتاب صفّك. حدّد إصدار الكتاب قبل الاسترجاع.";if(n)return "ما عندي صفحة "+n+" مؤكّدة للصف اللي اخترته. اكتب نص السؤال حتى نحلّه سوا.";if(isKnownTopic(q))return "ما عندي هالدرس مؤكّد من كتاب صفّك حالياً. إذا بدك شرح عام قلّي بدون تحديد الكتاب.";return null;}
   if(n){
    const p=index.page(scope,n);
@@ -66,7 +107,7 @@ export function createCurriculumTutor(index){
     }
     if(items.length!==1)return items.length?"أي سؤال من هالقسم بدك؟ حدّد رقمه.":"ما عندي هالسؤال مؤكّد من ص "+n+". اكتبلي نصّه حتى نحلّه سوا.";
     const exact=index.exercise({...scope,volume:p.reference.volume},n,items[0].number,items[0].section);
-    return exact.status==="found"?renderExercise(exact,!/^(?:اعطيني|عطيني|هات|اعرض)/.test(q)||/حل/.test(q),q):"ما قدرت أحدد السؤال بدقة.";
+    return exact.status==="found"?renderExercise(exact,!/بدون حل|بلا حل|نص السؤال/.test(q)&&(!/^(?:اعطيني|عطيني|هات|اعرض)/.test(q)||/حل/.test(q)),q):"ما قدرت أحدد السؤال بدقة.";
    }
    if(!p.exercises.length&&/حل|سوال|تمرين/.test(q))return "ما عندي تمرين مدقّق على ص "+n+". "+(active[cursor+1]?"تابع إلى ص "+active[cursor+1].reference.printedPage+" أو اكتب نص السؤال.":"اكتب نص السؤال.");
    if(/حل|سوال|تمرين/.test(q))return "أي سؤال من ص "+n+"؟ "+p.exercises.map(e=>e.number==="غير مرقم"?e.section:"رقم "+e.number+" ("+e.section+")").join("، ")+".";
@@ -116,5 +157,5 @@ export function createCurriculumTutor(index){
   if(number)pending={grade,page,number};
   return true;
  }
- return Object.freeze({turn,reset,resume,get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q);},get topic(){return active[0]?.reference.lessonTitle??"";}});
+ return Object.freeze({turn,reset,resume,get inDialogue(){return !!(chosenPage||needPage||choosing);},get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q)||/^(?:بدي )?(?:حل|حللي|عندي) (?:سؤال|سوال|تمرين) من الكتاب$/.test(q)||!!(questionNumber(q)&&/(?:سؤال|سوال|تمرين|من الكتاب)/.test(q));},get topic(){return active[0]?.reference.lessonTitle??"";}});
 }

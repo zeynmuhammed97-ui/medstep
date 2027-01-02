@@ -204,7 +204,7 @@ export function createSchoolIntent(curriculumFactory=null){
       if(!safe(raw))return null;
       if(!curriculum&&typeof curriculumFactory==="function")curriculum=curriculumFactory();
       const q=norm(raw).trim().replace(/\s+/g," ");
-      const g=q.match(gradeRE)||q.match(alone);
+      const g=q.match(gradeRE)||(!learning[0]&&!curriculum?.inDialogue&&q.match(alone));
       const gradeOnly=g&&/^(انا|طالب|بال|في|من|ابتدائي|بالمدرسه|[ ،.!؟])*$/.test(q.replace(g[0],""));
       if(g){
         const next=Number(g[1])||names.indexOf("ال"+g[1].replace(/^ال/,""));
@@ -226,7 +226,7 @@ export function createSchoolIntent(curriculumFactory=null){
         /حل/.test(q)&&!/(تحقق|شفهي|انطلاقه|تمرينات الوحده)/.test(q);
       if(useWorked)curriculum?.reset?.();
       if(grade&&curriculum&&!useWorked){
-        const indexed=curriculum.turn(raw,grade,{legacyPage:grade===5&&bookPage>=54&&bookPage<=61});
+        const indexed=curriculum.turn(raw,grade,{standalone:!lesson&&!batch.length,legacyPage:grade===5&&bookPage>=54&&bookPage<=61});
         if(indexed){lesson=0;batch=[];waiting=0;return indexed;}
       }
       if(!grade&&requested){queuedIndexed="";waiting=requested;return "بأي صف أنت حتى نفتح الدرس من كتابك؟";}

@@ -392,3 +392,41 @@ test("Generated drills restore identical selected answer",()=>{
  assert.match(answer.text,/التمرين 5/);
  assert.equal(b.reply("حل الخامس").text,answer.text);
 });
+
+test("Book dialogue follows page and exercise in either order and keeps grade",()=>{
+ const b=pilotBook();
+ assert.match(b.turn("بدي حل السؤال رقم ٥"),/بأي صف/);
+ assert.match(b.turn("الخامس"),/السؤال 5 بأي صفحة/);
+ assert.match(b.turn("١٤٩"),/21750/);
+ for(const text of ["الخامس","٥","رقم ٥","قصدي الخامس لو سمحت","رقم السؤال ٥","هو رقم خمسة"]){
+  assert.match(b.turn("حل سؤال صفحة رقم ١٤٩"),/أي سؤال/);
+  assert.match(b.turn(text),/21750/,text);
+ }
+ assert.match(b.turn("اللي بعده"),/التمرين 6/);
+ assert.match(b.turn("اللي قبله"),/21750/);
+ assert.match(b.turn("السادس"),/التمرين 6/);
+ assert.match(b.turn("شو صفي"),/الخامس/);
+ assert.doesNotMatch(b.turn("هات السؤال ٥ صفحة ١٤٩"),/### الحل/);
+ assert.match(b.turn("حله"),/### الحل/);
+ assert.match(b.turn("حل السؤال ١ صفحة ١٢"),/مكرر/);
+ assert.match(b.turn("قصدي من أتدرب"),/أربعة ملايين/);
+ assert.match(b.turn("اشرحلي الكسور"),/أي درس/);
+ assert.match(b.turn("الأول"),/ص 54/);
+ assert.match(b.turn("اشرحلي المربعات"),/المربع • ص 81/);
+});
+test("Page first, then bare number and conversational section across all numbered book exercises",()=>{
+ const b=pilotBook();b.turn("الصف الخامس");
+ let count=0;
+ for(let n=3;n<=172;n++){
+  const p=pilotIndex.page(pilotScope,n);
+  for(const e of p.exercises){
+   if(!/^\d+$/.test(e.number))continue;
+   b.turn("صفحة "+n);
+   let reply=b.turn(String(e.number));
+   if(reply?.includes("مكرر"))reply=b.turn("قصدي من "+e.section);
+   assert.ok(reply?.includes(e.solution),[n,e.number,e.section,reply?.slice(0,70)].join("/"));
+   count++;
+  }
+ }
+ assert.ok(count>150);console.log("numbered dialogue checks",count);
+});
