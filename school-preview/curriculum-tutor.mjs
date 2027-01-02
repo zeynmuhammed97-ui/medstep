@@ -65,6 +65,25 @@ export function createCurriculumTutor(index){
   if(scope&&topicText(q)==="الكسور"&&index.lesson(scope,"الكسور (1)").length&&index.lesson(scope,"الكسور (2)").length){
    reset();choosing=true;return "أي درس تقصد من كتابك، الكسور (1) أم الكسور (2)؟";
   }
+  // Short answers reviewed against this edition only. Never transfer page numbers across books.
+  if(scope&&grade===5&&!n&&!number&&!/[0-9=+*/]|تمارين|اختبرني|خارج الكتاب/.test(q)){
+   const topic=topicText(q).replace(/^(?:شو الفرق بين|ما الفرق بين|شو يعني|ما هو|ما هي|شو هو|شو هي|عرفلي|شو تعريف|شو خواص|شو خصائص) /,"").replace(/ (?:بس|فقط)$/,"");
+   const focused=(page,body)=>{
+    const p=index.page(scope,page);
+    if(p.status!=="found"||p.reference.sourceId!=="sha256:9cd8c78a4234e6f01ae0fcb3d5070598a559c232dc05b27981e9ae1d5106e988")return null;
+    reset();selectPage(p,scope);
+    return "## "+p.reference.lessonTitle+" • ص "+page+"\n"+body+"\n\n"+refText(p);
+   };
+   if(/^(?:ال)?(?:كسر|كسور) (?:ال)?(?:بسيط|عادي|مركب)ه?(?: و(?:ال)?(?:(?:كسر|كسور) (?:ال)?)?(?:مركب|عادي|بسيط)ه?)?$/.test(topic))
+    return focused(58,"ص 58–59 • الكتاب بيسمّي الصيغة الأولى «الكسر العادي».\n\nالكسر العادي منكتبه ببسط ومقام، مثل 7/4. والكسر المركّب منكتبه بعدد صحيح ومعه كسر، مثل واحد وثلاثة أرباع.\n\nتخيّل معك سبعة أرباع قالب حلوى. أربعة أرباع بتعمل قالب كامل وبيضل ثلاثة أرباع. نفس الكمية، بس كتبناها بطريقتين.");
+   if(/^(?:ال)?(?:بسط|مقام)(?: و(?:ال)?(?:بسط|مقام))?$/.test(topic))
+    return focused(54,"المقام هو العدد تحت خط الكسر وبيبيّن عدد الأجزاء المتساوية بالواحد. البسط هو العدد فوق الخط وبيبيّن كم جزء أخدنا. مثلاً في 3/4 قسمنا الواحد لأربعة أجزاء متساوية وأخدنا ثلاثة.");
+   if(/^(?:ال)?مربع(?:ات)?$/.test(topic)&&topic!==topicText(q))
+    return focused(81,"المربع مستطيل فيه ضلعان متجاوران متساويان. يعني أضلاعه الأربعة متساوية وزواياه الأربع قائمة.");
+   if(/^(?:درس )?(?:القوي|العمليات علي القوي|عمليات القوي)$/.test(topic)&&index.lesson(scope,"القوى").length===0){
+    reset();needPage={number:null,q:"اشرحلي"};return "ما لقيت درس مستقل بهالاسم في فهرس كتابك. بأي صفحة شفت القوى حتى نراجع المطلوب منها بس؟";
+   }
+  }
   if(scope&&topicText(q)==="المربعات"&&index.lesson(scope,"المربع").length)q="المربع";
   if(scope&&standalone&&/^(?:حل|حللي|عندي|ساعدني بحل) (?:سؤال|سوال|تمرين)(?: من الكتاب| من كتابي)?$/.test(q)&&!chosenPage){
    needPage={number:null,q:"حل سؤال"};return "بأي صفحة من كتابك؟";

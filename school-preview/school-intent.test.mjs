@@ -430,3 +430,15 @@ test("Page first, then bare number and conversational section across all numbere
  }
  assert.ok(count>150);console.log("numbered dialogue checks",count);
 });
+
+test("Open definition requests stay within the reviewed fifth grade topic",()=>{
+ const b=pilotBook();b.turn("الصف الخامس");
+ for(const text of ["اشرحلي الكسور البسيطة والمركبة","شو الفرق بين الكسر العادي والكسر المركب؟"]){
+  const answer=b.turn(text);
+  assert.match(answer,/7\/4/);assert.doesNotMatch(answer,/جمع|طرح|ضرب|قسمه|توحيد/);
+ }
+ assert.match(b.turn("شو يعني البسط والمقام؟"),/ص 54/);
+ assert.match(b.turn("شو خصائص المربع؟"),/ص 81/);
+ assert.match(b.turn("اشرحلي القوى"),/بأي صفحة/);
+ assert.match(b.turn("١٤٩"),/ص 149/);
+});
