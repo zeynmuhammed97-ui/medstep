@@ -3,7 +3,7 @@
 export function createCurriculumTutor(index){
  const norm=s=>String(s??"").normalize("NFKC").replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)<1776?1632:1776))).replace(/[\u064b-\u065f\u0670\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[؟!.,،؛:]+$/g,"").trim().replace(/\s+/g," ");
  const ordinal=["الاول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن","التاسع","العاشر"];
- let last=null,needPage=null,choosing=false,pending=null,active=[],cursor=-1,chosenPage=null;
+ let dimension="",last=null,needPage=null,choosing=false,pending=null,active=[],cursor=-1,chosenPage=null;
  const scopeFor=grade=>{
   const scopes=index.scopes(grade,"math"),editions=[...new Set(scopes.map(s=>s.edition))];
   return editions.length===1?{grade,subject:"math",edition:editions[0]}:null;
@@ -22,10 +22,17 @@ export function createCurriculumTutor(index){
   .replace(/^[\s،,؛;:.!?؟]+|[\s،,؛;:.!?؟]+$/g,"")
   .replace(/^(?:(?:بدي|ممكن|اريد)\s+)?(?:(?:تشرحلي|تشرح لي|اشرحلي|اشرح لي|اشرح|شرحلي|شرح|فهمني|ادرس)\s+)?(?:درس\s+)?/,"")
   .replace(/\s+(?:من الكتاب|بالكتاب|كامل(?:ا)?|بالكامل|بطريقه مبسطه|ببساطه|لو سمحت)(?=$|\s)/g,""));
+ const describe=term=>term
+  .replace(/(?:ال)?شكل (?:اللي |يلي )?(?:الو |له |عنده |فيه |ذو )?(?:تلات|ثلاث)(?:ه)? اضلاع$/,"المثلث")
+  .replace(/^(?:ال)?مسافه (?:من|بين) (?:مركز|نص) (?:الدائره|الدايره) (?:لحد |الي |ل|و)(?:محيطها|حافتها|نقطه علي محيطها)$/,"نصف القطر")
+  .replace(/^(?:ال)?زاويه (?:اللي |يلي )?(?:قياسها |بتساوي )?تسعين درجه$/,"الزاويه القائمه")
+  .replace(/(?:ال)?نص (?:ال)?قطر(?: الدايره)?$/,"نصف القطر")
+  .replace(/^(نصف القطر|القطر) (?:الدائره|الدايره)$/,"$1")
+  .replace(/^مساحه (?:تبع |ل)?(?:ال)?مثلث$/,"مساحه المثلث");
  const definitionTerm=q=>{
-  const m=topicText(q).match(/^(?:شو يعني|شو معني|شو هو|شو هي|ما هو|ما هي|ما معني|شو تعريف|ما تعريف|عرفلي|عرف لي|عرف|شو قانون|ما قانون|كيف بحسب|شلون بحسب|شلون بطلع|كيف بطلع|قانون) (.+)$/);
+  const m=topicText(q).match(/^(?:شو يعني|شو معني|شو هو|شو هي|ما هو|ما هي|ما معني|شو تعريف|ما تعريف|عرفلي|عرف لي|عرف|شو قانون|ما قانون|شو اسم|شو بيسمو|شو منسمي|(?:كيف|شلون|اشلون) (?:بدي )?(?:بطلع|منطلع|بلاقي|بحسب|منحسب|احسب|نحسب|بجيب)|قانون) (.+)$/);
   if(!m||/[0-9=+*/]|تمارين|مثال|خارج الكتاب|الفرق بين|مع الحل/.test(m[1]))return "";
-  return m[1].replace(/^(?:قانون|معني|تعريف) /,"").replace(/ (?:بس|فقط|بالكتاب|باختصار|من فضلك)$/,"");
+  return describe(m[1].replace(/^(?:قانون|معني|تعريف) /,"").replace(/ (?:بس|فقط|بالكتاب|باختصار|من فضلك)$/,""));
  };
  const isTeaching=q=>/^(?:بدي|ممكن|اريد|تشرح|اشرح|شرح|فهمني|ادرس|درس)/.test(q);
  const allScopes=()=>index.scopes(undefined,"math");
@@ -34,7 +41,7 @@ export function createCurriculumTutor(index){
  const notice=r=>r.coverage==="partial"?"\n\nشرح أصلي مستند إلى الجزء المدقق من الصفحة، وليس نقلاً حرفياً.":"";
  const drawRequested=q=>/(?:^|\s)(?:ارسم|ارسمل[يي]|مع رسم|وضح بالرسم)(?:$|\s)/.test(q)&&!/(?:بدون|بلا|دون|لا)\s+(?:رسم|ترسم)/.test(q);
  const limitDraw=q=>drawRequested(q)?"\n\nالرسم الهندسي التفاعلي لهذا السؤال غير متاح في الفهرس بعد. الإحداثيات موضّحة في الحل.":"";
- const reset=()=>{last=null;needPage=null;choosing=false;pending=null;active=[];cursor=-1;chosenPage=null;};
+ const reset=()=>{dimension="";last=null;needPage=null;choosing=false;pending=null;active=[];cursor=-1;chosenPage=null;};
  const sameLesson=(a,b)=>a.reference.lessonId===b.reference.lessonId&&a.reference.sourceId===b.reference.sourceId&&a.reference.volume===b.reference.volume;
  function selectPage(p,scope){
   active=index.lesson({...scope,volume:p.reference.volume},p.reference.lessonTitle).filter(x=>sameLesson(x,p));
@@ -62,6 +69,7 @@ export function createCurriculumTutor(index){
   let q=norm(raw).replace(/^(?:لو سمحت |ممكن |بدي |طيب )+/,"").replace(/^(?:تحللي|تحل لي|حل لي) /,"حل ");
   const scope=scopeFor(grade);
   let n=pageNumber(q),number=questionNumber(q),section=sectionName(q);
+  const awaiting=dimension;dimension="";
   const previous=pending;
   if(choosing&&/^(?:الاول|الاولي|واحد|1|التاني|الثاني|الثانيه|اتنين|2)$/.test(q)){
    q="الكسور ("+(/^(الاول|الاولي|واحد|1)$/.test(q)?1:2)+")";
@@ -137,7 +145,18 @@ export function createCurriculumTutor(index){
    if(/حل|سوال|تمرين/.test(q))return "أي سؤال من ص "+n+"؟ "+p.exercises.map(e=>e.number==="غير مرقم"?e.section:"رقم "+e.number+" ("+e.section+")").join("، ")+".";
    return renderPage(p,active[cursor+1])+limitDraw(q);
   }
-  const term=definitionTerm(q);
+  let term=definitionTerm(q);
+
+  if(awaiting&&!term){
+   const subject=describe(q.replace(/^(?:قصدي |يعني |تبع |ل)/,""));
+   if(/^(?:ال)?(?:مثلث|مربع|معين|مستطيل|دائره|دايره|متوازي الاضلاع)$/.test(subject))
+    term=awaiting+" "+subject.replace("دايره","دائره");
+  }
+  const measure=term.match(/^(?:ال)?(مساحه|محيط|ارتفاع)(?: الشكل| شكل)?$/);
+  if(measure){
+   reset();dimension=measure[1];
+   return "أي شكل تقصد؟ اكتب اسمه أو صفه، مثلاً شكل إلو تلات أضلاع.";
+  }
   if(term&&index.definition){
    const hit=index.definition(scope,term);
    if(hit?.choices){
@@ -148,7 +167,7 @@ export function createCurriculumTutor(index){
     reset();selectPage(hit.page,scope);
     return "## "+hit.page.reference.lessonTitle+" • ص "+chosenPage+"\n"+hit.sentence+"\n\n"+refText(hit.page.reference);
    }
-   if(!/^(?:شلون|كيف) /.test(q)){
+   if(/^(?:ال)?(?:مساحه|محيط|ارتفاع) /.test(term)||!/^(?:شلون|كيف|اشلون) /.test(q)){
     reset();needPage={number:null,q:"اشرحلي"};
     return "ما عندي تعريف واضح لهالفكرة ضمن المحتوى المدقّق. بأي صفحة شفتها؟";
    }
@@ -197,5 +216,5 @@ export function createCurriculumTutor(index){
   if(number)pending={grade,page,number};
   return true;
  }
- return Object.freeze({turn,reset,resume,get inDialogue(){return !!(chosenPage||needPage||choosing);},get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q)||(!!definitionTerm(q)&&allScopes().some(s=>index.definition?.(s,definitionTerm(q))))||/^(?:بدي )?(?:حل|حللي|عندي) (?:سؤال|سوال|تمرين) من الكتاب$/.test(q)||!!(questionNumber(q)&&/(?:سؤال|سوال|تمرين|من الكتاب)/.test(q));},get topic(){return active[0]?.reference.lessonTitle??"";}});
+ return Object.freeze({turn,reset,resume,get inDialogue(){return !!(dimension||chosenPage||needPage||choosing);},get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q)||(!!definitionTerm(q)&&allScopes().some(s=>index.definition?.(s,definitionTerm(q))))||/^(?:بدي )?(?:حل|حللي|عندي) (?:سؤال|سوال|تمرين) من الكتاب$/.test(q)||!!(questionNumber(q)&&/(?:سؤال|سوال|تمرين|من الكتاب)/.test(q));},get topic(){return active[0]?.reference.lessonTitle??"";}});
 }

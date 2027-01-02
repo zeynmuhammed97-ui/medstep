@@ -481,3 +481,18 @@ test("Imported definitions honor review, ambiguity and edition",()=>{
  assert.doesNotMatch(tutor().turn("شو يعني الوسيط",5),/القيمة الوسطى/);
 });
 test("Unselected grade does not block unrelated general math",()=>assert.equal(pilotBook().turn("شو يعني المعادلات التفاضلية؟"),null));
+
+test("Syrian descriptions retrieve the rule and retain the missing shape",()=>{
+ const b=pilotBook();b.turn("الصف الخامس");
+ for(const q of ["كيف بطلع مساحة شكل إلو تلات أضلاع؟","شلون منحسب مساحة الشكل يلي عنده ثلاثة أضلاع","اشلون بدي احسب مساحة مثلث"]){
+  const answer=b.turn(q);
+  assert.match(answer,/نصف جداء/);assert.doesNotMatch(answer,/شبكة|تقدير/);
+ }
+ assert.match(b.turn("كيف بحسب المساحة؟"),/أي شكل/);
+ assert.match(b.turn("قصدي شكل له ثلاث أضلاع"),/ص 133/);
+ assert.match(b.turn("شو بيسمو الزاوية اللي قياسها تسعين درجة؟"),/القائمة تساوي/);
+ assert.match(b.turn("شو يعني نص القطر؟"),/ص 109/);
+ assert.match(b.turn("شو اسم المسافة من مركز الدائرة لمحيطها؟"),/ص 109/);
+ assert.match(b.turn("شو قانون محيط الشكل"),/أي شكل/);
+ assert.doesNotMatch(b.turn("المثلث"),/نصف جداء/);
+});
