@@ -516,3 +516,33 @@ test("Reviewed passages tolerate reordered words and Syrian verb prefixes",()=>{
  assert.equal(pilotIndex.passage(pilotScope,"كيف منقيس حجم المجسم 55"),null);
  assert.equal(pilotIndex.passage({...pilotScope,grade:8},"كيف منقيس حجم المجسم"),null);
 });
+
+test("Affirming an AI exercise offer executes the offer instead of repeating the lesson",async()=>{
+  const s=setup(),input={value:"",setAttribute(){},addEventListener(){}};
+  const kernel=()=>createSchoolKnowledge(snapshot);
+  const contract=createOpenMathContract(snapshot,kernel,foundationTopics);
+  Object.assign(contract,createContextualTutor(snapshot,contract.selectedExplanation));
+  let requests=0,consents=0;
+  const service={features:()=>({openMath:true}),openMath:async q=>{
+    requests++;
+    return {source:"ai-draft",kind:"draft",text:"القوى طريقة لكتابة الضرب المتكرر. شو رأيك أعطيك 3 أسئلة كمان؟",contextIds:contract.relatedDrafts(q).map(c=>c.id),candidate:null};
+  }};
+  const env={window:null,document:{readyState:"complete",getElementById:id=>id==="medstepAIQuestion"?input:null,querySelectorAll:()=>[],addEventListener(){}},medStepAICurrentLectureId:"test",medStepAIConversation:[],medStepAIConversationsByLecture:{},medStepAIRenderConversation(){},medStepAISearchLecture(){},medStepAISyncSendButton(){},medStepAISetThinkingState(){},knowledge:s.knowledge,foundation:s.foundationTutor,practice:s.practiceTutor,math:createSchoolMathFormatter(),intent,contract,service,medStepConfirm:async()=>{consents++;return true;}};
+  env.window=env;
+  vm.runInNewContext("("+schoolLocalControls.toString()+")(knowledge,service,contract,math,foundation,practice,null,intent);",env);
+  const ask=async text=>{input.value=text;await env.medStepAISearchLecture();return env.medStepAIConversation.at(-1).text;};
+  assert.match(await ask("اشرحلي القوى بالتفصيل بطريقة جديدة"),/أعطيك/);
+  const next=await ask("نعم أعطيني");
+  assert.match(next,/3 تمارين/);
+  assert.equal(env.medStepAIConversation.at(-2).text,"نعم أعطيني");
+  assert.equal(requests,1);assert.equal(consents,1);
+  assert.match(await ask("حل الثالث"),/التمرين 3/);
+  const offer=text=>env.medStepAIConversation.push({role:"assistant",text});
+  offer("بدك تمارين كمان؟");
+  assert.match(await ask("لا شكراً"),/منوقف/);
+  offer("بتحب أعطيك أمثلة ولا تمارين؟");
+  assert.match(await ask("نعم"),/أي خيار/);
+  offer("شو رأيك أعطيك ٣ أسئلة كمان؟");
+  assert.match(await ask("إي، عطيني"),/3 تمارين/);
+  assert.equal(requests,1);assert.equal(consents,1);
+});

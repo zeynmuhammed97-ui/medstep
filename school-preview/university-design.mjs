@@ -255,7 +255,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         window.medStepAIRenderConversation();
       }
       window.medStepAISearchLecture=async function(){
-        const input=document.getElementById("medstepAIQuestion"),question=input?.value.trim();
+        const input=document.getElementById("medstepAIQuestion");let question=input?.value.trim();
         if(!question)return;
         if(pending&&live(pending))return;
         if(pending){pending=null;thinking("");}
@@ -278,6 +278,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
           try{await ready;}finally{curriculumReady=null;if(pending===token){pending=null;thinking("");}}
           if(!live(token))return;
         }
+        let restoredTurns=false;
         if(entering&&schoolServices?.bookKey){
           pending=token;
           try{
@@ -290,9 +291,29 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
             if(saved&&book?.restoreLearning?.(saved.skills)){
               lastTopics=saved.topics.slice();
               practiceTutor?.resume?.(saved.practice);
-              if(medStepAIConversation.length===1)medStepAIConversation.unshift(...saved.turns.map(([role,text])=>({role:role?"assistant":"user",text,verbatim:true})));
+              restoredTurns=medStepAIConversation.length===1&&saved.turns.length>0;
+              if(restoredTurns)medStepAIConversation.unshift(...saved.turns.map(([role,text])=>({role:role?"assistant":"user",text,verbatim:true})));
             }
           }finally{if(pending===token)pending=null;}
+        }
+        // Interpret only a short acceptance of the immediately preceding offer.
+        // Never replay assistant text or transmit it as part of a new request.
+        const previous=medStepAIConversation.at(-2);
+        const plain=x=>String(x||"").normalize("NFKC").replace(/[ً-ْـ*]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[،,!.؟?]+/g," ").trim().replace(/\s+/g," ");
+        const reply=plain(question);
+        if(previous?.role==="assistant"&&(!entering||restoredTurns)&&/^(?:لا|لا شكرا|لا شكرا الك|مو هلق|بعدين|(?:(?:نعم|اي|ايه|ايوه|تمام|اكيد|ماشي|يلا|طيب|موافق)(?: |$))*(?:(?:اعطيني|عطيني|هات|ابعتلي|بدي|بلش)(?: (?:ياهن|يلا|كمان|لو سمحت))?)?)$/.test(reply)&&reply){
+          const offer=plain(String(previous.text).trim().split(/[\n.!؟?]+/).filter(x=>x.trim()).at(-1)).slice(-220);
+          const drills=offer.match(/(?:تحب|بتحب|حابب|بدك|رايك|اعطيك|عطيك|نعمل|نجرب|نحل|نتدرب|نتمرن).*?(?:(\d{1,2}|ثلاثه?|تلاته?|خمسه?) )?(?:اسئله|تمارين|تدريبات|مسائل|تتمرن|تتدرب)/);
+          if(drills){
+            if(/^(?:لا|مو هلق|بعدين)/.test(reply)){
+              medStepAIConversation.push(answerRow("تمام، منوقف هون. فيك ترجع للتمارين بأي وقت."));render();return;
+            }
+            if(/(?: او | ولا | ام |امثله|اعيد الشرح)/.test(offer)){
+              medStepAIConversation.push(answerRow("أي خيار قصدك؟ اكتب «تمارين» أو سمّي الخيار التاني."));render();return;
+            }
+            const count=/^(ثلاث|تلات)/.test(drills[1])?3:Math.min(10,Number(drills[1])||5);
+            question=book?.indexedTopic?"عطيني تمارين من الكتاب":"عطيني "+count+" تمارين "+(/مع الحلول|محلوله/.test(offer)?"مع الحلول":"بدون حلول");
+          }
         }
         const oldGrade=book?.grade;
         const solvingPractice=practiceTutor?.checkpoint?.()&&/^حل(?:لي)?\s+(?:رقم\s*)?(?:الاول|الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الكل|[0-9٠-٩]+)[؟!.]*$/.test(question);
