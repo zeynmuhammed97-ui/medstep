@@ -246,5 +246,39 @@ export function createCurriculumTutor(index){
   if(number)pending={grade,page,number};
   return true;
  }
- return Object.freeze({turn,reset,resume,material,again:raw=>again(norm(raw)),get inDialogue(){return !!(dimension||chosenPage||needPage||choosing);},get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q)||(!!definitionTerm(q)&&allScopes().some(s=>index.definition?.(s,definitionTerm(q))))||/^(?:بدي )?(?:حل|حللي|عندي) (?:سؤال|سوال|تمرين) من الكتاب$/.test(q)||!!(questionNumber(q)&&/(?:سؤال|سوال|تمرين|من الكتاب)/.test(q));},get topic(){return active[0]?.reference.lessonTitle??"";}});
+ // Only answers generated during the current consented session are candidates.
+ function dialogue(raw,history){
+  const q=norm(raw).replace(/التاني/g,"الثاني").replace(/التالت/g,"الثالث");
+  if(/صفحه|من الكتاب|(?:^| )ص\s*\d|ارسم|اختبرني|صف (?:خامس|سادس)|خارج الكتاب/.test(q))return null;
+  const recent=history.slice(-12).reverse();
+  const drills=/(تمارين|اسئله|تدريبات|مسائل)/.test(q)&&/عطيني|اعطني|هات|بدي|جهز|اكتب|اعمل/.test(q);
+  if(drills&&material())return {task:"تدريبات جديدة على نفس الفكرة. رقّم كل تمرين بعنوان التمرين ثم رقمه. ضع المعطيات كاملة داخل كل تمرين.",context:""};
+  const target=q.match(/(?:حل(?:لي)?|السؤال|السوال|تمرين|اشرحلي|تلميح ل|قصدي|جواب)\s*(?:رقم\s*)?(الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|\d+)/);
+  const hint=/تلميح|لمحلي|بدون الحل|لا تعطيني الحل/.test(q);
+  const task=hint?"تلميح واحد دون كشف الحل":"أجب فقط عن التمرين المحدد مع تعليل مختصر";
+  if(target){
+    const n=Number(target[1])||ordinal.indexOf(target[1])+1;
+    for(const row of recent){
+      const parts=row.text.split(/(?:^|\n)\s*[#* -]*(?=(?:التمرين|السؤال|السوال)\s*(?:رقم\s*)?(?:ال|\d)|\d+[.)])/u);
+      const numbered=parts.filter(x=>/^(?:التمرين|السؤال|السوال)\s*(?:رقم\s*)?(?:ال|\d)|^\d+[.)]/.test(x));
+      if(numbered.length<2)continue;
+      const chosen=numbered.find(x=>{
+        const m=norm(x).match(/^(?:(?:التمرين|السوال|السؤال)\s*(?:رقم\s*)?)?(\d+|ال[ء-ي]+)/);
+        return m&&(Number(m[1])||ordinal.indexOf(m[1])+1)===n;
+      });
+      if(chosen)return {task,context:chosen.slice(0,570),reference:row.reference};
+      break;
+    }
+    return null;
+  }
+  if(!recent.length)return null;
+  const answer=/^(?:جوابي|الجواب|اعتقد|بظن|طلع معي|يعني |لان|صح|غلط|خطا|طالع|نازل|لفوق|لتحت|افقي|شاقولي|[-+]?[\d]+(?: |$)|[ء-ي]{2,12}$)/.test(q);
+  const recall=/قبل شوي|سؤالك|السؤال الاخير|السوال الاخير|يلي سالتني|اللي سالتني|السابق/.test(q);
+  if(!hint&&!answer&&!recall)return null;
+  if(/^(?:كمل|تابع|التالي|تمام|نعم|اي|مرحبا|شكرا|تمارين|اشرح|بسطلي|وضحلي)$/.test(q))return null;
+  const row=recent.find(r=>/[؟?]/.test(r.text)&&!/تذكرني|نص السؤال|ابعتلي|تبعتلي|حابب اعطيك|بدك تمارين/.test(norm(r.text.slice(-160))));
+  if(!row||(!hint&&!recall&&row!==recent[0]))return null;
+  return {task:hint?task:recall?"ارجع للسؤال السابق المطلوب":"هذا جواب طالب على سؤالك. صحّح الفهم وبيّن سبب الخطأ بتلميح قصير دون إعادة الدرس",context:row.text.slice(-540),reference:row.reference};
+ }
+ return Object.freeze({turn,reset,resume,material,dialogue,again:raw=>again(norm(raw)),get inDialogue(){return !!(dimension||chosenPage||needPage||choosing);},get page(){return chosenPage??0;},get clarification(){return pending?.number??0;},recognizes(raw){const q=norm(raw);return !!pageNumber(q)||isKnownTopic(q)||(!!definitionTerm(q)&&allScopes().some(s=>index.definition?.(s,definitionTerm(q))))||/^(?:بدي )?(?:حل|حللي|عندي) (?:سؤال|سوال|تمرين) من الكتاب$/.test(q)||!!(questionNumber(q)&&/(?:سؤال|سوال|تمرين|من الكتاب)/.test(q));},get topic(){return active[0]?.reference.lessonTitle??"";}});
 }

@@ -316,7 +316,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
             try{
               const ok=await confirmInOriginal("لهالمحادثة حتى تبديلها أو إعادة التحميل، هل تسمح بإرسال أسئلتك الرياضية وصفّك وسياق الدرس ومقتطف من الكتاب أو ردّ نُوى السابق عند المتابعة إلى Cloudflare أو Groq؟ تجنّب البيانات الشخصية. للإلغاء اكتب «أوقف الذكاء».","تفعيل الشرح الذكي");
               if(!live(token))return;
-              if(ok===true)smartSession={key:contextKey,conversation:medStepAIConversation};
+              if(ok===true)smartSession={history:[],key:contextKey,conversation:medStepAIConversation};
             }finally{if(pending===token)pending=null;}
           }
           medStepAIConversation.push(answerRow(smart()?"الشرح الذكي مفعّل لهالمحادثة. للإلغاء اكتب «أوقف الذكاء».":activate?"الشرح الذكي غير مفعّل. فيك تتابع محلياً.":"أوقفت الموافقة التلقائية. رح أطلب إذنك قبل أي إرسال جديد."));
@@ -338,7 +338,9 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
         }
         const oldGrade=book?.grade;
         const solvingPractice=practiceTutor?.checkpoint?.()&&/^حل(?:لي)?\s+(?:رقم\s*)?(?:الاول|الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر|الكل|[0-9٠-٩]+)[؟!.]*$/.test(question);
-        const bookReply=solvingPractice?null:book?.turn(question);
+        const link=smart()&&!solvingPractice&&!useMemory&&book?.dialogue?.(question,smartSession.history);
+        const bookReply=link||solvingPractice?null:book?.turn(question);
+        if(smart()&&oldGrade!==book?.grade)smartSession.history=[];
 
         if(oldGrade!==book?.grade||bookReply){
           knowledge.resetContext();foundationTutor?.reset();practiceTutor?.reset();
@@ -352,12 +354,12 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
           ?(follow?book.material?.():bookReply.split(/### للتدريب|كتاب رياضيات/)[0].trim()):"";
         const prior=smart()&&follow&&previous?.role==="assistant"&&previous.schoolLabel?.startsWith("شرح ذكي")?previous.text.slice(0,320):"";
         const retryLesson=follow&&bookText&&features.openMath&&openContract&&typeof window.medStepConfirm==="function";
-        const eligible=(smart()||retryLesson)&&(teach||follow)&&(!bookReply||bookText)&&!useMemory&&!knowledge.prepareProblem(question)&&
+        const eligible=link||(smart()||retryLesson)&&(teach||follow)&&(!bookReply||bookText)&&!useMemory&&!knowledge.prepareProblem(question)&&
           !/صفحه|تمرين|تمارين|اسئله|اختبرني|ارسم|حل |[=+*/]/.test(reply)&&!schoolIntent?.wantsGraph(question);
-        if(eligible&&(!book?.indexedTopic||bookText||prior)){
-          const source=(bookText||(prior&&smart()&&smartSession.topic===book?.indexedTopic&&smartSession.reference)||"").slice(0,490);
+        if(eligible&&(link||!book?.indexedTopic||bookText||prior)){
+          const source=(link?(link.reference??book.material()??""):bookText||(prior&&smart()&&smartSession.topic===book?.indexedTopic&&smartSession.reference)||"").slice(0,link?.context?180:490);
           const prefix="رياضيات؛ سؤال الطالب: ";
-          const body=question+(follow?" — غيّر أسلوب الشرح بمثال مبسط وخطوة واحدة وسؤال قصير. لا تكرر النص ولا تطلب اسم الدرس الموجود.":"")+(book?.grade?" (الصف "+book.grade+")":"")+
+          const body=question+(link?" — "+link.task+"\nسياق سابق من نُوى: "+link.context:follow?" — غيّر أسلوب الشرح بمثال مبسط وخطوة واحدة وسؤال قصير. لا تكرر النص ولا تطلب اسم الدرس الموجود.":"")+(book?.grade?" (الصف "+book.grade+")":"")+
             (source?"\nمرجع الدرس الوحيد: "+source:"")+(prior?"\nمقتطف الرد السابق للمتابعة: "+prior:"");
           const request=prior?(prefix+body).slice(0,1000).trim():prefix+body;
           if(request.length<=1000&&openContract.validOpenMathRequest?.({question:request,consent:true})){
@@ -371,7 +373,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
               const data=await schoolServices.openMath(request,true);
               if(!live(token))return;
               if(data.kind==="draft"&&openContract.validOpenMathResponse(data,request)&&(!follow||plain(data.text)!==plain(previous?.text)&&!/شو (?:هو )?(?:الدرس|الموضوع)|ما وصلني اي موضوع|حدد (?:الدرس|الموضوع)/.test(plain(data.text)))){
-                if(smart()){smartSession.reference=source;smartSession.topic=book?.indexedTopic;}
+                if(smart()){smartSession.history=[...smartSession.history.slice(-11),{text:data.text,reference:source}];smartSession.reference=source;smartSession.topic=book?.indexedTopic;}
                 if(data.contextIds.length&&!source)lastTopics=data.contextIds;
                 const note=(source?source.split("\n")[0].replace(/^## /,"")+" · ":"")+"شرح ذكي يحتاج مراجعة"+(smart()?" · للإلغاء اكتب «أوقف الذكاء»":"");
                 medStepAIConversation.push(answerRow(data.text,true,note,"شرح ذكي"));
@@ -506,6 +508,7 @@ export function schoolLocalControls(knowledge,schoolServices=null,openContract=n
           const note=(data.kind==="draft"?"مسودة من الذكاء الاصطناعي — لم تُتحقق صحتها آلياً أو من مدرس":data.kind==="clarify"?"نُوى بحاجة لتوضيح":"السؤال خارج نطاق الرياضيات المدرسية")+
             (titles.length?" · سياق الدروس: "+titles.join("، "):" · لا يوجد شرح مجهز مطابق في قاعدة المحتوى.")+
             " · لم تُحفظ هذه الإجابة في الذاكرة المركزية.";
+          if(smart()&&data.kind==="draft")smartSession.history=[...smartSession.history.slice(-11),{text:draft,reference:book?.material?.()||""}];
           append(answerRow(draft,true,note,data.kind==="draft"?"شرح ذكي · يحتاج مراجعة":""));
         }catch(e){if(live(token)){
           const notice=({

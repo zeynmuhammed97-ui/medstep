@@ -617,3 +617,15 @@ test("Screenshot dialogue keeps page 7 for local, declined and repeated AI repli
   assert.match(await ask("ما فهمت"),/ص 7/);
   assert.match(await ask("كمل"),/ص 8/);
 });
+test("Live dialogue regressions: student answer, hint and generated batch reference",()=>{
+ const b=pilotBook();b.turn("أنا صف خامس اشرحلي درس التمثيل البياني بالخطوط");
+ const h=[{text:"عدد الكتب يوم 4 هو 6. شو بنحط عالمحور الشاقولي؟"}];
+ assert.match(b.dialogue("٤ لأنو اليوم الرابع",h).context,/الكتب/);
+ assert.match(b.dialogue("عطيني تلميح عن سؤالك الأخير بدون ما تعطيني الحل",h).task,/دون كشف/);
+ assert.ok(b.dialogue("عطيني ٣ تمارين عن التمثيل البياني بالخطوط بدون حلول",h));
+ h.push({text:"### التمرين الأول: الحرارة\nتفاصيل\n### التمرين الثاني: الكتب\nصعود ثم نزول\n### التمرين الثالث: النمو"});
+ h.push({text:"خذ وقتك"});
+ const ref=b.dialogue("حل التاني بس",h);
+ assert.match(ref.context,/صعود ثم نزول/);assert.doesNotMatch(ref.context,/الحرارة|النمو/);
+ assert.equal(b.dialogue("حل السؤال 2 صفحة 6",h),null);
+});
